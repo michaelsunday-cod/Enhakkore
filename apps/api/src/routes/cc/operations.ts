@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { chatOpenedFor, leaveSubjectChat } from '../../services/subjectChat';
 import { removeFromConversation } from '../../realtime/socket';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
   enquiryStatusLabel, PAYMENT_RECORD_METHODS, PAYMENT_RECORD_METHOD_LABELS, fullPaymentRequired, refundEvidenceProblem, toMajor, toMinor } from '@enhakkore/shared';
@@ -13,7 +13,8 @@ import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { assertNotOwnMoney, assertPermission, can } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
+import { eventsSeenBy, isPartner, ownPlaceIds, registrationsSeenBy } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
 import { confirmBooking, returnSeats } from '../../services/bookings';
 import { releaseExpiredHolds } from '../../services/eventHolds';
@@ -23,6 +24,7 @@ import { assertReferenceUnused, claimReference, claimRefundReference, paymentRef
 import { notify, notifyStaff } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 import { depositOf } from '../tripPayments';
+import { deletedAccounts } from '../../services/auditPrivacy';
 import { wordChecker } from '../../services/wordHighlights';
 
 /**
@@ -36,10 +38,59 @@ const str = (value: unknown) => (typeof value === 'string' && value.trim() ? val
 
 /* -------------------------------- Enquiries ------------------------------- */
 
+/**
+ * Enquiries as a partner reads them: only those about a place assigned to them now, never spam, and only
+ * what the customer sent. The team's notes, who handled it and how it was announced stay with the team, and
+ * a customer who deleted their account is no longer named. There is no partner way to change an enquiry.
+ */
+async function partnerEnquiries(req: Request) {
+  const page = pageParams(req.query as Record<string, unknown>, 25, 100);
+  const mine: Prisma.EnquiryWhereInput = { subjectType: 'PLACE', subjectId: { in: await ownPlaceIds(req.auth!.id) }, type: { not: 'PARTNERSHIP' }, status: { not: 'SPAM' } };
+  const filters: Prisma.EnquiryWhereInput[] = [mine];
+  const status = str(req.query.status);
+  if (!status) filters.push({ status: { not: 'CLOSED' } });
+  else if (status !== 'all') filters.push({ status });
+  const type = str(req.query.type);
+  if (type && type !== 'all') filters.push({ type });
+  const q = str(req.query.q);
+  if (q) {
+    const byContact: Prisma.EnquiryWhereInput = { OR: [{ name: textContains(q) }, { phone: textContains(q) }, { email: textContains(q) }] };
+    // The contact details of a deleted account must not be found by searching for them.
+    const matched = await prisma.enquiry.findMany({ where: { AND: [mine, byContact, { userId: { not: null } }] }, distinct: ['userId'], select: { userId: true } });
+    const gone = [...(await deletedAccounts(matched.map((row) => row.userId)))];
+    filters.push({ OR: [{ reference: textContains(q) }, { subjectTitle: textContains(q) }, { AND: [byContact, { OR: [{ userId: null }, { userId: { notIn: gone } }] }] }] });
+  }
+  const where = { AND: filters };
+  const [rows, total, counts] = await Promise.all([
+    prisma.enquiry.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: page.skip,
+      take: page.take,
+      select: { id: true, reference: true, type: true, status: true, subjectType: true, subjectId: true, subjectTitle: true, userId: true, name: true, phone: true, email: true, startDate: true, endDate: true, people: true, message: true, details: true, createdAt: true },
+    }),
+    prisma.enquiry.count({ where }),
+    prisma.enquiry.groupBy({ by: ['status'], where: mine, _count: { _all: true } }),
+  ]);
+  const deleted = await deletedAccounts(rows.map((row) => row.userId));
+  return {
+    ...paginated(
+      rows.map(({ userId, ...row }) => ({
+        ...row,
+        ...(userId && deleted.has(userId) ? { name: 'Deleted account', phone: null, email: null, message: '', details: {} } : { details: parseRecord(row.details, {}) }),
+      })),
+      total,
+      page,
+    ),
+    statusCounts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
+    readOnly: true,
+  };
+}
+
 operationsRouter.get(
   '/enquiries',
   route(async (req, res) => {
-    assertPermission(req, 'enquiries.view');
+    if (assertRightTo(req, 'enquiries.view') === 'OWN') return void res.json(await partnerEnquiries(req));
     const page = pageParams(req.query as Record<string, unknown>, 25, 100);
     const where: Record<string, unknown> = {};
     const status = str(req.query.status);
@@ -744,12 +795,19 @@ operationsRouter.get(
 
 /* -------------------------- Event registrations --------------------------- */
 
+/** What a partner reads of a registration: who is coming and what was paid, not the team's own notes on it. */
+function withoutTeamNotes<T extends { unpaidConfirmReason: string | null; unpaidConfirmedById: string | null }>(row: T) {
+  const { unpaidConfirmReason: _reason, unpaidConfirmedById: _by, ...shown } = row;
+  return shown;
+}
+
 operationsRouter.get(
   '/registrations',
   route(async (req, res) => {
-    assertPermission(req, 'events.view');
+    assertRightTo(req, 'events.view');
     const page = pageParams(req.query as Record<string, unknown>, 50, 200);
-    const where: Record<string, unknown> = {};
+    // Partners see only the people of the events they manage now (partnerScope).
+    const where: Prisma.EventRegistrationWhereInput = { ...registrationsSeenBy(req) };
     const eventId = str(req.query.eventId);
     // Expired unpaid holds are released before the team sees the list.
     await releaseExpiredHolds(eventId);
@@ -775,7 +833,7 @@ operationsRouter.get(
       : new Map<string, { id: string; name: string }>();
     res.json(
       paginated(
-        items.map((row) => ({ ...row, unpaidConfirmedBy: row.unpaidConfirmedById ? (confirmers.get(row.unpaidConfirmedById) ?? { id: row.unpaidConfirmedById, name: 'Former staff member' }) : null })),
+        items.map((row) => isPartner(req.auth) ? withoutTeamNotes(row) : ({ ...row, unpaidConfirmedBy: row.unpaidConfirmedById ? (confirmers.get(row.unpaidConfirmedById) ?? { id: row.unpaidConfirmedById, name: 'Former staff member' }) : null })),
         total,
         page,
       ),
@@ -787,14 +845,14 @@ operationsRouter.get(
 operationsRouter.get(
   '/events/:id/summary',
   route(async (req, res) => {
-    assertPermission(req, 'events.view');
-    await releaseExpiredHolds(req.params.id);
-    const event = await prisma.event.findUnique({ where: { id: req.params.id }, include: { tickets: { orderBy: { sortOrder: 'asc' } } } });
+    assertRightTo(req, 'events.view');
+    const event = await prisma.event.findFirst({ where: { AND: [{ id: String(req.params.id) }, eventsSeenBy(req)] }, include: { tickets: { orderBy: { sortOrder: 'asc' } } } });
     if (!event) throw ApiError.notFound();
+    await releaseExpiredHolds(event.id);
     const registrations = await prisma.eventRegistration.findMany({ where: { eventId: event.id } });
     const live = registrations.filter((row) => ['PENDING_PAYMENT', 'CONFIRMED'].includes(row.status));
     let finance: unknown = null;
-    if (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.'))) {
+    if (!isPartner(req.auth) && (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.')))) {
       const lines = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'VERIFIED' } });
       const waiting = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'PENDING', type: { in: ['INCOME', 'REFUND'] } } });
       const incomeAwaitingCheck = byCurrency(waiting.filter((line) => line.type === 'INCOME'));
@@ -992,11 +1050,11 @@ operationsRouter.post(
 operationsRouter.post(
   '/registrations/check-in',
   route(async (req, res) => {
-    assertPermission(req, 'events.edit');
+    assertRightTo(req, 'events.edit');
     const { reference, count, eventId } = z
       .object({ reference: z.string().trim().min(4).max(40), count: z.number().int().min(1).max(50).default(1), eventId: z.string().optional() })
       .parse(req.body);
-    const registration = await prisma.eventRegistration.findUnique({ where: { reference: reference.toUpperCase() }, include: { event: { select: { title: true } }, ticket: { select: { name: true } } } });
+    const registration = await prisma.eventRegistration.findFirst({ where: { AND: [{ reference: reference.toUpperCase() }, registrationsSeenBy(req, 'events.edit')] }, include: { event: { select: { title: true } }, ticket: { select: { name: true } } } });
     if (!registration || (eventId && registration.eventId !== eventId)) throw ApiError.notFound('No registration with that reference for this event.');
     if (registration.status !== 'CONFIRMED') {
       throw ApiError.unprocessable(registration.status === 'PENDING_PAYMENT' ? 'Payment has not been verified for this registration yet.' : 'This registration was cancelled.');
@@ -1010,7 +1068,7 @@ operationsRouter.post(
       include: { event: { select: { title: true } }, ticket: { select: { name: true } } },
     });
     await audit(req, { action: 'update', entityType: 'registrations', entityId: registration.id, summary: `Checked in ${count} on ${registration.reference}` });
-    res.json(updated);
+    res.json(isPartner(req.auth, 'events.edit') ? withoutTeamNotes(updated) : updated);
   }),
 );
 
