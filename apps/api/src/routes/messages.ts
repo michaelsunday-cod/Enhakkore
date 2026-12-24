@@ -4,6 +4,7 @@ import { ApiError, route } from '../lib/http';
 import { decryptText, encryptText } from '../lib/crypto';
 import { readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { alertNewReport } from '../services/reports';
 import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth } from '../middleware/auth';
 import { broadcastMessage } from '../realtime/socket';
@@ -523,7 +524,7 @@ messagesRouter.post(
       const message = await prisma.message.findFirst({ where: { id: input.messageId, conversationId: conversation.id } });
       if (!message) throw ApiError.notFound();
     }
-    await prisma.report.create({
+    const report = await prisma.report.create({
       data: {
         reporterId: req.auth!.id,
         targetType: input.messageId ? 'DIRECT_MESSAGE' : 'DIRECT_CONVERSATION',
@@ -532,6 +533,7 @@ messagesRouter.post(
         details: [`Conversation ${conversation.id}`, `Reported member ${other.userId}`, input.details].filter(Boolean).join('\n'),
       },
     });
+    void alertNewReport(report, { subjectUserId: other.userId });
     if (input.block) {
       await prisma.block.upsert({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: other.userId } }, create: { blockerId: req.auth!.id, blockedId: other.userId }, update: {} });
     }

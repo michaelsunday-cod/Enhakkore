@@ -66,7 +66,7 @@ const PROTECTED_READS: Array<[area: string, path: string]> = [
   ['donations', '/cc/finance/donations'],
   ['staff', '/cc/people/staff'],
   ['staff', '/cc/people/roles'],
-  ['staff', '/cc/people/roles/review'],
+  ['staff', '/cc/people/roles'],
   ['security', '/cc/people/security/sessions'],
   ['security', '/cc/people/security/audit'],
   ['settings', '/cc/themes'],

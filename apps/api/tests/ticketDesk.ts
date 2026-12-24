@@ -52,5 +52,21 @@ export async function openTicketDesk() {
     return { member, id: (await reg(r.body.reference)).id, reference: r.body.reference as string };
   }
 
-  return { api, owner, staffWith, partner, event, buy };
+  /** An application for one place on a trip of its own, with part of the price recorded by the owner. */
+  async function paidBooking({ price, paid }: { price: number; paid: number }) {
+    const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = await prisma.trip.findUniqueOrThrow({ where: { slug: 'arusha-escape' } });
+    void _id; void _c; void _u;
+    const trip = await prisma.trip.create({ data: { ...copy, slug: `tk-trip-${uniq()}`, title: `Sample trip ${uniq()}`, currency: 'TZS', basePrice: price, depositAmount: null, priceTiers: '[]' } });
+    const start = new Date(Date.now() + 90 * 86_400_000);
+    const departure = await prisma.tripDate.create({ data: { tripId: trip.id, startDate: start, endDate: new Date(start.getTime() + 3 * 86_400_000), capacity: 30, seatsBooked: 0, status: 'OPEN' } });
+    const member = await api.register('tk-trip');
+    const r = await api.request('POST', '/community/trips/apply', { token: member.token, body: { departureId: departure.id, travellers: [{ fullName: 'Sample Traveller' }], contactPhone: '+255 700 333 888' } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const booking = await prisma.booking.findUniqueOrThrow({ where: { reference: r.body.reference as string } });
+    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: paid, currency: 'TZS', method: 'MOBILE_MONEY', reference: `IN${uniq()}` } });
+    assert.equal(pay.status, 200, JSON.stringify(pay.body));
+    return { member, booking };
+  }
+
+  return { api, owner, staffWith, partner, event, buy, paidBooking };
 }

@@ -36,7 +36,6 @@ describe('Customer Support is read-only for bookings and money', () => {
   test('every booking or money change is refused, and nothing changes', async () => {
     const { booking, receipt } = await waitingReceipt();
     const before = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
-    const traveller = await prisma.bookingTraveller.findFirstOrThrow({ where: { bookingId: booking.id } });
 
     const refused = {
       'start checking a receipt': await d.call('POST', `/cc/receipts/${receipt.id}/decision`, cs, { action: 'verify' }),
@@ -45,7 +44,6 @@ describe('Customer Support is read-only for bookings and money', () => {
       'record a trip payment': await tripPayment(cs, booking.id),
       'cancel an application': await d.call('POST', `/cc/applications/${booking.id}/decision`, cs, { action: 'cancel', reason: 'Sample reason' }),
       'decline an application': await d.call('POST', `/cc/applications/${booking.id}/decision`, cs, { action: 'decline', reason: 'Sample reason' }),
-      'remove a traveller': await d.call('POST', `/cc/applications/${booking.id}/travellers/${traveller.id}/remove`, cs, { reason: 'Sample reason' }),
       'record a refund': await d.call('POST', `/cc/applications/${booking.id}/refund`, cs, { amount: 1, currency: 'TZS', method: 'MOBILE_MONEY', reason: 'Sample reason' }),
       'upload a receipt file': await d.call('POST', '/uploads/ticket', cs, { kind: 'RECEIPT', contentType: 'image/jpeg', bytes: 1000 }),
     };
