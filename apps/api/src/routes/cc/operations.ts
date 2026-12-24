@@ -749,7 +749,7 @@ operationsRouter.get(
     const confirmed = live.filter((booking) => ['CONFIRMED', 'COMPLETED'].includes(booking.status));
 
     let finance: unknown = null;
-    if (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.'))) {
+    if (can(req, 'finance.view')) {
       const lines = await prisma.financeTransaction.findMany({
         where: { relatedType: 'TRIP_DEPARTURE', relatedId: departure.id, status: { not: 'CANCELLED' } },
         orderBy: { date: 'asc' },
@@ -852,7 +852,7 @@ operationsRouter.get(
     const registrations = await prisma.eventRegistration.findMany({ where: { eventId: event.id } });
     const live = registrations.filter((row) => ['PENDING_PAYMENT', 'CONFIRMED'].includes(row.status));
     let finance: unknown = null;
-    if (!isPartner(req.auth) && (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.')))) {
+    if (!isPartner(req.auth) && can(req, 'finance.view')) {
       const lines = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'VERIFIED' } });
       const waiting = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'PENDING', type: { in: ['INCOME', 'REFUND'] } } });
       const incomeAwaitingCheck = byCurrency(waiting.filter((line) => line.type === 'INCOME'));

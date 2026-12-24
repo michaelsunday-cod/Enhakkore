@@ -16,7 +16,7 @@ import {
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, can, isHeldForTwoFactor, twoFactorSetupRequired } from '../../middleware/auth';
 import { audit, changedFields } from '../../services/audit';
 import { byCurrency } from '../../services/ledger';
 import { claimRefundReference, refundRefKey, withRefundReferenceGuard } from '../../services/paymentRefs';
@@ -702,7 +702,9 @@ export { sendCsv };
 financeRouter.get(
   '/receipt',
   route(async (req, res) => {
-    if (!['finance.view', 'donations.view', 'bookings.view'].some((permission) => req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p === permission || p === `${permission.split('.')[0]}.*`))) {
+    const wanted = ['finance.view', 'donations.view', 'bookings.view'];
+    if (!wanted.some((permission) => can(req, permission))) {
+      if (wanted.some((permission) => isHeldForTwoFactor(req.auth, permission))) throw twoFactorSetupRequired();
       throw ApiError.forbidden();
     }
     const ref = typeof req.query.ref === 'string' ? req.query.ref : '';
