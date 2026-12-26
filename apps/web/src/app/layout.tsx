@@ -72,7 +72,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   for (const href of PRELOADED_FONTS) preload(href, { as: 'font', type: 'font/woff2', crossOrigin: '' });
   const { themes } = await getSite();
   return (
-    <html lang="en" data-palette={DEFAULT_THEME} suppressHydrationWarning>
+    // data-scroll-behavior: the page scrolls smoothly (globals.css), and this tells Next.js to switch
+    // that off while it moves between pages, as Next.js 15 did on its own.
+    <html lang="en" data-palette={DEFAULT_THEME} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* The person's own theme, before anything is painted. */}
         <script dangerouslySetInnerHTML={{ __html: colourBootScript(themes) }} />

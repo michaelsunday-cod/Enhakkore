@@ -36,9 +36,11 @@ const nextConfig: NextConfig = {
       { protocol: 'http', hostname: '127.0.0.1', port: '4000' },
     ],
     formats: ['image/avif', 'image/webp'],
-  },
-  eslint: {
-    ignoreDuringBuilds: true,
+    // Next.js 16 only serves the qualities listed here (75 by default). The home hero asks for 70.
+    qualities: [70, 75],
+    // Next.js 16 refuses to optimise images from local addresses. Allow it only while developing,
+    // for uploads the local API serves from localhost (above); production images are on Cloudinary.
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === 'development',
   },
   // Media files are named by content (a new video gets a new filename), so the
   // browser can keep them for a year: returning visitors never re-download the
