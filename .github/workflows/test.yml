@@ -64,6 +64,23 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
           API_URL: http://localhost:4000/api
 
+      # The hydration regression test also checks that its scenario still fails on the React bundled
+      # with Next.js 15.5.29, so it cannot quietly pass on everything. Only that React is unpacked from
+      # the downloaded package; nothing is installed and package-lock.json is not touched.
+      - name: Fetch Next.js 15.5.29 for the hydration regression test
+        run: |
+          mkdir -p "$RUNNER_TEMP/next15"
+          cd "$RUNNER_TEMP/next15"
+          npm pack next@15.5.29 --silent
+          tar -xzf next-15.5.29.tgz package/package.json package/dist/compiled/react package/dist/compiled/react-dom package/dist/compiled/scheduler
+
+      # Website unit tests, including the hydration regression test, which runs in the runner's
+      # preinstalled Google Chrome.
+      - name: Website tests
+        run: npm test --workspace @enhakkore/web
+        env:
+          HYDRATION_REPLAY_OLD_NEXT: ${{ runner.temp }}/next15/package
+
   test:
     name: Tests (${{ matrix.database }})
     runs-on: ubuntu-latest

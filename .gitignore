@@ -58,3 +58,7 @@ apps/api/uploads/
 *.aab
 *.apk
 upload-keystore-base64.txt
+
+# Next.js 16 writes this file on every `next dev` start. Only this generated
+# copy is ignored; a hand-written AGENTS.md anywhere else is still tracked.
+/apps/web/AGENTS.md
