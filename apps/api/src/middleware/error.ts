@@ -5,6 +5,9 @@ import { env } from '../env';
 import { ApiError } from '../lib/http';
 import { isTransactionConflict } from '../lib/txConflict';
 
+/** Most fields listed in one validation answer; the rest are counted in `omittedIssues`. */
+export const MAX_FIELD_ERRORS = 50;
+
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction) {
   next(ApiError.notFound(`No route for ${req.method} ${req.path}`));
 }
@@ -13,14 +16,40 @@ export function notFoundHandler(req: Request, _res: Response, next: NextFunction
 export function errorHandler(error: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (error instanceof ZodError) {
     // Flatten into { field: message } so forms can highlight the exact input.
+    // At most MAX_FIELD_ERRORS fields are reported, and the loop stops there, so
+    // an enormous issue list costs no more than a normal one to answer.
     const fieldErrors: Record<string, string> = {};
+    let reported = 0;
+    let examined = 0;
     for (const issue of error.issues) {
+      if (reported >= MAX_FIELD_ERRORS) break;
+      examined += 1;
       const key = issue.path.join('.') || 'form';
-      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+      if (!fieldErrors[key]) {
+        fieldErrors[key] = issue.message;
+        reported += 1;
+      }
     }
+    const omitted = error.issues.length - examined;
     return res.status(422).json({
-      error: { code: 'validation_error', message: 'Please check the highlighted fields.', fields: fieldErrors },
+      error: {
+        code: 'validation_error',
+        message: 'Please check the highlighted fields.',
+        fields: fieldErrors,
+        ...(omitted > 0 ? { omittedIssues: omitted } : {}),
+      },
     });
+  }
+
+  // The body parser turned the request away (broken JSON, over the size limit, too many form
+  // fields, bad encoding): its errors carry a string `type` and a 4xx status. A client mistake,
+  // not a fault: answered briefly, and never logged, because these errors carry the raw body.
+  const parser = error as { type?: unknown; status?: unknown } | null;
+  if (!(error instanceof ApiError) && typeof parser?.type === 'string' && typeof parser.status === 'number' && parser.status >= 400 && parser.status < 500) {
+    if (parser.status === 413) {
+      return res.status(413).json({ error: { code: 'request_too_large', message: 'This request is too large. Please send less at once.' } });
+    }
+    return res.status(400).json({ error: { code: 'bad_request', message: 'We could not read that request.' } });
   }
 
   // A badly encoded address (for example a stray % in a link): Express cannot read its parameters.

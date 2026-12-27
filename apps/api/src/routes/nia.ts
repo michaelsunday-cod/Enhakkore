@@ -64,9 +64,10 @@ niaRouter.post(
   '/ask',
   visitorLimiter,
   route(async (req, res) => {
-    const input = z.object({ message: z.string().trim().min(1, 'Ask Nia something.').max(1000), conversationId: z.string().min(5).nullable().optional(), history: z.array(z.object({ role: z.enum(['USER', 'NIA']), content: z.string().max(4000) })).max(12).optional() }).parse(req.body);
+    // Switched off: answer before reading the question at all.
     const settings = await niaSettings();
     if (!settings.enabled || !settings.text) throw new ApiError(503, 'Nia is switched off at the moment.', 'nia_disabled');
+    const input = z.object({ message: z.string().trim().min(1, 'Ask Nia something.').max(1000), conversationId: z.string().min(5).nullable().optional(), history: z.array(z.object({ role: z.enum(['USER', 'NIA']), content: z.string().max(4000) })).max(12).optional() }).parse(req.body);
     // Visitors can ask too: public search only, nothing stored, limited per connection.
     if (!req.auth) {
       const answer = await askSafely(input.message, history(input.history), settings, null);
