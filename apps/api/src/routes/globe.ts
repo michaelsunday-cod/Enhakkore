@@ -3,6 +3,7 @@ import { formatMoney } from '@enhakkore/shared';
 import { route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { LIVE } from './public';
+import { activityAccessWhere, communityListedWhere } from '../services/privateCommunityAccess';
 
 /**
  * Everything published that has a place on the map, for the homepage globe's
@@ -40,13 +41,13 @@ globePublic.get(
   route(async (_req, res) => {
     const now = new Date();
     const [activities, events, experiences, trips, places, tournaments, communities, projects] = await Promise.all([
-      prisma.activity.findMany({ where: { visibility: 'PUBLIC', ...LIVE.activity, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 300 }),
+      prisma.activity.findMany({ where: { visibility: 'PUBLIC', AND: [activityAccessWhere(null)], ...LIVE.activity, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 300 }),
       prisma.event.findMany({ where: { visibility: 'PUBLIC', ...LIVE.event, startsAt: { gte: now } }, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 200 }),
       prisma.experience.findMany({ where: LIVE.experience, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 200 }),
       prisma.trip.findMany({ where: LIVE.trip, include: { ...GEO, departures: { where: { startDate: { gte: now } }, orderBy: { startDate: 'asc' }, take: 1 } }, take: 100 }),
       prisma.place.findMany({ where: LIVE.place, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 500 }),
       prisma.tournament.findMany({ where: { status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS'] } }, include: { ...GEO, game: { select: { name: true } } }, take: 100 }),
-      prisma.community.findMany({ where: { status: 'PUBLISHED' }, include: { ...GEO, category: { select: { name: true } } }, take: 100 }),
+      prisma.community.findMany({ where: { status: 'PUBLISHED', AND: [communityListedWhere(null)] }, include: { ...GEO, category: { select: { name: true } } }, take: 100 }),
       prisma.impactProject.findMany({ where: { isDemo: false, status: { in: ['ACTIVE', 'PAUSED', 'COMPLETED', 'FUNDED'] } }, take: 50 }),
     ]);
 

@@ -15,6 +15,8 @@ export interface CommunityData {
   community: CommunityTileData & { description: string | null; rules: string | null; kind: string; chatEnabled: boolean; scope: string; accessType?: string; noGroups?: boolean };
   parent: CommunityTileData | null;
   club: { name: string; slug: string; logoUrl: string | null; verified: boolean } | null;
+  /** A private community seen from outside: groups, announcements, team and activities are left out. */
+  locked?: boolean;
   groups: (CommunityTileData & { mine: boolean })[];
   announcements: { id: string; title: string; body: string; createdAt: string }[];
   team: { id: string; name: string; username: string | null; avatarUrl: string | null; role: string }[];
@@ -48,6 +50,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
     void refresh().catch(() => undefined);
   }, [status, refresh]);
   const v = data.viewer;
+  const locked = !!data.locked;
   useEffect(() => {
     if (!v?.isMember) return setNotify(null);
     void api.get<{ on: boolean }>(`/community/xp/communities/${c.slug}/notifications`).then((r) => setNotify(r.on)).catch(() => undefined);
@@ -216,7 +219,9 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
             </section>
           )}
 
-          {tab === 'groups' && (
+          {locked && tab !== 'overview' && <XpEmpty title="🔒 For members only" body={`This ${isGroup ? 'group' : 'community'} is private. Its groups, posts, events and members are shown to its members.`} />}
+
+          {!locked && tab === 'groups' && (
             <section aria-label="Groups" className="space-y-5">
               <div className="flex flex-wrap items-center gap-2">
                 <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a group or your area…" aria-label="Find a group" className="h-11 min-w-0 flex-1 rounded-full bg-[#f7f4ee] px-4 text-sm outline-none" />
@@ -238,7 +243,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
             </section>
           )}
 
-          {tab === 'posts' && (
+          {!locked && tab === 'posts' && (
             <section aria-label="Posts" className="space-y-3">
               {v?.canManage && <PostAnnouncement slug={c.slug} onPosted={refresh} />}
               {data.announcements.length ? data.announcements.map((a) => (
@@ -251,7 +256,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
             </section>
           )}
 
-          {tab === 'events' && (
+          {!locked && tab === 'events' && (
             <section aria-label="Events">
               {data.activities.length ? (
                 <ul className="grid gap-3 sm:grid-cols-2">
@@ -282,7 +287,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
             </section>
           )}
 
-          {tab === 'members' && <Members slug={c.slug} data={data} onChange={refresh} />}
+          {!locked && tab === 'members' && <Members slug={c.slug} data={data} onChange={refresh} />}
         </div>
       </div>
     </div>
