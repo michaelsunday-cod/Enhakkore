@@ -13,6 +13,7 @@ import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
+import { maySeeActivity } from '../services/privateCommunityAccess';
 import { ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
 
 /**
@@ -630,6 +631,8 @@ groupChatsRouter.get(
     const info = await access(subject.subjectType, subject.subjectId, req.auth!);
     if (!info) throw ApiError.notFound();
     const runs = info.isOrganiser || info.isStaff;
+    // Not even the number of participants of a private community's activity reaches people outside it.
+    if (subject.subjectType === 'ACTIVITY' && !runs && !info.isMember && !(await maySeeActivity(subject.subjectId, req.auth))) throw ApiError.notFound();
     let userIds: string[] = [];
     let visible = runs || info.isMember;
     if (subject.subjectType === 'ACTIVITY') {

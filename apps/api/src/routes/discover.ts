@@ -5,6 +5,7 @@ import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
+import { activityAccessWhere, communityListedWhere, type PrivateViewer } from '../services/privateCommunityAccess';
 import { expandQuery, scoreText, type ExpandedQuery } from '../services/semantic';
 
 /**
@@ -77,7 +78,7 @@ interface Filters {
 }
 
 /** Loads every kind of listing as cards, with filters that each record supports. */
-async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40): Promise<DiscoverCard[]> {
+async function loadCards(f: Filters, expanded: ExpandedQuery | null, take: number, viewer: PrivateViewer): Promise<DiscoverCard[]> {
   const want = (type: DiscoverType) => f.types.includes(type);
   const terms = expanded ? [...new Set([...expanded.direct.filter((w) => w.length >= 3), ...expanded.related.filter((t) => !t.includes(' ')).slice(0, 8)])].slice(0, 10) : [];
   const anyOf = (fields: string[]) => (terms.length ? { OR: terms.flatMap((term) => fields.map((field) => ({ [field]: textContains(term) }))) } : {});
@@ -93,7 +94,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
   const [activities, events, trips, groups, tournaments, sessions, places] = await Promise.all([
     want('activity')
       ? prisma.activity.findMany({
-          where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: f.openOnly ? ['PUBLISHED'] : ACTIVITY_PUBLIC_STATUSES.filter((s) => s !== 'CANCELLED' && s !== 'COMPLETED') } }, { OR: [{ endsAt: null, startsAt: null }, { startsAt: { gte: new Date(now.getTime() - 6 * 3600_000) } }, { endsAt: { gte: now } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, anyOf(['title', 'summary', 'description']), dated('startsAt'), f.mode === 'online' ? { mode: 'ONLINE' } : f.mode === 'in_person' ? { mode: { not: 'ONLINE' } } : {}, f.price === 'free' ? { OR: [{ price: null }, { price: 0 }] } : f.price === 'paid' ? { price: { gt: 0 } } : {}] },
+          where: { AND: [{ visibility: 'PUBLIC' }, activityAccessWhere(viewer), { status: { in: f.openOnly ? ['PUBLISHED'] : ACTIVITY_PUBLIC_STATUSES.filter((s) => s !== 'CANCELLED' && s !== 'COMPLETED') } }, { OR: [{ endsAt: null, startsAt: null }, { startsAt: { gte: new Date(now.getTime() - 6 * 3600_000) } }, { endsAt: { gte: now } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, anyOf(['title', 'summary', 'description']), dated('startsAt'), f.mode === 'online' ? { mode: 'ONLINE' } : f.mode === 'in_person' ? { mode: { not: 'ONLINE' } } : {}, f.price === 'free' ? { OR: [{ price: null }, { price: 0 }] } : f.price === 'paid' ? { price: { gt: 0 } } : {}] },
           include: { ...geo, category: { select: { name: true } }, sessions: { where: { startsAt: { gte: now }, status: { not: 'CANCELLED' } }, orderBy: { startsAt: 'asc' }, take: 1 } },
           orderBy: { startsAt: 'asc' },
           take,
@@ -119,6 +120,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
           where: {
             AND: [
               { status: 'PUBLISHED' },
+              communityListedWhere(viewer),
               { kind: { in: [...(want('community') ? ['COMMUNITY'] : []), ...(want('group') ? ['GROUP'] : []), ...(want('study') ? ['STUDY_GROUP'] : [])] } },
               // Enhakkore's ready-made regional groups are found through their community, not one by one in search.
               { OR: [{ kind: { not: 'GROUP' } }, { defaultKey: null }] },
@@ -324,13 +326,13 @@ discoverPublic.get(
     const searching = !!expanded || req.query.type !== undefined || !!f.from || !!f.price || !!f.mode || f.openOnly;
 
     if (searching) {
-      const cards = rank(await loadCards({ ...f, countryId: f.countryId ?? null }, expanded, 40), expanded, cityId, interests).filter((card) => !expanded || (card.score ?? 0) > 0);
+      const cards = rank(await loadCards({ ...f, countryId: f.countryId ?? null }, expanded, 40, req.auth), expanded, cityId, interests).filter((card) => !expanded || (card.score ?? 0) > 0);
       const counts: Record<string, number> = {};
       for (const card of cards) counts[card.type] = (counts[card.type] ?? 0) + 1;
       return res.json({ mode: 'search', location, q: f.q, related: expanded?.related.slice(0, 8) ?? [], counts, results: cards.slice(0, 60) });
     }
 
-    const all = rank(await loadCards({ ...f, countryId: cityId ? null : f.countryId }, null, 30), null, cityId, interests);
+    const all = rank(await loadCards({ ...f, countryId: cityId ? null : f.countryId }, null, 30, req.auth), null, cityId, interests);
     const inCity = (card: DiscoverCard) => !cityId || card.cityId === cityId;
     const dated = (card: DiscoverCard) => !!card.startsAt && ['activity', 'event', 'tournament', 'gaming_session'].includes(card.type);
     const soon = all.filter((card) => dated(card) && new Date(card.startsAt!).getTime() < Date.now() + 45 * 86_400_000);

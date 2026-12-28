@@ -8,6 +8,7 @@ import { can, permissionsOf, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
+import { activityAccessWhere, maySeeActivity } from '../services/privateCommunityAccess';
 import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
 
 /**
@@ -32,6 +33,7 @@ const isStaffModerator = (req: Request) => can(req, 'activities.edit') || can(re
  * Age safety: an author also has to be someone who may appear to the viewer by age — an under-16's
  * recap only to under-16s, and an under-16 viewer only sees under-16 authors (signed-out visitors
  * count as not under 16).
+ * Private communities: a recap of one of their activities is for the people who may see that activity.
  */
 async function visibleAuthors(req: Request): Promise<Prisma.ActivityRecapWhereInput> {
   return recapsVisibleTo({ id: req.auth?.id ?? null, moderator: isStaffModerator(req) });
@@ -46,7 +48,8 @@ async function recapsVisibleTo(viewer: RecapViewer): Promise<Prisma.ActivityReca
   const me = viewer.id;
   const allowed = me ? ['PUBLIC', 'MEMBERS'] : ['PUBLIC'];
   const age = appearsToWhere(await viewerGroup(me));
-  return { OR: [{ author: { AND: [age], profileVisibility: { in: allowed }, status: 'ACTIVE' } }, ...(me ? [{ userId: me }] : [])] };
+  const activity = activityAccessWhere(me ? { id: me, permissions: [], scope: 'ALL' } : null);
+  return { OR: [{ author: { AND: [age], profileVisibility: { in: allowed }, status: 'ACTIVE' }, activity }, ...(me ? [{ userId: me }] : [])] };
 }
 
 /** Comment authors a viewer may see: the same age rule (moderators see every comment). */
@@ -137,7 +140,7 @@ recapsRouter.get(
     const where: Prisma.ActivityRecapWhereInput = { status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] };
     if (q.activity) {
       const activity = await prisma.activity.findFirst({ where: { OR: [{ id: q.activity }, { slug: q.activity }] }, select: { id: true } });
-      if (!activity) throw ApiError.notFound('That activity is not listed.');
+      if (!activity || !(await maySeeActivity(activity.id, req.auth))) throw ApiError.notFound('That activity is not listed.');
       where.activityId = activity.id;
     }
     if (q.user) {
