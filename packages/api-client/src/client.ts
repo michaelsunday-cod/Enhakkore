@@ -13,7 +13,7 @@ export interface TokenStore {
 }
 
 export interface ClientOptions {
-  /** e.g. https://enhakkore.onrender.com/api — no trailing slash needed. */
+  /** e.g. https://enhakkore-production.onrender.com/api — no trailing slash needed. */
   baseUrl: string;
   tokens: TokenStore;
   /** Called once when the API says the session is no longer valid (401 on an authorised call). */

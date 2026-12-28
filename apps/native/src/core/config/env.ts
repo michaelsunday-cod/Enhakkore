@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 /** Where the API lives. Set at build time (EXPO_PUBLIC_API_URL); defaults to the live API. */
 export const API_URL: string =
-  (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? 'https://enhakkore.onrender.com/api';
+  (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? 'https://enhakkore-production.onrender.com/api';
 
 /** The public website, for sections still served there (admin, organiser tools). */
 export const WEBSITE_URL = 'https://www.theenhakkore.com';

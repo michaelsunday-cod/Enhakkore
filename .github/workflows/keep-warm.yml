@@ -20,7 +20,7 @@ jobs:
       - name: Ping the API health check
         run: |
           for i in 1 2 3; do
-            if curl -fsS --max-time 60 -A "Enhakkore-keep-warm" https://enhakkore.onrender.com/api/health > /dev/null; then
+            if curl -fsS --max-time 60 -A "Enhakkore-keep-warm" https://enhakkore-production.onrender.com/api/health > /dev/null; then
               echo "API is awake"; exit 0
             fi
             sleep 10

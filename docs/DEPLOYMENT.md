@@ -75,8 +75,8 @@ no trips on it yet. That is expected: the API does not exist yet.
 2. In the Render Dashboard, click **+ New**, then **Web Service**.
 3. Under **Git Provider**, choose **GitHub**. If `Enhakkore` is not listed:
    1. Click **Configure account** (or **Connect GitHub**). GitHub opens.
-   2. Choose your account, **Millar-Dev**.
-   3. Select **Only select repositories**, pick **Millar-Dev/Enhakkore**, then
+   2. Choose your account, **michaelsunday-cod**.
+   3. Select **Only select repositories**, pick **michaelsunday-cod/Enhakkore**, then
       click **Install** (or **Save**).
    4. You are sent back to Render, and the repository now appears.
 4. Click **Enhakkore**, then **Connect**.
@@ -125,7 +125,7 @@ something beginning `{"status":"ok"`.
 1. Vercel → your project → **Environment Variables** (sidebar).
 2. Click **Add Environment Variable**.
 3. **Name:** `API_URL`
-4. **Value:** your Render address from Part C, e.g. `https://enhakkore.onrender.com`.
+4. **Value:** your Render address from Part C, e.g. `https://enhakkore-production.onrender.com`.
    Copy it from the top of your Render service page. Adding `/api` is optional;
    both work.
 5. Type: **Config** or **Secret** both work for `API_URL`. **Config** is better:

@@ -35,7 +35,7 @@ const PRELOADED_FONTS = [
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getSite();
   return {
-    metadataBase: new URL(process.env.SITE_URL ?? 'https://enhakkore-one.vercel.app'),
+    metadataBase: new URL(process.env.SITE_URL ?? 'https://www.theenhakkore.com'),
     title: { default: settings.seo.title, template: `%s · ${settings.brand.shortName}` },
     description: settings.seo.description,
     keywords: settings.seo.keywords,

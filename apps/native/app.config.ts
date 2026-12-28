@@ -7,7 +7,7 @@ import { APP_LINK_HOSTS, APP_LINK_RULES } from '@enhakkore/shared';
  * EXPO_PUBLIC_API_URL points the app at an API (defaults to the live one).
  * Nothing secret lives here: the app holds no keys.
  */
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://enhakkore.onrender.com/api';
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://enhakkore-production.onrender.com/api';
 const NIGHT = '#080A10'; // the Midnight Horizon ground (obsidian), behind the icon and splash
 
 /**
