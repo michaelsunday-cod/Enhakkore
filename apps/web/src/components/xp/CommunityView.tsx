@@ -5,10 +5,12 @@ import { touchScreen } from '@/lib/keyboard';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { communityPath, inviteTokenFrom } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { GroupLookEditor } from './XpForms';
 import { CommunityTile, PRIMARY, SECONDARY, SUB_ICON, XpEmpty, when, type CommunityTileData } from './XpUI';
+import { PrivateJoin, useInvite, type JoinResult } from './PrivateJoin';
 import { heldForReview } from '@/components/moderation/HeldPostSheet';
 
 export interface CommunityData {
@@ -56,18 +58,22 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
     void api.get<{ on: boolean }>(`/community/xp/communities/${c.slug}/notifications`).then((r) => setNotify(r.on)).catch(() => undefined);
   }, [v?.isMember, c.slug]);
 
-  const signIn = () => router.push(`/signin?next=${encodeURIComponent(window.location.pathname)}`);
+  const invite = useInvite();
+  // An invitation in the address comes back with them after signing in or creating an account.
+  const signIn = () => router.push(`/signin?next=${encodeURIComponent(communityPath(c.slug, inviteTokenFrom(window.location.search)))}`);
+  const joined = async (r: JoinResult) => {
+    // A group (or a member-run community without groups) goes straight to its chat, as before.
+    if (r.joined && r.chatId && c.chatEnabled && (isGroup || (!c.official && !c.groups))) return router.push(`/account/chats/${r.chatId}`);
+    setNote(r.joined ? (isGroup ? 'You joined the group. It is in your Chats.' : 'You joined. Now choose the groups you want — each one is joined separately.') : r.message ?? 'Request sent.');
+    await refresh();
+    if (r.joined && !isGroup) setTab('groups');
+  };
   const join = async () => {
     if (status !== 'authenticated') return signIn();
     setBusy(true);
     setNote('');
     try {
-      const r = await api.post<{ joined: boolean; message?: string; chatId?: string | null }>(`/community/xp/communities/${c.slug}/join`, {});
-      // A group (or a member-run community without groups) goes straight to its chat, as before.
-      if (r.joined && r.chatId && c.chatEnabled && (isGroup || (!c.official && !c.groups))) return router.push(`/account/chats/${r.chatId}`);
-      setNote(r.joined ? (isGroup ? 'You joined the group. It is in your Chats.' : 'You joined. Now choose the groups you want — each one is joined separately.') : r.message ?? 'Request sent.');
-      await refresh();
-      if (r.joined && !isGroup) setTab('groups');
+      await joined(await api.post<JoinResult>(`/community/xp/communities/${c.slug}/join`, {}));
     } catch (e) {
       setNote(e instanceof ApiError ? e.message : 'Could not join. Try again.');
     } finally {
@@ -95,9 +101,18 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
     }
   };
   const share = async () => {
-    const url = window.location.href;
+    // Never the address as it stands: it may hold the invitation this person was given.
+    let url = `${window.location.origin}${communityPath(c.slug)}`;
+    if (c.accessType === 'PRIVATE' && v?.canModerate) {
+      try {
+        url = (await api.post<{ link: string }>(`/community/groups/${c.slug}/invites`, { days: 7 })).link;
+        setNote('Invitation link ready. It works for 7 days.');
+      } catch (e) {
+        return setNote(e instanceof ApiError ? e.message : 'Could not create an invitation link. Try again.');
+      }
+    }
     if (navigator.share) await navigator.share({ title: c.name, url }).catch(() => undefined);
-    else { await navigator.clipboard?.writeText(url); setNote('Link copied — send it to friends.'); }
+    else { await navigator.clipboard?.writeText(url); setNote(c.accessType !== 'PRIVATE' ? 'Link copied — send it to friends.' : v?.canModerate ? 'Invitation link copied. It works for 7 days.' : `Link copied. People also need the ${isGroup ? 'group' : 'community'} password, or an invitation from an admin.`); }
   };
   const toggleNotify = async () => {
     if (notify === null) return;
@@ -145,6 +160,9 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
       </Link>
       {g.mine ? (
         <Link href={g.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#eaf5ef] px-3 text-xs font-bold text-[#1a6340]">Joined ✓</Link>
+      ) : g.accessType === 'PRIVATE' ? (
+        // Its own page asks for the password or takes the invitation.
+        <Link href={g.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#0b0e16] px-4 text-sm font-bold text-white">Join Group</Link>
       ) : (
         <button type="button" disabled={joining === g.slug} onClick={() => void joinGroup(g)} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#0b0e16] px-4 text-sm font-bold text-white">{joining === g.slug ? '…' : g.accessType === 'APPROVAL' ? 'Request' : 'Join Group'}</button>
       )}
@@ -188,14 +206,15 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
             </>
           ) : v?.status === 'PENDING' ? (
             <span className="inline-flex min-h-11 items-center rounded-full bg-[#f7f4ee] px-5 text-sm font-semibold">Request sent</span>
-          ) : (
-            <button type="button" disabled={busy} onClick={() => void join()} className={`${PRIMARY} min-w-[10rem]`}>{busy ? 'Joining…' : c.accessType === 'APPROVAL' ? 'Request to join' : isGroup || !c.official ? 'Join Group' : 'Join Community'}</button>
+          ) : c.accessType === 'PRIVATE' && status === 'authenticated' ? null : (
+            <button type="button" disabled={busy} onClick={() => void join()} className={`${PRIMARY} min-w-[10rem]`}>{busy ? 'Joining…' : c.accessType === 'PRIVATE' ? (status !== 'anonymous' ? 'Join' : invite ? 'Sign in to accept your invitation' : 'Sign in to join') : c.accessType === 'APPROVAL' ? 'Request to join' : isGroup || !c.official ? 'Join Group' : 'Join Community'}</button>
           )}
           {v?.isMember && notify !== null && (
             <button type="button" aria-pressed={notify} onClick={() => void toggleNotify()} className={SECONDARY}>{notify ? '🔔 Notifications on' : '🔕 Notifications off'}</button>
           )}
           <button type="button" onClick={() => void share()} className={SECONDARY}>＋ Invite</button>
         </div>
+        {c.accessType === 'PRIVATE' && v && !v.isMember && v.status !== 'PENDING' && <PrivateJoin slug={c.slug} noun={isGroup ? 'group' : 'community'} invite={invite} onJoined={joined} />}
         {note && <p role="status" className="mt-3 text-sm font-semibold text-[#1a6340]">{note}</p>}
         {v?.canModerate && <JoinRequests slug={c.slug} onChange={refresh} />}
 

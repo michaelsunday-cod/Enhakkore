@@ -19,6 +19,7 @@ import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
+import { APPLY_GRACE_MS } from './public';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
@@ -251,7 +252,7 @@ communityRouter.post(
     }
     if (departure.startDate.getTime() < Date.now()) throw ApiError.unprocessable('That departure has already left.', 'departure_past');
     if (departure.status === 'CLOSED') throw ApiError.unprocessable('Applications for this date are closed.', 'departure_closed');
-    if (departure.bookingDeadline && departure.bookingDeadline.getTime() + 12 * 3600000 < Date.now()) {
+    if (departure.bookingDeadline && departure.bookingDeadline.getTime() + APPLY_GRACE_MS < Date.now()) {
       throw ApiError.unprocessable('The application deadline for this date has passed.', 'deadline_passed');
     }
 

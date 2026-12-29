@@ -54,7 +54,7 @@ export function HostHub() {
       {[
         { n: '1', t: 'Apply once', b: 'Tell us who you are and what you want to organise. Approval is per category.' },
         { n: '2', t: 'We verify you', b: 'The team confirms your identity by phone, video call or in person. We never store ID numbers or document images on the website.' },
-        { n: '3', t: 'Submit experiences', b: 'Every experience is still reviewed before it is published. Paid or large ones get enhanced review.' },
+        { n: '3', t: 'Submit experiences', b: 'Experiences you submit here are still reviewed before they are published. Paid or large ones get enhanced review.' },
       ].map((step) => (
         <div key={step.n} className="rounded-2xl border border-line bg-white p-5">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-clay-400 font-bold text-acacia-700">{step.n}</span>

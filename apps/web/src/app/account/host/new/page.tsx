@@ -43,8 +43,8 @@ export default function CreateNewPage() {
                           { href: '/experiences/gaming/tournaments/new', title: 'Tournament', body: 'Brackets or a league, with free entry.' },
                         ]
                       : [
-                          { href: '/experiences/communities/new', title: 'Community', body: 'A space to connect and share ideas — local or global.' },
-                          { href: '/experiences/communities/new?kind=group', title: 'Group', body: 'An organised group with a specific purpose or place.' },
+                          { href: '/experiences/communities/new', title: 'Community', body: 'Ask the team to open a new one. They review every request.' },
+                          { href: '/experiences/communities/new?kind=group', title: 'Group', body: 'Your own group inside a community. Live straight away.' },
                         ]
                     ).map((sub) => (
                       <Link key={sub.href} href={sub.href} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-2 hover:border-clay-400">

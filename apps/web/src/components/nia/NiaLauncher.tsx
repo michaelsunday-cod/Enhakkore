@@ -1,8 +1,9 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { placeFloating } from '@enhakkore/shared';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NiaOrb } from './NiaOrb';
 
 // The chat code loads only when someone opens Nia.
@@ -21,11 +22,12 @@ interface Pos { x: number; y: number }
 const bottomReserve = () => (window.innerWidth < 768 ? 84 : 96); // phones: bottom navigation; computers: the WhatsApp button
 const topReserve = () => (window.innerWidth < 768 ? 72 : 88);
 
-function clamp(pos: Pos): Pos {
-  const maxX = window.innerWidth - SIZE - MARGIN;
-  const maxY = window.innerHeight - SIZE - bottomReserve();
-  return { x: Math.min(Math.max(MARGIN, pos.x), Math.max(MARGIN, maxX)), y: Math.min(Math.max(topReserve(), pos.y), Math.max(topReserve(), maxY)) };
-}
+/** Top edges of the action bars pinned on this page (Join Activity, Join Trip…), which mark themselves with data-action-bar. */
+const readBars = () => [...document.querySelectorAll('[data-action-bar]')].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => Math.round(r.top));
+
+/** On screen, clear of the header, the bottom navigation and (when given) the page's pinned action bars. */
+const clamp = (pos: Pos, barTops: number[] = []): Pos =>
+  placeFloating(pos, { width: window.innerWidth, height: window.innerHeight, size: SIZE, margin: MARGIN, top: topReserve(), bottom: bottomReserve(), barTops });
 /** Default: right-hand side, just above the bottom navigation. */
 const defaultPos = (): Pos => clamp({ x: window.innerWidth - SIZE - MARGIN - (window.innerWidth >= 768 ? 12 : 0), y: window.innerHeight - SIZE - bottomReserve() - 8 });
 
@@ -53,12 +55,15 @@ function save(pos: Pos | null) {
 /**
  * Nia's floating orb. A short tap opens a compact chat panel beside it; holding
  * it for about a second lets you drag it anywhere on screen (it stays inside
- * the screen and clear of the bottom navigation). The options menu in the panel
+ * the screen and clear of the bottom navigation, and moves above a page's pinned
+ * action bar, so neither ever covers the other). The options menu in the panel
  * offers the same move without dragging.
  */
 export function NiaLauncher() {
   const pathname = usePathname();
-  const [pos, setPos] = useState<Pos | null>(null);
+  // Where the member left her; `pos` below is where she shows on this page.
+  const [wanted, setPos] = useState<Pos | null>(null);
+  const [bars, setBars] = useState<number[]>([]);
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [holding, setHolding] = useState(false);
@@ -72,6 +77,27 @@ export function NiaLauncher() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // Action bars come and go (navigation, signing in, a longer label), so they are measured again on every change.
+  useEffect(() => {
+    let frame = 0;
+    const seen = new Set<Element>();
+    const measure = () => {
+      frame = 0;
+      for (const el of document.querySelectorAll('[data-action-bar]')) if (!seen.has(el)) { seen.add(el); sizes.observe(el); }
+      const next = readBars();
+      setBars((current) => (current.join() === next.join() ? current : next));
+    };
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(measure); };
+    const sizes = new ResizeObserver(schedule);
+    const changes = new MutationObserver(schedule);
+    changes.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', schedule);
+    measure();
+    return () => { changes.disconnect(); sizes.disconnect(); window.removeEventListener('resize', schedule); if (frame) window.cancelAnimationFrame(frame); };
+  }, []);
+  const place = wanted ? clamp(wanted, bars) : null;
+  const pos = useMemo(() => (place ? { x: place.x, y: place.y } : null), [place?.x, place?.y]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Close with Escape, and on navigation.
   useEffect(() => setOpen(false), [pathname]);
@@ -194,7 +220,7 @@ export function NiaLauncher() {
             return;
           }
           event.preventDefault();
-          setPos(clamp({ x: s.x + dx, y: s.y + dy }));
+          setPos(clamp({ x: s.x + dx, y: s.y + dy }, bars));
         }}
         onPointerUp={() => {
           const s = start.current;
@@ -222,7 +248,7 @@ export function NiaLauncher() {
           const d = delta[event.key];
           if (!d) return;
           event.preventDefault();
-          const next = clamp({ x: pos.x + d[0], y: pos.y + d[1] });
+          const next = clamp({ x: pos.x + d[0], y: pos.y + d[1] }, bars);
           setPos(next);
           save(next);
         }}
