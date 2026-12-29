@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma';
 import { audit } from './audit';
 import { notifyMany } from './notifications';
 import { popularityScores } from './popularity';
+import { assertNotOwnReport, withoutOwnReports } from './reports';
 
 /**
  * The control centre's assistant: one interface, two modes.
@@ -102,14 +103,14 @@ const TOOLS: ToolDef[] = [
     description: 'Items waiting for the team, oldest first: new hotel/restaurant/venue/trip requests, payment receipts to verify, organiser applications, activity submissions and reported content. Returns references and links into the control centre.',
     input_schema: obj({ limit: { type: 'integer', minimum: 1, maximum: 30, description: 'How many of each kind (default 10).' } }),
     readOnly: true,
-    run: async (input) => {
+    run: async (input, actor) => {
       const take = Math.min(30, Number(input.limit) || 10);
       const [enquiries, receipts, applications, submissions, reports] = await Promise.all([
         prisma.enquiry.findMany({ where: { status: { in: ['NEW', 'IN_PROGRESS', 'CONTACTED', 'AWAITING_BUSINESS'] } }, orderBy: { createdAt: 'asc' }, take }),
         prisma.paymentReceipt.findMany({ where: { status: { in: ['SUBMITTED', 'UNDER_VERIFICATION'] } }, include: { booking: { select: { reference: true, trip: { select: { title: true } } } } }, orderBy: { createdAt: 'asc' }, take }),
         prisma.organiserApplication.findMany({ where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'MORE_INFO'] } }, orderBy: { createdAt: 'asc' }, take }),
         prisma.activity.findMany({ where: { status: 'PENDING_REVIEW' }, orderBy: { createdAt: 'asc' }, take, select: { id: true, title: true, reviewLevel: true, createdAt: true } }),
-        prisma.report.findMany({ where: { status: 'OPEN' }, orderBy: { createdAt: 'asc' }, take, select: { id: true, targetType: true, targetId: true, reason: true, createdAt: true } }),
+        prisma.report.findMany({ where: { status: 'OPEN' }, orderBy: { createdAt: 'asc' }, take, select: { id: true, reporterId: true, targetType: true, targetId: true, reason: true, createdAt: true } }).then((rows) => withoutOwnReports(actor.req, rows)).then((rows) => rows.map(({ reporterId: _reporter, ...row }) => row)),
       ]);
       return {
         requests: enquiries.map((row) => ({ reference: row.reference, type: row.type, status: row.status, about: row.subjectTitle, date: row.startDate?.toISOString().slice(0, 10) ?? null, people: row.people, received: row.createdAt.toISOString(), link: `/admin/enquiries?ref=${row.reference}` })),
@@ -336,6 +337,7 @@ const TOOLS: ToolDef[] = [
     run: async (input, actor) => {
       const report = await prisma.report.findUnique({ where: { id: String(input.reportId) } });
       if (!report || report.targetType !== 'MESSAGE') throw new Error('No reported message with that id.');
+      await assertNotOwnReport(actor.req, report);
       const message = await prisma.message.findUnique({ where: { id: report.targetId } });
       if (message) await prisma.message.delete({ where: { id: message.id } });
       await prisma.report.update({ where: { id: report.id }, data: { status: 'RESOLVED' } });

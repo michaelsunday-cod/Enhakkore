@@ -14,7 +14,7 @@ import { DetectedWords, HighlightsPaused, MarkedField } from '@/components/admin
 
 type Tab = 'all' | 'listings' | 'reports' | 'applications' | 'campaigns' | 'placeReviews' | 'history';
 interface Listing { kind: 'ACTIVITY' | 'EVENT' | 'TRIP'; id: string; title: string; image: string | null; url: string; adminUrl: string; startsAt: string | null; waitingSince: string; host: { name: string; username: string | null } | null; where: string | null; paid: boolean | null; capacity: number | null; visibility: string | null }
-interface Report { id: string; reason: string; details: string | null; status: string; createdAt: string; targetType: string; reporter: { name: string } | null; target: { title: string; status: string | null; url: string; actionable: boolean } | null }
+interface Report { id: string; urgent?: boolean; reason: string; details: string | null; status: string; createdAt: string; targetType: string; reporter: { name: string } | null; target: { title: string; status: string | null; url: string; actionable: boolean } | null }
 interface Queue {
   listings: Listing[];
   reports: Report[];
@@ -83,12 +83,12 @@ export default function ReviewQueuePage() {
         <section className="rounded-[22px] bg-[#111521] p-5 text-white md:p-6">
           <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em] text-[#8a6630]">Review queue</p>
           <h1 className="mt-1 text-[1.5rem] font-bold leading-tight" data-testid="queue-total">{total === null ? 'Loading…' : total === 0 ? 'All clear ✨' : `${total} waiting on the team`}</h1>
-          <p className="mt-1 text-[0.85rem] text-white/70">Listings sent for review, reports, organiser applications and voting steps. Oldest first. Every decision is kept in the history.</p>
+          <p className="mt-1 text-[0.85rem] text-white/70">Listings sent for review, reports, organiser applications and voting steps. Urgent reports first, then the oldest. Every decision is kept in the history.</p>
         </section>
 
         <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" aria-label="Filter">
           {TABS.map((t) => {
-            const n = t.key === 'all' || t.key === 'history' ? null : t.key === 'listings' ? listings.length : t.key === 'reports' ? reports.length : t.key === 'placeReviews' ? placeReviews.length : d?.counts[t.key] ?? 0;
+            const n = t.key === 'all' || t.key === 'history' ? null : t.key === 'listings' ? listings.length : t.key === 'reports' ? reports.length + Math.max(0, (d?.counts.reports ?? 0) - (d?.reports.length ?? 0)) : t.key === 'placeReviews' ? placeReviews.length : d?.counts[t.key] ?? 0;
             return (
               <button key={t.key} type="button" onClick={() => setTab(t.key)} data-testid={`queue-tab-${t.key}`}
                 className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition ${tab === t.key ? 'bg-[#111521] text-white' : 'bg-white text-[#232838] ring-1 ring-[#e9e4da]'}`}>
@@ -130,7 +130,7 @@ export default function ReviewQueuePage() {
 
         {d && show('reports') && reports.map((r) => (
           <article key={r.id} className="rounded-[20px] bg-white p-4 ring-1 ring-[#e9e4da]" style={{ animation: 'vaRise .3s ease-out both' }} data-testid="queue-report">
-            <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#b42318]">🚩 Report · {r.targetType.toLowerCase().replace(/_/g, ' ')} · {ago(r.createdAt)}</p>
+            <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#b42318]">🚩 {r.urgent ? 'Urgent report' : 'Report'} · {r.targetType.toLowerCase().replace(/_/g, ' ')} · {ago(r.createdAt)}</p>
             <h3 className={`mt-0.5 text-[1rem] font-bold ${INK}`}>{r.reason}</h3>
             {r.details && <p className="mt-1 text-[0.85rem] text-[#5d6474]">{r.details}</p>}
             <p className="mt-1 text-[0.78rem] text-[#5d6474]">{r.target ? <>About <Link href={r.target.url} className="font-semibold text-[#8a6630]">{r.target.title}</Link>{r.target.status ? ` (${r.target.status.toLowerCase().replace(/_/g, ' ')})` : ''} · </> : null}reported by {r.reporter?.name ?? 'a member'}</p>

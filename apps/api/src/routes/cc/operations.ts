@@ -14,6 +14,7 @@ import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
 import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
+import { activityAgeLimit, assertOldEnough } from '../../services/ageSafety';
 import { eventsSeenBy, isPartner, ownPlaceIds, registrationsSeenBy } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
 import { confirmBooking, returnSeats } from '../../services/bookings';
@@ -22,6 +23,7 @@ import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
 import { assertReferenceUnused, claimReference, claimRefundReference, paymentRefKey, refundRefKey, withReferenceGuard, withRefundReferenceGuard } from '../../services/paymentRefs';
 import { notify, notifyStaff } from '../../services/notifications';
+import { assertNotOwnReport, withoutOwnReports } from '../../services/reports';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 import { depositOf } from '../tripPayments';
 import { deletedAccounts } from '../../services/auditPrivacy';
@@ -1088,6 +1090,14 @@ operationsRouter.get(
 );
 
 export async function decideParticipant(participantId: string, status: 'APPROVED' | 'DECLINED' | 'WAITLIST' | 'CANCELLED') {
+  if (status === 'APPROVED') {
+    // Also for a request sent before the age limit was checked. The approver is told what is missing, never the member's age.
+    const asked = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { userId: true, status: true, activity: { select: { eligibility: true, categoryId: true } } } });
+    if (asked.status !== 'APPROVED') {
+      const minAge = await activityAgeLimit(asked.activity);
+      await assertOldEnough(minAge, asked.userId, 'activity').catch((error) => { throw !(error instanceof ApiError) ? error : ApiError.conflict(`This member cannot be approved: the activity is for ages ${minAge}+ only.`, 'age_restricted'); });
+    }
+  }
   return prisma.$transaction(async (tx) => {
     const participant = await tx.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, include: { activity: true } });
     const wasApproved = participant.status === 'APPROVED';
@@ -1178,7 +1188,7 @@ operationsRouter.get(
   route(async (req, res) => {
     assertPermission(req, 'reviews.view');
     const status = str(req.query.status) ?? 'OPEN';
-    const rows = await prisma.report.findMany({ where: status === 'all' ? {} : { status }, orderBy: { createdAt: 'desc' }, take: 200 });
+    const rows = await withoutOwnReports(req, await prisma.report.findMany({ where: status === 'all' ? {} : { status }, orderBy: { createdAt: 'desc' }, take: 200 }));
     // Name the reporter and the target, so the team can act without hunting.
     const userIds = new Set<string>();
     for (const row of rows) {
@@ -1196,6 +1206,7 @@ operationsRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'reviews.edit');
     const input = z.object({ status: z.enum(['OPEN', 'REVIEWING', 'RESOLVED', 'DISMISSED']), resolution: z.string().max(2000).optional() }).parse(req.body);
+    await assertNotOwnReport(req, await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } }));
     const report = await prisma.report.update({ where: { id: req.params.id }, data: { ...input, handledById: req.auth!.id } });
     await audit(req, { action: 'status', entityType: 'reports', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()} → ${input.status}` });
     res.json(report);

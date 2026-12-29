@@ -4,8 +4,9 @@ import { resourceByKey, TEAM_ONLY_FIELDS, type ResourceDef } from '@enhakkore/sh
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission, assertRightTo, can, rightTo } from '../../middleware/auth';
+import { TWO_FACTOR_SETUP_REQUIRED, assertPermission, assertRightTo, can, rightTo } from '../../middleware/auth';
 import { audit, changedFields } from '../../services/audit';
+import { stopFor, tellParticipants } from '../../services/listingNotices';
 import { buildData, ensureSlug, toForm, toPublic, type Row, type SaveContext } from '../../services/resources/engine';
 import { HAS_PUBLISHED_AT, hooksFor } from '../../services/resources/hooks';
 import { storyFields, storyIsChecked, wordChecker } from '../../services/wordHighlights';
@@ -200,7 +201,12 @@ const statusOnlyPermission = (resource: ResourceDef, req: Request, row: Row, fro
 function restrictForPartner(req: Request, resource: ResourceDef, data: Row, existing: Row | null): void {
   if (resource.ownerField) data[resource.ownerField] = req.auth!.id;
   for (const key of ['sponsored', 'featured', 'lastVerifiedAt', 'visitedAt', 'visitNotes']) delete data[key];
-  if ('infoSource' in data) data.infoSource = 'BUSINESS_SUBMITTED';
+  // "Verified" means the team checked these details. Once the business changes any of them, they are the business's own again.
+  if (resource.fields.some((field) => field.name === 'infoSource')) {
+    delete data.infoSource;
+    const same = (a: unknown, b: unknown) => JSON.stringify(a === '' || a === '[]' ? null : a ?? null) === JSON.stringify(b === '' || b === '[]' ? null : b ?? null);
+    if (!existing || Object.keys(data).some((key) => !same(data[key], existing[key]))) data.infoSource = 'BUSINESS_SUBMITTED';
+  }
   const locked = (TEAM_ONLY_FIELDS[resource.key] ?? []).filter((key) => key in data);
   if (existing) {
     const changed = locked.filter((key) => (data[key] || null) !== (existing[key] || null));
@@ -217,17 +223,51 @@ function restrictForPartner(req: Request, resource: ResourceDef, data: Row, exis
   if (resource.key === 'experiences') data.provider = req.auth!.name;
 }
 
+/** Where buyers send their money on one event or trip. The same care as Payment settings: only from an account with two-step sign-in on. */
+const PAY_TO_FIELDS = ['paymentInstructions', 'paymentOptions'];
+async function assertTwoStepForPayTo(req: Request, resource: ResourceDef, data: Row, existing: Row | null): Promise<void> {
+  // Empty, missing and null mean the same, and so do the parts of one payment number in another order: only a real change counts.
+  const tidy = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(tidy);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([, part]) => part != null && part !== '').sort(([a], [b]) => a.localeCompare(b)));
+    return value;
+  };
+  const plain = (value: unknown) => {
+    if (value == null || value === '' || value === '[]') return '';
+    if (typeof value !== 'string') return JSON.stringify(tidy(value));
+    try {
+      return value.startsWith('[') ? JSON.stringify(tidy(JSON.parse(value))) : value;
+    } catch {
+      return value;
+    }
+  };
+  const changed = PAY_TO_FIELDS.filter((key) => key in data && plain(data[key]) !== plain(existing?.[key]));
+  if (!changed.length) return;
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { totpEnabled: true } });
+  if (me.totpEnabled) return;
+  const names = changed.map((key) => resource.fields.find((field) => field.name === key)?.label ?? key);
+  throw new ApiError(403, `Set up two-step sign-in to change: ${names.join(', ')}. Nothing has been saved.`, TWO_FACTOR_SETUP_REQUIRED, Object.fromEntries(changed.map((key) => [key, 'Needs two-step sign-in on your account.'])));
+}
+
+/** Stopping (or putting back) an activity or event here tells the people in it, as the moderation queue does. */
+async function tellIfStopped(resource: ResourceDef, before: Row, to: unknown) {
+  const kind = resource.key === 'activities' ? 'ACTIVITY' : resource.key === 'events' ? 'EVENT' : null;
+  const stop = kind && resource.statusField ? stopFor(before[resource.statusField], to as string | undefined) : null;
+  if (kind && stop) await tellParticipants(kind, before.id, stop, true);
+}
+
 function requireConfirmation(req: Request, resource: ResourceDef): void {
   if (resource.sensitive && req.body?.confirm !== true) {
     throw new ApiError(428, 'This is a sensitive change. Confirm it to continue.', 'confirmation_required');
   }
 }
 
-async function save(req: Request, resource: ResourceDef, existing: Row | null, right: Right): Promise<Row> {
+async function save(req: Request, resource: ResourceDef, existing: Row | null, right: Right, copyOf: Row | null = null): Promise<Row> {
   const hooks = hooksFor(resource);
   const input: Row = (req.body?.values ?? req.body ?? {}) as Row;
   const data = await buildData(resource, input, existing, { partial: !!existing });
   if (right === 'OWN') restrictForPartner(req, resource, data, existing);
+  await assertTwoStepForPayTo(req, resource, data, existing ?? copyOf);
 
   // Status changes need the publish permission; without it a new item starts
   // as a draft (or pending review) and an edit leaves the status alone.
@@ -263,6 +303,7 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null, r
     after: diff.after,
     sensitive: !!resource.sensitive,
   });
+  if (existing && resource.statusField) await tellIfStopped(resource, existing, record[resource.statusField]);
   return record;
 }
 
@@ -359,6 +400,7 @@ resourcesRouter.post(
       after: { status, ...(note ? { note } : {}) },
       sensitive: !!resource.sensitive,
     });
+    await tellIfStopped(resource, existing, status);
     res.json({ id: record.id, row: await shownRow(req, resource, record) });
   }),
 );
@@ -388,7 +430,7 @@ resourcesRouter.post(
     delete values.id;
     if (resource.key === 'countries') throw ApiError.badRequest('Countries cannot be duplicated.');
     req.body = { values };
-    const record = await save(req, resource, null, right);
+    const record = await save(req, resource, null, right, existing);
     res.status(201).json({ id: record.id });
   }),
 );
@@ -462,6 +504,7 @@ resourcesRouter.post(
           const data: Row = { [resource.statusField!]: status };
           if (HAS_PUBLISHED_AT.has(resource.model) && status === resource.publishStatus && !row.publishedAt) data.publishedAt = new Date();
           await delegate(resource).update({ where: { id: row.id }, data });
+          await tellIfStopped(resource, row, status);
         }
         done.push(row.id);
       } catch (error) {

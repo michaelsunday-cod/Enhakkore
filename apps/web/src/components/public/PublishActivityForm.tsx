@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ACTIVITY_REVIEW_SUMMARY, CURRENCIES, localToUtc, toMinor } from '@enhakkore/shared';
+import { ACTIVITY_REVIEW_SUMMARY, CURRENCIES, formatMoney, localToUtc, moneyInputHelp, parseMoneyInput } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
@@ -27,6 +28,8 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
   const [countryId, setCountryId] = useState('');
   const [paid, setPaid] = useState(false);
   const [currency, setCurrency] = useState('TZS');
+  const [price, setPrice] = useState('');
+  const typedPrice = parseMoneyInput(price, currency);
   const [cities, setCities] = useState<{ id: string; name: string; timezone: string | null }[]>([]);
   const [cityId, setCityId] = useState('');
   const countryCode = countries.find((row) => row.id === countryId)?.code;
@@ -86,6 +89,11 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
     const controls = container ? Array.from(container.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) : [];
     for (const control of controls) if (!control.checkValidity()) return control.reportValidity();
     if (step === 0 && !countryId) return setError('Choose a country.');
+    if (step === 1 && paid && !typedPrice.ok) {
+      const text = typedPrice.problem === 'empty' || typedPrice.problem === 'zero' ? 'Enter the price, so people see what it costs before they join.' : moneyInputHelp(typedPrice.problem, currency);
+      setFields({ price: text });
+      return setError(text);
+    }
     setError(null);
     if (step === 2 && formRef.current) {
       const form = new FormData(formRef.current);
@@ -96,7 +104,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         ['Where', mode === 'ONLINE' ? 'Online' : [get('meetingPoint'), cities.find((c) => c.id === cityId)?.name, countries.find((c) => c.id === countryId)?.name].filter(Boolean).join(', ')],
         ['Starts', get('startsAt').replace('T', ' ')],
         ['Capacity', get('capacity') || 'No limit'],
-        ['Paid', paid ? `${currency} ${get('price')}` : 'Free'],
+        ['Paid', paid && typedPrice.ok ? formatMoney({ amount: typedPrice.minor, currency }) : 'Free'],
         ['Group chat', form.get('chatEnabled') === 'on' ? 'On' : 'Off'],
         ['Entry check', verification === 'NONE' ? 'None' : verification === 'QR' ? 'Enhakkore Pass with QR' : 'Manual check-in'],
       ]);
@@ -143,7 +151,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
             organiserPhone: get('phone'),
             coverImage: cover,
             paid,
-            price: paid ? toMinor(Number(get('price')), currency) : null,
+            price: paid && typedPrice.ok ? typedPrice.minor : null,
             currency,
             verification,
             chatEnabled: form.get('chatEnabled') === 'on',
@@ -192,7 +200,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         <L label="Country" error={fields.countryId}>
           <SearchSelect ariaLabel="Country" placeholder="Type a country…" value={countryId} options={countries.map((country) => ({ value: country.id, label: country.name }))} onChange={(next) => { setCountryId(next); setCityId(''); }} />
         </L>
-        <L label="City">
+        <L label="City" error={fields.cityId}>
           <SearchSelect
             ariaLabel="City"
             placeholder="Type a city…"
@@ -212,14 +220,14 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
             }}
           />
         </L>
-        {mode === 'IN_PERSON' && <L label="Meeting place (public place, never a home address)"><input name="meetingPoint" className="field" maxLength={200} /></L>}
+        {mode === 'IN_PERSON' && <L label="Meeting place (public place, never a home address)" error={fields.meetingPoint}><input name="meetingPoint" className="field" maxLength={200} /></L>}
         <L label="Starts (local time)" error={fields.startsAt}><input name="startsAt" type="datetime-local" className="field" required /></L>
-        <L label="Ends (optional)"><input name="endsAt" type="datetime-local" className="field" /></L>
-        <L label="Registration closes (optional)"><input name="deadline" type="datetime-local" className="field" /></L>
-        <L label="Capacity (optional)"><input name="capacity" type="number" min={1} className="field" /></L>
+        <L label="Ends (optional)" error={fields.endsAt}><input name="endsAt" type="datetime-local" className="field" /></L>
+        <L label="Registration closes (optional)" error={fields.registrationDeadline}><input name="deadline" type="datetime-local" className="field" /></L>
+        <L label="Capacity (optional)" error={fields.capacity}><input name="capacity" type="number" min={1} className="field" /></L>
         <L label="Your phone / WhatsApp (for the team only)" error={fields.organiserPhone}><input name="phone" type="tel" className="field" required defaultValue={user?.phone ?? ''} /></L>
       </div>
-      <L label="Cover photo (optional)">
+      <L label="Cover photo (optional)" error={fields.coverImage}>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -244,11 +252,11 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       </div>
 
       <div ref={(el) => { stepRefs.current[1] = el; }} className={step === 1 ? 'grid gap-4' : 'hidden'}>
-      <L label="Who can take part"><input name="eligibility" className="field" placeholder="All levels, beginners welcome…" /></L>
-      <L label="Age (optional)"><input name="age" className="field" maxLength={60} placeholder="16+, 18+, all ages…" /></L>
-      <L label="Rules"><textarea name="rules" className="field" /></L>
-      <L label="Safety: what participants should know or bring (optional)"><textarea name="safety" className="field" placeholder="Water, trainers, first-aid point, who to contact on the day…" /></L>
-      <L label="Cancellation conditions"><textarea name="cancellation" className="field" /></L>
+      <L label="Who can take part" error={fields.eligibility}><input name="eligibility" className="field" placeholder="All levels, beginners welcome…" /></L>
+      <L label="Age (optional)" error={fields.ageRestriction}><input name="age" className="field" maxLength={60} placeholder="16+, 18+, all ages…" /></L>
+      <L label="Rules" error={fields.rules}><textarea name="rules" className="field" /></L>
+      <L label="Safety: what participants should know or bring (optional)" error={fields.safetyNotes}><textarea name="safety" className="field" placeholder="Water, trainers, first-aid point, who to contact on the day…" /></L>
+      <L label="Cancellation conditions" error={fields.cancellationTerms}><textarea name="cancellation" className="field" /></L>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
         <input type="checkbox" name="chatEnabled" className="mt-1" />
         <span>Open a group chat for confirmed participants (moderated; members can report and block). You can switch it off later.</span>
@@ -259,7 +267,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       </label>
       {paid && (
         <div className="grid grid-cols-[1fr_8rem] gap-3">
-          <label className="grid gap-1 text-sm font-semibold text-ink-soft">Price per person<input name="price" type="number" min="0.01" step="any" required inputMode="decimal" className="field" /></label>
+          <label className="grid gap-1 text-sm font-semibold text-ink-soft">Price per person<MoneyInput value={price} onChange={(text) => { setPrice(text); setFields({}); }} currency={currency} error={fields.price} required /></label>
           <label className="grid gap-1 text-sm font-semibold text-ink-soft">Currency<Select value={currency} onChange={(event) => setCurrency(event.target.value)} className="field">{Object.keys(CURRENCIES).map((code) => <option key={code} value={code}>{code}</option>)}</Select></label>
         </div>
       )}
@@ -304,7 +312,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
 
 const STEPS = ['Details', 'Participation & safety', 'Entry check', 'Review'];
 /** Which step holds each field, to go back to it when the server reports a problem. */
-const STEP_OF: Record<string, number> = { title: 0, categoryId: 0, description: 0, countryId: 0, startsAt: 0, organiserPhone: 0, eligibility: 1, rules: 1, cancellationTerms: 1, acceptedRules: 3 };
+const STEP_OF: Record<string, number> = { title: 0, categoryId: 0, description: 0, countryId: 0, cityId: 0, meetingPoint: 0, startsAt: 0, endsAt: 0, registrationDeadline: 0, capacity: 0, organiserPhone: 0, coverImage: 0, eligibility: 1, ageRestriction: 1, rules: 1, safetyNotes: 1, cancellationTerms: 1, price: 1, currency: 1, verification: 2, acceptedRules: 3 };
 
 function L({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (

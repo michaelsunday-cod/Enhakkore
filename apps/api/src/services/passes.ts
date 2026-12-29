@@ -3,7 +3,7 @@ import { hasPermission } from '@enhakkore/shared';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
 import { shortCode } from '../lib/ids';
-import type { AuthUser } from '../middleware/auth';
+import { rightTo, type AuthUser } from '../middleware/auth';
 
 /**
  * Enhakkore Pass.
@@ -37,6 +37,9 @@ interface Candidate {
 const newToken = () => randomBytes(18).toString('base64url');
 const newReference = () => `PASS-${shortCode(8)}`;
 
+/** Taken off Enhakkore by the team before it happened: its passes stay cancelled. Past ones keep theirs, as history. */
+const takenDown = (listing: { status: string; startsAt: Date | null }) => ['ARCHIVED', 'REJECTED'].includes(listing.status) && (!listing.startsAt || listing.startsAt.getTime() > Date.now());
+
 async function candidatesFor(userId: string): Promise<Candidate[]> {
   const [eventRegs, participants, sessionRegs, bookings, reservations] = await Promise.all([
     prisma.eventRegistration.findMany({ where: { userId, status: 'CONFIRMED' }, include: { event: true } }),
@@ -48,7 +51,7 @@ async function candidatesFor(userId: string): Promise<Candidate[]> {
   const out: Candidate[] = [];
   for (const row of eventRegs) {
     const paid = row.amountDue > 0;
-    if (row.event.verification === 'NONE' && !paid) continue;
+    if ((row.event.verification === 'NONE' && !paid) || takenDown(row.event)) continue;
     out.push({
       subjectType: 'EVENT_REGISTRATION',
       subjectId: row.id,
@@ -61,7 +64,7 @@ async function candidatesFor(userId: string): Promise<Candidate[]> {
     });
   }
   for (const row of participants) {
-    if (row.activity.verification === 'NONE') continue;
+    if (row.activity.verification === 'NONE' || takenDown(row.activity)) continue;
     out.push({
       subjectType: 'ACTIVITY_PARTICIPANT',
       subjectId: row.id,
@@ -75,7 +78,7 @@ async function candidatesFor(userId: string): Promise<Candidate[]> {
   }
   for (const row of sessionRegs) {
     const activity = row.session.activity;
-    if (activity.verification === 'NONE' || row.session.status === 'CANCELLED') continue;
+    if (activity.verification === 'NONE' || takenDown({ status: activity.status, startsAt: row.session.startsAt }) || row.session.status === 'CANCELLED') continue;
     out.push({
       subjectType: 'SESSION_REGISTRATION',
       subjectId: row.id,
@@ -205,7 +208,8 @@ export async function canScan(auth: AuthUser, listingType: ListingType, listingI
   }
   if (listingType === 'EVENT') {
     const event = await prisma.event.findUnique({ where: { id: listingId }, select: { managerId: true } });
-    return !!event?.managerId && event.managerId === auth.id;
+    // Read with the role: someone whose partner access was taken away keeps nothing, even if the event still names them.
+    return !!event?.managerId && event.managerId === auth.id && !!rightTo(auth, 'events.view');
   }
   return false;
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { ACTIVITY_REVIEW_SUMMARY, LARGE_ACTIVITY, LEGAL_DRAFTS } from '@enhakkore/shared';
+import { ACTIVITY_REVIEW_SUMMARY, LARGE_ACTIVITY, LEGAL_DRAFTS, isAdultsOnlyCategory } from '@enhakkore/shared';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
 /**
@@ -31,6 +31,7 @@ const listing = (over: Record<string, unknown> = {}) => ({
   meetingPoint: 'Public court', startsAt, organiserPhone: '+255 700 000 009', acceptedRules: true, publish: true, ...over,
 });
 const send = (way: Way, token: string, over: Record<string, unknown> = {}) => api.request('POST', way, { token, body: listing(over) });
+const yearsAgo = (years: number) => { const d = new Date(); d.setUTCFullYear(d.getUTCFullYear() - years, d.getUTCMonth(), 1); return d; };
 const isPublic = async (slug: string) => (await api.request('GET', `/public/activities/${slug}`)).status === 200;
 
 for (const way of WAYS) {
@@ -72,15 +73,12 @@ for (const way of WAYS) {
       assert.ok(r.body.error.fields.price);
     });
 
-    test('a category that belongs to events does not bring the event checks back', async () => {
+    test('an event category is sent to the event form, so its checks are never skipped', async () => {
       const m = await api.register('pubevcat');
-      for (const requiresReview of [false, true]) {
-        const c = await prisma.category.create({ data: { kind: 'EVENT', slug: `evcat-${stamp}-${(n += 1)}`, name: 'Event kind', status: 'PUBLISHED', requiresReview } });
-        assert.equal((await send(way, m.token, { categoryId: c.id, capacity: 900 })).body.status, 'PUBLISHED');
-      }
-      for (const c of await prisma.category.findMany({ where: { kind: 'EVENT', status: 'PUBLISHED', hostable: true, slug: { in: ['government-and-official', 'business-and-networking', 'music-and-festivals'] } } })) {
+      for (const c of await prisma.category.findMany({ where: { kind: 'EVENT', status: 'PUBLISHED', hostable: true }, take: 5 })) {
         const r = await send(way, m.token, { categoryId: c.id });
-        assert.equal(r.body.status, 'PUBLISHED', `${c.slug}: ${JSON.stringify(r.body)}`);
+        assert.deepEqual([r.status, r.body.error.code], [422, 'use_event_form'], `${c.slug}: ${JSON.stringify(r.body)}`);
+        assert.match(r.body.error.message, /event form/);
       }
     });
 
@@ -91,20 +89,35 @@ for (const way of WAYS) {
       assert.equal((await send(way, m.token, { categoryId: 'no-such-category' })).status, 400);
     });
 
-    test('nightlife is for adult hosts and always marked 18+; an unknown age does not hold it', async () => {
-      const night = await prisma.category.findFirstOrThrow({ where: { kind: 'ACTIVITY', slug: { in: ['parties', 'nightlife'] }, status: 'PUBLISHED' } });
+    test('parties and nights out, whatever the category is called, need an adult host with a date of birth and are marked 18+', async () => {
+      const adultOnly = (await prisma.category.findMany({ where: { kind: 'ACTIVITY', status: 'PUBLISHED', hostable: true } })).filter(isAdultsOnlyCategory);
+      for (const slug of ['nightlife', 'house-parties', 'pool-parties', 'club-nights', 'lounges']) assert.ok(adultOnly.some((c) => c.slug === slug), slug);
       const teen = await api.register('pubteen');
-      const birth = new Date(); birth.setUTCFullYear(birth.getUTCFullYear() - 17);
-      await prisma.user.update({ where: { id: teen.id }, data: { dateOfBirth: birth } });
-      assert.equal((await send(way, teen.token, { categoryId: night.id })).status, 403);
       const adult = await api.register('pubadult');
-      const r = await send(way, adult.token, { categoryId: night.id });
-      assert.equal(r.status, 201, JSON.stringify(r.body));
-      assert.match((await prisma.activity.findUniqueOrThrow({ where: { id: r.body.id } })).eligibility ?? '', /18\+/);
-      await prisma.user.update({ where: { id: adult.id }, data: { dateOfBirth: null } });
-      const unknown = await send(way, adult.token, { categoryId: night.id });
-      assert.equal(unknown.body.status, 'PUBLISHED', JSON.stringify(unknown.body));
-      assert.match((await prisma.notification.findFirstOrThrow({ where: { link: `/admin/r/activities/${unknown.body.id}` } })).body ?? '', /not given a date of birth/);
+      const unknown = await api.register('pubnodob');
+      await prisma.user.update({ where: { id: teen.id }, data: { dateOfBirth: yearsAgo(17) } });
+      await prisma.user.update({ where: { id: unknown.id }, data: { dateOfBirth: null } });
+      for (const c of adultOnly) {
+        assert.equal((await send(way, teen.token, { categoryId: c.id })).status, 403, c.slug);
+        const none = await send(way, unknown.token, { categoryId: c.id });
+        assert.equal(none.status, 403, c.slug);
+        assert.match(none.body.error.message, /Add your date of birth/);
+        const r = await send(way, adult.token, { categoryId: c.id, ageRestriction: '16+' });
+        assert.deepEqual([r.status, r.body.status], [201, 'PUBLISHED'], JSON.stringify(r.body));
+        assert.match((await prisma.activity.findUniqueOrThrow({ where: { id: r.body.id } })).eligibility ?? '', /Age: 18\+/, c.slug);
+      }
+      const stricter = await send(way, adult.token, { categoryId: adultOnly[0]!.id, ageRestriction: '21+ only' });
+      assert.match((await prisma.activity.findUniqueOrThrow({ where: { id: stricter.body.id } })).eligibility ?? '', /Age: 21\+ only/, 'a stricter limit is kept');
+    });
+
+    test('other sections keep no age limit and need no date of birth', async () => {
+      const m = await api.register('pubanyage');
+      await prisma.user.update({ where: { id: m.id }, data: { dateOfBirth: null } });
+      for (const c of await prisma.category.findMany({ where: { kind: 'ACTIVITY', status: 'PUBLISHED', slug: { in: ['basketball', 'brunches', 'game-nights', 'social-meetups', 'concerts'] } } })) {
+        const r = await send(way, m.token, { categoryId: c.id });
+        assert.equal(r.body.status, 'PUBLISHED', `${c.slug}: ${JSON.stringify(r.body)}`);
+        assert.equal((await prisma.activity.findUniqueOrThrow({ where: { id: r.body.id } })).eligibility, null);
+      }
     });
 
     test('a suspended or signed-out person cannot publish', async () => {
@@ -164,7 +177,9 @@ describe('moderation works on what is live', () => {
     for (const action of ['publish', 'resume', 'unpublish']) {
       assert.equal((await api.request('POST', `/host/activities/${a.id}/status`, { token: m.token, body: { action } })).status, 422, action);
     }
-    assert.equal((await api.request('PATCH', `/host/activities/${a.id}`, { token: m.token, body: { capacity: 900 } })).body.status, 'SUSPENDED', 'editing does not bring it back');
+    const edit = await api.request('PATCH', `/host/activities/${a.id}`, { token: m.token, body: { capacity: 900 } });
+    assert.deepEqual([edit.status, edit.body.error.code], [409, 'activity_stopped']);
+    assert.equal((await prisma.activity.findUniqueOrThrow({ where: { id: a.id } })).capacity, 300);
     assert.equal((await decide('restore')).status, 200);
     assert.ok(await isPublic(a.slug));
     assert.equal((await decide('remove')).status, 200);

@@ -100,6 +100,27 @@ function transactionFiguresChange(
   );
 }
 
+/**
+ * What a line says about its money besides the figures: how and to whom it was
+ * paid, and its proof. Locked with them once a second person has verified the
+ * line; only a note can still be added, after what is there. To correct
+ * anything else, cancel the line and record it again, or move it back to
+ * pending first, so it is checked again.
+ */
+const PROOF_FIELDS = ['paymentMethod', 'reference', 'counterparty', 'receiptUrl', 'relatedType', 'relatedId'] as const;
+type Proof = { [K in (typeof PROOF_FIELDS)[number] | 'notes']?: string | null };
+function assertProofKept(input: Proof, before: Proof & { status: string }): void {
+  if (before.status !== 'VERIFIED') return;
+  if (PROOF_FIELDS.some((key) => input[key] !== undefined && (input[key] ?? '') !== (before[key] ?? ''))) {
+    throw ApiError.unprocessable('This line is verified, so its details and receipt are locked. To correct them, cancel this line with a reason and record it again, so someone checks it again.', 'verified_locked');
+  }
+  if (input.notes !== undefined && !addsToNote(input.notes, before.notes)) {
+    throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { notes: 'This line is verified, so its note stays. Add to it below what is already there.' });
+  }
+}
+/** The new note is the old one, with or without something after it. */
+const addsToNote = (next: string | null, before: string | null | undefined) => (next ?? '').startsWith(before ?? '');
+
 /** True when a PATCH would change a donation's figures. */
 function donationFiguresChange(
   input: { amount?: number; currency?: string; projectId?: string | null },
@@ -133,7 +154,7 @@ function makerChecked(row: { createdById: string | null; createdAt: Date; verifi
  */
 async function verifyPaymentLine(
   req: Parameters<typeof assertPermission>[0],
-  before: { id: string; status: string; type: string; amount: number; currency: string; createdById: string | null; bookingId: string | null; registrationId: string | null },
+  before: { id: string; status: string; updatedAt: Date; notes: string | null; receiptUrl: string | null; type: string; amount: number; currency: string; createdById: string | null; bookingId: string | null; registrationId: string | null },
   status: string,
   notes: { notes?: string | null; receiptUrl?: string | null },
 ) {
@@ -151,18 +172,19 @@ async function verifyPaymentLine(
   assertNotOwnMoney(req, owner, 'This payment is on your own booking, so someone else has to verify it.');
   const now = new Date();
   const moved = await prisma.financeTransaction.updateMany({
-    where: { id: before.id, status: 'PENDING' },
+    // Exactly the line the checker saw: not one whose note or receipt changed meanwhile.
+    where: { id: before.id, status: 'PENDING', updatedAt: before.updatedAt },
     data: { ...notes, status: 'VERIFIED', verifiedById: req.auth!.id, verifiedAt: now },
   });
-  if (moved.count === 0) throw new ApiError(409, 'Someone has just verified this line. Refresh to see it.', 'already_verified');
+  if (moved.count === 0) throw new ApiError(409, 'Someone has just changed or verified this line. Refresh to see it.', 'already_verified');
   const row = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
   await audit(req, {
     action: 'finance',
     entityType: 'transactions',
     entityId: row.id,
     summary: `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment (second check)${proofRemark(row)}`,
-    before: { status: before.status },
-    after: { status: row.status, ...makerChecked(row) },
+    before: { status: before.status, ...(notes.notes !== undefined ? { notes: before.notes } : {}), ...(notes.receiptUrl !== undefined ? { receiptUrl: before.receiptUrl } : {}) },
+    after: { status: row.status, ...(notes.notes !== undefined ? { notes: row.notes } : {}), ...(notes.receiptUrl !== undefined ? { receiptUrl: row.receiptUrl } : {}), ...makerChecked(row) },
     sensitive: true,
   });
   return row;
@@ -308,11 +330,24 @@ financeRouter.patch(
       }
       const { status, ...notes } = allowed;
       // On a refund the note is part of its proof (how cash was handed over): added to, never erased.
-      if (before.type === 'REFUND' && notes.notes !== undefined && !(notes.notes ?? '').includes(before.notes ?? '')) {
+      if (before.type === 'REFUND' && notes.notes !== undefined && !addsToNote(notes.notes, before.notes)) {
         throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { notes: 'The refund’s own note stays. Add to it below what is already there.' });
       }
       if (status === undefined || (status === before.status && status !== 'VERIFIED')) {
-        const row = await prisma.financeTransaction.update({ where: { id: before.id }, data: notes });
+        assertProofKept(notes, before);
+        const moved = await prisma.financeTransaction.updateMany({ where: { id: before.id, updatedAt: before.updatedAt }, data: notes });
+        if (moved.count === 0) throw new ApiError(409, 'Someone has just changed this line. Refresh to see it, then try again.', 'transaction_conflict');
+        const row = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
+        const diff = changedFields(before, row);
+        await audit(req, {
+          action: 'finance',
+          entityType: 'transactions',
+          entityId: row.id,
+          summary: `Edited the note or receipt of a ${row.type.toLowerCase()} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment, ${toMajor(row.amount, row.currency)} ${row.currency}`,
+          before: diff.before,
+          after: diff.after,
+          sensitive: true,
+        });
         return res.json(row);
       }
       return res.json(await verifyPaymentLine(req, before, status, notes));
@@ -337,6 +372,7 @@ financeRouter.patch(
         throw makerChecker('Only the person who recorded this line can change its figures. Cancel it and record a corrected line instead.');
       }
     }
+    assertProofKept(input, before);
     if (input.status === 'VERIFIED' && before.status !== 'VERIFIED' && before.createdById === req.auth!.id) {
       throw makerChecker('You recorded this line, so someone else has to verify it.');
     }
@@ -368,10 +404,13 @@ financeRouter.patch(
     const row = await withRefundReferenceGuard(() =>
       prisma.$transaction(async (tx) => {
         if (data.refKey && data.refKey !== before.refKey) await claimRefundReference(tx, input.reference ?? before.reference, { exceptId: before.id });
-        // The proof was judged on the line as read above, so a refund edited meanwhile is not written over.
-        const asRead = type === 'REFUND' || before.type === 'REFUND' ? { updatedAt: before.updatedAt } : {};
-        const moved = await tx.financeTransaction.updateMany({ where: { id: before.id, ...asRead }, data });
-        if (moved.count === 0) throw new ApiError(409, 'Someone has just changed this refund. Refresh to see it, then try again.', 'refund_conflict');
+        // Judged on the line as read above, so one edited or verified meanwhile is not written over, and
+        // nobody verifies figures they have not seen.
+        const moved = await tx.financeTransaction.updateMany({ where: { id: before.id, updatedAt: before.updatedAt }, data });
+        if (moved.count === 0) {
+          const refund = type === 'REFUND' || before.type === 'REFUND';
+          throw new ApiError(409, `Someone has just changed this ${refund ? 'refund' : 'line'}. Refresh to see it, then try again.`, refund ? 'refund_conflict' : 'transaction_conflict');
+        }
         return tx.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
       }),
     );
@@ -402,11 +441,15 @@ financeRouter.post(
       throw ApiError.unprocessable('This line came from a recorded booking payment. Use Refund on the booking instead.');
     }
     const { reason } = z.object({ reason: z.string().trim().min(3, 'Say why.').max(500) }).parse(req.body);
-    const row = await prisma.financeTransaction.update({
-      where: { id: before.id },
+    if (before.status === 'CANCELLED') throw ApiError.conflict('This line is already cancelled.', 'already_cancelled');
+    // Only the line as read above: one verified or edited a moment ago is looked at again first.
+    const moved = await prisma.financeTransaction.updateMany({
+      where: { id: before.id, updatedAt: before.updatedAt },
       // A cancelled refund no longer holds its reference, so it can be recorded again correctly.
       data: { status: 'CANCELLED', notes: `${before.notes ? `${before.notes}\n` : ''}Cancelled: ${reason}`, ...(before.type === 'REFUND' ? { refKey: null } : {}) },
     });
+    if (moved.count === 0) throw new ApiError(409, 'Someone has just changed this line. Refresh to see it, then try again.', 'transaction_conflict');
+    const row = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
     await audit(req, { action: 'finance', entityType: 'transactions', entityId: row.id, summary: `Cancelled ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency}: ${reason}`, sensitive: true });
     res.json(row);
   }),

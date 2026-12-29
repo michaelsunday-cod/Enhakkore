@@ -47,7 +47,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
   const hrefFor = (slug: string) => (ownPages ? `${path}/${slug}${params.country ? `?${qs({ country: params.country })}` : ''}` : `${path}?${qs({ category: params.category === slug ? undefined : slug, country: params.country })}`);
   if (categoryPage && !chosen && data) notFound();
   const featuredTitle = section === 'NIGHTLIFE' ? 'Featured Tonight' : section === 'SPORTS' ? 'Featured Activities' : section === 'EVENTS' ? 'Featured Events' : 'Featured';
-  const createHref = section === 'NIGHTLIFE' ? '/experiences/nightlife/new' : section === 'EVENTS' ? '/account/host/new/activity?kind=event' : '/experiences/create';
+  const createHref = section === 'NIGHTLIFE' ? '/experiences/nightlife/new' : section === 'EVENTS' ? '/host?group=EVENT' : '/experiences/create';
   const createLabel = section === 'NIGHTLIFE' ? 'Create Experience' : section === 'EVENTS' ? 'Host an Event' : section === 'SPORTS' ? 'Create Activity' : 'Create Experience';
 
   return (

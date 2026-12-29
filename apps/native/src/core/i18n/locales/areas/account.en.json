@@ -74,7 +74,8 @@
         "Depositpayment": "Deposit payment",
         "Depositandbalance": "Deposit and balance",
         "Balancepayment": "Balance payment",
-        "Payment": "Payment"
+        "Payment": "Payment",
+        "Refund": "Refund"
       },
       "state": {
         "underVerification": "Receipt under verification",

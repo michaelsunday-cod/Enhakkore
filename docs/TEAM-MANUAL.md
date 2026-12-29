@@ -101,8 +101,9 @@ the website.
    risky experiences need more care.
 4. Use **Ask for more information** with a clear note, or **Reject** politely.
 
-Approved organisers still submit every experience for review. When you review a
-submission, check: public meeting place (never a home address), realistic capacity,
+Approved organisers' paid, large and official **events** wait for your review.
+**Activities** go live straight away, whatever the price, size or category; look at the
+ones an alert points to. For both, check: public meeting place (never a home address), realistic capacity,
 honest price, an **Entry check** that fits (None for ordinary free activities), and
 the rules and safety notes.
 

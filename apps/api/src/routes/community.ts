@@ -24,7 +24,7 @@ import { APPLY_GRACE_MS } from './public';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
-import { activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
+import { activityAgeLimit, activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertOldEnough, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -542,6 +542,7 @@ communityRouter.post(
     // Age safety: a member-hosted activity belongs to its organiser's category (single-category member
     // space); approved mixed-age activities (team-made, staff or verified organisers) stay open to all.
     await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'));
+    await assertOldEnough(await activityAgeLimit(activity), req.auth!.id, 'activity');
     const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
     const before = await prisma.activityParticipant.findUnique({ where: key });
     const chatFor = () => addToSubjectChat({ subjectType: 'ACTIVITY', subjectId: activity.id }, activity.title, req.auth!.id, activity.chatEnabled);
@@ -655,6 +656,7 @@ communityRouter.post(
     const { message } = z.object({ message: z.string().trim().min(3).max(600) }).parse(req.body);
     const activity = await prisma.activity.findUnique({ where: { id: req.params.activityId }, include: { participants: { where: { status: 'APPROVED' } } } });
     if (!activity || activity.organiserUserId !== req.auth!.id) throw ApiError.notFound();
+    if (['SUSPENDED', 'ARCHIVED', 'REJECTED'].includes(activity.status)) throw ApiError.conflict('The Enhakkore team has stopped this activity, so nothing can be announced for now.', 'activity_stopped');
     await prisma.notification.createMany({
       data: activity.participants.map((participant) => ({ userId: participant.userId, type: 'ANNOUNCEMENT', title: `Update · ${activity.title}`, body: message, link: `/activities/${activity.slug}` })),
     });

@@ -5,6 +5,8 @@ import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { removeFromConversation } from '../realtime/socket';
 import { assertSpaceAdmits, communitySpaceHost } from './ageSafety';
+import { activityAccessWhere } from './privateCommunityAccess';
+import { leaveSubjectChat } from './subjectChat';
 
 /**
  * Community, group and study-group membership rules in one place, so every
@@ -182,6 +184,20 @@ async function leaveChat(communityId: string, userId: string) {
   await removeFromConversation(conv.id, userId).catch(() => undefined);
 }
 
+/**
+ * Someone who may no longer see inside a private community also leaves the chats of its activities (and of its
+ * groups' activities), except ones they organise. Open communities are not affected: their activities are for everyone.
+ */
+async function leavePrivateActivityChats(communityId: string, userId: string) {
+  const inside = { community: { OR: [{ id: communityId }, { parentId: communityId }] } };
+  const [all, still] = await Promise.all([
+    prisma.activity.findMany({ where: inside, select: { id: true } }),
+    prisma.activity.findMany({ where: { AND: [inside, activityAccessWhere({ id: userId, permissions: [], scope: 'ALL' })] }, select: { id: true } }),
+  ]);
+  const kept = new Set(still.map((activity) => activity.id));
+  for (const activity of all) if (!kept.has(activity.id)) await leaveSubjectChat('ACTIVITY', activity.id, userId);
+}
+
 /** Leaving keeps nothing but a running mute (as a LEFT row); otherwise the row goes. Removed/declined rows are kept. */
 async function leaveOne(communityId: string, userId: string) {
   const row = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId, userId } } });
@@ -200,6 +216,7 @@ export async function leaveCommunity(community: Pick<Community, 'id' | 'parentId
     const groups = await prisma.communityMember.findMany({ where: { userId, community: { parentId: community.id } }, select: { communityId: true } });
     for (const g of groups) await leaveOne(g.communityId, userId);
   }
+  await leavePrivateActivityChats(community.id, userId);
 }
 
 /** Ends sub-group memberships of someone who is no longer in a main community: rows go LEFT (role cleared) and off each chat. */
@@ -226,6 +243,7 @@ export async function removeMember(community: Pick<Community, 'id' | 'parentId'>
   });
   await leaveChat(community.id, userId);
   if (!community.parentId) await endSubGroups(community.id, userId);
+  await leavePrivateActivityChats(community.id, userId);
 }
 
 /**
@@ -243,6 +261,7 @@ export async function declineMember(community: Pick<Community, 'id' | 'parentId'
   if (!changed.count) return false;
   await leaveChat(community.id, userId);
   if (!community.parentId) await endSubGroups(community.id, userId);
+  await leavePrivateActivityChats(community.id, userId);
   return true;
 }
 

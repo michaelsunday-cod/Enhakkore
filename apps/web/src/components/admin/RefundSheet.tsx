@@ -151,7 +151,7 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
           <p className="font-semibold text-[#0b0e16]">{seen.user.name} · {seen.reference}</p>
           <p className="text-[#5d6474]">{seen.trip.title}</p>
           <p className="mt-2 text-[#0b0e16]">Paid and not given back: <strong>{money(seen.amountPaid)}</strong> of {money(seen.totalAmount)}</p>
-          {seen.refunds.length > 0 && (
+          {!!seen.refunds?.length && (
             <div className="mt-2 border-t border-[#d8d0c2] pt-2">
               <p className="text-xs font-bold text-[#5d6474]">Refunds already recorded</p>
               <RefundLines refunds={seen.refunds} />

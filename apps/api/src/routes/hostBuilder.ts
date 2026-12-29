@@ -13,6 +13,8 @@ import {
   missingDetails,
   otherOption,
   slugify,
+  isAdultsOnlyCategory,
+  stricterAgeLimit,
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
@@ -339,7 +341,7 @@ hostBuilderRouter.post(
     const ctx = await hostContext(req);
     const paid = input.participation.price > 0;
     const capacity = input.participation.capacity ?? null;
-    const decision = hostDecision(base, ctx, { paid, capacity });
+    const decision = hostDecision({ ...base, adultsOnly: base.adultsOnly || isAdultsOnlyCategory(category) }, ctx, { paid, capacity });
     if (!decision.allowed) throw ApiError.forbidden(decision.reason);
 
     // Extra fields: only the chosen kind's, cleaned; required ones must be there.
@@ -371,7 +373,8 @@ hostBuilderRouter.post(
     if (base.visibility === 'PRIVATE' && base.destination !== 'TRAVEL' && input.participation.joinMode !== 'INVITE') throw ApiError.unprocessable(`${base.label} listings are private. Choose "Invite only".`);
     const privateListing = input.participation.joinMode === 'INVITE';
     const visibility = privateListing ? 'PRIVATE' : 'PUBLIC';
-    const ageRestriction = base.adultsOnly ? '18+' : base.minAge ? input.participation.ageRestriction || `${base.minAge}+` : input.participation.ageRestriction || null;
+    const adultsOnly = base.adultsOnly || isAdultsOnlyCategory(category);
+    const ageRestriction = stricterAgeLimit(input.participation.ageRestriction, adultsOnly ? '18+' : base.minAge ? `${base.minAge}+` : null);
     const why = decision.review ? decision.why : category?.requiresReview ? 'Listings in this category are checked by the team before they go live.' : undefined;
 
     let result: { type: HostDestination; id: string; slug: string; status: string; url: string };

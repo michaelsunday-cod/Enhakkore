@@ -10,6 +10,7 @@ import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { maskDeletedActors, maskDeletedSignIns } from '../../services/auditPrivacy';
+import { withoutOwnReports } from '../../services/reports';
 import { audit } from '../../services/audit';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
@@ -123,7 +124,7 @@ peopleRouter.get(
       can(req, 'security.view')
         ? prisma.session.findMany({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true, createdAt: true, lastSeenAt: true, ip: true, userAgent: true } })
         : Promise.resolve([]),
-      prisma.report.findMany({ where: { targetType: 'USER', targetId: user.id }, orderBy: { createdAt: 'desc' } }),
+      prisma.report.findMany({ where: { targetType: 'USER', targetId: user.id }, orderBy: { createdAt: 'desc' } }).then((rows) => withoutOwnReports(req, rows)),
     ]);
     const registrations = await prisma.eventRegistration.findMany({
       where: { AND: [{ OR: [{ userId: user.id }, { email: user.email }] }, registrationsSeenBy(req)] },
@@ -450,8 +451,11 @@ peopleRouter.post(
     const now = new Date();
     await prisma.$transaction([
       prisma.user.update({ where: { id: target.id }, data: { totpEnabled: false, totpSecret: null } }),
+      // Links and codes sent while two-factor was on would now work without it.
+      prisma.passwordResetToken.updateMany({ where: { userId: target.id, usedAt: null }, data: { usedAt: now } }),
       prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: now, revokedBy: req.auth!.id } }),
     ]);
+    await disconnectUser(target.id);
     void sendEmail({
       to: target.email,
       subject: 'Two-factor sign-in was switched off on your Enhakkore account',

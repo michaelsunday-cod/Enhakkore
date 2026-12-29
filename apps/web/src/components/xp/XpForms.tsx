@@ -234,7 +234,7 @@ export function CreateChooser({ type }: { type?: string }) {
   const options = [
     { key: 'nightlife', icon: '🍸', title: 'Social & Nightlife', body: 'House party, club night, rooftop, brunch, meetup. Published at once — no approval wait.', href: '/experiences/nightlife/new', tone: 'from-[#e3c891] to-[#b38a52]' },
     { key: 'activity', icon: '🏃', title: 'Activity', body: 'Runs, games, sessions. Created from inside one of your groups.', href: '#groups', tone: 'from-[#217a4d] to-[#1a6340]' },
-    { key: 'event', icon: '📅', title: 'Event', body: 'Concerts, awards, conferences, festivals. Checked by the team before going live.', href: '/account/host/new/activity?kind=event', tone: 'from-[#e3c891] to-[#b38a52]' },
+    { key: 'event', icon: '📅', title: 'Event', body: 'Concerts, awards, conferences, festivals. Large, paid and official ones are checked by the team first.', href: '/host?group=EVENT', tone: 'from-[#e3c891] to-[#b38a52]' },
     { key: 'group', icon: '👥', title: 'Group', body: 'Start a group for your area inside any community.', href: '/experiences/communities', tone: 'from-[#e3c891] to-[#b38a52]' },
   ];
   return (

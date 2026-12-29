@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { z } from 'zod';
-import { type HostContext, type HostOption, LARGE_ACTIVITY, activityWatch, hostAge, hostDecision, otherOption } from '@enhakkore/shared';
+import { type HostContext, type HostOption, LARGE_ACTIVITY, activityWatch, hostAge, hostDecision, isAdultsOnlyCategory, otherOption } from '@enhakkore/shared';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { can } from '../middleware/auth';
@@ -59,25 +59,27 @@ export interface PublishCheck {
 }
 
 /**
- * The same answer the hosting builder gives, for forms that only know a category.
- * They always create an activity, also when the category belongs to events, so
- * the rule for activities applies. Throws when the category is not offered, or
- * the host is too young for an adults-only kind.
+ * The same answer the hosting builder gives, for forms that only know a category
+ * and create an activity. Throws when the category is not offered, when it is an
+ * event category (events have their own form and their own checks), or when the
+ * host is not old enough for an adults-only kind.
  */
-export async function publishCheck(req: Request, listing: { categoryId: string | null; paid: boolean; capacity: number | null }): Promise<PublishCheck> {
+export async function publishCheck(req: Request, listing: { categoryId: string | null; paid: boolean; capacity: number | null }, saved = false): Promise<PublishCheck> {
   const [ctx, category, all] = await Promise.all([
     hostContext(req),
     listing.categoryId ? prisma.category.findUnique({ where: { id: listing.categoryId }, select: { kind: true, slug: true, hostable: true, status: true, requiresReview: true } }) : null,
     allBuilderOptions(),
   ]);
   if (listing.categoryId && !category) throw ApiError.badRequest('Choose a category from the list.');
+  // Only for a new one: a draft saved before events had their own form can still be published by its host.
+  if (category?.kind === 'EVENT' && !saved) throw ApiError.unprocessable('This is an event. Create it with the event form in Host & Organise, so it gets the usual event checks.', 'use_event_form');
   const notOpen = () => ApiError.unprocessable('That kind of listing is not open for hosting right now.');
   if (category && (!category.hostable || category.status !== 'PUBLISHED')) throw notOpen();
 
-  const filed = category ? all.filter((option) => option.destination === category.kind && option.categorySlugs?.includes(category.slug)) : [];
+  const filed = category ? all.filter((option) => option.destination === 'ACTIVITY' && option.destination === category.kind && option.categorySlugs?.includes(category.slug)) : [];
   const open = filed.filter((option) => option.enabled);
   if (filed.length && !open.length) throw notOpen();
-  const kinds: HostOption[] = (open.length ? open : [otherOption('ACTIVITY')]).map((option) => ({ ...option, destination: 'ACTIVITY' }));
+  const kinds: HostOption[] = (open.length ? open : [otherOption('ACTIVITY')]).map((option) => ({ ...option, adultsOnly: option.adultsOnly || isAdultsOnlyCategory(category) }));
 
   // A category can belong to several kinds of listing. The form does not say which one, so any kind this host may use will do.
   const request = { paid: listing.paid, capacity: listing.capacity };
@@ -92,6 +94,22 @@ export async function publishCheck(req: Request, listing: { categoryId: string |
     watch: [...new Set(possible.flatMap((option) => activityWatch(option, ctx, request, !!category?.requiresReview)))],
     ageLimit: minAge ? `${minAge}+` : null,
   };
+}
+
+/**
+ * For places that take the category from somewhere else (a group's activities,
+ * Social & Nightlife): the age rule and what the team should look at, without
+ * asking whether the category is offered in the hosting forms.
+ */
+export async function ageAndWatch(req: Request, listing: { categoryId: string | null; paid: boolean; capacity: number | null }): Promise<PublishCheck> {
+  const [ctx, category] = await Promise.all([
+    hostContext(req),
+    listing.categoryId ? prisma.category.findUnique({ where: { id: listing.categoryId }, select: { kind: true, slug: true, requiresReview: true } }) : null,
+  ]);
+  const option: HostOption = { ...otherOption('ACTIVITY'), adultsOnly: isAdultsOnlyCategory(category) };
+  const decision = hostDecision(option, ctx, listing);
+  if (!decision.allowed) throw ApiError.forbidden(decision.reason);
+  return { watch: activityWatch(option, ctx, listing, !!category?.requiresReview), ageLimit: option.adultsOnly ? '18+' : null };
 }
 
 /** An edit that takes a member's activity past the size the team wants to look at. The edit is made; the team is told. */

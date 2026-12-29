@@ -197,7 +197,7 @@ hostingAdmin.patch(
         title: `Organiser application: ${label}`,
         body:
           row.status === 'APPROVED'
-            ? 'You can now submit experiences in your approved categories. Each one is still reviewed before it is published.'
+            ? 'You can now create paid events and events in your approved categories. Paid, large and official events are checked by the team before they go live. Activities go live straight away.'
             : row.reviewNotes || 'Open Host & Organise to see the details.',
         link: '/experiences/host',
       });

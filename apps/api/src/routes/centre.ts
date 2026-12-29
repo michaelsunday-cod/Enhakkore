@@ -276,6 +276,8 @@ centreRouter.get(
         receipts: { where: { status: { in: ['SUBMITTED', 'UNDER_VERIFICATION'] } }, select: { reference: true, amount: true, createdAt: true } },
       },
     });
+    // Money given back, whole or in part, from the books. A refund nobody has checked yet does not say "Refunded".
+    const refunds = await prisma.financeTransaction.findMany({ where: { type: 'REFUND', status: { in: ['PENDING', 'VERIFIED'] }, bookingId: { in: bookings.map((b) => b.id) } }, select: { id: true, bookingId: true, amount: true, currency: true, date: true, status: true, reference: true } });
     const paid: unknown[] = [];
     const due: unknown[] = [];
     for (const b of bookings) {
@@ -295,6 +297,22 @@ centreRouter.get(
           date: p.settledAt ?? p.createdAt,
           status: p.status === 'REFUNDED' ? 'Refunded' : 'Paid · verified',
           transactionRef: p.providerRef,
+          href: `/account/applications/${b.reference}`,
+        });
+      }
+      for (const r of refunds.filter((line) => line.bookingId === b.id)) {
+        paid.push({
+          id: r.id,
+          bookingReference: b.reference,
+          title: b.trip.title,
+          image: b.trip.heroImage,
+          kind: 'Refund',
+          amount: r.amount,
+          currency: r.currency,
+          date: r.date,
+          // No "refund" in this word: installed apps turn any status that has it into "Refunded".
+          status: r.status === 'VERIFIED' ? 'Refunded' : 'Being checked',
+          transactionRef: r.reference,
           href: `/account/applications/${b.reference}`,
         });
       }

@@ -702,6 +702,8 @@ authRouter.post(
         ...(input.resetTwoFactor ? { totpEnabled: false, totpSecret: null } : {}),
       },
     });
+    // A reset link or code asked for before the recovery must not open the account afterwards.
+    await prisma.passwordResetToken.updateMany({ where: { userId: owner.id, usedAt: null }, data: { usedAt: now } });
     await prisma.session.updateMany({ where: { userId: owner.id, revokedAt: null }, data: { revokedAt: now, revokedBy: owner.id } });
     await disconnectUser(owner.id);
     await audit(req, {
