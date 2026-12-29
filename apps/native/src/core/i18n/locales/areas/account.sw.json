@@ -242,7 +242,7 @@
         "cancel": "Ighairi? Kila aliyesajiliwa ataambiwa na pasi zitaacha kufanya kazi."
       },
       "done": {
-        "publish": "Imekamilika. Imechapishwa, au imetumwa kwa timu ya Enhakkore ikaguliwe kwanza.",
+        "publish": "Imekamilika. Imechapishwa.",
         "unpublish": "Imeondolewa. Ni rasimu tena.",
         "pause": "Imesitishwa. Kila anayeshiriki ameambiwa.",
         "resume": "Imerudi tena.",
@@ -402,7 +402,7 @@
         "free": "Ndiyo. Akaunti ya mwanachama, kuvinjari, kujiunga na jumuiya, shughuli za bure na mashindano ya michezo, na kutuma maombi yote ni bure.",
         "enquiry": "Hapana. Maombi ya hoteli na ya kuhifadhi meza ya mgahawa ni maombi tu. Chumba au meza inathibitishwa pale tu mwenye mali anapokubali, nasi tunakujulisha. Unaweza kufuatilia kila ombi kwenye Akaunti Yangu → Maombi yangu ya kuhifadhi.",
         "trip": "Fungua safari kwenye Safari na utume ombi. Timu inakagua ombi lako, inathibitisha malipo yako, kisha unapata gumzo la kikundi la faragha la safari hiyo.",
-        "publish": "Ndiyo — chapisha tukio au shughuli kutoka Andaa na panga. Nyingi huonekana mara moja. Zile za kulipia au kubwa, na baadhi ya aina nyingine, hukaguliwa kwanza na timu ya Enhakkore.",
+        "publish": "Ndiyo — ichapishe kutoka Andaa na panga. Shughuli huonekana mara moja. Matukio mengi pia huonekana mara moja; matukio ya kulipia, makubwa, ya biashara na ya serikali hukaguliwa kwanza na timu ya Enhakkore.",
         "gaming": "Si wakati wa uzinduzi. Kila shindano ni bure kuingia.",
         "business": "Tuma ujumbe kwa timu hapa chini. Biashara haziwezi kujichapisha zenyewe: timu yetu inathibitisha na kuchapisha kila orodha. Orodha zilizodhaminiwa huwekwa alama kila mara.",
         "donate": "Michango inasaidia miradi ya jamii ya Enhakkore Impact, ikiwemo WSC — We Save Children, na inawekwa tofauti na mapato ya biashara ya Enhakkore.",

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { organiserSections } from './hosting';
 import { announceNew } from './host';
-import { publishCheck } from '../services/hostRules';
+import { paidPriceShape, publishCheck, requirePaidPrice } from '../services/hostRules';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { recordActivity } from '../services/activity';
@@ -821,18 +821,19 @@ const submitSchema = z.object({
   gallery: z.array(z.string().url()).max(12).optional(),
   videoUrl: z.string().url().optional().or(z.literal('')),
   paid: z.boolean().default(false),
+  ...paidPriceShape,
   /** How entry is checked. NONE unless the organiser asks for QR or manual check-in. */
   verification: z.enum(['NONE', 'QR', 'MANUAL']).default('NONE'),
   chatEnabled: z.boolean().default(false),
   ageRestriction: z.string().trim().max(60).optional(),
   safetyNotes: z.string().trim().max(2000).optional(),
   acceptedRules: z.literal(true, { errorMap: () => ({ message: 'Please accept the activity rules.' }) }),
-});
+}).superRefine(requirePaidPrice);
 
 /**
  * A member publishes an activity with the older short form. The same rule as
- * the hosting builder (hostRules): it goes live straight away, unless it is
- * paid, large or of a kind the team marked, which the team checks first.
+ * the hosting builder (hostRules): it goes live straight away, whatever its
+ * price, size or category, and the team is told.
  */
 experiencesMember.post(
   '/activities/submit',
@@ -848,7 +849,6 @@ experiencesMember.post(
     const approvedFor = await organiserSections(user.id);
     const approvedHere = !!category?.section && approvedFor.includes(category.section);
     const check = await publishCheck(req, { categoryId: input.categoryId, paid: input.paid, capacity: input.capacity ?? null });
-    const status = check.review ? 'PENDING_REVIEW' : 'PUBLISHED';
     const ageRestriction = check.ageLimit ?? input.ageRestriction;
     const activity = await prisma.activity.create({
       data: {
@@ -871,37 +871,29 @@ experiencesMember.post(
         verification: input.verification,
         chatEnabled: input.chatEnabled,
         cancellationTerms: input.cancellationTerms ?? null,
+        price: input.paid ? input.price : null,
+        currency: input.currency,
         organiserName: user.name,
         organiserPhone: input.organiserPhone,
         organiserUserId: user.id,
         source: 'COMMUNITY',
-        status,
-        publishedAt: check.review ? null : new Date(),
-        reviewLevel: check.review ? 'ENHANCED' : 'STANDARD',
-        // For the reviewer, so only on what waits for one.
-        reviewNotes:
-          (check.review ? [
-            input.paid ? 'The organiser says this is a paid activity — verify the organiser and the payment arrangements before publishing.' : check.why,
-            approvedHere ? null : 'The organiser is not yet approved for this category.',
-          ] : [])
-            .filter(Boolean)
-            .join(' ') || null,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        reviewLevel: check.watch.length ? 'ENHANCED' : 'STANDARD',
         coverImage: input.coverImage || null,
         gallery: JSON.stringify(input.gallery ?? []),
         videoUrl: input.videoUrl || null,
         createdById: user.id,
       },
     });
-    await announceNew(activity, status);
+    await announceNew(activity, check.watch);
     res.status(201).json({
       id: activity.id,
       slug: activity.slug,
       status: activity.status,
       reviewLevel: activity.reviewLevel,
       organiserApproved: approvedHere,
-      message: check.review
-        ? `Thank you. ${check.why ?? 'The Enhakkore team checks it before it goes live.'} We will tell you when it is live, and may contact you first.`
-        : 'Published. It now appears in Explore and on its own page.',
+      message: 'Published. It now appears in Explore and on its own page.',
     });
   }),
 );

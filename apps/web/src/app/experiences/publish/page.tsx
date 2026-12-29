@@ -24,8 +24,8 @@ export default async function PublishPage() {
           <div className="rounded-[1.2rem] border border-line bg-[color:var(--color-cream)] p-5 text-sm leading-relaxed text-ink-soft">
             <p className="font-bold text-acacia-700">How publishing works</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
-              <li>You publish. Most activities go live straight away, on their own page and in Explore.</li>
-              <li>If yours needs a check first, we tell you why. Until then only you and the team can see it, and the team may contact you.</li>
+              <li>You publish. Your activity goes live straight away, on its own page and in Explore.</li>
+              <li>The team is told, looks into anything reported, and may contact you.</li>
               <li>Once it is live, you manage it and the people joining from My account → Hosting.</li>
             </ol>
           </div>

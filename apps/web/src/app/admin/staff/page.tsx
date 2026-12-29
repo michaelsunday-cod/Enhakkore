@@ -1,6 +1,6 @@
 'use client';
 
-import { askConfirm } from '@/components/ui/AskSheet';
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import { useEffect, useState } from 'react';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
@@ -113,6 +113,12 @@ export default function StaffPage() {
                   <>
                     <button type="button" aria-expanded={rolesFor === person.id} className={btn.secondary} onClick={() => setRolesFor((v) => (v === person.id ? null : person.id))}>Roles {rolesFor === person.id ? '▴' : '▾'}</button>
                     <button className={btn.secondary} onClick={async () => { try { const result = await api.post<{ emailed: boolean; sentTo: string }>(`/cc/people/people/${person.id}/password-link`); setNotice(result.emailed ? `${person.name}: a one-time password link was emailed to ${result.sentTo}.` : 'Email is not connected, so the link could not be delivered. Connect email first.'); } catch (caught) { setNotice(caught instanceof ApiError ? caught.message : 'Could not create a link.'); } }}>Password link</button>
+                    <button className={btn.secondary} onClick={async () => {
+                      const reason = await askText(`Has ${person.name} lost their authenticator? This switches their two-step sign-in off and signs them out everywhere. Say how you confirmed it is really them (in person, or on a call to a number you already knew).`);
+                      if (!reason) return;
+                      try { await api.post(`/cc/people/people/${person.id}/two-factor/reset`, { reason }); setNotice(`${person.name}: two-step sign-in is off. They sign in with their password and set it up again.`); await staff.reload(); }
+                      catch (caught) { setNotice(caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'Could not reset it.'); }
+                    }}>Lost authenticator</button>
                     <button className={btn.danger} onClick={async () => { if ((await askConfirm(`Revoke ${person.name}'s access to the control centre? They keep an ordinary member account.`))) { await api.patch(`/cc/people/staff/${person.id}`, { roleId: null }); await staff.reload(); } }}>Revoke access</button>
                   </>
                 )}

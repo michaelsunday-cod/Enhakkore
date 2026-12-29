@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { ACTIVITY_REVIEW_SUMMARY, LARGE_ACTIVITY, LEGAL_DRAFTS } from '@enhakkore/shared';
-import { prisma, startApi, type Api } from './helpers';
+import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
 /**
- * One policy for every way of publishing an activity: members publish straight
- * away, and only paid, large or marked kinds are checked by the team first.
- * Also the words that describe it, and the browser permissions that the ticket
+ * One policy for every way of publishing an activity: anyone publishes straight
+ * away, whatever the price, size or category. The team is told what to look at
+ * and moderates what is live. Also the words that describe it, and the browser permissions that the ticket
  * scanner and voice notes need.
  */
 const stamp = Date.now().toString(36);
@@ -48,21 +48,40 @@ for (const way of WAYS) {
       assert.ok(await prisma.notification.count({ where: { type: 'HOSTED_ACTIVITY', link: `/admin/r/activities/${row.id}` } }) > 0, 'staff can look at it');
     });
 
-    test('a paid or large one waits for the team', async () => {
+    test('a paid, large or marked one is live at once too, and the team is told what to look at', async () => {
       const m = await api.register('pubbig');
-      for (const over of [{ paid: true }, { capacity: LARGE_ACTIVITY + 1 }]) {
+      const marked = await prisma.category.create({ data: { kind: 'ACTIVITY', slug: `marked-${stamp}-${(n += 1)}`, name: 'Marked kind', status: 'PUBLISHED', requiresReview: true } });
+      const all = { paid: true, price: 1_500_000, capacity: 5000, categoryId: marked.id };
+      for (const [over, why] of [[{ paid: true, price: 1_500_000 }, /it is paid/], [{ capacity: LARGE_ACTIVITY + 1 }, /more than 50 places/], [{ categoryId: marked.id }, /watches this kind/], [all, /it is paid, and it has more than 50 places, and the team watches/]] as const) {
         const r = await send(way, m.token, over);
-        assert.equal(r.body.status, 'PENDING_REVIEW', JSON.stringify(r.body));
-        assert.equal(await isPublic(r.body.slug), false);
+        assert.deepEqual([r.status, r.body.status], [201, 'PUBLISHED'], JSON.stringify(r.body));
+        assert.match(r.body.message, /^Published/);
+        assert.ok(await isPublic(r.body.slug));
+        const row = await prisma.activity.findUniqueOrThrow({ where: { id: r.body.id } });
+        assert.ok(row.publishedAt);
+        assert.equal(row.reviewLevel, 'ENHANCED', 'the team can filter for it');
+        assert.equal(row.price, 'paid' in over ? 1_500_000 : null);
+        assert.match((await prisma.notification.findFirstOrThrow({ where: { link: `/admin/r/activities/${row.id}` } })).body ?? '', why);
       }
     });
 
-    test('a category the team marked for checks is checked', async () => {
-      const m = await api.register('pubmark');
-      const marked = await prisma.category.create({ data: { kind: 'ACTIVITY', slug: `marked-${stamp}-${(n += 1)}`, name: 'Marked kind', status: 'PUBLISHED', requiresReview: true } });
-      const r = await send(way, m.token, { categoryId: marked.id });
-      assert.equal(r.body.status, 'PENDING_REVIEW', JSON.stringify(r.body));
-      assert.equal(await isPublic(r.body.slug), false);
+    test('a paid one needs its price, so it is never listed as free', async () => {
+      const m = await api.register('pubprice');
+      const r = await send(way, m.token, { paid: true });
+      assert.equal(r.status, 422);
+      assert.ok(r.body.error.fields.price);
+    });
+
+    test('a category that belongs to events does not bring the event checks back', async () => {
+      const m = await api.register('pubevcat');
+      for (const requiresReview of [false, true]) {
+        const c = await prisma.category.create({ data: { kind: 'EVENT', slug: `evcat-${stamp}-${(n += 1)}`, name: 'Event kind', status: 'PUBLISHED', requiresReview } });
+        assert.equal((await send(way, m.token, { categoryId: c.id, capacity: 900 })).body.status, 'PUBLISHED');
+      }
+      for (const c of await prisma.category.findMany({ where: { kind: 'EVENT', status: 'PUBLISHED', hostable: true, slug: { in: ['government-and-official', 'business-and-networking', 'music-and-festivals'] } } })) {
+        const r = await send(way, m.token, { categoryId: c.id });
+        assert.equal(r.body.status, 'PUBLISHED', `${c.slug}: ${JSON.stringify(r.body)}`);
+      }
     });
 
     test('a category closed for hosting is refused', async () => {
@@ -72,7 +91,7 @@ for (const way of WAYS) {
       assert.equal((await send(way, m.token, { categoryId: 'no-such-category' })).status, 400);
     });
 
-    test('nightlife is for adult hosts and always marked 18+', async () => {
+    test('nightlife is for adult hosts and always marked 18+; an unknown age does not hold it', async () => {
       const night = await prisma.category.findFirstOrThrow({ where: { kind: 'ACTIVITY', slug: { in: ['parties', 'nightlife'] }, status: 'PUBLISHED' } });
       const teen = await api.register('pubteen');
       const birth = new Date(); birth.setUTCFullYear(birth.getUTCFullYear() - 17);
@@ -82,6 +101,10 @@ for (const way of WAYS) {
       const r = await send(way, adult.token, { categoryId: night.id });
       assert.equal(r.status, 201, JSON.stringify(r.body));
       assert.match((await prisma.activity.findUniqueOrThrow({ where: { id: r.body.id } })).eligibility ?? '', /18\+/);
+      await prisma.user.update({ where: { id: adult.id }, data: { dateOfBirth: null } });
+      const unknown = await send(way, adult.token, { categoryId: night.id });
+      assert.equal(unknown.body.status, 'PUBLISHED', JSON.stringify(unknown.body));
+      assert.match((await prisma.notification.findFirstOrThrow({ where: { link: `/admin/r/activities/${unknown.body.id}` } })).body ?? '', /not given a date of birth/);
     });
 
     test('a suspended or signed-out person cannot publish', async () => {
@@ -96,23 +119,30 @@ for (const way of WAYS) {
 describe('publishing small and growing later', () => {
   const grow = (token: string, id: string, capacity: number) => api.request('PATCH', `/host/activities/${id}`, { token, body: { capacity } });
 
-  test('a live activity cannot pass the size the team checks, and stays live as it was', async () => {
+  test('a live activity can grow to any size, stays live, and the team is told once', async () => {
     const m = await api.register('pubgrow');
     const a = (await send('/host/activities', m.token, { capacity: 10 })).body;
-    assert.equal((await grow(m.token, a.id, LARGE_ACTIVITY)).status, 200);
-    const refused = await grow(m.token, a.id, LARGE_ACTIVITY + 1);
-    assert.equal(refused.status, 422);
-    assert.equal(refused.body.error.code, 'needs_team_check');
+    for (const capacity of [LARGE_ACTIVITY, LARGE_ACTIVITY + 1, 5000]) {
+      const r = await grow(m.token, a.id, capacity);
+      assert.deepEqual([r.status, r.body.status], [200, 'PUBLISHED'], JSON.stringify(r.body));
+    }
     const row = await prisma.activity.findUniqueOrThrow({ where: { id: a.id } });
-    assert.deepEqual([row.status, row.capacity], ['PUBLISHED', LARGE_ACTIVITY]);
+    assert.deepEqual([row.status, row.capacity, row.reviewLevel], ['PUBLISHED', 5000, 'ENHANCED']);
+    assert.ok(await isPublic(row.slug));
+    const alerts = await prisma.notification.findMany({ where: { link: `/admin/r/activities/${a.id}`, title: { startsWith: 'Activity now has' } } });
+    assert.ok(alerts.length > 0);
+    assert.deepEqual([...new Set(alerts.map((x) => x.title))].length, 1, 'only when it passes the size');
   });
 
-  test('a draft may grow, and is then checked when it is published', async () => {
+  test('a paid, large draft goes live when its host publishes it', async () => {
     const m = await api.register('pubdraft');
-    const a = (await send('/host/activities', m.token, { capacity: 10, publish: false })).body;
-    assert.equal((await grow(m.token, a.id, LARGE_ACTIVITY + 1)).status, 200);
+    const a = (await send('/host/activities', m.token, { capacity: 10, paid: true, price: 900_000, publish: false })).body;
+    assert.equal(a.status, 'DRAFT');
+    assert.equal(await isPublic(a.slug), false);
+    assert.equal((await grow(m.token, a.id, 400)).status, 200);
     const r = await api.request('POST', `/host/activities/${a.id}/status`, { token: m.token, body: { action: 'publish' } });
-    assert.equal(r.body.status, 'PENDING_REVIEW', JSON.stringify(r.body));
+    assert.equal(r.body.status, 'PUBLISHED', JSON.stringify(r.body));
+    assert.ok(await isPublic(a.slug));
   });
 
   test('a small draft goes live when it is published', async () => {
@@ -123,17 +153,47 @@ describe('publishing small and growing later', () => {
   });
 });
 
+describe('moderation works on what is live', () => {
+  test('the team can suspend, restore and remove a live paid activity, and its host cannot put a suspended one back', async () => {
+    const owner = await api.login(ACCOUNTS.admin);
+    const m = await api.register('pubmod');
+    const a = (await send('/host/activities', m.token, { paid: true, price: 700_000, capacity: 300 })).body;
+    const decide = (action: string) => api.request('POST', `/cc/moderation/listings/activity/${a.id}`, { token: owner, body: { action, note: 'Looking into a report.' } });
+    assert.equal((await decide('suspend')).status, 200);
+    assert.equal(await isPublic(a.slug), false, 'hidden at once');
+    for (const action of ['publish', 'resume', 'unpublish']) {
+      assert.equal((await api.request('POST', `/host/activities/${a.id}/status`, { token: m.token, body: { action } })).status, 422, action);
+    }
+    assert.equal((await api.request('PATCH', `/host/activities/${a.id}`, { token: m.token, body: { capacity: 900 } })).body.status, 'SUSPENDED', 'editing does not bring it back');
+    assert.equal((await decide('restore')).status, 200);
+    assert.ok(await isPublic(a.slug));
+    assert.equal((await decide('remove')).status, 200);
+    assert.equal(await isPublic(a.slug), false);
+  });
+
+  test('the team can list the activities to look at', async () => {
+    const owner = await api.login(ACCOUNTS.admin);
+    const r = await api.request('GET', '/cc/r/activities?reviewLevel=ENHANCED&pageSize=5', { token: owner });
+    assert.equal(r.status, 200);
+    const rows = r.body.items ?? r.body.rows;
+    assert.ok(rows.length > 0);
+    for (const row of rows) assert.equal((await prisma.activity.findUniqueOrThrow({ where: { id: row.id } })).reviewLevel, 'ENHANCED');
+  });
+});
+
 describe('what the pages say', () => {
   const read = (file: string) => readFileSync(path(__dirname, '../../..', file), 'utf8');
 
-  test('no page says that every activity is reviewed before it is published', () => {
-    const files = ['apps/web/src/app/experiences/publish/page.tsx', 'apps/web/src/components/public/HostHub.tsx', 'apps/web/src/components/public/PublishActivityForm.tsx', 'apps/native/src/core/i18n/locales/areas/account.en.json'];
-    for (const text of [...files.map(read), ...Object.values(LEGAL_DRAFTS)]) {
-      assert.doesNotMatch(text, /Every submission is reviewed|Everything sent with this form is reviewed|every activity .*reviewed before|are (still )?reviewed before they are published|Submit for review|Nothing is published until/i);
+  test('no text says that an activity waits for the team', () => {
+    const files = ['apps/web/src/app/experiences/publish/page.tsx', 'apps/web/src/app/activities/host/page.tsx', 'apps/web/src/app/faq/page.tsx', 'apps/web/src/components/public/HostHub.tsx', 'apps/web/src/components/public/PublishActivityForm.tsx', 'apps/web/src/components/host/ActivityWizard.tsx', 'docs/ADMIN-MANUAL.md', 'docs/HANDOVER.md'];
+    for (const text of [...files.map(read), ...Object.values(LEGAL_DRAFTS), ACTIVITY_REVIEW_SUMMARY]) {
+      assert.doesNotMatch(text, /Every submission is reviewed|every activity .*reviewed before|(are|is) (still )?reviewed before|Submit for review|Nothing is published until|activities[^.]{0,60}(checked|reviewed) (by the (Enhakkore )?team )?(first|before)|team checks (paid|large|what)|Above 50/i);
     }
-    assert.match(LEGAL_DRAFTS.activityRules, /most go live straight away/);
-    assert.ok(LEGAL_DRAFTS.activityRules.includes(`more than ${LARGE_ACTIVITY} people`));
-    assert.match(ACTIVITY_REVIEW_SUMMARY, /straight away/);
+    assert.match(LEGAL_DRAFTS.activityRules, /every activity goes live straight away, whatever its price, size or category/);
+    assert.match(ACTIVITY_REVIEW_SUMMARY, /as soon as you publish it/);
+    const faq = (lang: string) => JSON.parse(read(`apps/native/src/core/i18n/locales/areas/account.${lang}.json`));
+    assert.match(JSON.stringify(faq('en')), /Activities go live straight away\./);
+    assert.match(JSON.stringify(faq('sw')), /Shughuli huonekana mara moja\./);
   });
 
   test('the site may ask for the camera and the microphone, and embedded pages may not', () => {

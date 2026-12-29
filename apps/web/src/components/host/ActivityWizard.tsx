@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { localToUtc } from '@enhakkore/shared';
+import { CURRENCIES, localToUtc, toMinor } from '@enhakkore/shared';
 import { CropUpload } from '@/components/uploads/CropUpload';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 import { ApiError, api } from '@/lib/api';
@@ -51,7 +51,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
     scheduleType: 'ONE_TIME' as 'ONE_TIME' | 'RECURRING' | 'ONGOING', startDate: '', startTime: '06:30', durationMinutes: 90, endDate: '',
     repeatEvery: 'WEEKLY' as 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'CUSTOM', repeatDays: [6] as number[], customDates: [] as string[], customDraft: '',
     capacity: '', registrationDeadline: '', level: 'ALL', equipment: '', rules: '', cancellationTerms: '', ageRestriction: '',
-    organiserPhone: '', coverImage: null as string | null, paid: false, verification: 'NONE' as 'NONE' | 'QR' | 'MANUAL', chatEnabled: true, joinMode: 'INSTANT' as 'INSTANT' | 'APPROVAL', acceptedRules: false,
+    organiserPhone: '', coverImage: null as string | null, paid: false, price: '', currency: 'TZS', verification: 'NONE' as 'NONE' | 'QR' | 'MANUAL', chatEnabled: true, joinMode: 'INSTANT' as 'INSTANT' | 'APPROVAL', acceptedRules: false,
   });
   const set = <K extends keyof typeof f>(key: K, value: (typeof f)[K]) => setF((current) => ({ ...current, [key]: value }));
 
@@ -119,6 +119,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
     if (target >= 3) {
       if (f.organiserPhone.trim().length < 7) e.organiserPhone = 'A phone or WhatsApp number for the Enhakkore team (never shown publicly).';
     }
+    if (target >= 3 && f.paid && !(Number(f.price) > 0)) e.price = 'Enter the price, so people see what it costs before they join.';
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -142,7 +143,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         capacity: f.capacity ? Number(f.capacity) : null,
         registrationDeadline: f.registrationDeadline ? utc(f.registrationDeadline) : '',
         level: f.level, equipment: f.equipment, rules: f.rules, cancellationTerms: f.cancellationTerms, ageRestriction: f.ageRestriction,
-        organiserPhone: f.organiserPhone, coverImage: f.coverImage ?? '', paid: f.paid, verification: f.verification, chatEnabled: f.chatEnabled, joinMode: f.joinMode,
+        organiserPhone: f.organiserPhone, coverImage: f.coverImage ?? '', paid: f.paid, price: f.paid ? toMinor(Number(f.price), f.currency) : null, currency: f.currency, verification: f.verification, chatEnabled: f.chatEnabled, joinMode: f.joinMode,
         publish, acceptedRules: true,
       });
       router.push(`/account/host/activities/${result.id}?created=${result.status}`);
@@ -276,7 +277,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         {step === 2 && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Capacity (optional)" hint="Leave empty for no limit. Above 50, the team checks it before it goes live."><input type="number" min={1} max={100000} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} className="field" placeholder="40" /></Field>
+              <Field label="Capacity (optional)" hint="Leave empty for no limit."><input type="number" min={1} max={100000} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} className="field" placeholder="40" /></Field>
               <Field label="Level"><Select value={f.level} onChange={(e) => set('level', e.target.value)} className="field"><option value="ALL">All levels</option><option value="BEGINNER">Beginner</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option></Select></Field>
               <Field label="Age restriction (optional)"><input value={f.ageRestriction} onChange={(e) => set('ageRestriction', e.target.value)} maxLength={60} className="field" placeholder="18+" /></Field>
               <Field label="What to bring (optional)"><input value={f.equipment} onChange={(e) => set('equipment', e.target.value)} maxLength={1000} className="field" placeholder="Water, running shoes" /></Field>
@@ -290,7 +291,13 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
               <span className="text-xs font-normal text-ink-muted">{f.joinMode === 'INSTANT' ? 'People are in at once and go straight to the group chat — nobody waits.' : 'Each person sends a request; you accept them in Host & Organise.'}</span>
             </Field>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.chatEnabled} onChange={(e) => set('chatEnabled', e.target.checked)} className="h-5 w-5" /> Group chat for registered participants</label>
-            <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.paid} onChange={(e) => set('paid', e.target.checked)} className="h-5 w-5" /> There is a cost to take part (the team checks paid activities before they go live; Enhakkore does not collect the money)</label>
+            <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.paid} onChange={(e) => set('paid', e.target.checked)} className="h-5 w-5" /> There is a cost to take part (you collect the money yourself; Enhakkore does not)</label>
+            {f.paid && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Price per person *" error={errors.price}><input type="number" min="0" step="any" inputMode="decimal" value={f.price} onChange={(e) => set('price', e.target.value)} className="field" /></Field>
+                <Field label="Currency"><Select value={f.currency} onChange={(e) => set('currency', e.target.value)} className="field">{Object.keys(CURRENCIES).map((code) => <option key={code} value={code}>{code}</option>)}</Select></Field>
+              </div>
+            )}
             <Field label="Rules (optional)"><textarea value={f.rules} onChange={(e) => set('rules', e.target.value)} maxLength={3000} rows={2} className="field" placeholder="Be on time. Respect other participants." /></Field>
             <Field label="Cancellation terms (optional)"><textarea value={f.cancellationTerms} onChange={(e) => set('cancellationTerms', e.target.value)} maxLength={2000} rows={2} className="field" /></Field>
             <Field label="Your phone or WhatsApp *" error={errors.organiserPhone} hint="Only the Enhakkore team sees it — never participants."><input type="tel" value={f.organiserPhone} onChange={(e) => set('organiserPhone', e.target.value)} maxLength={30} className="field" /></Field>
@@ -307,10 +314,11 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
                 ['Where', f.mode === 'ONLINE' ? 'Online' : [f.meetingPoint, cities.find((c) => c.id === f.cityId)?.name].filter(Boolean).join(', ')],
                 ['When', f.scheduleType === 'ONE_TIME' ? `${f.startDate} ${f.startTime}` : f.scheduleType === 'ONGOING' ? `Ongoing from ${f.startDate}` : `${{ WEEKLY: 'Weekly', FORTNIGHTLY: 'Fortnightly', MONTHLY: 'Monthly', CUSTOM: 'Selected dates' }[f.repeatEvery]}${f.repeatEvery === 'WEEKLY' || f.repeatEvery === 'FORTNIGHTLY' ? ` on ${f.repeatDays.map((d) => DAY_NAMES[d]).join(', ')}` : ''} at ${f.startTime}`],
                 ['Capacity', f.capacity || 'No limit'],
+                ['Price', f.paid ? `${f.currency} ${f.price}` : 'Free'],
                 ['Entry', { NONE: 'No pass', QR: 'QR pass', MANUAL: 'Checked by name' }[f.verification]],
               ].map(([k, v]) => <div key={k} className="rounded-xl bg-sand p-3"><dt className="text-xs text-ink-muted">{k}</dt><dd className="font-semibold">{v || '—'}</dd></div>)}
             </dl>
-            <p className="rounded-xl bg-[#fbf6ec] p-3 text-xs text-ink-soft">{f.paid || Number(f.capacity) > 50 ? `Because it is ${f.paid ? 'paid' : 'large'}, the Enhakkore team checks it before it goes live.` : `Publishing makes it visible in Discover straight away. The Enhakkore team is told and looks into anything reported.`} Registering for it never makes anyone a member of a community or group.</p>
+            <p className="rounded-xl bg-[#fbf6ec] p-3 text-xs text-ink-soft">Publishing makes it visible in Discover straight away. The Enhakkore team is told and looks into anything reported. Registering for it never makes anyone a member of a community or group.</p>
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={f.acceptedRules} onChange={(e) => set('acceptedRules', e.target.checked)} className="mt-0.5 h-5 w-5" /> <span>I will meet in a public place, keep participants safe, and follow the <Link href="/legal" className="underline">community rules</Link>.</span></label>
             {errors.acceptedRules && <p className="text-xs font-semibold text-danger">{errors.acceptedRules}</p>}
           </>

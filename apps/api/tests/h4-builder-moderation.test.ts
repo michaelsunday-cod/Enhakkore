@@ -87,13 +87,19 @@ describe('H4 builder settings', () => {
     assert.ok(audit, 'change is in the audit trail');
   });
 
-  test('who may host and the minimum age are enforced on the server', async () => {
-    assert.equal((await set('tennis', { hosts: 'STAFF' })).status, 200);
+  test('who may host (events) and the minimum age are enforced on the server; anyone may publish an activity', async () => {
     const m = await member();
-    const refused = await publish(m.token, 'tennis');
-    assert.equal(refused.status, 403, JSON.stringify(refused.body));
-    const byStaff = await publish(admin, 'tennis');
-    assert.equal(byStaff.status, 201, JSON.stringify(byStaff.body));
+    assert.equal((await set('community-event', { hosts: 'STAFF' })).status, 200);
+    assert.equal((await publish(m.token, 'community-event')).status, 403);
+    assert.equal((await publish(admin, 'community-event')).status, 201);
+    await set('community-event', { hosts: 'ANYONE' });
+
+    for (const hosts of ['STAFF', 'ORGANISERS']) {
+      assert.equal((await set('tennis', { hosts })).status, 200);
+      const live = await publish(m.token, 'tennis');
+      assert.equal(live.status, 201, JSON.stringify(live.body));
+      assert.equal(live.body.status, 'PUBLISHED');
+    }
 
     assert.equal((await set('hiking', { minAge: 21 })).status, 200);
     const young = await member(new Date(Date.now() - 19 * 365.25 * 86400000).toISOString().slice(0, 10));
@@ -145,10 +151,23 @@ describe('H4 builder settings', () => {
 });
 
 describe('H4 review queue', () => {
-  test('a reviewed kind waits in the queue; changes need a note; approve publishes and notifies; history is kept', async () => {
+  test('a watched kind of activity is live at once, and the team is asked to look at it', async () => {
     assert.equal((await set('basketball', { alwaysReview: true })).status, 200);
     const m = await member();
-    const first = await publish(m.token, 'basketball');
+    const config = await api.request('GET', '/host/builder/config', { token: m.token });
+    const option = config.body.options.find((o: any) => o.key === 'basketball');
+    assert.deepEqual([option.alwaysReview, option.alwaysReviewed], [false, false], 'the builder, also in older apps, does not announce a check');
+    const r = await publish(m.token, 'basketball');
+    assert.deepEqual([r.status, r.body.status, r.body.review], [201, 'PUBLISHED', false], JSON.stringify(r.body));
+    const alert = await prisma.notification.findFirstOrThrow({ where: { link: `/admin/r/activities/${r.body.id}` } });
+    assert.match(alert.body ?? '', /It is live\. Please look at it, because the team watches this kind/);
+    await set('basketball', { alwaysReview: false });
+  });
+
+  test('a reviewed kind of event waits in the queue; changes need a note; approve publishes and notifies; history is kept', async () => {
+    assert.equal((await set('community-event', { alwaysReview: true })).status, 200);
+    const m = await member();
+    const first = await publish(m.token, 'community-event');
     assert.equal(first.status, 201, JSON.stringify(first.body));
     assert.equal(first.body.review, true);
 
@@ -156,32 +175,32 @@ describe('H4 review queue', () => {
     assert.equal(queue.status, 200);
     const item = queue.body.listings.find((l: any) => l.id === first.body.id);
     assert.ok(item, 'listed in the queue');
-    assert.equal(item.kind, 'ACTIVITY');
+    assert.equal(item.kind, 'EVENT');
 
-    const noNote = await api.request('POST', `/cc/moderation/listings/activity/${first.body.id}`, { token: admin, body: { action: 'changes' } });
+    const noNote = await api.request('POST', `/cc/moderation/listings/event/${first.body.id}`, { token: admin, body: { action: 'changes' } });
     assert.equal(noNote.status, 422);
-    const changes = await api.request('POST', `/cc/moderation/listings/activity/${first.body.id}`, { token: admin, body: { action: 'changes', note: 'Add the court address please.' } });
+    const changes = await api.request('POST', `/cc/moderation/listings/event/${first.body.id}`, { token: admin, body: { action: 'changes', note: 'Add the venue address please.' } });
     assert.equal(changes.status, 200, JSON.stringify(changes.body));
-    const back = await prisma.activity.findUniqueOrThrow({ where: { id: first.body.id } });
+    const back = await prisma.event.findUniqueOrThrow({ where: { id: first.body.id } });
     assert.equal(back.status, 'DRAFT');
-    assert.equal(back.reviewNotes, 'Add the court address please.');
-    const again = await api.request('POST', `/cc/moderation/listings/activity/${first.body.id}`, { token: admin, body: { action: 'approve' } });
+    assert.equal(back.reviewNotes, 'Add the venue address please.');
+    const again = await api.request('POST', `/cc/moderation/listings/event/${first.body.id}`, { token: admin, body: { action: 'approve' } });
     assert.equal(again.status, 409, 'cannot approve something no longer waiting');
 
-    const second = await publish(m.token, 'basketball');
-    const ok = await api.request('POST', `/cc/moderation/listings/activity/${second.body.id}`, { token: admin, body: { action: 'approve', note: null } });
+    const second = await publish(m.token, 'community-event');
+    const ok = await api.request('POST', `/cc/moderation/listings/event/${second.body.id}`, { token: admin, body: { action: 'approve', note: null } });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
-    const live = await prisma.activity.findUniqueOrThrow({ where: { id: second.body.id } });
+    const live = await prisma.event.findUniqueOrThrow({ where: { id: second.body.id } });
     assert.equal(live.status, 'PUBLISHED');
     assert.ok(live.publishedAt);
     const told = await prisma.notification.findFirst({ where: { userId: m.id, title: { contains: 'is live' } } });
     assert.ok(told, 'host notified');
 
-    const history = await api.request('GET', `/cc/moderation/history?kind=ACTIVITY&id=${second.body.id}`, { token: admin });
+    const history = await api.request('GET', `/cc/moderation/history?kind=EVENT&id=${second.body.id}`, { token: admin });
     assert.equal(history.status, 200);
     assert.ok(history.body.items.some((h: any) => /approve/.test(h.summary)));
     assert.ok(!history.body.items.some((h: any) => /@/.test(h.actorName)), 'no email addresses in the history view');
-    await set('basketball', { alwaysReview: false });
+    await set('community-event', { alwaysReview: false });
   });
 
   test('a report can suspend the listing it is about, and a suspended listing can be restored', async () => {

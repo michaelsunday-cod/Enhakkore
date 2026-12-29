@@ -251,7 +251,7 @@ Every page has a plain empty state.
 - A four-step activity wizard: Details → Schedule → Settings → Publish.
   - Schedules: one-time, recurring (weekly or fortnightly on chosen days, monthly, or chosen dates; one session per date) or ongoing.
   - Save as a draft or publish.
-  - Paid activities, or those over 50 places, are reviewed by the team first.
+  - Every activity goes live straight away, whatever its price, size or category. The team is alerted and moderates afterwards.
 - Managing an activity: publish, unpublish, pause, resume, cancel, complete; cancel a single date; add dates; edit (participants are told when the time or place changes); announcements; approve or waitlist; attendance by name with no double check-in; QR scanner; CSV export with no contact details.
 - Members can now create a **Group** as well as a Community.
 

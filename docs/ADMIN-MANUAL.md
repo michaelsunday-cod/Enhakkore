@@ -52,10 +52,9 @@ on the next deploy (also once only). Use one method, not both.
   menu) and the API refuses them; everything else (places, events, trips, bookings,
   enquiries and so on) works as usual. Turning it on opens them straight away, with
   no need to sign in again. Turning it off closes them again.
-- **Lost phone:** the owner resets a team member's two-factor sign-in from
-  **Staff & roles** (this needs the owner's own two-factor sign-in to be on). If the
-  owner loses their own phone, the developer uses owner recovery (`OWNER_RECOVERY_TOKEN`
-  on Render); the protected areas then wait until the owner sets it up again.
+- **Lost phone:** follow *Lost authenticator* in section 38. A team member is reset by
+  the owner; the owner uses a temporary recovery code set in Render. The protected
+  areas then wait until that person sets two-factor sign-in up again.
 
 ![Two-factor](/manual/21-two-factor.webp)
 
@@ -156,10 +155,10 @@ team members can open a group.
 
 ## 12–13. Events, activities and recurring jogging sessions
 
-Menu → **Experiences → Events & activities → + Add activity**. Member submissions
-arrive as **Pending review** (large or paid ones are marked *Enhanced review* —
-verify the organiser first; the review note also says when the organiser is not yet
-approved for that category). Use **Publish**, **Unpublish** or **Archive**.
+Menu → **Experiences → Events & activities → + Add activity**. Activities
+from members are live as soon as they are published (section 45). Paid, large and
+watched ones are marked under **Team watch** so you can look at them. Use
+**Unpublish** or **Archive**, or suspend one from the moderation page.
 
 Each activity and event has two R6 settings under **Participants**:
 **Entry check** (*None* by default; *Enhakkore Pass with QR code*; or *Manual
@@ -535,17 +534,52 @@ it says it is not connected and does nothing.
 
 ## 38. Your Super Admin account: sign-in, setup and recovery
 
-- **Sign in:** https://enhakkore-one.vercel.app/admin/login (password, then the
+- **Sign in:** https://www.theenhakkore.com/admin/login (password, then the
   6-digit code once two-factor is on).
 - **First setup (once):** with `SETUP_TOKEN` set on the API, open `/admin/setup`,
   enter the token, your name, email and a 12+ character password. Setup then closes
   for good. Delete `SETUP_TOKEN` from Render afterwards. Turn on two-factor at
   `/admin/two-factor`.
-- **Forgot the password:** `/forgot-password` works once email is connected. Until
-  then: in Render → API service → Environment add `OWNER_RECOVERY_TOKEN` (24+ random
-  characters), wait for the redeploy, open `/admin/recover`, enter the token, your
-  email and a new password (tick the box if you also lost your authenticator).
-  Every session is signed out and the recovery is audited. Delete the variable after.
+- **Forgot the password:** use `/forgot-password`. It does not switch two-factor off.
+
+### Lost authenticator
+
+**A team member lost theirs.** No code from Render is needed.
+
+1. The owner confirms who is asking, in person or on a call to a number already known.
+   Never act on a message alone.
+2. The owner opens **Staff & roles**, finds the person, presses **Lost authenticator**
+   and writes how they were identified. The owner's own two-factor
+   sign-in must be on, and the owner may be asked for their password again.
+3. That person is signed out everywhere and gets an email. They sign in with their
+   password and set up two-factor sign-in again.
+
+**The owner lost theirs.** This uses a temporary recovery code. Only someone who can
+change the API service in Render can set it, so they are the second person involved.
+
+1. The owner asks whoever manages the Render account, in person or on a call. They
+   confirm it is really the owner.
+2. That person makes a new random code of 24 characters or more with a password
+   manager. Never reuse one, and never take one from a manual or a test.
+3. In Render → API service → **Environment**, they add `OWNER_RECOVERY_TOKEN` with that
+   code, save, and wait until the service is live again (a few minutes).
+4. They give the owner the code on the call or in person. Never send it by email,
+   chat, screenshot or the control-centre assistant.
+5. The owner opens https://www.theenhakkore.com/admin/recover, enters the code, their
+   email and a new password, and ticks **I lost my authenticator**.
+6. **They delete `OWNER_RECOVERY_TOKEN` from Render straight away** and wait for the
+   service to be live again. `/admin/recover` must then say that recovery is not
+   switched on. The code works until it is deleted, so this step is not optional.
+7. The owner signs in and sets up two-factor sign-in again. Every earlier session was
+   signed out. **Security & audit** shows the recovery, and never the code.
+
+Recovery works for the owner's account only. A wrong code and a wrong email give the
+same answer, and repeated tries are slowed down and recorded.
+
+**Practising it.** Never practise on the live service. On a developer's own computer or
+on staging, set `OWNER_RECOVERY_TOKEN` to a made-up value and follow steps 5 to 7 with a
+test account. The automated tests (`owner-recovery`) do the same on every change, with a
+code made up for that run.
 
 ## 39. Team accounts and roles
 
@@ -618,7 +652,7 @@ If a colleague decided first, you are told ("Someone has already decided this re
 
 Members create activities and events in **Account → Host & organise → Create new**. There are six categories: Activities, Events, Trips & Tours, Gaming, Study Groups, and Communities & Groups. Gaming opens Gaming Sessions and Tournaments.
 
-- **Publishing.** Free activities of up to 50 people go live straight away, and the team gets a bell notification ("New activity published"). **Paid** activities, and those with more than 50 places, wait as *Pending review* in **Experiences → Activities** until you publish them.
+- **Publishing.** Anyone can publish an activity, and it goes live straight away, whatever its price, size or category. The team gets a bell notification ("New activity published"). For paid activities, those with more than 50 places, and kinds you chose to watch, it says what to look at. Find them later in **Experiences → Activities** with the **Team watch** filter. If something is wrong, suspend or remove it: it disappears from the site at once and the host is told why. Nightlife and parties can only be hosted by members aged 18 or over. Events and trips keep their own checks.
 - **Schedules.** An activity can be one-time, recurring (weekly or fortnightly on chosen days, monthly, or on chosen dates) or ongoing. Each date of a recurring programme is a separate session with its own registrations and attendance. When the organiser cancels one date, only that date is cancelled and only the people registered for it are told.
 - **States.** Draft → Published → Paused / Cancelled / Completed. Paused activities stay visible but take no registrations.
 - **Organiser tools.** Approve, waitlist or decline requests; send an announcement; edit (a change of meeting place notifies participants); mark attendance by name or scan QR passes; export a participants CSV (names and usernames only, no phone numbers or emails).
