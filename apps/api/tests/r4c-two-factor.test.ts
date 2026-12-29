@@ -66,10 +66,9 @@ const PROTECTED_READS: Array<[area: string, path: string]> = [
   ['donations', '/cc/finance/donations'],
   ['staff', '/cc/people/staff'],
   ['staff', '/cc/people/roles'],
-  ['staff', '/cc/people/roles'],
   ['security', '/cc/people/security/sessions'],
   ['security', '/cc/people/security/audit'],
-  ['settings', '/cc/themes'],
+  ['settings', '/cc/nearby'],
   ['payments', '/cc/r/payment-methods'],
 ];
 const OPEN_FOR_EVERYONE = ['/cc/me', '/auth/2fa', '/auth/session'];
