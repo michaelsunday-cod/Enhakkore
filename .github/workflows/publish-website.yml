@@ -1,6 +1,10 @@
-# Publishes the website to its Vercel project, started by hand.
+# Publishes the website to its Vercel project.
 #
-# How to use it: GitHub > Actions > "Publish website" > Run workflow.
+# By itself: after a merge into main, once every job in "Tests" has passed, the
+# live website is published from that exact version. If a test fails, nothing is
+# published and the live website stays as it is.
+#
+# By hand: GitHub > Actions > "Publish website" > Run workflow.
 #   preview     a private trial build. It never touches the live website.
 #   production  replaces the live website with the current version of main.
 #
@@ -18,6 +22,10 @@
 name: Publish website
 
 on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       target:
@@ -37,9 +45,22 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish (${{ inputs.target }})
-    # The Vercel policy also checks the branch; this stops a mistake sooner.
-    if: github.ref == 'refs/heads/main'
+    name: Publish (${{ inputs.target || 'production' }})
+    # By hand: from main only. By itself: only when the tests passed for a push
+    # to this repository's own main. "event == push" keeps out pull requests,
+    # including one from a copy of this repository whose branch is called main.
+    # The last line skips a version that is no longer the newest on main; the
+    # newer one is published by its own test run.
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        github.event_name == 'workflow_dispatch' || (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.head_sha == github.sha
+        )
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -47,7 +68,9 @@ jobs:
       actions: read # see whether the tests passed
       id-token: write # prove to Vercel which workflow this is
     steps:
+      # An automatic run has already checked this, in the condition above.
       - name: Stop unless the tests passed on this version
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -81,7 +104,7 @@ jobs:
       - name: Publish
         env:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-          TARGET: ${{ inputs.target }}
+          TARGET: ${{ inputs.target || 'production' }}
         run: |
           # Without a project, Vercel would create a new one.
           if [ -z "$VERCEL_PROJECT_ID" ]; then
@@ -98,3 +121,24 @@ jobs:
             echo
             echo "$url"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Says so loudly if the live website does not answer after publishing. It
+      # does not undo anything: go back with Vercel's Instant Rollback.
+      - name: Check that the live website answers
+        if: (inputs.target || 'production') == 'production'
+        run: |
+          for page in / /signin /discovery; do
+            ok=
+            for _ in 1 2 3 4 5; do
+              if curl -fsSL --max-time 20 -A "Enhakkore-publish-check" -o /dev/null "https://www.theenhakkore.com$page"; then
+                ok=1
+                break
+              fi
+              sleep 5
+            done
+            if [ -z "$ok" ]; then
+              echo "::error::The live website did not answer at $page after publishing."
+              exit 1
+            fi
+            echo "$page answers"
+          done
