@@ -1,4 +1,4 @@
-import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, type AgeGroup, ageGroup, ageGroupDobRange, canPrivatelyInteract, inAgeCategoryCooldown } from '@enhakkore/shared';
+import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, MINIMUM_AGE, type AgeGroup, activityMinAge, ageFrom, ageGroup, ageGroupDobRange, canPrivatelyInteract, inAgeCategoryCooldown } from '@enhakkore/shared';
 import type { Prisma } from '@prisma/client';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
@@ -362,4 +362,25 @@ export async function subjectHostId(subjectType: string, subjectId: string): Pro
     case 'COMMUNITY': return (await prisma.community.findUnique({ where: { id: subjectId }, select: { createdById: true } }))?.createdById ?? null;
     default: return null;
   }
+}
+
+/* ------------------------------- Age limits ------------------------------- */
+
+/**
+ * Refuses a place at something with an age limit to members under it, or
+ * without a valid date of birth. Every member is at least MINIMUM_AGE, so a
+ * lower limit ("5+") asks nobody for anything.
+ */
+export async function assertOldEnough(minAge: number, userId: string, what: string) {
+  if (minAge <= MINIMUM_AGE) return;
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } });
+  const age = ageGroup(me?.dateOfBirth ?? null) === 'UNKNOWN' ? null : ageFrom(me!.dateOfBirth!);
+  if (age === null) throw new ApiError(403, `This ${what} is for ages ${minAge}+ only. Add your date of birth in your profile first.`, 'dob_required');
+  if (age < minAge) throw new ApiError(403, `This ${what} is for ages ${minAge}+ only.`, 'age_restricted');
+}
+
+/** The youngest age an activity accepts: what its host set, or 18 for parties and nights out. */
+export async function activityAgeLimit(activity: { eligibility: string | null; categoryId: string | null }): Promise<number> {
+  const category = activity.categoryId ? await prisma.category.findUnique({ where: { id: activity.categoryId }, select: { kind: true, slug: true } }) : null;
+  return activityMinAge(activity.eligibility, category);
 }

@@ -24,9 +24,10 @@ async function activity(organiserId: string, extra: Record<string, unknown> = {}
   return prisma.activity.create({ data: { slug: `u-act-${stamp}-${n}`, title: `Unified activity ${stamp} ${n}`, description: 'A walk.', organiserName: 'Host', organiserUserId: organiserId, status: 'PUBLISHED', chatEnabled: true, startsAt: new Date(Date.now() + 3 * 86_400_000), ...extra } });
 }
 
-async function event(managerId: string, price: number, extra: Record<string, unknown> = {}) {
+/** A member's own event, as the event form makes it. */
+async function event(createdById: string, price: number, extra: Record<string, unknown> = {}) {
   n += 1;
-  const row = await prisma.event.create({ data: { slug: `u-evt-${stamp}-${n}`, title: `Unified event ${stamp} ${n}`, description: 'A concert.', startsAt: new Date(Date.now() + 5 * 86_400_000), status: 'PUBLISHED', chatEnabled: true, managerId, registrationMode: 'ENHAKKORE', ...extra } });
+  const row = await prisma.event.create({ data: { slug: `u-evt-${stamp}-${n}`, title: `Unified event ${stamp} ${n}`, description: 'A concert.', startsAt: new Date(Date.now() + 5 * 86_400_000), status: 'PUBLISHED', chatEnabled: true, createdById, registrationMode: 'ENHAKKORE', ...extra } });
   const ticket = await prisma.eventTicket.create({ data: { eventId: row.id, name: price ? 'Paid' : 'Free', price, currency: 'TZS', active: true } });
   return { ...row, ticketId: ticket.id };
 }

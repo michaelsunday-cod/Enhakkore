@@ -141,7 +141,8 @@ Travel, Gaming, Communities and Search), and a navy-and-gold control centre.
   Organise** (`/experiences/host`: organiser application, status and dashboard) and
   **Plan an Event with Enhakkore**. Category pages list the R6 subcategories.
 - **Create an experience** is a four-step form: details → participation & safety →
-  entry check (None / QR pass / manual) → review and submit for approval.
+  entry check (None / QR pass / manual) → check and publish. Activities go live at once;
+  events have their own form (`/host?group=EVENT`) with the event checks.
 - **Organiser applications** with per-category approval and a recorded identity check
   (no ID numbers or documents stored) — control centre → Experiences.
 - **Enhakkore Pass** with QR (random token only), issued only where entry is controlled;

@@ -14,7 +14,8 @@ import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
 import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
-import { ownPlaceIds } from '../../services/partnerScope';
+import { activityAgeLimit, assertOldEnough } from '../../services/ageSafety';
+import { eventsSeenBy, isPartner, ownPlaceIds, registrationsSeenBy } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
 import { OPEN_STATUSES as OPEN_REPORT, readableReport, tellReporter } from '../../services/reports';
 import { confirmBooking, returnSeats } from '../../services/bookings';
@@ -41,6 +42,7 @@ import {
 } from '../../services/refundsDue';
 import { assertReferenceUnused, claimReference, claimRefundReference, paymentRefKey, refundRefKey, withReferenceGuard, withRefundReferenceGuard } from '../../services/paymentRefs';
 import { notify, notifyStaff } from '../../services/notifications';
+import { assertNotOwnReport, withoutOwnReports } from '../../services/reports';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 import { depositOf } from '../tripPayments';
 import { bookingsWithoutContacts, contactSearchWhere, deletedAmong, enquiryWithoutContacts, linesWithoutNames } from '../../services/deletedAccounts';
@@ -1061,6 +1063,14 @@ operationsRouter.get(
  * whether this call moved the status, so callers notify only once.
  */
 export async function decideParticipant(participantId: string, status: 'APPROVED' | 'DECLINED' | 'WAITLIST' | 'CANCELLED') {
+  if (status === 'APPROVED') {
+    // Also for a request sent before the age limit was checked. The approver is told what is missing, never the member's age.
+    const asked = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { userId: true, status: true, activity: { select: { eligibility: true, categoryId: true } } } });
+    if (asked.status !== 'APPROVED') {
+      const minAge = await activityAgeLimit(asked.activity);
+      await assertOldEnough(minAge, asked.userId, 'activity').catch((error) => { throw !(error instanceof ApiError) ? error : ApiError.conflict(`This member cannot be approved: the activity is for ages ${minAge}+ only.`, 'age_restricted'); });
+    }
+  }
   const { activityId } = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { activityId: true } });
   return prisma.$transaction(async (tx) => {
     // Lock the activity row first, as event registration does: decisions for one
@@ -1168,7 +1178,7 @@ operationsRouter.get(
   route(async (req, res) => {
     assertPermission(req, 'reviews.view');
     const status = str(req.query.status) ?? 'OPEN';
-    const rows = await prisma.report.findMany({ where: status === 'all' ? {} : { status }, orderBy: { createdAt: 'desc' }, take: 200 });
+    const rows = await withoutOwnReports(req, await prisma.report.findMany({ where: status === 'all' ? {} : { status }, orderBy: { createdAt: 'desc' }, take: 200 }));
     // Name the reporter and the target, so the team can act without hunting.
     const userIds = new Set<string>();
     for (const row of rows) {
@@ -1189,6 +1199,7 @@ operationsRouter.post(
     assertPermission(req, 'reviews.edit');
     const input = z.object({ status: z.enum(['OPEN', 'REVIEWING', 'RESOLVED', 'DISMISSED']), resolution: z.string().trim().max(2000).optional() }).parse(req.body);
     const before = await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } });
+    await assertNotOwnReport(req, before);
     // Repair 3: a closed report keeps its outcome. Reopening it or changing it needs a new note, which is
     // added under the earlier outcome (never replacing it), and the change applies only once.
     const closed = !OPEN_REPORT.includes(before.status);

@@ -75,7 +75,8 @@
         "Depositpayment": "Malipo ya amana",
         "Depositandbalance": "Amana na salio",
         "Balancepayment": "Malipo ya salio",
-        "Payment": "Malipo"
+        "Payment": "Malipo",
+        "Refund": "Marejesho ya fedha"
       },
       "state": {
         "underVerification": "Risiti inathibitishwa",

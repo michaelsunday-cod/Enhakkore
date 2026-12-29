@@ -17,6 +17,7 @@ import {
   slugify,
   ageFrom,
   shortenText,
+  stricterAgeLimit,
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
@@ -36,7 +37,7 @@ import { DEMO_MESSAGE } from './community';
 import { addToChat } from './groups';
 import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
-import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
+import { activityAgeLimit, activitySpaceHost, appearsTo, assertOldEnough, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
 import { activityAccessWhere, communityListedWhere, maySeeActivity, maySeeInside, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
 import { defaultHostName, hiddenOwnerIds } from '../services/ownerPresence';
@@ -796,6 +797,7 @@ experiencesMember.post(
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');
     // Age safety: a member-hosted activity is a single-category space (services/ageSafety.ts).
     await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'), { type: 'ACTIVITY', id: session.activity.id });
+    await assertOldEnough(await activityAgeLimit(session.activity), req.auth!.id, 'activity');
     const capacity = session.capacity ?? session.activity.capacity;
     // Repair 5 (D-5): lock the session row first, then count and write, as event
     // registration does, so people registering at the same moment cannot pass the limit.
@@ -894,7 +896,7 @@ experiencesMember.post(
     const approvedFor = await organiserSections(user.id);
     const approvedHere = !!category?.section && approvedFor.includes(category.section);
     const check = await publishCheck(req, { categoryId: input.categoryId, paid: input.paid, capacity: input.capacity ?? null });
-    const ageRestriction = check.ageLimit ?? input.ageRestriction;
+    const ageRestriction = stricterAgeLimit(input.ageRestriction, check.ageLimit);
     const activity = await prisma.activity.create({
       data: {
         slug,

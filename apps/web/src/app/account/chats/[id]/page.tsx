@@ -156,6 +156,14 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
 
   const [sendingFile, setSendingFile] = useState(false);
   const [recording, setRecording] = useState<MediaRecorder | null>(null);
+  /** Stops the microphone and throws the unfinished voice note away. Set only while the microphone is on. */
+  const dropVoice = useRef<(() => void) | null>(null);
+  /** Counts the chats opened on this page, so a recording never starts in one the person has already left. */
+  const visit = useRef(0);
+  // Leaving the chat (or opening another one) turns the microphone off, and nothing half-recorded is sent.
+  useEffect(() => {
+    return () => { visit.current += 1; dropVoice.current?.(); };
+  }, [id]);
   const [tab, setTab] = useState<'chat' | 'resources'>('chat');
   const [resources, setResources] = useState<Message[] | null>(null);
 
@@ -185,21 +193,35 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       return;
     }
     try {
+      const started = visit.current;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // They left while the browser was asking.
+      if (visit.current !== started) return stream.getTracks().forEach((track) => track.stop());
       const recorder = new MediaRecorder(stream);
       const chunks: Blob[] = [];
       recorder.ondataavailable = (event) => chunks.push(event.data);
+      let dropped = false;
+      // Voice notes stop after two minutes.
+      const limit = window.setTimeout(() => recorder.state === 'recording' && recorder.stop(), 120000);
       recorder.onstop = () => {
+        window.clearTimeout(limit);
+        dropVoice.current = null;
         stream.getTracks().forEach((track) => track.stop());
         setRecording(null);
+        if (dropped) return;
         const type = recorder.mimeType.split(';')[0] || 'audio/webm';
         const blob = new Blob(chunks, { type });
         if (blob.size > 0) void sendFile(new File([blob], `voice.${type.includes('mp4') ? 'm4a' : type.split('/')[1]}`, { type }), 'VOICE', 'Voice message');
       };
+      dropVoice.current = () => {
+        dropped = true;
+        if (recorder.state !== 'inactive') recorder.stop();
+        // Not every browser fires the stop event on a page that is going away.
+        stream.getTracks().forEach((track) => track.stop());
+        window.clearTimeout(limit);
+      };
       recorder.start();
       setRecording(recorder);
-      // Voice notes stop after two minutes.
-      window.setTimeout(() => recorder.state === 'recording' && recorder.stop(), 120000);
     } catch {
       setError('Microphone permission was refused.');
     }

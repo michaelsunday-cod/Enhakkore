@@ -7,13 +7,15 @@ import { useState } from 'react';
 import { STATUS_LABELS } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { FilterTabs } from '@/components/account/RecordCards';
+import { moneyInputHelp, moneyInputValue, parseMoneyInput } from '@enhakkore/shared';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { API_URL, ApiError, api, getToken } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { Select } from '@/components/ui/Select';
 
 interface Person { id: string; name: string; username: string | null; avatarUrl: string | null }
 interface Detail {
-  activity: { id: string; slug: string; title: string; status: string; scheduleType: string; recurrence: string | null; startsAt: string | null; endsAt: string | null; meetingPoint: string | null; capacity: number | null; spotsTaken: number; verification: string; description: string; summary: string | null; reviewNotes: string | null; joinMode?: string; chatEnabled?: boolean };
+  activity: { id: string; slug: string; title: string; status: string; scheduleType: string; recurrence: string | null; startsAt: string | null; endsAt: string | null; meetingPoint: string | null; capacity: number | null; spotsTaken: number; verification: string; description: string; summary: string | null; reviewNotes: string | null; price: number | null; currency: string; joinMode?: string; chatEnabled?: boolean };
   sessions: { id: string; startsAt: string; endsAt: string | null; meetingPoint: string | null; status: string; notice: string | null; capacity: number | null; registered: { id: string; attended: boolean; user: Person }[] }[];
   participants: { id: string; status: string; message: string | null; createdAt: string; checkedInAt: string | null; attendedAt?: string | null; user: Person & { id?: string } }[];
 }
@@ -38,6 +40,8 @@ export default function ManageActivityPage() {
   const [announce, setAnnounce] = useState('');
   const [newDate, setNewDate] = useState('');
   const [editing, setEditing] = useState(false);
+  const [price, setPrice] = useState('');
+  const [priceError, setPriceError] = useState<string | null>(null);
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -84,7 +88,7 @@ export default function ManageActivityPage() {
           ['👥', 'Participants', () => setTab('PEOPLE')],
           ['📷', 'Check-in', null, '/account/scanner'],
           ['📣', 'Announce', () => setTab('OVERVIEW')],
-          ['✏️', 'Edit', () => { setTab('OVERVIEW'); setEditing(true); }],
+          ['✏️', 'Edit', () => { setTab('OVERVIEW'); setPrice(a.price ? moneyInputValue(a.price, a.currency) : ''); setPriceError(null); setEditing(true); }],
           ['🗓️', 'Schedule', () => setTab('SESSIONS')],
           ['⬇️', 'Export', exportCsv],
         ].map(([icon, label, onClick, href]) => {
@@ -120,7 +124,10 @@ export default function ManageActivityPage() {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
                 const get = (k: string) => String(form.get(k) ?? '').trim();
-                void run(() => api.patch(`/host/activities/${id}`, { title: get('title'), summary: get('summary'), description: get('description'), meetingPoint: get('meetingPoint'), capacity: get('capacity') ? Number(get('capacity')) : null, notice: get('notice') || undefined }), 'Saved. Anyone registered was told if the meeting place changed.').then(() => setEditing(false));
+                // An empty price, or 0, means free.
+                const typed = parseMoneyInput(price, a.currency);
+                if (!typed.ok && typed.problem !== 'empty' && typed.problem !== 'zero') return setPriceError(moneyInputHelp(typed.problem, a.currency));
+                void run(() => api.patch(`/host/activities/${id}`, { price: typed.ok ? typed.minor : null, title: get('title'), summary: get('summary'), description: get('description'), meetingPoint: get('meetingPoint'), capacity: get('capacity') ? Number(get('capacity')) : null, notice: get('notice') || undefined }), 'Saved. Anyone registered was told if the price or the meeting place changed.').then(() => setEditing(false));
               }}
             >
               <label className="grid gap-1 text-sm font-semibold">Title<input name="title" defaultValue={a.title} minLength={4} maxLength={160} className="field" /></label>
@@ -129,8 +136,9 @@ export default function ManageActivityPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="grid gap-1 text-sm font-semibold">Meeting place<input name="meetingPoint" defaultValue={a.meetingPoint ?? ''} maxLength={200} className="field" /></label>
                 <label className="grid gap-1 text-sm font-semibold">Capacity<input name="capacity" type="number" min={1} defaultValue={a.capacity ?? ''} className="field" /></label>
+                <MoneyInput label="Price per person (empty for free)" value={price} onChange={(text) => { setPrice(text); setPriceError(null); }} currency={a.currency} error={priceError} zeroOk />
               </div>
-              <label className="grid gap-1 text-sm font-semibold">Note to participants if the place changes (optional)<input name="notice" maxLength={500} className="field" /></label>
+              <label className="grid gap-1 text-sm font-semibold">Note to participants if the place or price changes (optional)<input name="notice" maxLength={500} className="field" /></label>
               <div className="flex gap-2"><button className="min-h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Save changes</button><button type="button" onClick={() => setEditing(false)} className="min-h-11 rounded-full border border-line px-5 text-sm">Close</button></div>
             </form>
           )}

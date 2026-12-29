@@ -9,6 +9,7 @@ import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountK
 import { disconnectUser } from '../../realtime/socket';
 import { audit } from '../../services/audit';
 import { DELETED_PERSON, deletedAmong, listingWithoutContacts, listingsOfDeleted } from '../../services/deletedAccounts';
+import { assertNotOwnReport, withoutOwnReports } from '../../services/reports';
 import { notify, notifyMany } from '../../services/notifications';
 import { OPEN_STATUSES, assertSuspendableSubject, claimReport, readEvidence, reportSubject, suspendReportedMember, tellReporter } from '../../services/reports';
 import { baseUrlOf, fileStorage } from '../../services/storage';
@@ -295,7 +296,7 @@ r8AdminRouter.get(
   '/messages/reports',
   route(async (req, res) => {
     assertPermission(req, 'messages.view');
-    const reports = await prisma.report.findMany({ where: { targetType: { in: ['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE'] } }, orderBy: { createdAt: 'desc' }, take: 200 });
+    const reports = await withoutOwnReports(req, await prisma.report.findMany({ where: { targetType: { in: ['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE'] } }, orderBy: { createdAt: 'desc' }, take: 200 }));
     const reporters = new Map((await prisma.user.findMany({ where: { id: { in: reports.map((r) => r.reporterId).filter((id): id is string => !!id) } }, select: { id: true, name: true, username: true } })).map((u) => [u.id, u]));
     res.json({ items: reports.map((r) => ({ id: r.id, targetType: r.targetType, reason: r.reason, status: r.status, createdAt: r.createdAt, resolution: r.resolution, reporter: r.reporterId ? reporters.get(r.reporterId) ?? null : null })) });
   }),
@@ -307,6 +308,7 @@ r8AdminRouter.post(
     assertPermission(req, 'messages.view');
     const { reason } = z.object({ reason: z.string().trim().min(10, 'Say why you need to open it (at least a sentence).').max(500) }).parse(req.body);
     const report = await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } });
+    await assertNotOwnReport(req, report);
     let conversationId: string | null = null;
     let anchor: Date | null = null;
     // A-9: the sealed copy kept when the message was reported. Opened only here, behind the reason and the audit entry.
@@ -385,6 +387,7 @@ r8AdminRouter.post(
     const input = z.object({ status: z.enum(['RESOLVED', 'DISMISSED']), resolution: z.string().trim().min(3).max(1000), removeMessage: z.boolean().default(false), suspendUserId: z.string().optional() }).parse(req.body);
     const report = await prisma.report.findUnique({ where: { id: req.params.id } });
     if (!report || !['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE'].includes(report.targetType)) throw ApiError.notFound('That report was not found.');
+    await assertNotOwnReport(req, report);
     if (!OPEN_STATUSES.includes(report.status)) throw ApiError.conflict('This report was already closed.', 'wrong_state');
     let suspend: { id: string; name: string } | null = null;
     if (input.suspendUserId) {

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, ageFrom, isEntertainmentKey, slugify, shortenText } from '@enhakkore/shared';
+import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, ageFrom, ageLimitOf, isAdultsOnlyCategory, isEntertainmentKey, slugify, shortenText, stricterAgeLimit } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -13,9 +13,12 @@ import { textContains } from '../lib/search';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
 import { audit } from '../services/audit';
+import { ageAndWatch } from '../services/hostRules';
+import { tellGuests } from '../services/listingNotices';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { recordEngagement } from '../services/popularity';
 import { addToChat } from './groups';
+import { announceNew } from './host';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { locationShown } from '../services/social';
 import { TEAM_SPORTS, paidSportsDbKey, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
@@ -30,7 +33,7 @@ import { activitiesForPublic } from '../services/deletedAccounts';
 import { ANONYMOUS_AUTHOR, communityAuthorShown } from './groupChats';
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
-import { ageGroup, appearsTo, appearsToWhere, assertSpaceAdmits, communityIsMixedAge, communitySpaceHost, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, rosterFilter, rosterWhere, spaceAdmits, viewerGroup } from '../services/ageSafety';
+import { ageGroup, appearsTo, appearsToWhere, assertOldEnough, assertSpaceAdmits, communityIsMixedAge, communitySpaceHost, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, rosterFilter, rosterWhere, spaceAdmits, viewerGroup } from '../services/ageSafety';
 import { settleCommunityViewer, spaceRecord, gapHiddenWhere } from '../services/spaceAge';
 import { activityAccessWhere, communityListedWhere, maySeeInside } from '../services/privateCommunityAccess';
 import { activeRoleIn, canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
@@ -766,10 +769,14 @@ xpMember.post(
     let slug = slugify(input.title) || `activity-${shortCode(4).toLowerCase()}`;
     if (await prisma.activity.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
     const user = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { name: true } });
+    // The same age rule and the same notice to the team as every other way of publishing an activity.
+    const categoryId = group.categoryId ?? group.parent.categoryId;
+    const check = await ageAndWatch(req, { categoryId, paid: false, capacity: input.capacity ?? null });
     const activity = await prisma.activity.create({
       data: {
         slug, title: input.title, description: input.route ? `${input.description}\n\nRoute: ${input.route}` : input.description,
-        categoryId: group.categoryId ?? group.parent.categoryId, countryId: group.countryId ?? group.parent.countryId, cityId: group.cityId,
+        categoryId, countryId: group.countryId ?? group.parent.countryId, cityId: group.cityId,
+        eligibility: check.ageLimit ? `Age: ${check.ageLimit}` : null, reviewLevel: check.watch.length ? 'ENHANCED' : 'STANDARD',
         communityId: group.id, meetingPoint: input.meetingPoint, startsAt: input.startsAt, endsAt: input.endsAt ?? null,
         capacity: input.capacity ?? null, requirements: input.requirements ?? null, coverImage: input.photos[0] ?? group.coverImage ?? group.parent.coverImage ?? null, gallery: JSON.stringify(input.photos.slice(1)),
         source: 'COMMUNITY', organiserName: group.name, organiserUserId: req.auth!.id, createdById: req.auth!.id,
@@ -778,6 +785,7 @@ xpMember.post(
     });
     const members = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', userId: { not: req.auth!.id } }, select: { userId: true } });
     await notifyMany(members.map((m) => m.userId), { type: 'ANNOUNCEMENT', title: `New activity in ${group.name}: ${activity.title}`, body: `${user?.name ?? 'A member'} organised it.`, link: `/activities/${activity.slug}` });
+    await announceNew(activity, check.watch);
     res.status(201).json({ slug: activity.slug, href: `/activities/${activity.slug}` });
   }),
 );
@@ -965,6 +973,7 @@ xpMember.post(
   route(async (req, res) => {
     const input = gatheringSchema.parse(req.body);
     await nightlifeCategory(input.categoryId);
+    const { ageLimit } = await ageAndWatch(req, { categoryId: input.categoryId, paid: false, capacity: input.capacity ?? null });
     if (input.startsAt.getTime() < Date.now() - 60_000) throw ApiError.badRequest('Choose a date and time in the future.');
     if (input.endsAt && input.endsAt <= input.startsAt) throw ApiError.badRequest('The end must be after the start.');
     const user = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { status: true } });
@@ -980,7 +989,7 @@ xpMember.post(
         slug, title: input.title, description: input.description, categoryId: input.categoryId, hostId: req.auth!.id,
         countryId: country.id, cityId: city?.id ?? null, area: city ? input.area : `${input.area}, ${input.city}`, address: input.address || null,
         startsAt: input.startsAt, endsAt: input.endsAt ?? null, capacity: input.capacity ?? null,
-        entryRequirements: input.entryRequirements || null, ageRestriction: input.ageRestriction || null,
+        entryRequirements: input.entryRequirements || null, ageRestriction: stricterAgeLimit(input.ageRestriction, ageLimit),
         visibility: input.visibility, shareCode: shortCode(10), photos: JSON.stringify(input.photos), coverIndex: Math.min(input.coverIndex, input.photos.length - 1), chatEnabled: input.chatEnabled,
       },
     });
@@ -1009,20 +1018,12 @@ async function loadGathering(slug: string, code: string | undefined, viewer: Aut
   return { g, staff, isHost, rsvp, group, hostShown };
 }
 
-/** Minimum age for a gathering's age restriction ("16+", "18+", "21+"), or null. */
-function minimumAge(restriction: string | null | undefined) {
-  const m = /^(\d{2})\+$/.exec(restriction ?? '');
-  return m ? Number(m[1]) : null;
-}
-
 /** Refuses a place at an age-restricted gathering to members under the age, or without a valid date of birth. */
-async function assertMeetsAgeRestriction(restriction: string | null | undefined, userId: string) {
-  const min = minimumAge(restriction);
-  if (min === null) return;
-  const me = await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } });
-  const age = ageGroup(me?.dateOfBirth ?? null) === 'UNKNOWN' ? null : ageFrom(me!.dateOfBirth!);
-  if (age === null) throw new ApiError(403, `This experience is for ages ${restriction} only. Add your date of birth in your profile first.`, 'dob_required');
-  if (age < min) throw new ApiError(403, `This experience is for ages ${restriction} only.`, 'age_restricted');
+const assertMeetsAgeRestriction = (minAge: number, userId: string) => assertOldEnough(minAge, userId, 'experience');
+/** The age a gathering is for: what it says, and 18 for parties and nights out, also those made before the category carried it. */
+async function gatheringMinAge(g: { ageRestriction: string | null; categoryId: string | null }) {
+  const category = g.categoryId ? await prisma.category.findUnique({ where: { id: g.categoryId }, select: { kind: true, slug: true } }) : null;
+  return Math.max(ageLimitOf(g.ageRestriction), isAdultsOnlyCategory(category) ? 18 : 0);
 }
 
 xpPublic.get(
@@ -1094,7 +1095,7 @@ xpMember.post(
     if ((g.endsAt ?? g.startsAt).getTime() < Date.now()) throw ApiError.conflict('This experience has already happened.');
     if (isHost) throw ApiError.badRequest('You are the host.');
     // The host's age restriction is enforced first (it is shown on the page, so it reveals nothing): no Going or Maybe below the age, or without a valid date of birth.
-    if (input.status !== 'NOT_GOING') await assertMeetsAgeRestriction(g.ageRestriction, req.auth!.id);
+    if (input.status !== 'NOT_GOING') await assertMeetsAgeRestriction(await gatheringMinAge(g), req.auth!.id);
     // Age safety: a gathering belongs to its host's age category (single-category member space).
     // Nobody from the other category, and nobody inside the pause after a change of category, can
     // answer Going or Maybe; the refusal matches a gathering that is not available.
@@ -1170,7 +1171,10 @@ xpMember.post(
     const row = await prisma.gatheringRsvp.findUnique({ where: { gatheringId_userId: { gatheringId: g.id, userId: req.params.userId } } });
     if (!row || !['REQUESTED', 'WAITLIST'].includes(row.status)) throw ApiError.notFound('No request from that member.');
     if (approve && !(await spaceAdmits(g.hostId, row.userId, { type: 'GATHERING', id: g.id }))) throw ApiError.notFound('No request from that member.');
-    if (approve) await assertMeetsAgeRestriction(g.ageRestriction, row.userId).catch(() => { throw ApiError.conflict(`This member cannot be approved: the experience is for ages ${g.ageRestriction} only.`); });
+    if (approve) {
+      const minAge = await gatheringMinAge(g);
+      await assertMeetsAgeRestriction(minAge, row.userId).catch((error) => { throw !(error instanceof ApiError) ? error : ApiError.conflict(`This member cannot be approved: the experience is for ages ${minAge}+ only.`); });
+    }
     // Repair 5 (D-5): the capacity check and the change run under the gathering's lock,
     // and only a request still waiting is changed, so two approvals cannot pass the limit.
     const changed = await retryOnConflict(() =>
@@ -1197,7 +1201,14 @@ xpMember.patch(
     if (input.categoryId) await nightlifeCategory(input.categoryId);
     const data: Record<string, unknown> = {};
     for (const k of ['title', 'description', 'categoryId', 'startsAt', 'endsAt', 'area', 'address', 'capacity', 'entryRequirements', 'visibility', 'chatEnabled'] as const) if (input[k] !== undefined) data[k] = input[k];
-    if (input.ageRestriction !== undefined) data.ageRestriction = input.ageRestriction || null;
+    // A changed category or age limit never drops below what the category always carries.
+    if (input.ageRestriction !== undefined || input.categoryId) {
+      const categoryId = input.categoryId ?? g.categoryId;
+      if (g.hostId === req.auth!.id) await ageAndWatch(req, { categoryId, paid: false, capacity: null });
+      const category = categoryId ? await prisma.category.findUnique({ where: { id: categoryId }, select: { kind: true, slug: true } }) : null;
+      const ageLimit = isAdultsOnlyCategory(category) ? '18+' : null;
+      data.ageRestriction = stricterAgeLimit(input.ageRestriction ?? g.ageRestriction, ageLimit);
+    }
     if (input.photos) { data.photos = JSON.stringify(input.photos); data.coverIndex = Math.min(input.coverIndex ?? g.coverIndex, input.photos.length - 1); }
     else if (input.coverIndex !== undefined) data.coverIndex = Math.min(input.coverIndex, photos(g.photos).length - 1);
     if (input.status && g.status !== 'HIDDEN' && g.status !== 'REMOVED') data.status = input.status;
@@ -1233,9 +1244,8 @@ xpMember.post(
     if (!g) throw ApiError.notFound();
     const { report, duplicate } = await fileReport({ reporterId: req.auth!.id, targetType: input.about === 'HOST' ? 'USER' : 'GATHERING', targetId: input.about === 'HOST' ? g.hostId : g.id, reason: input.reason, details: `${input.details ?? ''}${input.about === 'HOST' ? `\n(Host of “${g.title}”, /experiences/nightlife/${g.slug})` : ''}`.trim() });
     if (duplicate) return void res.json({ ok: true, alreadyReported: true, message: ALREADY_REPORTED });
-    // A-2: the same people as before hear (experiences.view), now as a safety alert that can be marked urgent;
-    // a report about the host is also a report about a member, so the moderators hear too. One alert each.
-    void alertNewReport(report, { subjectUserId: g.hostId, permissions: input.about === 'HOST' ? ['experiences.view', 'reviews.view'] : ['experiences.view'], link: '/admin/experiences?tab=nightlife' });
+    // A-2: the Social & Nightlife team and the moderators hear, as a safety alert that can be marked urgent. One alert each.
+    void alertNewReport(report, { subjectUserId: g.hostId, permissions: ['experiences.view', 'reviews.view'], links: { 'experiences.view': '/admin/experiences?tab=nightlife' } });
     res.status(201).json({ ok: true });
   }),
 );
@@ -1499,6 +1509,8 @@ xpAdmin.post(
     await prisma.gathering.update({ where: { id: g.id }, data: { status: input.status, moderationNote: input.note ?? null } });
     await audit(req, { action: 'GATHERING_MODERATE', entityType: 'Gathering', entityId: g.id, summary: `${g.title}: ${g.status} → ${input.status}`, after: input });
     if (input.status !== 'PUBLISHED') await notify({ userId: g.hostId, type: 'ANNOUNCEMENT', title: `${input.status === 'HIDDEN' ? 'Hidden' : 'Removed'}: ${g.title}`, body: input.note ?? 'It broke the community guidelines.', link: '/legal/community' });
+    const stop = input.status === g.status ? null : input.status === 'PUBLISHED' ? (['HIDDEN', 'REMOVED'].includes(g.status) ? 'restore' : null) : g.status === 'PUBLISHED' || g.status === 'HIDDEN' ? (input.status === 'HIDDEN' ? 'suspend' : 'remove') : null;
+    if (stop) await tellGuests(g, stop);
     res.json({ ok: true });
   }),
 );

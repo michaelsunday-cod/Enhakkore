@@ -30,7 +30,7 @@ import { activityAccessWhere, communityInsideWhere, maySeeActivity, type Private
 import { locationShown } from '../services/social';
 import { OWNER_ALIAS, hiddenOwnerIds, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere } from '../services/participantPrivacy';
-import { activityIsMixedAge, activitySpaceHost, ageGroup, appearsTo, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits, viewerGroup } from '../services/ageSafety';
+import { activityAgeLimit, assertOldEnough, activityIsMixedAge, activitySpaceHost, ageGroup, appearsTo, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits, viewerGroup } from '../services/ageSafety';
 import { plainDayEndEat } from '../lib/eatDay';
 
 /**
@@ -617,6 +617,7 @@ communityRouter.post(
     // Age safety: a member-hosted activity belongs to its organiser's category (single-category member
     // space); approved mixed-age activities (team-made, staff or verified organisers) stay open to all.
     await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'), { type: 'ACTIVITY', id: activity.id });
+    await assertOldEnough(await activityAgeLimit(activity), req.auth!.id, 'activity');
     const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
     const before = await prisma.activityParticipant.findUnique({ where: key });
     const chatFor = () => addToSubjectChat({ subjectType: 'ACTIVITY', subjectId: activity.id }, activity.title, req.auth!.id, activity.chatEnabled);
@@ -734,6 +735,7 @@ communityRouter.post(
     const { message } = z.object({ message: z.string().trim().min(3).max(600) }).parse(req.body);
     const activity = await prisma.activity.findUnique({ where: { id: req.params.activityId }, include: { participants: { where: { status: 'APPROVED' } } } });
     if (!activity || activity.organiserUserId !== req.auth!.id) throw ApiError.notFound();
+    if (['SUSPENDED', 'ARCHIVED', 'REJECTED'].includes(activity.status)) throw ApiError.conflict('The Enhakkore team has stopped this activity, so nothing can be announced for now.', 'activity_stopped');
     await prisma.notification.createMany({
       data: activity.participants.map((participant) => ({ userId: participant.userId, type: 'ANNOUNCEMENT', title: `Update · ${activity.title}`, body: message, link: `/activities/${activity.slug}` })),
     });

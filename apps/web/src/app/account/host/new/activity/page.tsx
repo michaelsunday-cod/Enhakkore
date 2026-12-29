@@ -1,15 +1,19 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect } from 'react';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ActivityWizard } from '@/components/host/ActivityWizard';
 
 function Inner() {
-  const kind = useSearchParams().get('kind') === 'event' ? 'EVENT' : 'ACTIVITY';
+  const router = useRouter();
+  // Older links and bookmarks: events have one form, with their own checks.
+  const event = useSearchParams().get('kind') === 'event';
+  useEffect(() => { if (event) router.replace('/host?group=EVENT'); }, [event, router]);
+  if (event) return null;
   return (
-    <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title={kind === 'EVENT' ? 'Create an event' : 'Create an activity'}>
-      <ActivityWizard kind={kind} />
+    <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Create an activity">
+      <ActivityWizard />
     </DashboardShell>
   );
 }

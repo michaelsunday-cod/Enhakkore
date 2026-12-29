@@ -326,17 +326,49 @@ export const LARGE_ACTIVITY = 50;
 export const LARGE_EVENT = 100;
 
 /**
+ * Categories whose listings are parties or nights out, so 18+ for hosts and
+ * guests, whichever form is used. Other things in the same sections (concerts,
+ * brunches, game nights, meet-ups, award nights) are open to all ages.
+ */
+const ADULTS_ONLY_SLUG = /(^|-)(party|parties|nightlife|lounges?)(-|$)|(^|-)(club|social|karaoke)-nights?(-|$)/;
+export function isAdultsOnlyCategory(category: { kind: string; slug: string } | null | undefined): boolean {
+  return !!category && category.kind !== 'PLACE' && ADULTS_ONLY_SLUG.test(category.slug);
+}
+
+/** The youngest age an age limit names ("18+", "Age: 21+ only", "Ages 16 +"), or 0. The strictest one counts. */
+export function ageLimitOf(text: string | null | undefined): number {
+  return Math.max(0, ...[...(text ?? '').matchAll(/\b(\d{1,2})\s*\+/g)].map((found) => Number(found[1])));
+}
+
+/** The stricter of what the host typed and what this kind always carries. The host's own words stay when they are as strict. */
+export function stricterAgeLimit(typed: string | null | undefined, always: string | null | undefined): string | null {
+  const own = typed?.trim() || null;
+  return always && ageLimitOf(own) < ageLimitOf(always) ? always : own;
+}
+
+/**
+ * An activity keeps its age limit as "Age: 18+" among who can take part. What the team types itself ("18+ only",
+ * "Adults 18+") counts too; other numbers ("groups of 10+ people") do not.
+ */
+export function activityMinAge(eligibility: string | null | undefined, category?: { kind: string; slug: string } | null): number {
+  const lines = [...(eligibility ?? '').matchAll(/\b(?:ages?|aged|adults?(?: only)?)\s*:?\s*\(?(\d{1,2})\s*\+|(?:^|[\n.;,])\s*(\d{2})\s*\+(?=\s*(?:only\b|years?\b|yrs\b|$|[\n.;,]))/gi)].map((found) => Number(found[1] ?? found[2]));
+  return Math.max(0, isAdultsOnlyCategory(category) ? 18 : 0, ...lines);
+}
+
+/**
  * Who may publish what, and whether the team checks it first. The server runs
  * this for every publish; the builder runs it to explain the outcome early.
  *
  * Activities never wait for the team: anyone can publish one straight away,
- * whatever its price, size or category. The only refusal is a host known to be
- * under the age of an adults-only kind. What the team should look at once it is
- * live is a separate question (activityWatch).
+ * whatever its price, size or category. The only refusal is about age: an
+ * adults-only kind needs a host whose date of birth shows they are old enough.
+ * What the team should look at once it is live is a separate question
+ * (activityWatch).
  */
 export function hostDecision(option: HostOption, ctx: HostContext, req: HostRequest): HostDecision {
   if (option.destination === 'ACTIVITY') {
     const minAge = hostAge(option);
+    if (minAge && ctx.age === null && !ctx.canPublishActivities) return { allowed: false, reason: `Add your date of birth to your profile first. ${option.adultsOnly ? 'Nightlife and parties' : `${option.label} listings`} can only be hosted by members aged ${minAge} or over.` };
     if (minAge && ctx.age !== null && ctx.age < minAge) return { allowed: false, reason: option.adultsOnly ? `Nightlife and parties can only be hosted by members aged ${minAge} or over.` : `${option.label} can only be hosted by members aged ${minAge} or over.` };
     return { allowed: true, review: false };
   }
@@ -364,12 +396,10 @@ export function hostAge(option: Pick<HostOption, 'adultsOnly' | 'minAge'>): numb
  */
 export function activityWatch(option: HostOption, ctx: HostContext, req: HostRequest, categoryMarked = false): string[] {
   if (ctx.canPublishActivities) return [];
-  const minAge = hostAge(option);
   return [
     req.paid ? 'it is paid' : null,
     (req.capacity ?? 0) > LARGE_ACTIVITY ? `it has more than ${LARGE_ACTIVITY} places` : null,
     option.alwaysReview || categoryMarked ? 'the team watches this kind of activity' : null,
-    minAge && ctx.age === null ? `it is for hosts aged ${minAge} or over, and the host has not given a date of birth` : null,
   ].filter((reason): reason is string => !!reason);
 }
 
@@ -379,6 +409,7 @@ function baseDecision(option: HostOption, ctx: HostContext, req: HostRequest): H
     if (!ctx.verifiedOrganizer) return { allowed: false, reason: 'Trips are published by verified travel organisers. Apply as a travel organiser to host trips.', apply: 'TRAVEL' };
     return { allowed: true, review: true, why: 'Every trip is checked by the Enhakkore team before it is listed in Travel.' };
   }
+  if (option.adultsOnly && ctx.age === null && !ctx.canPublishEvents) return { allowed: false, reason: 'Add your date of birth to your profile first. Nightlife and parties can only be hosted by members aged 18 or over.' };
   if (option.adultsOnly && ctx.age !== null && ctx.age < 18) return { allowed: false, reason: 'Nightlife and parties can only be hosted by members aged 18 or over.' };
   // Events
   if (ctx.canPublishEvents) return { allowed: true, review: false };

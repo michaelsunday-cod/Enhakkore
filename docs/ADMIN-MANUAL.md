@@ -52,6 +52,9 @@ on the next deploy (also once only). Use one method, not both.
   menu) and the API refuses them; everything else (places, events, trips, bookings,
   enquiries and so on) works as usual. Turning it on opens them straight away, with
   no need to sign in again. Turning it off closes them again.
+- **Payment instructions of an event or trip** can be changed only from an account with
+  two-factor sign-in on, whatever its role: they tell customers where to send money.
+  Everything else on the form saves as usual.
 - **Lost phone:** follow *Lost authenticator* in section 38. A team member is reset by
   the owner; the owner uses a temporary recovery code set in Render. The protected
   areas then wait until that person sets two-factor sign-in up again.
@@ -101,7 +104,8 @@ Important fields:
 - **Room types / Menu / Availability (verified only):** fill only what the business
   confirmed.
 - **Who provided these details:** *Verified by Enhakkore*, *Submitted by the
-  business* or *Not yet verified*. It is shown on the page.
+  business* or *Not yet verified*. It is shown on the page. When a partner changes a
+  verified place, it goes back to *Submitted by the business* until the team checks it.
 - **Public source used / Source checked on:** for researched listings.
 - **Sponsored listing:** only for paid placements — it is labelled on the website.
 - **DEMO record:** tick for example content.
@@ -353,8 +357,9 @@ required*, *Approved*, *Rejected*, *Suspended*.
 4. **Approve selected**, **Ask for more information** (write the note — the applicant
    sees it), **Reject**, or later **Suspend**. The applicant is notified each time.
 
-Approval does not publish anything by itself: every experience an organiser submits
-is still reviewed. Organisers see their submissions, registrations, check-ins and
+Approval does not publish anything by itself. It lets an organiser create paid events and
+events in the categories you approved. Paid, large and official events still wait for the
+team's check; activities go live straight away and are moderated afterwards. Organisers see their submissions, registrations, check-ins and
 chats in their **organiser dashboard** on the Host & Organise page.
 
 ## 31. Enhakkore Pass and the check-in scanner
@@ -492,6 +497,11 @@ the booking as it is now, so you can see whether yours is still needed.
 A recorded refund is **waiting for a second check**. Someone else verifies it in Finance
 once they have seen that the money left. Until then the traveller sees "Refund recorded,
 being checked", not "Refunded".
+
+**After the second check** a line in the books is locked: amount, reference, method, who was
+paid and the receipt. You can still add to its note. To correct a line entered by hand,
+**Cancel** it with a reason and record it again; another person then checks the new one. To
+correct a booking payment, refund it on the booking.
 
 A refund recorded before proof was required can still be verified or cancelled as it is,
 and the audit trail says that no proof was on file. Changing anything else on it, such as
@@ -1230,7 +1240,7 @@ Red (delete, sign out) and green (verified) stay the same meaning in every theme
 |---|---|
 | Website slow the first time in a while | The free API plan sleeps; the first visit wakes it (30–60 s). Upgrade Render to Starter to avoid this. |
 | "Setup is closed" on `/admin/setup` | The founder account exists. Sign in at `/admin/login`. |
-| Lost the authenticator phone | Ask a developer to switch off two-factor sign-in for your account, then set it up again. Keep your authenticator backed up (1Password or Authy). |
+| Lost the authenticator phone | Section 38. The owner resets it for a team member; for the owner, a temporary recovery code is set in Render and removed straight afterwards. No developer change is needed. |
 | Enquiries not arriving on WhatsApp | Check **Notifications** — "not configured" means the WhatsApp Business Platform is not connected yet. |
 | Uploaded photos disappeared after a deploy | Connect Cloudinary (handover). |
 | A page shows old content | Changes appear within about a minute. |

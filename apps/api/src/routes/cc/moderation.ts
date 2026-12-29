@@ -8,6 +8,8 @@ import { audit } from '../../services/audit';
 import { tellAuthorRecapHidden } from '../../services/recapNotices';
 import { OPEN_STATUSES as OPEN_REPORT, assertSuspendableSubject, claimReport, readableDetails, suspendReportedMember, tellReporter, urgentReportIds } from '../../services/reports';
 import { notify } from '../../services/notifications';
+import { assertNotOwnReport, withoutOwnReports } from '../../services/reports';
+import { tellParticipants } from '../../services/listingNotices';
 import { wordChecker } from '../../services/wordHighlights';
 import { DELETED_PERSON, deletedAmong } from '../../services/deletedAccounts';
 import { auditForReading } from '../../services/auditPrivacy';
@@ -133,7 +135,8 @@ async function contentRows(kind: ContentKind, ids: string[]) {
 async function openReports(req: Request) {
   const pageSize = REPORT_PAGE;
   if (!can(req, 'reviews.view')) return { reports: [], paging: { page: 1, pageSize, pages: 1, total: 0, urgent: 0 } };
-  const all = await prisma.report.findMany({ where: { status: { in: OPEN_REPORT } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, reason: true, reporterId: true, targetType: true, targetId: true } });
+  // Nobody judges a report about themselves or something they host (the owner sees every report).
+  const all = await withoutOwnReports(req, await prisma.report.findMany({ where: { status: { in: OPEN_REPORT } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, reason: true, reporterId: true, targetType: true, targetId: true } }));
   const urgent = await urgentReportIds(all);
   const order = [...all.filter((r) => urgent.has(r.id)), ...all.filter((r) => !urgent.has(r.id))].map((r) => r.id);
   const pages = Math.max(1, Math.ceil(order.length / pageSize));
@@ -311,6 +314,7 @@ async function decide(req: Request, kind: Kind, id: string, action: Action, note
     const m = MESSAGE[action](listing.title, WORD[kind]);
     await notify({ userId: listing.owner, type: kind === 'TRIP' ? 'TRIP_STATUS' : 'HOSTED_ACTIVITY', title: m.title, body: note ? `${m.body} Note from the team: ${note}` : m.body, link: action === 'changes' || action === 'remove' || action === 'reject' ? '/host' : `${PATH[kind]}${listing.slug}`, entityId: listing.id }).catch(() => null);
   }
+  if (kind !== 'TRIP' && ['suspend', 'restore', 'remove'].includes(action)) await tellParticipants(kind, listing.id, action as 'suspend' | 'restore' | 'remove');
   return { id: listing.id, kind, status: rule.to };
 }
 
@@ -338,6 +342,7 @@ moderationRouter.post(
     }).parse(req.body);
     const report = await prisma.report.findUnique({ where: { id: req.params.id } });
     if (!report) throw ApiError.notFound('That report was not found.');
+    await assertNotOwnReport(req, report);
     if (['RESOLVED', 'DISMISSED'].includes(report.status)) throw ApiError.conflict('This report was already closed.', 'wrong_state');
     if (input.status !== 'REVIEWING' && !input.note) throw ApiError.unprocessable('Say what was done. It is kept in the moderation history.');
     let member: { id: string; name: string } | null = null;

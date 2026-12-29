@@ -62,7 +62,7 @@ export default function PaymentsPage() {
       ) : data.paid.length === 0 ? <EmptyNote text="No payment records yet." /> : (
         <ul className="mt-4 grid gap-3 lg:grid-cols-2">
           {data.paid.map((item) => (
-            <Row key={item.id} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone={item.status === 'Refunded' ? 'bg-[#b42318] text-white' : 'bg-[#217a4d] text-white'}
+            <Row key={item.id} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone={item.status === 'Refunded' ? 'bg-[#b42318] text-white' : item.status === 'Being checked' ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-[#217a4d] text-white'}
               right={formatMoney({ amount: item.amount, currency: item.currency })}
               sub={[shortDate(item.date), item.transactionRef ? `Ref ${item.transactionRef}` : null]} />
           ))}

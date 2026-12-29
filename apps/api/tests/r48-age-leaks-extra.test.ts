@@ -43,7 +43,7 @@ const session = (token: string, capacity: number, mode: 'ONLINE' | 'PHYSICAL' = 
   });
 
 async function gathering(host: M, ageRestriction = '') {
-  const categoryId = (await prisma.category.findFirstOrThrow({ where: { name: 'House Parties', experienceSection: 'NIGHTLIFE' } })).id;
+  const categoryId = (await prisma.category.findFirstOrThrow({ where: { name: 'Brunches', experienceSection: 'NIGHTLIFE' } })).id;
   const r = await api.request('POST', '/community/xp/gatherings', {
     token: host.token,
     body: { title: `G48 ${stamp} ${(counter += 1)}`, description: 'Good music, good people and the right vibes.', categoryId, startsAt: new Date(Date.now() + 5 * 86400_000).toISOString(), countryCode: 'TZ', city: 'Dar es Salaam', area: 'Masaki', ageRestriction, photos: ['/uploads/a.jpg'], coverIndex: 0 },

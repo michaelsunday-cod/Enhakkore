@@ -8,11 +8,11 @@ import { getCatalogue } from '@/lib/public';
 import { getSite, waHref } from '@/lib/site';
 import { ACTIVITY_REVIEW_SUMMARY } from '@enhakkore/shared';
 
-export const metadata: Metadata = { title: 'Create an experience', description: `Publish your activity or event on Enhakkore. ${ACTIVITY_REVIEW_SUMMARY}` };
+export const metadata: Metadata = { title: 'Create an experience', description: `Publish your activity on Enhakkore. ${ACTIVITY_REVIEW_SUMMARY}` };
 
 export default async function PublishPage() {
   const [{ settings }, catalogue] = await Promise.all([getSite(), getCatalogue()]);
-  const categories = catalogue.categories.filter((item) => item.kind === 'ACTIVITY' || item.kind === 'EVENT').map((item) => ({ id: item.id, name: item.name, group: item.group ?? null }));
+  const categories = catalogue.categories.filter((item) => item.kind === 'ACTIVITY').map((item) => ({ id: item.id, name: item.name, group: item.group ?? null }));
   return (
     <PublicShell>
       <PageHero kicker="Host & Organise" title="Create an experience" intro={ACTIVITY_REVIEW_SUMMARY} />
@@ -32,6 +32,7 @@ export default async function PublishPage() {
           <a href={waHref(settings, 'activityHost')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] font-bold text-white">
             <SocialIcon platform="whatsapp" size={18} /> Prefer WhatsApp? Host an activity
           </a>
+          <p className="text-sm text-ink-soft">Planning an event? <Link href="/host?group=EVENT" className="font-semibold text-acacia-700 underline">Use the event form</Link>.</p>
           <p className="text-xs text-ink-muted">Read the <Link href="/legal/activityRules" className="underline">event and activity rules</Link> first.</p>
         </aside>
       </section>

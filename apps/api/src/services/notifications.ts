@@ -159,8 +159,9 @@ export async function notifyMany(userIds: string[], raw: Omit<NotifyInput, 'user
  * A right limited to someone's own listings does not count here. When the
  * notice is about one listing, pass the person who manages it as `managerId`:
  * they hear about it too, if their role lets them open that kind of request.
+ * `exceptIds` leaves people out (a report about them); the owner always hears.
  */
-export async function notifyStaff(permission: string, input: Omit<NotifyInput, 'userId'>, options: { managerId?: string | null } = {}) {
+export async function notifyStaff(permission: string, input: Omit<NotifyInput, 'userId'>, options: { managerId?: string | null; exceptIds?: string[] } = {}) {
   const team = await prisma.user.findMany({
     where: { role: { in: ['ADMIN', 'STAFF'] }, status: 'ACTIVE' },
     include: { adminRole: true, extraRoles: { include: { role: true } } },
@@ -168,6 +169,7 @@ export async function notifyStaff(permission: string, input: Omit<NotifyInput, '
   const ids = team
     .filter((user) => {
       if (user.role === 'ADMIN') return true;
+      if (options.exceptIds?.includes(user.id)) return false;
       const { full, own } = rightsOfRoles(rolesOf(user));
       return hasPermission(full, permission) || (user.id === options.managerId && own.includes(permission));
     })

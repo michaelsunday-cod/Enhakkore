@@ -7,7 +7,7 @@ import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { alertNewReport, detailsWithEvidence, evidenceOf, fileReport, ALREADY_REPORTED } from '../services/reports';
 import { messagePage, finishPage } from '../services/messageCursor';
-import { authUserForAccount, requireAuth, type AuthUser } from '../middleware/auth';
+import { authUserForAccount, requireAuth, rightTo, type AuthUser } from '../middleware/auth';
 import { cannotPublish, heldChatError, holdPost, registerHeldPublisher } from '../services/contentScreening';
 import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
@@ -159,13 +159,17 @@ async function accessOf(subjectType: Subject, subjectId: string, viewer: AuthUse
       prisma.sessionRegistration.findFirst({ where: { userId: viewer.id, status: 'REGISTERED', session: { activityId: subjectId } }, select: { id: true } }),
     ]);
     const lifecycle = lifecycleOf(activity.status, activity.startsAt, activity.endsAt);
-    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: !!(participant || session), isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null, section: category?.section ?? null, image: activity.coverImage, lifecycle, readOnly: readOnlyFor(lifecycle, activity.chatAfterEnd), startsAt: activity.startsAt };
+    // Out of a private community means out of its activities' chats too.
+    const mayBeIn = !!(participant || session) && (await maySeeActivity(subjectId, viewer));
+    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: mayBeIn, isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null, section: category?.section ?? null, image: activity.coverImage, lifecycle, readOnly: readOnlyFor(lifecycle, activity.chatAfterEnd), startsAt: activity.startsAt };
   }
   if (subjectType === 'EVENT') {
     const event = await prisma.event.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, managerId: true, createdById: true, coHostIds: true, poster: true, status: true, startsAt: true, endsAt: true, chatAccess: true, chatAfterEnd: true, category: { select: { section: true } } } });
     if (!event) return null;
     const registration = await prisma.eventRegistration.findFirst({ where: eventAttendeeWhere(subjectId, event.chatAccess, viewer.id), select: { id: true } });
-    const hosts = [event.managerId, event.createdById, ...parseIds(event.coHostIds)].filter((id): id is string => !!id);
+    // The partner who manages it counts only while they still have the partner role.
+    const manager = event.managerId === viewer.id && !rightTo(viewer, 'events.view') ? null : event.managerId;
+    const hosts = [manager, event.createdById, ...parseIds(event.coHostIds)].filter((id): id is string => !!id);
     const lifecycle = lifecycleOf(event.status, event.startsAt, event.endsAt);
     return { title: event.title, href: `/events/${event.slug}`, enabled: event.chatEnabled, isMember: !!registration, isOrganiser: hosts.includes(viewer.id), isStaff, organiserUserId: event.managerId ?? event.createdById, category: 'EVENT', section: event.category?.section ?? 'EVENTS', image: event.poster, lifecycle, readOnly: readOnlyFor(lifecycle, event.chatAfterEnd), startsAt: event.startsAt };
   }
