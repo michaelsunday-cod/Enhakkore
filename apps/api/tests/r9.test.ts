@@ -208,7 +208,7 @@ describe('Host & Organise', () => {
     assert.equal(overview.body.activities[0].id, draft.body.id);
   });
 
-  test('paid or large activities are checked by the team before going live', async () => {
+  test('a large activity goes live straight away, like any other', async () => {
     const host = await member('bighost');
     const category = await prisma.category.findFirstOrThrow({ where: { kind: 'ACTIVITY', status: 'PUBLISHED' } });
     const tz = await prisma.country.findFirstOrThrow({ where: { code: 'TZ' } });
@@ -217,7 +217,8 @@ describe('Host & Organise', () => {
       body: { title: `Big Festival Run ${stamp}`, description: 'A large charity run through the city for everyone.', categoryId: category.id, countryId: tz.id, meetingPoint: 'Uhuru Stadium gate', scheduleType: 'ONE_TIME', startsAt: future(10).toISOString(), capacity: 500, organiserPhone: '+255 700 555 666', publish: true, acceptedRules: true },
     });
     assert.equal(created.status, 201, JSON.stringify(created.body));
-    assert.equal(created.body.status, 'PENDING_REVIEW');
+    assert.equal(created.body.status, 'PUBLISHED');
+    assert.equal((await api.request('GET', `/public/activities/${created.body.slug}`)).status, 200);
   });
 });
 
