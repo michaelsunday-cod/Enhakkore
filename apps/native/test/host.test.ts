@@ -92,9 +92,10 @@ describe('hosting builder in the app', () => {
 
   test('the same rules as the server decide review and refusals', () => {
     expect(decisionFor(opt('running'), member, jog)).toEqual({ allowed: true, review: false });
-    expect(decisionFor(opt('running'), member, { ...jog, paid: true, price: '5000' })).toMatchObject({ allowed: true, review: true });
-    expect(decisionFor(opt('running', { alwaysReviewed: true }), member, jog)).toMatchObject({ allowed: true, review: true });
-    expect(decisionFor(opt('running', { hosts: 'STAFF' }), member, jog)).toMatchObject({ allowed: false });
+    expect(decisionFor(opt('running'), member, { ...jog, paid: true, price: '5000', capacity: '5000' })).toEqual({ allowed: true, review: false });
+    expect(decisionFor(opt('community-event', { alwaysReviewed: true }), member, jog)).toMatchObject({ allowed: true, review: true });
+    expect(decisionFor(opt('running', { hosts: 'STAFF' }), member, jog)).toEqual({ allowed: true, review: false });
+    expect(decisionFor(opt('community-event', { hosts: 'STAFF' }), member, jog)).toMatchObject({ allowed: false });
     expect(decisionFor(opt('nightlife'), { ...member, age: 16 }, jog)).toMatchObject({ allowed: false });
     expect(decisionFor(opt('group-trip'), member, jog)).toMatchObject({ allowed: false, apply: 'TRAVEL' });
     expect(paidRefusal(opt('conference'), member)).toMatch(/approved organisers/);

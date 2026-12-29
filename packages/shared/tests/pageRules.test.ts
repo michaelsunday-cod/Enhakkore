@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { ACTIVITY_REVIEW_SUMMARY, LARGE_ACTIVITY, TRIP_STAGE_LABELS, chatProblem, communityPath, floatingReserve, inviteTokenFrom, placeFloating, tripStageLabel, type FloatingArea } from '../src';
+import { ACTIVITY_REVIEW_SUMMARY, TRIP_STAGE_LABELS, chatProblem, communityPath, floatingReserve, inviteTokenFrom, placeFloating, tripStageLabel, type FloatingArea } from '../src';
 
 describe('invitation links to private communities', () => {
   const token = 'Ab_-0123456789xyzQRSTUVW';
@@ -77,6 +77,6 @@ describe('the floating button keeps clear of pinned action bars', () => {
   test('something pinned at the top is not a bottom bar', () => assert.equal(floatingReserve(area(360, 640, [10, 700])), 84));
 });
 
-test('the review summary states the limit the server uses', () => {
-  assert.ok(ACTIVITY_REVIEW_SUMMARY.includes(`up to ${LARGE_ACTIVITY} people`));
+test('the summary says that an activity goes live at once', () => {
+  assert.match(ACTIVITY_REVIEW_SUMMARY, /goes live as soon as you publish it/);
 });

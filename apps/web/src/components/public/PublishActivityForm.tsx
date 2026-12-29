@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ACTIVITY_REVIEW_SUMMARY, localToUtc } from '@enhakkore/shared';
+import { ACTIVITY_REVIEW_SUMMARY, CURRENCIES, localToUtc, toMinor } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
@@ -18,14 +18,15 @@ interface Country {
 }
 
 /**
- * A member publishes an activity. The server decides (hostRules): it goes live
- * straight away, or the team checks it first when it is paid, large or of a
- * kind the team marked.
+ * A member publishes an activity. It goes live straight away, whatever its
+ * price, size or category (hostRules on the server).
  */
 export function PublishActivityForm({ categories }: { categories: { id: string; name: string; group: string | null }[] }) {
   const { status, user } = useSession();
   const [countries, setCountries] = useState<Country[]>([]);
   const [countryId, setCountryId] = useState('');
+  const [paid, setPaid] = useState(false);
+  const [currency, setCurrency] = useState('TZS');
   const [cities, setCities] = useState<{ id: string; name: string; timezone: string | null }[]>([]);
   const [cityId, setCityId] = useState('');
   const countryCode = countries.find((row) => row.id === countryId)?.code;
@@ -70,11 +71,11 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
   if (result) {
     return (
       <div className="rounded-[1.2rem] border border-safari-100 bg-safari-50 p-6">
-        <p className="font-display text-2xl text-acacia-700">{result.status === 'PUBLISHED' ? 'Your activity is live' : 'Waiting for a check by the team'}</p>
+        <p className="font-display text-2xl text-acacia-700">Your activity is live</p>
         <p className="mt-2 text-ink-soft">{result.message}</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {result.status === 'PUBLISHED' && <Link href={`/activities/${result.slug}`} className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">See the page</Link>}
-          <Link href="/account/host" className={`inline-flex h-11 items-center rounded-full px-5 text-sm font-bold ${result.status === 'PUBLISHED' ? 'border border-line-strong bg-white text-ink' : 'bg-acacia-600 text-white'}`}>Manage my activities</Link>
+          <Link href={`/activities/${result.slug}`} className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">See the page</Link>
+          <Link href="/account/host" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-bold text-ink">Manage my activities</Link>
         </div>
       </div>
     );
@@ -95,7 +96,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         ['Where', mode === 'ONLINE' ? 'Online' : [get('meetingPoint'), cities.find((c) => c.id === cityId)?.name, countries.find((c) => c.id === countryId)?.name].filter(Boolean).join(', ')],
         ['Starts', get('startsAt').replace('T', ' ')],
         ['Capacity', get('capacity') || 'No limit'],
-        ['Paid', form.get('paid') === 'on' ? 'Yes. The team checks it first' : 'Free'],
+        ['Paid', paid ? `${currency} ${get('price')}` : 'Free'],
         ['Group chat', form.get('chatEnabled') === 'on' ? 'On' : 'Off'],
         ['Entry check', verification === 'NONE' ? 'None' : verification === 'QR' ? 'Enhakkore Pass with QR' : 'Manual check-in'],
       ]);
@@ -141,7 +142,9 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
             cancellationTerms: get('cancellation'),
             organiserPhone: get('phone'),
             coverImage: cover,
-            paid: form.get('paid') === 'on',
+            paid,
+            price: paid ? toMinor(Number(get('price')), currency) : null,
+            currency,
             verification,
             chatEnabled: form.get('chatEnabled') === 'on',
             ageRestriction: get('age'),
@@ -251,9 +254,15 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         <span>Open a group chat for confirmed participants (moderated; members can report and block). You can switch it off later.</span>
       </label>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
-        <input type="checkbox" name="paid" className="mt-1" />
-        <span>This activity is paid, or I plan to charge participants. (The team checks paid and large activities before they go live. No payment is collected through Enhakkore at launch.)</span>
+        <input type="checkbox" name="paid" checked={paid} onChange={(event) => setPaid(event.target.checked)} className="mt-1" />
+        <span>This activity is paid, or I plan to charge participants. (You collect the money yourself. Enhakkore does not collect it.)</span>
       </label>
+      {paid && (
+        <div className="grid grid-cols-[1fr_8rem] gap-3">
+          <label className="grid gap-1 text-sm font-semibold text-ink-soft">Price per person<input name="price" type="number" min="0.01" step="any" required inputMode="decimal" className="field" /></label>
+          <label className="grid gap-1 text-sm font-semibold text-ink-soft">Currency<Select value={currency} onChange={(event) => setCurrency(event.target.value)} className="field">{Object.keys(CURRENCIES).map((code) => <option key={code} value={code}>{code}</option>)}</Select></label>
+        </div>
+      )}
       </div>
 
       <div ref={(el) => { stepRefs.current[2] = el; }} className={step === 2 ? 'grid gap-3' : 'hidden'}>
@@ -276,7 +285,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
           <div key={label} className="grid grid-cols-[8rem_1fr] gap-2"><dt className="text-ink-muted">{label}</dt><dd className="text-ink [overflow-wrap:anywhere]">{value || '—'}</dd></div>
         ))}
       </dl>
-      <p className="text-sm text-ink-soft">{ACTIVITY_REVIEW_SUMMARY} After you publish, we tell you which applies to yours.</p>
+      <p className="text-sm text-ink-soft">{ACTIVITY_REVIEW_SUMMARY}</p>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
         <input type="checkbox" name="acceptedRules" className="mt-1" required />
         <span>I accept the <Link href="/legal/activityRules" className="underline">event and activity rules</Link> and the <Link href="/legal/community" className="underline">community guidelines</Link>.</span>

@@ -243,7 +243,7 @@
         "cancel": "Cancel it? Everyone registered is told and passes stop working."
       },
       "done": {
-        "publish": "Done. It is published, or sent to the Enhakkore team for a check first.",
+        "publish": "Done. It is published.",
         "unpublish": "Unpublished. It is a draft again.",
         "pause": "Paused. Everyone taking part was told.",
         "resume": "It is back on.",
@@ -403,7 +403,7 @@
         "free": "Yes. A member account, browsing, joining communities, free activities and gaming tournaments, and sending enquiries are all free.",
         "enquiry": "No. Hotel enquiries and restaurant reservation requests are requests. A room or table is confirmed only when the property accepts it, and we pass that on to you. You can follow every request under My Account → My booking requests.",
         "trip": "Open the trip under Travel and apply. The team reviews your application, confirms your payment, and then you get access to that departure's private group chat.",
-        "publish": "Yes — publish an event or activity from Host & organise. Most go live straight away. Paid or large ones, and some kinds of listing, are checked by the Enhakkore team first.",
+        "publish": "Yes — publish it from Host & organise. Activities go live straight away. Most events do too; paid, large, business and official events are checked by the Enhakkore team first.",
         "gaming": "Not at launch. Every tournament is free to enter.",
         "business": "Message the team below. Businesses cannot publish themselves: our team verifies and publishes every listing. Sponsored listings are always labelled.",
         "donate": "Donations support Enhakkore Impact's community projects, including WSC — We Save Children, and are kept separate from Enhakkore's business income.",

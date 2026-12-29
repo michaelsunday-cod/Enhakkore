@@ -1,4 +1,4 @@
-import { LARGE_ACTIVITY, LARGE_EVENT } from './hosting';
+import { LARGE_EVENT } from './hosting';
 
 /**
  * The Policy Centre. Every document starts as a plain-language DRAFT written
@@ -55,8 +55,8 @@ export const LEGAL_ACCEPTANCE = {
 
 const p = (...paragraphs: string[]) => paragraphs.join('\n\n');
 
-/** What the team checks before it goes live. The rule itself is hostDecision (hosting.ts); keep the two in step. */
-const HOST_CHECKS = `The Enhakkore team first checks paid activities and events, activities for more than ${LARGE_ACTIVITY} people, events for more than ${LARGE_EVENT} people, business and official events, and some other kinds of listing.`;
+/** What the team checks before it goes live: events only, never activities. The rule itself is hostDecision (hosting.ts); keep the two in step. */
+const HOST_CHECKS = `The Enhakkore team first checks paid events, events for more than ${LARGE_EVENT} people, business and official events, and some other kinds of event.`;
 
 export const LEGAL_DRAFTS: Record<LegalKey, string> = {
   terms: p(
@@ -89,7 +89,7 @@ export const LEGAL_DRAFTS: Record<LegalKey, string> = {
     '4. You may close your account at any time by asking us on WhatsApp.',
   ),
   activityRules: p(
-    `1. Members can publish activities and events themselves, and most go live straight away. ${HOST_CHECKS}`,
+    `1. Members publish activities themselves, and every activity goes live straight away, whatever its price, size or category. Nightlife and parties can only be hosted by members aged 18 or over. Members can also publish events, and most go live straight away. ${HOST_CHECKS}`,
     '2. Going live straight away is not an approval. Enhakkore can check, hide or remove any listing at any time, and anyone can report one with the report button.',
     '3. Meet in public places. Never ask participants for home addresses or live locations.',
     '4. Enhakkore may cancel, change or remove any activity, and will tell registered members when a session changes.',
@@ -168,7 +168,7 @@ export const LEGAL_DRAFTS: Record<LegalKey, string> = {
     'Use the report button on a listing, profile or message, or message Enhakkore on WhatsApp. We aim to acknowledge reports within two working days and to tell you what we decided.',
   ),
   safety: p(
-    'Meet in public places, especially the first time. Tell a friend where you are going. Never share your home address or live location with people you have not met. Most community activities go live without a check by Enhakkore first, and Enhakkore does not supervise them — use your own judgement, and report anything that feels wrong.',
+    'Meet in public places, especially the first time. Tell a friend where you are going. Never share your home address or live location with people you have not met. Community activities go live without a check by Enhakkore first, and Enhakkore does not supervise them — use your own judgement, and report anything that feels wrong.',
   ),
   donations: p(
     '1. Donations support Enhakkore Impact’s community projects, including WSC — We Save Children, Enhakkore’s initiative for children and families. They are recorded separately from Enhakkore’s business income.',

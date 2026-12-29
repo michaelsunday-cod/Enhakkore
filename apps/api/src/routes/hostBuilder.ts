@@ -8,6 +8,7 @@ import {
   type HostOption,
   cleanDetails,
   fieldsFor,
+  activityWatch,
   hostDecision,
   missingDetails,
   otherOption,
@@ -96,7 +97,13 @@ hostBuilderRouter.get(
       const row = categoryFor(option, rows);
       if (row && (!row.hostable || row.status !== 'PUBLISHED')) return [];
       if (option.custom && option.destination !== 'TRAVEL' && !row) return [];
-      return [{ ...option, categoryId: row?.id ?? null, alwaysReviewed: !!row?.requiresReview || !!option.alwaysReview, fields: fieldsFor(option, fieldsOverride ?? configuredFields(row)) }];
+      return [{
+        ...option,
+        categoryId: row?.id ?? null,
+        // Activities never wait for the team. That it watches a kind is not told to hosts, nor to older apps, which would announce a check.
+        ...(option.destination === 'ACTIVITY' ? { alwaysReview: false, alwaysReviewed: false } : { alwaysReviewed: !!row?.requiresReview || !!option.alwaysReview }),
+        fields: fieldsFor(option, fieldsOverride ?? configuredFields(row)),
+      }];
     });
     const { organizerId: _organizerId, ...context } = ctx;
     res.json({ groups: HOST_GROUPS, options, context, destinations: ctx.verifiedOrganizer ? destinations : [] });
@@ -364,7 +371,9 @@ hostBuilderRouter.post(
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phone: true } });
     if (!input.host.organiserPhone) input.host.organiserPhone = user.phone ?? '';
 
-    const review = decision.review || !!category?.requiresReview;
+    // Only events (and trips) can wait for the team. An activity is live at once, whatever its price, size or category.
+    const review = base.destination !== 'ACTIVITY' && (decision.review || !!category?.requiresReview);
+    const watch = base.destination === 'ACTIVITY' ? activityWatch(base, ctx, { paid, capacity }, !!category?.requiresReview) : [];
     if (base.visibility === 'PUBLIC' && input.participation.joinMode === 'INVITE') throw ApiError.unprocessable(`${base.label} listings must be public. Choose "Anyone can join" or "You approve each person".`);
     if (base.visibility === 'PRIVATE' && base.destination !== 'TRAVEL' && input.participation.joinMode !== 'INVITE') throw ApiError.unprocessable(`${base.label} listings are private. Choose "Invite only".`);
     const privateListing = input.participation.joinMode === 'INVITE';
@@ -373,7 +382,7 @@ hostBuilderRouter.post(
     const why = decision.review ? decision.why : category?.requiresReview ? 'Listings in this category are checked by the team before they go live.' : undefined;
 
     let result: { type: HostDestination; id: string; slug: string; status: string; url: string };
-    if (base.destination === 'ACTIVITY') result = await createActivity(input, { base, categoryId: category?.id ?? null, details, review, visibility, ageRestriction, coHostIds, userId, userName: user.name, why });
+    if (base.destination === 'ACTIVITY') result = await createActivity(input, { base, categoryId: category?.id ?? null, details, watch, visibility, ageRestriction, coHostIds, userId, userName: user.name });
     else if (base.destination === 'EVENT') result = await createEvent(input, { base, category, details, review, visibility, ageRestriction, coHostIds, userId, userName: user.name, why });
     else {
       if (!ctx.organizerId) throw ApiError.forbidden('Trips are published by verified travel organisers.');
@@ -390,13 +399,11 @@ hostBuilderRouter.post(
 interface CreateCommon {
   base: HostOption;
   details: Record<string, unknown>;
-  review: boolean;
   visibility: string;
   ageRestriction: string | null;
   coHostIds: string[];
   userId: string;
   userName: string;
-  why?: string;
 }
 
 async function freeSlug(title: string, exists: (slug: string) => Promise<boolean>, prefix: string) {
@@ -405,7 +412,7 @@ async function freeSlug(title: string, exists: (slug: string) => Promise<boolean
   return slug;
 }
 
-async function createActivity(input: ListingInput, c: CreateCommon & { categoryId: string | null }) {
+async function createActivity(input: ListingInput, c: CreateCommon & { categoryId: string | null; watch: string[] }) {
   const s = input.schedule;
   const p = input.participation;
   const loc = input.location;
@@ -414,7 +421,7 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
   if (s.type === 'RECURRING' && !dates.length) throw ApiError.unprocessable('No dates match that schedule. Check the days and the end date.');
   const startsAt = dates[0] ?? new Date(s.startsAt);
   const endsAt = s.type === 'ONE_TIME' ? (s.endsAt ? new Date(s.endsAt) : new Date(startsAt.getTime() + s.durationMinutes * 60_000)) : s.endsAt ? new Date(s.endsAt) : null;
-  const status = c.review ? 'PENDING_REVIEW' : 'PUBLISHED';
+  const status = 'PUBLISHED';
   const meetingPoint = loc.meetingPoint || loc.venue || null;
   const organiserName = input.host.displayName || (await defaultHostName(c.userId, c.userName));
   const activity = await prisma.$transaction(async (tx) => {
@@ -458,9 +465,8 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
         organiserUserId: c.userId,
         source: 'COMMUNITY',
         status,
-        publishedAt: status === 'PUBLISHED' ? new Date() : null,
-        reviewLevel: c.review ? 'ENHANCED' : 'STANDARD',
-        reviewNotes: c.review ? `Hosting builder: ${c.why ?? 'needs a check'}${p.price > 0 ? ' Paid — verify the organiser and payment arrangements.' : ''}` : null,
+        publishedAt: new Date(),
+        reviewLevel: c.watch.length ? 'ENHANCED' : 'STANDARD',
         coverImage: input.coverImage || null,
         gallery: JSON.stringify(input.gallery),
         videoUrl: input.videoUrl || null,
@@ -483,11 +489,11 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
     }
     return created;
   });
-  await announceNew(activity, status);
+  await announceNew(activity, c.watch);
   return { type: 'ACTIVITY' as const, id: activity.id, slug: activity.slug, status, url: `/activities/${activity.slug}` };
 }
 
-async function createEvent(input: ListingInput, c: CreateCommon & { category: CategoryRow | null }) {
+async function createEvent(input: ListingInput, c: CreateCommon & { category: CategoryRow | null; review: boolean; why?: string }) {
   const s = input.schedule;
   const p = input.participation;
   const loc = input.location;

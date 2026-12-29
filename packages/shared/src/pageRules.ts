@@ -1,4 +1,3 @@
-import { LARGE_ACTIVITY } from './hosting';
 import { TRIP_STAGE_LABELS } from './platform';
 
 /**
@@ -19,10 +18,10 @@ export function communityPath(slug: string, invite: string | null = null): strin
   return `/experiences/communities/${slug}${invite ? `?invite=${invite}` : ''}`;
 }
 
-/* ------------------------------ Activity review -------------------------------- */
+/* ---------------------------- Activity publishing -------------------------------- */
 
 /** How member activities are published. The server's rule is hostDecision (hosting.ts); this only describes it. */
-export const ACTIVITY_REVIEW_SUMMARY = `Free activities for up to ${LARGE_ACTIVITY} people usually go live straight away. Paid or larger ones, and some categories, are checked by the Enhakkore team first.`;
+export const ACTIVITY_REVIEW_SUMMARY = 'Your activity goes live as soon as you publish it. The Enhakkore team looks into reports and can pause or remove anything unsafe.';
 
 /* --------------------------------- Trip status --------------------------------- */
 

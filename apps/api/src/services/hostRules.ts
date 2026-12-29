@@ -1,5 +1,6 @@
 import type { Request } from 'express';
-import { type HostContext, type HostOption, LARGE_ACTIVITY, hostDecision, otherOption } from '@enhakkore/shared';
+import { z } from 'zod';
+import { type HostContext, type HostOption, LARGE_ACTIVITY, activityWatch, hostAge, hostDecision, otherOption } from '@enhakkore/shared';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { can } from '../middleware/auth';
@@ -7,9 +8,9 @@ import { organiserSections } from '../routes/hosting';
 import { allBuilderOptions } from './builderSettings';
 
 /**
- * Who may publish an activity and whether the team checks it first. The policy
- * (hostDecision in the shared package): members publish straight away; only paid
- * or large activities, and kinds the team marked, wait for a check. Every way of
+ * Publishing an activity. The policy (hostDecision in the shared package):
+ * anyone can publish straight away, whatever the price, size or category. The
+ * team is told, with what to look at, and moderates what is live. Every way of
  * publishing an activity asks here, so they all give the same answer.
  */
 
@@ -40,17 +41,28 @@ export async function hostContext(req: Request): Promise<HostContext & { organiz
   };
 }
 
+/** The price of a paid activity, for the older forms. It goes live at once, so without a price it would be listed as free. */
+export const paidPriceShape = {
+  /** Smallest unit of the currency, as everywhere else. */
+  price: z.number().int().min(0).max(100_000_000).optional().nullable(),
+  currency: z.string().length(3).default('TZS'),
+};
+export function requirePaidPrice(value: { paid: boolean; price?: number | null }, ctx: z.RefinementCtx): void {
+  if (value.paid && !value.price) ctx.addIssue({ code: 'custom', path: ['price'], message: 'Enter the price, so people see what it costs before they join.' });
+}
+
 export interface PublishCheck {
-  review: boolean;
-  /** Why the team checks it first, in words for the host. */
-  why: string | null;
+  /** What the team should look at once it is live (empty: nothing in particular). It never delays publishing. */
+  watch: string[];
   /** The age limit this kind of listing always carries, for example "18+". */
   ageLimit: string | null;
 }
 
 /**
  * The same answer the hosting builder gives, for forms that only know a category.
- * Throws when this member may not publish that kind of listing at all.
+ * They always create an activity, also when the category belongs to events, so
+ * the rule for activities applies. Throws when the category is not offered, or
+ * the host is too young for an adults-only kind.
  */
 export async function publishCheck(req: Request, listing: { categoryId: string | null; paid: boolean; capacity: number | null }): Promise<PublishCheck> {
   const [ctx, category, all] = await Promise.all([
@@ -62,34 +74,28 @@ export async function publishCheck(req: Request, listing: { categoryId: string |
   const notOpen = () => ApiError.unprocessable('That kind of listing is not open for hosting right now.');
   if (category && (!category.hostable || category.status !== 'PUBLISHED')) throw notOpen();
 
-  const destination = category?.kind === 'EVENT' ? 'EVENT' : 'ACTIVITY';
-  const filed = category ? all.filter((option) => option.destination === destination && option.categorySlugs?.includes(category.slug)) : [];
+  const filed = category ? all.filter((option) => option.destination === category.kind && option.categorySlugs?.includes(category.slug)) : [];
   const open = filed.filter((option) => option.enabled);
   if (filed.length && !open.length) throw notOpen();
-  const kinds: HostOption[] = open.length ? open : [otherOption(destination)];
+  const kinds: HostOption[] = (open.length ? open : [otherOption('ACTIVITY')]).map((option) => ({ ...option, destination: 'ACTIVITY' }));
 
-  // A category can belong to several kinds of listing. The form does not say which one, so the careful answer counts.
-  const answers = kinds.map((option) => ({ option, decision: hostDecision(option, ctx, { paid: listing.paid, capacity: listing.capacity }) }));
-  const possible = answers.filter((answer) => answer.decision.allowed);
+  // A category can belong to several kinds of listing. The form does not say which one, so any kind this host may use will do.
+  const request = { paid: listing.paid, capacity: listing.capacity };
+  const answers = kinds.map((option) => ({ option, decision: hostDecision(option, ctx, request) }));
+  const possible = answers.filter((answer) => answer.decision.allowed).map((answer) => answer.option);
   if (!possible.length) {
     const refused = answers[0]!.decision;
     throw ApiError.forbidden(refused.allowed ? undefined : refused.reason);
   }
-  const held = possible.map((answer) => answer.decision).find((decision) => decision.allowed && decision.review);
-  const minAge = Math.max(0, ...possible.map(({ option }) => (option.adultsOnly ? 18 : option.minAge ?? 0)));
+  const minAge = Math.max(0, ...possible.map(hostAge));
   return {
-    review: !!held || !!category?.requiresReview,
-    why: (held?.allowed && held.why) || (category?.requiresReview ? 'Listings in this category are checked by the team before they go live.' : null),
+    watch: [...new Set(possible.flatMap((option) => activityWatch(option, ctx, request, !!category?.requiresReview)))],
     ageLimit: minAge ? `${minAge}+` : null,
   };
 }
 
-/**
- * Raising the places of a listing that went live without a check past the size
- * the team checks. Otherwise publishing small and editing it later would be a way
- * around that check. A listing without a limit, or already checked, is not concerned.
- */
-export function raisesPastCheck(req: Request, activity: { capacity: number | null; reviewLevel: string }, capacity: number | null | undefined): boolean {
-  if (!capacity || capacity <= LARGE_ACTIVITY || activity.reviewLevel === 'ENHANCED' || can(req, 'activities.publish')) return false;
-  return activity.capacity !== null && activity.capacity <= LARGE_ACTIVITY;
+/** An edit that takes a member's activity past the size the team wants to look at. The edit is made; the team is told. */
+export function growsLarge(req: Request, before: number | null, after: number | null | undefined): boolean {
+  if (!after || after <= LARGE_ACTIVITY || can(req, 'activities.publish')) return false;
+  return before === null || before <= LARGE_ACTIVITY;
 }

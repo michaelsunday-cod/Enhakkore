@@ -7,14 +7,14 @@ import { getSite, waHref, waNumbers } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Host an activity',
-  description: 'Organise a run, a game, a hike or a gaming night and invite others. Submitting on WhatsApp is free, and the team checks what you send before it is published.',
+  description: 'Organise a run, a game, a hike or a gaming night and invite others. Publish it yourself and it goes live straight away, or send it on WhatsApp and the team adds it for you.',
 };
 
 const STEPS = [
   ['Message us on WhatsApp', 'Tap the button below. The message is written for you — just send it.'],
   ['Get the requirements', 'We reply with what we need: what, where, when, how many people, any cost or equipment.'],
   ['Send the details', 'Share your activity’s information and a photo if you have one.'],
-  ['We review it', 'The team checks what you sent before it goes live — including that it meets in a public place.'],
+  ['We add it for you', 'The team types it in from your message, and asks you if something is missing.'],
   ['It goes live', 'Your activity is published on Enhakkore, and people can ask to join.'],
   ['People join', 'You (or the team) approve requests, and approved participants get the details.'],
 ];
@@ -50,8 +50,8 @@ export default async function HostPage() {
                 </a>
               ))}
             </div>
-            <p className="mt-4 text-sm text-white/60">Activities sent on WhatsApp are reviewed before publication. Submitting does not guarantee it will be published.</p>
-            <p className="mt-2 text-sm text-white/60">You can also <Link href="/host" className="font-semibold text-white underline">host it yourself on Enhakkore</Link>. {ACTIVITY_REVIEW_SUMMARY}</p>
+            <p className="mt-4 text-sm text-white/60">An activity sent on WhatsApp appears once the team has added it for you.</p>
+            <p className="mt-2 text-sm text-white/60">To publish straight away, <Link href="/host" className="font-semibold text-white underline">host it yourself on Enhakkore</Link>. {ACTIVITY_REVIEW_SUMMARY}</p>
           </div>
           <div className="rounded-[1.4rem] bg-white/5 p-6 ring-1 ring-white/10">
             <p className="font-display text-2xl">How it works</p>
