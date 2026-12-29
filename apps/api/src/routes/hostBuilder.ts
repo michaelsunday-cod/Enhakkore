@@ -3,7 +3,6 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
   HOST_GROUPS,
-  type HostContext,
   type HostDestination,
   type HostField,
   type HostOption,
@@ -18,13 +17,13 @@ import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode, uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
-import { can, requireAuth } from '../middleware/auth';
+import { requireAuth } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
 import { ageGroup, canPrivatelyInteract } from '../services/ageSafety';
 import { allBuilderOptions } from '../services/builderSettings';
+import { hostContext } from '../services/hostRules';
 import { notifyStaff } from '../services/notifications';
 import { announceNew, describeRepeat, sessionDates } from './host';
-import { organiserSections } from './hosting';
 
 /**
  * The Universal Hosting Builder: one way to create activities, events and
@@ -42,35 +41,6 @@ const draftLimiter = rateLimit({ windowMs: 60 * 1000, limit: env.isProduction ? 
 
 const MAX_DRAFTS = 30;
 const MAX_DRAFT_BYTES = 120_000;
-
-/* ------------------------------ Who is hosting ------------------------------ */
-
-function ageFrom(dob: Date | null): number | null {
-  if (!dob) return null;
-  const now = new Date();
-  let age = now.getUTCFullYear() - dob.getUTCFullYear();
-  const m = now.getUTCMonth() - dob.getUTCMonth();
-  if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) age--;
-  return age;
-}
-
-export async function hostContext(req: Request): Promise<HostContext & { organizerId: string | null }> {
-  const userId = req.auth!.id;
-  const [user, organizer, sections] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { dateOfBirth: true, status: true } }),
-    prisma.organizer.findUnique({ where: { userId }, select: { id: true, verificationStatus: true } }),
-    organiserSections(userId),
-  ]);
-  if (user.status !== 'ACTIVE') throw ApiError.forbidden('Your account cannot host right now.');
-  return {
-    canPublishEvents: can(req, 'events.publish'),
-    canPublishActivities: can(req, 'activities.publish'),
-    verifiedOrganizer: organizer?.verificationStatus === 'VERIFIED',
-    approvedOrganiser: sections.length > 0,
-    age: ageFrom(user.dateOfBirth),
-    organizerId: organizer?.verificationStatus === 'VERIFIED' ? organizer.id : null,
-  };
-}
 
 /** Categories the options file under, with the admin's builder settings. */
 type BuilderOption = Awaited<ReturnType<typeof allBuilderOptions>>[number];

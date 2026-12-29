@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { organiserSections } from './hosting';
+import { announceNew } from './host';
+import { publishCheck } from '../services/hostRules';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { recordActivity } from '../services/activity';
@@ -828,9 +830,9 @@ const submitSchema = z.object({
 });
 
 /**
- * A member submits an activity or event. It is saved as "Pending review" and
- * shown nowhere until the team publishes it. Large, paid or higher-risk
- * submissions are flagged for enhanced review and organiser verification.
+ * A member publishes an activity with the older short form. The same rule as
+ * the hosting builder (hostRules): it goes live straight away, unless it is
+ * paid, large or of a kind the team marked, which the team checks first.
  */
 experiencesMember.post(
   '/activities/submit',
@@ -845,8 +847,9 @@ experiencesMember.post(
     const category = await prisma.category.findUnique({ where: { id: input.categoryId }, select: { section: true } });
     const approvedFor = await organiserSections(user.id);
     const approvedHere = !!category?.section && approvedFor.includes(category.section);
-    // Paid or large: enhanced review. The reviewer also sees whether the organiser is approved for this category.
-    const enhanced = input.paid || (input.capacity ?? 0) > 50;
+    const check = await publishCheck(req, { categoryId: input.categoryId, paid: input.paid, capacity: input.capacity ?? null });
+    const status = check.review ? 'PENDING_REVIEW' : 'PUBLISHED';
+    const ageRestriction = check.ageLimit ?? input.ageRestriction;
     const activity = await prisma.activity.create({
       data: {
         slug,
@@ -862,7 +865,7 @@ experiencesMember.post(
         timezone: input.timezone,
         capacity: input.capacity ?? null,
         registrationDeadline: input.registrationDeadline ? new Date(input.registrationDeadline) : null,
-        eligibility: [input.eligibility, input.ageRestriction ? `Age: ${input.ageRestriction}` : null].filter(Boolean).join('\n') || null,
+        eligibility: [input.eligibility, ageRestriction ? `Age: ${ageRestriction}` : null].filter(Boolean).join('\n') || null,
         rules: input.rules ?? null,
         requirements: input.safetyNotes ?? null,
         verification: input.verification,
@@ -872,13 +875,15 @@ experiencesMember.post(
         organiserPhone: input.organiserPhone,
         organiserUserId: user.id,
         source: 'COMMUNITY',
-        status: 'PENDING_REVIEW',
-        reviewLevel: enhanced ? 'ENHANCED' : 'STANDARD',
+        status,
+        publishedAt: check.review ? null : new Date(),
+        reviewLevel: check.review ? 'ENHANCED' : 'STANDARD',
+        // For the reviewer, so only on what waits for one.
         reviewNotes:
-          [
-            input.paid ? 'The organiser says this is a paid activity — verify the organiser and the payment arrangements before publishing.' : null,
+          (check.review ? [
+            input.paid ? 'The organiser says this is a paid activity — verify the organiser and the payment arrangements before publishing.' : check.why,
             approvedHere ? null : 'The organiser is not yet approved for this category.',
-          ]
+          ] : [])
             .filter(Boolean)
             .join(' ') || null,
         coverImage: input.coverImage || null,
@@ -887,14 +892,16 @@ experiencesMember.post(
         createdById: user.id,
       },
     });
+    await announceNew(activity, status);
     res.status(201).json({
       id: activity.id,
+      slug: activity.slug,
       status: activity.status,
       reviewLevel: activity.reviewLevel,
       organiserApproved: approvedHere,
-      message: enhanced
-        ? 'Thank you — your submission needs enhanced review because it is large or paid. The team will contact you to verify the details before anything is published.'
-        : 'Thank you — the Enhakkore team will review your activity before it is published. You can follow it under My Experiences.',
+      message: check.review
+        ? `Thank you. ${check.why ?? 'The Enhakkore team checks it before it goes live.'} We will tell you when it is live, and may contact you first.`
+        : 'Published. It now appears in Explore and on its own page.',
     });
   }),
 );

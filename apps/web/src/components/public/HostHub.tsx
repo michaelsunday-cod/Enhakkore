@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { STATUS_LABELS, EXPERIENCE_SECTIONS, EXPERIENCE_SECTION_NAMES, ORGANISER_APPLICATION_LABELS } from '@enhakkore/shared';
+import { ACTIVITY_REVIEW_SUMMARY, STATUS_LABELS, EXPERIENCE_SECTIONS, EXPERIENCE_SECTION_NAMES, ORGANISER_APPLICATION_LABELS } from '@enhakkore/shared';
 import { CountryCity } from '@/components/public/CountryCity';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -54,7 +54,7 @@ export function HostHub() {
       {[
         { n: '1', t: 'Apply once', b: 'Tell us who you are and what you want to organise. Approval is per category.' },
         { n: '2', t: 'We verify you', b: 'The team confirms your identity by phone, video call or in person. We never store ID numbers or document images on the website.' },
-        { n: '3', t: 'Submit experiences', b: 'Experiences you submit here are still reviewed before they are published. Paid or large ones get enhanced review.' },
+        { n: '3', t: 'Publish experiences', b: ACTIVITY_REVIEW_SUMMARY },
       ].map((step) => (
         <div key={step.n} className="rounded-2xl border border-line bg-white p-5">
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-clay-400 font-bold text-acacia-700">{step.n}</span>
@@ -116,7 +116,7 @@ export function HostHub() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-ink">Organiser dashboard</h2>
-            <p className="text-sm text-ink-muted">{approved ? 'Your submissions and published experiences.' : 'Anyone can submit an activity for review; approved organisers get their submissions reviewed faster and can run paid or larger experiences.'}</p>
+            <p className="text-sm text-ink-muted">{approved ? 'Your submissions and published experiences.' : 'Anyone can publish an activity. Approved organisers can also host paid events.'}</p>
           </div>
           <Link href="/experiences/publish" className="inline-flex h-12 items-center rounded-full bg-acacia-600 px-6 text-sm font-bold text-white">＋ Create an experience</Link>
         </div>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { slugify } from '@enhakkore/shared';
+import { LARGE_ACTIVITY, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -12,6 +12,7 @@ import { recordActivity } from '../services/activity';
 import { notifyMany, notifyStaff } from '../services/notifications';
 import { syncPassesForListing } from '../services/passes';
 import { organiserSections } from './hosting';
+import { publishCheck, raisesPastCheck } from '../services/hostRules';
 import { activityIsMixedAge, rosterFilter } from '../services/ageSafety';
 
 /**
@@ -209,9 +210,10 @@ hostRouter.post(
     }
     let slug = slugify(input.title) || `activity-${shortCode(4).toLowerCase()}`;
     if (await prisma.activity.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
-    // Paid or large activities are checked by the team before going live; others publish straight away.
-    const enhanced = input.paid || (input.capacity ?? 0) > 50;
-    const status = !input.publish ? 'DRAFT' : enhanced ? 'PENDING_REVIEW' : 'PUBLISHED';
+    // Members publish straight away; paid, large or marked kinds are checked by the team first (hostRules).
+    const check = await publishCheck(req, { categoryId: input.categoryId, paid: input.paid, capacity: input.capacity ?? null });
+    const status = !input.publish ? 'DRAFT' : check.review ? 'PENDING_REVIEW' : 'PUBLISHED';
+    const ageRestriction = check.ageLimit ?? (input.ageRestriction || null);
     const dates = input.scheduleType === 'RECURRING' ? sessionDates(input) : [];
     if (input.scheduleType === 'RECURRING' && dates.length === 0) throw ApiError.unprocessable('No dates match that schedule. Check the days and the end date.');
     const startsAt = dates[0] ?? new Date(input.startsAt);
@@ -241,7 +243,7 @@ hostRouter.post(
           level: input.level,
           equipment: input.equipment || null,
           rules: input.rules || null,
-          eligibility: input.ageRestriction ? `Age: ${input.ageRestriction}` : null,
+          eligibility: ageRestriction ? `Age: ${ageRestriction}` : null,
           cancellationTerms: input.cancellationTerms || null,
           organiserName: user.name,
           organiserPhone: input.organiserPhone,
@@ -249,8 +251,8 @@ hostRouter.post(
           source: 'COMMUNITY',
           status,
           publishedAt: status === 'PUBLISHED' ? new Date() : null,
-          reviewLevel: enhanced ? 'ENHANCED' : 'STANDARD',
-          reviewNotes: input.paid ? 'The organiser says this is a paid activity — verify the organiser and the payment arrangements before publishing.' : null,
+          reviewLevel: check.review ? 'ENHANCED' : 'STANDARD',
+          reviewNotes: input.paid ? 'The organiser says this is a paid activity — verify the organiser and the payment arrangements before publishing.' : check.why,
           coverImage: input.coverImage || null,
           verification: input.verification,
           chatEnabled: input.chatEnabled,
@@ -275,7 +277,7 @@ hostRouter.post(
         status === 'DRAFT'
           ? 'Saved as a draft. Publish it when you are ready.'
           : status === 'PENDING_REVIEW'
-            ? 'Because it is paid or large, the Enhakkore team checks it before it goes live. You will be notified.'
+            ? `${check.why ?? 'The Enhakkore team checks it before it goes live.'} You will be notified.`
             : 'Published. It now appears in Discover and on its own page.',
     });
   }),
@@ -294,7 +296,7 @@ export async function announceNew(activity: { id: string; slug: string; title: s
   await notifyStaff('activities.view', {
     type: 'HOSTED_ACTIVITY',
     title: status === 'PUBLISHED' ? `New activity published: ${activity.title}` : `Activity waiting for review: ${activity.title}`,
-    body: status === 'PUBLISHED' ? 'Published by a member. Look into it if anything is reported.' : 'Paid or large: check the organiser and arrangements before publishing.',
+    body: status === 'PUBLISHED' ? 'Published by a member. Look into it if anything is reported.' : 'Check the organiser and the arrangements before publishing.',
     link: `/admin/r/activities/${activity.id}`,
   });
   const owner = activity.organiserUserId ?? activity.createdById;
@@ -328,6 +330,11 @@ hostRouter.patch(
     if (input.capacity && input.capacity < activity.spotsTaken) throw ApiError.unprocessable(`${activity.spotsTaken} people are already approved; the capacity cannot be lower.`);
     const { notice, ...fields } = input;
     const data: Record<string, unknown> = { ...fields };
+    if (raisesPastCheck(req, activity, fields.capacity)) {
+      // A draft goes to the team when it is published; a live one keeps its size until they have looked.
+      if (activity.status !== 'DRAFT') throw ApiError.unprocessable(`Activities for more than ${LARGE_ACTIVITY} people are checked by the Enhakkore team first. Ask the team to raise the number of places.`, 'needs_team_check');
+      data.reviewLevel = 'ENHANCED';
+    }
     if (fields.startsAt) data.startsAt = new Date(fields.startsAt);
     if (fields.endsAt !== undefined) data.endsAt = fields.endsAt ? new Date(fields.endsAt) : null;
     if (fields.coverImage !== undefined) data.coverImage = fields.coverImage || null;
@@ -362,8 +369,10 @@ hostRouter.post(
     if (action === 'unpublish' && (await prisma.activityParticipant.count({ where: { activityId: activity.id, status: 'APPROVED' } })) > 0) {
       throw ApiError.unprocessable('People are already registered. Pause or cancel it instead, so they are told.');
     }
-    // Publishing a paid or large draft goes to the team first.
-    const to = action === 'publish' && activity.reviewLevel === 'ENHANCED' ? 'PENDING_REVIEW' : action === 'resume' ? activity.pausedFrom ?? 'PUBLISHED' : rule.to;
+    // Publishing a paid, large or marked draft goes to the team first. The rule is asked again for a draft that was
+    // never live, as the host's age or the team's settings may have changed since it was saved.
+    const held = action === 'publish' && (activity.reviewLevel === 'ENHANCED' || (!activity.publishedAt && (await publishCheck(req, { categoryId: activity.categoryId, paid: !!activity.price, capacity: activity.capacity })).review));
+    const to = held ? 'PENDING_REVIEW' : action === 'resume' ? activity.pausedFrom ?? 'PUBLISHED' : rule.to;
     const changed = await prisma.activity.updateMany({
       where: { id: activity.id, status: activity.status },
       data: { status: to, ...(action === 'pause' ? { pausedFrom: activity.status } : {}), ...(to === 'PUBLISHED' && !activity.publishedAt ? { publishedAt: new Date() } : {}) },
