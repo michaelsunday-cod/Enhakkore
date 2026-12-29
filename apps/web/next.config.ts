@@ -115,7 +115,8 @@ const nextConfig: NextConfig = {
       // This site is never meant to be framed by another origin.
       { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-      // Turn off device APIs the web client does not use (the native app uses them, not the site).
+      // The site itself may ask for the camera (ticket scanner) and the microphone (voice notes); pages it embeds may not.
+      // Device APIs the web client does not use stay off.
       { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), payment=(), usb=(), magnetometer=(), gyroscope=()' },
       // Modern equivalent of X-Frame-Options; blocks framing by any other origin.
       { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },

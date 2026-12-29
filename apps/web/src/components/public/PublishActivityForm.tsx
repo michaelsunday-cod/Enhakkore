@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { localToUtc } from '@enhakkore/shared';
+import { ACTIVITY_REVIEW_SUMMARY, localToUtc } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
@@ -18,9 +18,9 @@ interface Country {
 }
 
 /**
- * A member submits an event or activity. It goes to the team as "Pending
- * review" and is published only once approved. Large or paid ones are flagged
- * for enhanced review, including organiser verification.
+ * A member publishes an activity. The server decides (hostRules): it goes live
+ * straight away, or the team checks it first when it is paid, large or of a
+ * kind the team marked.
  */
 export function PublishActivityForm({ categories }: { categories: { id: string; name: string; group: string | null }[] }) {
   const { status, user } = useSession();
@@ -32,7 +32,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
   const [mode, setMode] = useState<'IN_PERSON' | 'ONLINE'>('IN_PERSON');
   const [cover, setCover] = useState<string>('');
   const [uploading, setUploading] = useState(false);
-  const [result, setResult] = useState<{ message: string } | null>(null);
+  const [result, setResult] = useState<{ message: string; status: string; slug: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -59,7 +59,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
     return (
       <div className="rounded-[1.2rem] border border-line bg-[color:var(--color-cream)] p-6 text-center">
         <p className="font-display text-2xl text-acacia-700">Members can publish activities</p>
-        <p className="mt-2 text-ink-soft">Create a free member account, then submit your activity for review.</p>
+        <p className="mt-2 text-ink-soft">Create a free member account, then publish your activity.</p>
         <div className="mt-4 flex justify-center gap-2">
           <Link href="/join?next=/experiences/publish" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Join Enhakkore</Link>
           <Link href="/signin?next=/experiences/publish" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">Sign in</Link>
@@ -70,9 +70,12 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
   if (result) {
     return (
       <div className="rounded-[1.2rem] border border-safari-100 bg-safari-50 p-6">
-        <p className="font-display text-2xl text-acacia-700">Submitted for review</p>
+        <p className="font-display text-2xl text-acacia-700">{result.status === 'PUBLISHED' ? 'Your activity is live' : 'Waiting for a check by the team'}</p>
         <p className="mt-2 text-ink-soft">{result.message}</p>
-        <Link href="/account/experiences" className="mt-4 inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">My published activities</Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {result.status === 'PUBLISHED' && <Link href={`/activities/${result.slug}`} className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">See the page</Link>}
+          <Link href="/account/host" className={`inline-flex h-11 items-center rounded-full px-5 text-sm font-bold ${result.status === 'PUBLISHED' ? 'border border-line-strong bg-white text-ink' : 'bg-acacia-600 text-white'}`}>Manage my activities</Link>
+        </div>
       </div>
     );
   }
@@ -92,7 +95,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         ['Where', mode === 'ONLINE' ? 'Online' : [get('meetingPoint'), cities.find((c) => c.id === cityId)?.name, countries.find((c) => c.id === countryId)?.name].filter(Boolean).join(', ')],
         ['Starts', get('startsAt').replace('T', ' ')],
         ['Capacity', get('capacity') || 'No limit'],
-        ['Paid', form.get('paid') === 'on' ? 'Yes — enhanced review' : 'Free'],
+        ['Paid', form.get('paid') === 'on' ? 'Yes. The team checks it first' : 'Free'],
         ['Group chat', form.get('chatEnabled') === 'on' ? 'On' : 'Off'],
         ['Entry check', verification === 'NONE' ? 'None' : verification === 'QR' ? 'Enhakkore Pass with QR' : 'Manual check-in'],
       ]);
@@ -120,7 +123,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         setError(null);
         setFields({});
         try {
-          const response = await api.post<{ message: string }>('/community/activities/submit', {
+          const response = await api.post<{ message: string; status: string; slug: string }>('/community/activities/submit', {
             title: get('title'),
             description: get('description'),
             categoryId: get('categoryId'),
@@ -153,7 +156,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
             const firstBad = Object.keys(caught.fields)[0];
             const where = firstBad ? STEP_OF[firstBad] : undefined;
             if (where !== undefined) setStep(where);
-          } else setError('Could not submit. Check your connection and try again.');
+          } else setError('Could not publish. Check your connection and try again.');
         } finally {
           setBusy(false);
         }
@@ -226,7 +229,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
               const stored = await uploadFile('TRIP_IMAGE', file);
               setCover(stored.url ?? '');
             } catch {
-              setError('The photo could not be uploaded. You can submit without it.');
+              setError('The photo could not be uploaded. You can publish without it.');
             } finally {
               setUploading(false);
             }
@@ -249,7 +252,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       </label>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
         <input type="checkbox" name="paid" className="mt-1" />
-        <span>This activity is paid, or I plan to charge participants. (Paid and large events need enhanced review and organiser verification. No payment is collected through Enhakkore at launch.)</span>
+        <span>This activity is paid, or I plan to charge participants. (The team checks paid and large activities before they go live. No payment is collected through Enhakkore at launch.)</span>
       </label>
       </div>
 
@@ -273,7 +276,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
           <div key={label} className="grid grid-cols-[8rem_1fr] gap-2"><dt className="text-ink-muted">{label}</dt><dd className="text-ink [overflow-wrap:anywhere]">{value || '—'}</dd></div>
         ))}
       </dl>
-      <p className="text-sm text-ink-soft">After you submit, it is saved as “Pending review”, seen only by you and the team. Nothing is published until the team approves it.</p>
+      <p className="text-sm text-ink-soft">{ACTIVITY_REVIEW_SUMMARY} After you publish, we tell you which applies to yours.</p>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
         <input type="checkbox" name="acceptedRules" className="mt-1" required />
         <span>I accept the <Link href="/legal/activityRules" className="underline">event and activity rules</Link> and the <Link href="/legal/community" className="underline">community guidelines</Link>.</span>
@@ -283,7 +286,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       <div className="flex gap-2">
         {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className="h-12 rounded-full border border-line-strong px-6 font-semibold text-ink">Back</button>}
         <button disabled={busy || uploading} className="h-12 flex-1 rounded-full bg-acacia-600 font-bold text-white disabled:opacity-50">
-          {step < STEPS.length - 1 ? 'Continue' : busy ? 'Submitting…' : 'Submit for review'}
+          {step < STEPS.length - 1 ? 'Continue' : busy ? 'Publishing…' : 'Publish'}
         </button>
       </div>
     </form>

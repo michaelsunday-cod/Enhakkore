@@ -210,7 +210,7 @@ describe('recurring activities and member submissions', () => {
     assert.match(notice?.body ?? '', /Heavy rain/);
   });
 
-  test('a member’s submission waits for review, and a paid one needs enhanced review', async () => {
+  test('a member’s small free activity goes live straight away, and a paid one is checked first', async () => {
     const { country, city } = await tanzania();
     const category = await prisma.category.findUniqueOrThrow({ where: { kind_slug: { kind: 'ACTIVITY', slug: 'basketball' } } });
     const member = await api.register('host');
@@ -227,12 +227,13 @@ describe('recurring activities and member submissions', () => {
     };
     const small = await api.request('POST', '/community/activities/submit', { token: member.token, body });
     assert.equal(small.status, 201, JSON.stringify(small.body));
-    assert.equal(small.body.status, 'PENDING_REVIEW');
+    assert.equal(small.body.status, 'PUBLISHED');
     assert.equal(small.body.reviewLevel, 'STANDARD');
     const paid = await api.request('POST', '/community/activities/submit', { token: member.token, body: { ...body, title: 'Paid tournament night', paid: true } });
     assert.equal(paid.body.reviewLevel, 'ENHANCED');
-    const created = await prisma.activity.findUniqueOrThrow({ where: { id: small.body.id } });
-    assert.equal((await api.request('GET', `/public/activities/${created.slug}`)).status, 404, 'not public until approved');
+    assert.equal(paid.body.status, 'PENDING_REVIEW');
+    assert.equal((await api.request('GET', `/public/activities/${small.body.slug}`)).status, 200, 'public at once');
+    assert.equal((await api.request('GET', `/public/activities/${paid.body.slug}`)).status, 404, 'not public until checked');
     assert.equal((await api.request('POST', '/community/activities/submit', { body })).status, 401, 'members only');
   });
 });
