@@ -22,7 +22,7 @@ import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
 import { holderTickets } from '../services/holderTickets';
 import { prisma } from '../lib/prisma';
-import { eatDayEnd, eatDayStart, plainDayEndEat } from '../lib/eatDay';
+import { eatDate, eatDayEnd, eatDayStart, plainDayEndEat } from '../lib/eatDay';
 import { eventPaymentMethods, holdExpiresAt, releaseExpiredHolds } from '../services/eventHolds';
 import { niaSettings } from '../services/nia';
 import { textContains } from '../lib/search';
@@ -715,13 +715,16 @@ export function toTrip(row: Row, full = false): Row {
       seatsLeft,
       price: departure.price ?? row.basePrice,
       bookingDeadline: departure.bookingDeadline,
-      past: new Date(departure.endDate).getTime() < now,
+      // A trip runs to the end of its last day in East Africa, whatever hour was stored with the date.
+      past: eatDayEnd(eatDate(new Date(departure.endDate).getTime())).getTime() < now,
       // Applications are taken only for a future, open departure with seats, before its deadline.
       bookable: !started && departure.status !== 'CLOSED' && seatsLeft > 0 && (deadline === null || deadline > now),
       status: departure.status,
     };
   });
   const upcoming = departures.filter((departure: Row) => !departure.past);
+  const isPast = departures.length > 0 && upcoming.length === 0;
+  const stage = row.stage ?? 'REGISTRATION_OPEN';
   const out: Row = {
     id: row.id,
     slug: row.slug,
@@ -742,10 +745,11 @@ export function toTrip(row: Row, full = false): Row {
     priceTiers: parseObjects(row.priceTiers),
     heroImage: row.heroImage,
     featured: row.featured,
-    stage: row.stage ?? 'REGISTRATION_OPEN',
+    // The team sets the stage by hand, so it can lag behind the dates: once every departure is over the trip is completed.
+    stage: isPast && stage !== 'CANCELLED' ? 'COMPLETED' : stage,
     departures,
     nextDeparture: upcoming[0] ?? null,
-    isPast: departures.length > 0 && upcoming.length === 0,
+    isPast,
   };
   if (full) {
     Object.assign(out, {

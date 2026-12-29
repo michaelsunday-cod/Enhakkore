@@ -726,7 +726,7 @@ export function HostBuilder() {
       )}
 
       {/* Bottom bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e9e4da] bg-white/97 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur">
+      <div data-action-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e9e4da] bg-white/97 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur">
         <div className="mx-auto max-w-[640px] px-4">
           <p className={`truncate text-[0.75rem] ${decision && !decision.allowed ? 'font-semibold text-[#b42318]' : 'text-[#5d6474]'}`} data-testid="host-destination">{bottomLine}</p>
           <div className="mt-2 flex gap-2">

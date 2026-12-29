@@ -11,6 +11,8 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { useSession } from '@/lib/session';
+import { chatProblem, type ChatProblem } from '@enhakkore/shared';
+import { ChatUnavailable } from '@/components/chat/ChatUnavailable';
 import { ConfirmSheet, EmojiButton, EmojiTray, ForwardSheet, ICONS, MemberSheet, ReportSheet, Sheet, SheetButton, type SheetMember } from '@/components/chat/Sheets';
 
 interface Message { id: string; clientId?: string | null; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean; official?: boolean; anonymous?: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
@@ -37,6 +39,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const [reply, setReply] = useState<Message | null>(null);
   const [reacting, setReacting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Why the chat did not open. Kept apart from `error`: closing that note must not bring "Loading…" back. */
+  const [problem, setProblem] = useState<ChatProblem | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [live, setLive] = useState(false);
   const [sock, setSock] = useState<Socket | null>(null);
   const { typingIds, ping } = useTyping(sock, id ?? null, user?.id);
@@ -65,8 +70,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
         const back = search.get('back');
         router.replace(`/account/chats/${result.id}${back?.startsWith('/') && !back.startsWith('//') ? `?back=${encodeURIComponent(back)}` : ''}`);
       })
-      .catch((caught) => setError(caught instanceof ApiError ? caught.message : 'Could not open this chat.'));
-  }, [param, router]);
+      .catch((caught) => setProblem(caught instanceof ApiError ? chatProblem(caught.status, caught.message) : chatProblem(null)));
+  }, [param, router, attempt]);
 
   const messagesLoaded = useRef(false);
   const load = useCallback(async () => {
@@ -74,6 +79,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     try {
       const [detail, list] = await Promise.all([api.get<Chat>(`/experience-chats/${id}`), api.get<{ items: Message[]; hasMore: boolean }>(`/experience-chats/${id}/messages`)]);
       setChat(detail);
+      setProblem(null);
       // Keep earlier pages already loaded above the newest ones.
       setMessages((current) => {
         const fresh = new Set(list.items.map((m) => m.id));
@@ -87,12 +93,20 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       setHasMore((h) => (messagesLoaded.current ? h : list.hasMore));
       messagesLoaded.current = true;
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not load this chat.');
+      const why = caught instanceof ApiError ? chatProblem(caught.status, caught.message) : chatProblem(null);
+      if (!messagesLoaded.current) setProblem(why);
+      else if (!why.retry) {
+        // Access ended while the chat was open: nothing of it stays on screen.
+        setChat(null);
+        setMessages([]);
+        setProblem(why);
+      } else setError(caught instanceof ApiError ? caught.message : 'Could not load this chat.');
     }
   }, [id]);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, attempt]);
+  const refused = !!problem && !problem.retry;
 
   const outbox = useOutbox<Message>(
     id ? `chat:${id}` : null,
@@ -116,7 +130,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
 
   useEffect(() => {
     const token = getToken();
-    if (!id || !token) return;
+    if (!id || !token || refused) return;
     const socket: Socket = io(REALTIME_URL, { path: '/realtime', auth: { token }, transports: ['websocket', 'polling'] });
     setSock(socket);
     socket.on('connect', () => socket.emit('conversation:join', id));
@@ -130,14 +144,14 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       setSock(null);
       socket.disconnect();
     };
-  }, [id, merge]);
+  }, [id, merge, refused]);
 
-  // Slow fallback poll while the live connection is down.
+  // Slow fallback poll while the live connection is down (a refusal is final, so it is not asked again).
   useEffect(() => {
-    if (live || !id) return;
+    if (live || !id || refused) return;
     const timer = window.setInterval(() => void load(), 4000);
     return () => window.clearInterval(timer);
-  }, [live, id, load]);
+  }, [live, id, load, refused]);
 
 
   const [sendingFile, setSendingFile] = useState(false);
@@ -285,7 +299,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={chat?.title ?? 'Group chat'}
-        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#8a6630]"> · connecting…</span>}{typingIds.length ? <span className="font-semibold text-[#8a6630]" data-testid="typing"> · {typingIds.length === 1 ? `${nameOf(typingIds[0]!) ?? 'Someone'} is typing…` : `${typingIds.length} people are typing…`}</span> : null}</> : error ? 'Unavailable' : 'Loading…'}
+        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#8a6630]"> · connecting…</span>}{typingIds.length ? <span className="font-semibold text-[#8a6630]" data-testid="typing"> · {typingIds.length === 1 ? `${nameOf(typingIds[0]!) ?? 'Someone'} is typing…` : `${typingIds.length} people are typing…`}</span> : null}</> : problem ? 'Not available' : 'Loading…'}
         backHref={backParam ?? (chat?.communitySlug ? `/chats/c/${chat.communitySlug}` : '/chats')}
         backExact={!!backParam}
         avatar={chat?.image ? (
@@ -351,7 +365,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           ) : null
         }
       >
-        {tab === 'resources' ? (
+        {problem && !chat ? (
+          <ChatUnavailable problem={problem} onRetry={() => { setProblem(null); setAttempt((n) => n + 1); }} />
+        ) : tab === 'resources' ? (
           <ul className="mx-auto grid max-w-3xl gap-2">
             {resources === null ? <li className="text-center text-sm text-ink-muted">Loading…</li> : resources.length === 0 ? <li className="text-center text-sm text-ink-muted">Nothing shared yet.</li> : resources.map((item) => (
               <li key={item.id} className="rounded-xl bg-white p-3 text-sm shadow-sm">

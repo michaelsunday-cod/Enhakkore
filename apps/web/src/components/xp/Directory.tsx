@@ -146,10 +146,10 @@ const chip = (on: boolean) => `inline-flex h-10 shrink-0 items-center whitespace
 
 interface CommunityItem { id: string; slug: string; name: string; summary: string | null; image: string | null; official: boolean; members: number; groups: number; category: string | null; country: string | null; href: string; region?: string | null; parent?: string | null }
 /** One community or group in a two-column grid: square photo, members, name, line of text. */
-function CommunityGridItem({ c }: { c: CommunityItem }) {
+function CommunityGridItem({ c, href = c.href }: { c: CommunityItem; href?: string }) {
   return (
     <li>
-      <Link href={c.href} className="group block" prefetch={false}>
+      <Link href={href} className="group block" prefetch={false}>
         <div className="relative aspect-square overflow-hidden rounded-2xl bg-gradient-to-br from-[#e3c891] to-[#b38a52]">
           {c.image ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -167,14 +167,17 @@ function CommunityGridItem({ c }: { c: CommunityItem }) {
 }
 
 
-/** All communities in one continuous two-column grid, with compact dropdown filters. */
-export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string; name: string }[]; clubs: { slug: string; name: string; logoUrl: string | null }[] }) {
+/**
+ * All communities in one continuous two-column grid, with compact dropdown filters.
+ * `createGroup`: choosing one opens its Create a group form instead of its page, and every section is listed.
+ */
+export function CommunitiesDirectory({ sports, clubs, createGroup = false }: { sports: { slug: string; name: string }[]; clubs: { slug: string; name: string; logoUrl: string | null }[]; createGroup?: boolean }) {
   const p = useParamState();
   const sport = p.get('sport');
   const club = p.get('club');
   const country = p.get('country');
   const q = p.get('q');
-  const section = p.get('section') || (sport || !club ? 'SPORTS' : '');
+  const section = p.get('section') || (!createGroup && (sport || !club) ? 'SPORTS' : '');
   const build = useCallback((page: number) => `/public/xp/communities?${new URLSearchParams(Object.entries({ page: String(page), pageSize: '24', section: club ? '' : section, category: sport, club, country, q }).filter(([, v]) => !!v) as [string, string][])}`, [section, sport, club, country, q]);
   const { items, busy, more, sentinel } = useInfinite<CommunityItem>(build, p.key);
   // Sports (the default) filters by sport and club; Entertainment, Arts and Learning by their own categories.
@@ -208,7 +211,7 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
         </div>
       ) : (
         <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
-          {items.map((c) => <CommunityGridItem key={c.id} c={c} />)}
+          {items.map((c) => <CommunityGridItem key={c.id} c={c} href={createGroup ? `${c.href}/group/new` : undefined} />)}
         </ul>
       )}
       <div ref={sentinel} aria-hidden className="h-4" />

@@ -9,6 +9,8 @@ import { useTyping } from '@/lib/useTyping';
 import { useSession } from '@/lib/session';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { Avatar } from '@/components/ui';
+import { chatProblem, type ChatProblem } from '@enhakkore/shared';
+import { ChatUnavailable } from '@/components/chat/ChatUnavailable';
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { ConfirmSheet, EmojiButton, EmojiTray, ForwardSheet, ICONS, ReportSheet, Sheet, SheetButton } from '@/components/chat/Sheets';
@@ -80,6 +82,10 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
   const [text, setText] = useState('');
   const [reply, setReply] = useState<Message | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Why the conversation did not open (see ChatUnavailable); kept apart from the notes in `error`. */
+  const [problem, setProblem] = useState<ChatProblem | null>(null);
+  const refused = !!problem && !problem.retry;
+  const loaded = useRef(false);
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [tab, setTab] = useState<'chat' | 'media'>('chat');
@@ -125,10 +131,13 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
         early.current = [];
         return { ...next, items: [...next.items, ...later.map((m) => ({ ...m, mine: m.authorId === meId }))] };
       });
+      loaded.current = true;
       settle(next.items.map((m) => m.clientId));
       setError(null);
+      setProblem(null);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Could not load this conversation.');
+      if (!loaded.current) setProblem(caught instanceof ApiError ? chatProblem(caught.status, caught.message) : chatProblem(null));
+      else setError(caught instanceof ApiError ? caught.message : 'Could not load this conversation.');
     }
   }, [id, settle, meId]);
   useEffect(() => {
@@ -151,7 +160,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
 
   useEffect(() => {
     const token = getToken();
-    if (!token) return;
+    if (!token || refused) return;
     const socket: Socket = io(REALTIME_URL, { path: '/realtime', auth: { token }, transports: ['websocket', 'polling'] });
     setSock(socket);
     socket.on('connect', () => socket.emit('conversation:join', id));
@@ -168,12 +177,12 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
       setSock(null);
       socket.disconnect();
     };
-  }, [id, load, merge, meId]);
+  }, [id, load, merge, meId, refused]);
   useEffect(() => {
-    if (live) return;
+    if (live || refused) return;
     const timer = window.setInterval(() => void load(), 4000);
     return () => window.clearInterval(timer);
-  }, [live, load]);
+  }, [live, load, refused]);
   // Newest message or a new send: go to the bottom (loading earlier messages does not).
   const lastId = thread?.items[thread.items.length - 1]?.id;
   useEffect(() => {
@@ -246,7 +255,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={name}
-        subtitle={thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : typingIds.length ? <span className="font-semibold text-[#8a6630]" data-testid="typing">typing…</span> : live ? 'Personal chat' : <span className="text-[#8a6630]">connecting…</span>}
+        subtitle={problem && !thread ? 'Not available' : thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : typingIds.length ? <span className="font-semibold text-[#8a6630]" data-testid="typing">typing…</span> : live ? 'Personal chat' : <span className="text-[#8a6630]">connecting…</span>}
         backHref="/chats"
         avatar={other ? <Avatar name={other.name} src={other.avatarUrl} size="sm" /> : undefined}
         scrollKey={`${lastId ?? ''}-${outbox.items.length}-${tab}`}
@@ -327,7 +336,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
         ) : (
           <div className="mx-auto max-w-3xl">
             {thread?.hasMore && <p className="my-2 text-center"><button type="button" onClick={() => void loadOlder()} disabled={older} className="min-h-10 rounded-full bg-white px-4 text-xs font-bold text-[#333] shadow-sm">{older ? 'Loading…' : 'Load earlier messages'}</button></p>}
-            {thread === null ? <p className="mt-10 text-center text-sm text-ink-muted">Loading…</p> : thread.items.length === 0 && outbox.items.length === 0 ? <p className="mt-10 text-center"><span className="rounded-xl bg-[#fbf6ec] px-4 py-2 text-sm text-ink-soft shadow-sm">Messages are private and stored encrypted. Say hello 👋</span></p> : null}
+            {thread === null ? (problem ? <ChatUnavailable problem={problem} onRetry={() => { setProblem(null); void load(); }} /> : <p className="mt-10 text-center text-sm text-ink-muted">Loading…</p>) : thread.items.length === 0 && outbox.items.length === 0 ? <p className="mt-10 text-center"><span className="rounded-xl bg-[#fbf6ec] px-4 py-2 text-sm text-ink-soft shadow-sm">Messages are private and stored encrypted. Say hello 👋</span></p> : null}
             {thread?.items.map((message) => {
               const canUnsend = message.mine && !message.removed && Date.now() - new Date(message.createdAt).getTime() < thread.unsendMinutes * 60_000;
               const day = new Date(message.createdAt).toDateString();
