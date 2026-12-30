@@ -983,11 +983,22 @@ html[data-intro='off'] .enh-intro { display: none; }
 @media (prefers-reduced-motion: reduce) { .mark-play > * { animation: none !important; } }
 
 /* Get started: the ring of people (WelcomeRing.tsx). It moves with transforms only. */
-.welcome-seat { transition: transform .72s cubic-bezier(.65,0,.35,1), opacity .4s; }
-.welcome-seat.is-opening { transition: transform 1.5s cubic-bezier(.16,.8,.24,1), opacity .5s; }
-.welcome-pop { animation: welcome-pop .28s cubic-bezier(.2,1.3,.4,1) both; }
-@keyframes welcome-pop { from { transform: scale(.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .welcome-seat, .welcome-seat.is-opening { transition: none; } .welcome-pop { animation: none; } }
+.welcome-cluster { transition: transform 1.5s cubic-bezier(.16,.8,.24,1), opacity .5s; }
+.welcome-upright { transition: transform 1.5s cubic-bezier(.16,.8,.24,1); }
+/* Closed: small and turned; the pictures turn the other way, so faces stay upright while it opens. */
+.welcome-cluster.is-closed { transform: rotate(-300deg) scale(.3); opacity: 0; }
+.welcome-cluster.is-closed .welcome-upright { transform: rotate(300deg); }
+.welcome-seat { transition: transform .8s cubic-bezier(.65,0,.35,1); }
+.welcome-wash { transition: opacity .9s ease; }
+.welcome-words { animation: welcome-words .45s ease-out both; }
+@keyframes welcome-words { from { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .welcome-cluster, .welcome-upright, .welcome-seat, .welcome-wash { transition: none; } .welcome-words { animation: none; } }
+
+/* An invitation (Invitation.tsx): the cover melts into its own blur, dark enough for white words on any picture. */
+.invite-sharp { mask-image: linear-gradient(#000 45%, transparent); -webkit-mask-image: linear-gradient(#000 45%, transparent); }
+/* Wider than the picture: its sides melt too. */
+@media (min-width: 46rem) { .invite-sharp { mask-image: linear-gradient(#000 45%, transparent), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); -webkit-mask-image: linear-gradient(#000 45%, transparent), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-composite: intersect; -webkit-mask-composite: source-in; } }
+.invite-shade { background: linear-gradient(rgb(10 10 10 / .1), rgb(10 10 10 / .3) 22%, rgb(10 10 10 / .72) 42%, rgb(10 10 10 / .8)); }
 
 /* The original logo has dark lettering and is made for a light ground (BrandLogo.tsx).
    In the dark theme it sits on a light plate, so the wordmark stays readable (S4-2 F5). */

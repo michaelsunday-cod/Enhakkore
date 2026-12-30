@@ -5,8 +5,8 @@ import { useEffect } from 'react';
 import { useSession } from '@/lib/session';
 import { welcomeSkipped } from '@/lib/welcome';
 
-/** Pages a member can use before choosing interests (account pages, legal, help). */
-const OPEN = /^\/(welcome|signin|join|forgot-password|reset-password|legal|faq|contact|admin)(\/|$)/;
+/** Pages a member can use before choosing interests (account pages, legal, help, an invitation). */
+const OPEN = /^\/(welcome|invite|signin|join|forgot-password|reset-password|legal|faq|contact|admin)(\/|$)/;
 
 /**
  * New members choose their interests before anything else: a signed-in member

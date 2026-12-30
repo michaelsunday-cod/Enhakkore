@@ -54,6 +54,12 @@ const nextConfig: NextConfig = {
       // /.well-known/ is answered on the bare domain itself: Android and iOS fetch the app-link
       // files from each host the app lists and do not follow redirects.
       { source: '/:path((?!\\.well-known/).*)', has: [{ type: 'host', value: 'theenhakkore.com' }], destination: 'https://www.theenhakkore.com/:path', permanent: true },
+      // An invitation opens its card first; the card links on to the page itself (seen=1).
+      ...[
+        ['/experiences/communities/:slug', 'invite', 'community'],
+        ['/experiences/gaming/groups/:slug', 'invite', 'guild'],
+        ['/experiences/nightlife/:slug', 'code', 'night'],
+      ].map(([source, key, kind]) => ({ source: source!, has: [{ type: 'query' as const, key: key! }], missing: [{ type: 'query' as const, key: 'seen' }], destination: `/invite/${kind}/:slug`, permanent: false })),
       { source: '/packages/:slug', destination: '/travel/:slug', permanent: true },
       // Common guesses for the sign-up and sign-in pages.
       // Stories are listed on the Community page; there is no /stories index.

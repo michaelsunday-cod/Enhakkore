@@ -3,7 +3,7 @@
 import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { NOTIFICATION_TOPICS } from '@enhakkore/shared';
+import { NOTIFICATION_TOPICS, notificationPath } from '@enhakkore/shared';
 import { NotificationSettings } from '@/components/account/NotificationSettings';
 import { PushPrompt } from '@/components/account/PushPrompt';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
@@ -102,7 +102,7 @@ export default function NotificationsPage() {
   }
   async function open(note: Note) {
     if (!note.read) await api.post('/me/notifications/read', { ids: [note.id] }).catch(() => undefined);
-    if (note.link) window.location.href = note.link;
+    if (note.link) window.location.href = notificationPath(note.type, note.title, note.link);
     else void load();
   }
 

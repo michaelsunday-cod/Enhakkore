@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { COUNTRIES } from '@enhakkore/shared';
+import { COUNTRIES, invitePath } from '@enhakkore/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useMemo, useState } from 'react';
@@ -401,7 +401,7 @@ function RecruitPanel({ d, onChange }: { d: GroupDetail; onChange: () => Promise
     enabled: term.length >= 2,
   });
   const code = d.inviteCode ?? null;
-  const url = code ? `${WEBSITE_URL}/experiences/gaming/groups/${slug}?invite=${code}` : null;
+  const url = code ? `${WEBSITE_URL}${invitePath({ kind: 'guild', slug, code })}` : null;
   const invited = d.invited ?? [];
   const isGuild = g.kind === 'GUILD';
   const linkAction = (action: 'create' | 'reset' | 'off', done: string) => run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/invite-link`, { action }), done).then(onChange);

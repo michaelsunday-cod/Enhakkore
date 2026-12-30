@@ -1,3 +1,4 @@
+import { notificationPath } from '@enhakkore/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NotificationItem, NotificationTab } from '@enhakkore/api-client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -48,7 +49,7 @@ export function NotificationsScreen() {
 
   const openItem = (item: NotificationItem) => {
     if (!item.read) void run(() => api.me.markRead([item.id]));
-    const target = notificationTarget(item.link);
+    const target = notificationTarget(item.link && notificationPath(item.type, item.title, item.link));
     if (target?.kind === 'app') router.push(target.route as never);
     else if (target?.kind === 'external') void openLink(target.url, router);
   };

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { BackLink } from '@/components/ui/BackLink';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { COUNTRIES } from '@enhakkore/shared';
+import { COUNTRIES, invitePath } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { AREA, FIELD, L, PhotoPicker } from './XpForms';
@@ -41,7 +41,7 @@ export function NewGathering({ categories }: { categories: { id: string; name: s
           capacity: form.capacity ? Number(form.capacity) : undefined, address: form.address || undefined, entryRequirements: form.entryRequirements || undefined,
           photos, coverIndex: cover,
         });
-        router.push(r.href);
+        router.push(r.href.includes('?') ? `${r.href}&seen=1` : r.href);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Could not publish.');
         setBusy(false);
@@ -170,7 +170,7 @@ export function GatheringView({ slug, code, initial }: { slug: string; code?: st
     }
   };
   const share = async () => {
-    const url = `${window.location.origin}/experiences/nightlife/${g.slug}${g.visibility !== 'PUBLIC' && g.shareCode ? `?code=${g.shareCode}` : ''}`;
+    const url = `${window.location.origin}${invitePath({ kind: 'night', slug: g.slug, code: g.visibility !== 'PUBLIC' ? g.shareCode : null })}`;
     if (navigator.share) await navigator.share({ title: g.title, url }).catch(() => undefined);
     else await navigator.clipboard?.writeText(url);
   };
@@ -355,7 +355,7 @@ function HostTools({ data, onChange }: { data: Gathering; onChange: () => Promis
   const g = data.gathering;
   const [copied, setCopied] = useState(false);
   const patch = async (body: Record<string, unknown>) => { await api.patch(`/community/xp/gatherings/${g.slug}`, body).catch(() => undefined); await onChange(); };
-  const link = typeof window === 'undefined' ? '' : `${window.location.origin}/experiences/nightlife/${g.slug}${g.visibility !== 'PUBLIC' && g.shareCode ? `?code=${g.shareCode}` : ''}`;
+  const link = typeof window === 'undefined' ? '' : `${window.location.origin}${invitePath({ kind: 'night', slug: g.slug, code: g.visibility !== 'PUBLIC' ? g.shareCode : null })}`;
   return (
     <section className="mt-4 space-y-3 rounded-3xl bg-white p-5 text-[#0b0e16]">
       <h2 className="font-extrabold">You’re the host</h2>

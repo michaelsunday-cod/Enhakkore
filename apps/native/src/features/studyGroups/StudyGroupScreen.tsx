@@ -1,3 +1,4 @@
+import { inviteLink } from '@enhakkore/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { RsvpStatus, StudyResource, StudySession } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -130,7 +131,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
         <BackButton />
         <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>{c.name}</Text>
-        <Pressable onPress={() => void Share.share({ message: `${c.name} — ${webUrl}` })} accessibilityRole="button" accessibilityLabel={tr('common.share')} hitSlop={8}>
+        <Pressable onPress={() => void Share.share({ message: `${c.name} — ${inviteLink(webUrl)}` })} accessibilityRole="button" accessibilityLabel={tr('common.share')} hitSlop={8}>
           <Ionicons name="share-outline" size={22} color={t.colors.text} />
         </Pressable>
       </View>

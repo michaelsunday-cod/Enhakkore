@@ -26,6 +26,7 @@ export interface AppLinkRule {
 /** Most specific first. */
 export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/', app: '/' },
+  { web: '/invite/:kind/:slug', app: '/invite/:kind/:slug' },
   { web: '/activities/:slug', app: '/activities/:slug' },
   { web: '/events/:slug', app: '/events/:slug' },
   { web: '/experiences', app: '/experiences' },

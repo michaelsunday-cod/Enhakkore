@@ -16,56 +16,32 @@ export const MARK_PEOPLE = [
 export const BRAND_GROUND = '#0A0A0A';
 export const BRAND_ON_GROUND = '#FFFFFF';
 
-/** One flat shape of a drawn person, on an 80 by 80 grid. */
-export type FaceShape =
-  | { k: 'path'; d: string; fill: string }
-  | { k: 'circle'; cx: number; cy: number; r: number; fill: string }
-  | { k: 'line'; d: string; stroke: string };
-
-const INK = '#1B120D';
-const HEAD = 'M24 37A16 19 0 1 1 56 37A16 19 0 1 1 24 37Z';
-const NECK = 'M33 55A7 7 0 0 1 47 55V58A7 7 0 0 1 33 58Z';
-const BODY = 'M10 84C10 64 24 60 40 60S70 64 70 84Z';
-
-function face(ground: string, skin: string, clothes: string, behind: FaceShape[], front: FaceShape[]): FaceShape[] {
-  return [
-    { k: 'path', d: 'M0 0H80V80H0Z', fill: ground },
-    ...behind,
-    { k: 'path', d: BODY, fill: clothes },
-    { k: 'path', d: NECK, fill: skin },
-    { k: 'path', d: HEAD, fill: skin },
-    ...front,
-    { k: 'circle', cx: 34, cy: 37, r: 1.9, fill: INK },
-    { k: 'circle', cx: 46, cy: 37, r: 1.9, fill: INK },
-    { k: 'line', d: 'M34 45Q40 50.5 46 45', stroke: INK },
-  ];
-}
-
-/** Six drawn people for the Get started ring. They are drawings: never real members. */
-export const WELCOME_FACES: FaceShape[][] = [
-  face('#CFE5F5', '#7A4A2B', '#F2B632', [{ k: 'circle', cx: 40, cy: 29, r: 25, fill: '#17100C' }], []),
-  face('#FFD9C2', '#5B3520', '#2D6CDF', [], [{ k: 'path', d: 'M23 34C23 18 32 13 40 13S57 18 57 34C54 26 49 24 40 24S26 26 23 34Z', fill: '#17100C' }]),
-  face('#E4E0F7', '#8D5A36', '#D6455D', [{ k: 'path', d: 'M17 74C13 40 18 9 40 9S67 40 63 74Z', fill: '#D6455D' }], []),
-  face('#F7D774', '#6B4027', '#FFFFFF', [], [{ k: 'path', d: 'M22 31C22 17 31 12 40 12S58 17 58 31Z', fill: '#1F7A5A' }, { k: 'path', d: 'M38.5 27H63.5A2.5 2.5 0 0 1 63.5 32H38.5A2.5 2.5 0 0 1 38.5 27Z', fill: '#1F7A5A' }]),
-  face('#D5EFDC', '#C58A5E', '#7A4FD0', [{ k: 'circle', cx: 40, cy: 10, r: 9, fill: '#2A1A12' }], [{ k: 'path', d: 'M22 36C22 18 31 14 40 14S58 18 58 36C53 27 47 25 40 25S27 27 22 36Z', fill: '#2A1A12' }]),
-  face('#D3E3FF', '#4C2B1A', '#EF7D3C', [], [
-    { k: 'path', d: 'M24 36C24 54 32 58 40 58S56 54 56 36C52 43 48 44 40 44S28 43 24 36Z', fill: '#120C09' },
-    { k: 'path', d: 'M24 31C25 18 32 14 40 14S55 18 56 31C50 24 30 24 24 31Z', fill: '#120C09' },
-  ]),
-];
-
 /**
- * What people can do inside Enhakkore, one after another in the Get started ring: the picture in
- * the middle and one small badge for each of the six people. `photo` is a real picture from
- * Enhakkore's own Mkuranga day, used where there is one.
+ * What people do together on Enhakkore, one picture after another on Get started. Each scene has a
+ * round picture (`<id>.webp`) and a blurred ground made from the same day (`<id>-wash.webp`), in
+ * apps/web/public/welcome and apps/native/assets/images/welcome. The pictures were supplied by the
+ * owner for this page. The words say what the picture shows, never a number or a promise.
  */
 export const WELCOME_SCENES = [
-  { id: 'sports', label: 'Sports & fitness', emoji: '⚽', badges: ['⚽', '🏀', '🏃', '🚴', '🏊', '💪'], photo: null },
-  { id: 'goingOut', label: 'Going out', emoji: '🎤', badges: ['🎤', '🎉', '🎂', '🍲', '💃', '🎬'], photo: null },
-  { id: 'travel', label: 'Travel', emoji: '✈️', badges: ['✈️', '🦁', '🏖️', '⛰️', '🚌', '📷'], photo: 'travelling' },
-  { id: 'gaming', label: 'Gaming', emoji: '🎮', badges: ['🎮', '🏆', '🎯', '🕹️', '🔥', '🎧'], photo: null },
-  { id: 'study', label: 'Study groups', emoji: '📚', badges: ['📚', '🩺', '💻', '🎨', '🗣️', '✏️'], photo: null },
-  { id: 'giving', label: 'Giving back', emoji: '🤝', badges: ['🤝', '🍽️', '💧', '🌱', '❤️', '🎒'], photo: 'together' },
+  { id: 'meet', label: 'Meet-ups', text: 'Say hello to new people near you.' },
+  { id: 'play', label: 'Sport & play', text: 'Skate, run or kick a ball with someone.' },
+  { id: 'travel', label: 'Trips', text: 'See new places together.' },
+  { id: 'culture', label: 'Art & culture', text: 'Galleries, music and making things.' },
+  { id: 'goingOut', label: 'Going out', text: 'Good food and good company.' },
+  { id: 'giving', label: 'Giving back', text: 'Spend a day helping a community.' },
+] as const;
+export type WelcomeSceneId = (typeof WELCOME_SCENES)[number]['id'];
+/**
+ * Where the round pictures sit: the middle of each and its size, as parts of a square. The first
+ * place is the big one in the middle. At every step each picture moves to the place before its own.
+ */
+export const WELCOME_SEATS = [
+  { x: 0.5, y: 0.47, size: 0.46 },
+  { x: 0.86, y: 0.3, size: 0.24 },
+  { x: 0.8, y: 0.78, size: 0.28 },
+  { x: 0.42, y: 0.9, size: 0.19 },
+  { x: 0.13, y: 0.7, size: 0.25 },
+  { x: 0.17, y: 0.22, size: 0.27 },
 ] as const;
 /** How long each scene stays, and how long the ring takes to spin open (milliseconds). */
 export const WELCOME_SCENE_MS = 2600;

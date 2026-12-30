@@ -53,6 +53,8 @@ export async function wipeCache() {
  */
 export function shouldPersistQuery(query: Query): boolean {
   if (query.queryKey[0] === 'chats' && query.queryKey[1] === 'thread') return false;
+  // An invitation's key can hold its private code.
+  if (query.queryKey[0] === 'invite') return false;
   return defaultShouldDehydrateQuery(query);
 }
 

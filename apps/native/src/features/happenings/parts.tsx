@@ -1,3 +1,4 @@
+import { inviteLink } from '@enhakkore/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReportTarget, SaveType } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
@@ -36,7 +37,7 @@ export function Hero({ image, title, shareUrl, save }: { image: string | null; t
         {save && status === 'signedIn'
           ? circle(isSaved ? 'heart' : 'heart-outline', tr(isSaved ? 'happening.unsave' : 'happening.save'), () => toggle.mutate({ type: save.type, id: save.id }), isSaved ? t.onWhite : '#17212b')
           : null}
-        {circle('share-outline', tr('xp.share'), () => void Share.share({ message: `${title}\n${shareUrl}`, url: shareUrl, title }))}
+        {circle('share-outline', tr('xp.share'), () => void Share.share({ message: `${title}\n${inviteLink(shareUrl)}`, url: inviteLink(shareUrl), title }))}
       </SafeAreaView>
     </View>
   );

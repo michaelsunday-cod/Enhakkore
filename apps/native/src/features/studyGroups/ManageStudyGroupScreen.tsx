@@ -1,3 +1,4 @@
+import { inviteLink } from '@enhakkore/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { JoinRequest, StudySession } from '@enhakkore/api-client';
 import { ApiError } from '@enhakkore/api-client';
@@ -91,7 +92,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
     run(single ? 'invite1' : 'invite7', async () => {
       const r = await studyManage.newInvite(slug, single ? { days: 2, maxUses: 1 } : { days: 7 });
       await invites.refetch();
-      await Share.share({ message: tr('listing.manageGroup.inviteMessage', { name: c.name, link: r.link }), url: r.link });
+      await Share.share({ message: tr('listing.manageGroup.inviteMessage', { name: c.name, link: inviteLink(r.link) }), url: inviteLink(r.link) });
     });
   const revoke = (id: string) =>
     Alert.alert(tr('listing.manageGroup.revokeTitle'), tr('listing.manageGroup.revokeBody'), [

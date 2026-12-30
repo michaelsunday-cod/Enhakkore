@@ -1,3 +1,4 @@
+import { inviteLink } from '@enhakkore/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { CommunityDetail } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -164,7 +165,8 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
     await api.communities.setNotifications(slug, next).catch(() => qc.setQueryData(['community', slug, 'notify'], { on: !next }));
   };
 
-  const share = () => void Share.share({ message: tr('community.inviteMessage', { name: c.name, url: webUrl }), url: webUrl, title: c.name });
+  const invitation = inviteLink(webUrl);
+  const share = () => void Share.share({ message: tr('community.inviteMessage', { name: c.name, url: invitation }), url: invitation, title: c.name });
 
   // Every tile and row opens its app screen; something the app cannot show stays untappable.
   const openTile = (href: string) => {

@@ -8,7 +8,7 @@ import { useSession } from '@/lib/session';
 import { markWelcomeSkipped } from '@/lib/welcome';
 import { Select } from '@/components/ui/Select';
 import { COUNTRIES } from '@enhakkore/shared';
-import { WelcomeRing } from './WelcomeRing';
+import { WelcomeGround, WelcomeRing, useWelcomeSteps } from './WelcomeRing';
 
 /** The black both Get Started steps stand on, the same as sign-in. */
 export const WELCOME_BG = 'brand-ground th-dark';
@@ -18,13 +18,14 @@ export const CONTINUE = 'relative mt-3 inline-flex min-h-[3.25rem] w-full items-
 export const GLASS = 'bg-white/[0.1] ring-1 ring-white/20';
 
 /**
- * Get Started, first screen after sign-up: the ring of people shows what there is to do on
- * Enhakkore, then Next (choose interests) or Skip.
+ * Get Started, first screen after sign-up: pictures of real days out take turns in the
+ * middle, each over its own blurred background with words that say what it shows, then Next (choose interests) or Skip.
  */
 export function GetStarted() {
   const router = useRouter();
   const params = useSearchParams();
   const { status, user, refresh } = useSession();
+  const scenes = useWelcomeSteps();
   // Where the member is: chosen here (or found from the phone's location), used for "Around you".
   const [place, setPlace] = useState({ country: '', city: '' });
   const [locating, setLocating] = useState<'idle' | 'busy' | 'denied' | 'failed' | 'found'>('idle');
@@ -64,15 +65,16 @@ export function GetStarted() {
   }, [status, router]);
 
   return (
-    <div className={`${WELCOME_BG} flex h-[100svh] flex-col overflow-y-auto`}>
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
+    <div className={`${WELCOME_BG} relative flex h-[100svh] flex-col overflow-y-auto`}>
+      <div className="pointer-events-none fixed inset-0"><WelcomeGround step={scenes.step} /></div>
+      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
         <div className="flex justify-end">
-          <button type="button" onClick={() => { markWelcomeSkipped(); router.push(nextPath); }} className="min-h-10 rounded-full px-3 text-sm font-semibold text-white/70 hover:text-white">Skip</button>
+          <button type="button" onClick={() => { markWelcomeSkipped(); router.push(nextPath); }} className="min-h-10 rounded-full px-3 text-sm font-semibold text-white hover:underline">Skip</button>
         </div>
 
         <div className="flex flex-1 flex-col items-center justify-center py-2">
-          <WelcomeRing />
-          <h1 className="mt-6 text-center text-[clamp(2rem,8.4vw,2.6rem)] font-bold leading-[1.05] tracking-[-0.03em] text-white">Come meet,<br />play &amp; belong</h1>
+          <h1 className="text-center text-[1.0625rem] font-semibold text-white">Come meet, play &amp; belong</h1>
+          <WelcomeRing {...scenes} />
         </div>
 
         <div className="text-center">

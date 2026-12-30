@@ -18,6 +18,7 @@ import { savedLanguage } from '@/core/settings/language';
 import { openStore } from '@/core/storage/store';
 import { PushBridge } from '@/core/push/PushBridge';
 import { UpdateRequired } from '@/features/account/UpdateRequired';
+import { InviteBridge } from '@/features/invite/InviteBridge';
 import { needsOnboarding } from '@/features/onboarding/state';
 import { setDarkSigns } from '../modules/system-bars';
 import { Banner, ThemeProvider, useTheme } from '@/ui';
@@ -42,9 +43,9 @@ export default function RootLayout() {
   const [storeReady, setStoreReady] = useState(false);
   // The opening animation plays once per start, over the app while it loads.
   const [intro, setIntro] = useState(true);
-  // The sign-in page is black in every theme, like the opening, so its clock and signs stay light.
+  // The sign-in page, Get started and an invitation are black in every theme, like the opening, so their clock and signs stay light.
   const segments: string[] = useSegments();
-  const blackPage = intro || (segments[0] === '(auth)' && segments.length === 1);
+  const blackPage = intro || (segments[0] === '(auth)' && segments.length === 1) || segments[0] === 'onboarding' || segments[0] === 'invite';
 
   useEffect(() => wireAppLifecycle(), []);
 
@@ -127,6 +128,7 @@ function RootNavigator() {
       {/* Edge to edge across the top, as before the restyle (Banner's default is now a rounded inline box). */}
       {maintenance ? <Banner message={maintenance} tone="warning" variant="strip" /> : null}
       {access.members ? <PushBridge /> : null}
+      {access.members ? <InviteBridge /> : null}
       {/* Pages slide in from the right on both platforms (Android's own default is a fade-up); with reduced motion they simply appear. */}
       <Stack
         screenOptions={{
@@ -143,6 +145,8 @@ function RootNavigator() {
         {/* The Policy Centre is readable signed in or out (sign-up links to it). */}
         <Stack.Screen name="legal/index" />
         <Stack.Screen name="legal/[doc]" />
+        {/* An invitation opens its card for everyone; joining is what needs an account. */}
+        <Stack.Screen name="invite/[kind]/[slug]" />
         <Stack.Protected guard={access.onboarding} redirectTo={landing}>
           <Stack.Screen name="onboarding" />
         </Stack.Protected>

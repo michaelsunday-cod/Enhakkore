@@ -14,6 +14,7 @@ import {
   type HostContext,
   type HostField,
   type HostOption,
+  inviteLink,
 } from '@enhakkore/shared';
 import { ImageUpload } from '@/components/uploads/ImageUpload';
 import { SearchSelect, searchWorldCities, type SearchOption } from '@/components/ui/SearchSelect';
@@ -1426,7 +1427,7 @@ function ListingView({ f, option, destination, city, country, startIso, zone, pr
 
 function Done({ result, title, facts, onAnother }: { result: Published; title: string; facts: { label: string; value: string }[]; onAnother: () => void }) {
   const [copied, setCopied] = useState(false);
-  const link = typeof window !== 'undefined' ? `${window.location.origin}${result.url}` : result.url;
+  const link = typeof window !== 'undefined' ? inviteLink(`${window.location.origin}${result.url}`) : result.url;
   const live = result.status === 'PUBLISHED';
   const share = async () => {
     try {

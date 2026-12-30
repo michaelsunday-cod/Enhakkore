@@ -5,7 +5,7 @@ import { touchScreen } from '@/lib/keyboard';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { communityPath, inviteTokenFrom } from '@enhakkore/shared';
+import { communityPath, inviteLink, inviteTokenFrom } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { GroupLookEditor } from './XpForms';
@@ -102,10 +102,10 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
   };
   const share = async () => {
     // Never the address as it stands: it may hold the invitation this person was given.
-    let url = `${window.location.origin}${communityPath(c.slug)}`;
+    let url = inviteLink(`${window.location.origin}${communityPath(c.slug)}`);
     if (c.accessType === 'PRIVATE' && v?.canModerate) {
       try {
-        url = (await api.post<{ link: string }>(`/community/groups/${c.slug}/invites`, { days: 7 })).link;
+        url = inviteLink((await api.post<{ link: string }>(`/community/groups/${c.slug}/invites`, { days: 7 })).link);
         setNote('Invitation link ready. It works for 7 days.');
       } catch (e) {
         return setNote(e instanceof ApiError ? e.message : 'Could not create an invitation link. Try again.');

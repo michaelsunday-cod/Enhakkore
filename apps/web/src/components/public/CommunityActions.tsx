@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '@/components/ui';
-import { communityPath, inviteTokenFrom } from '@enhakkore/shared';
+import { communityPath, inviteLink, inviteTokenFrom } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
@@ -43,10 +43,10 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
   }, [canManage, loadRequests]);
   /** Invite: share the group's page with the phone's share sheet, or copy the link. Private groups use an invitation link. */
   async function invitePeople() {
-    let link = `${window.location.origin}/experiences/communities/${slug}`;
+    let link = inviteLink(`${window.location.origin}/experiences/communities/${slug}`);
     if (detail?.community?.accessType === 'PRIVATE') {
       try {
-        link = (await api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 7 })).link;
+        link = inviteLink((await api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 7 })).link);
       } catch (caught) {
         setNotice(caught instanceof ApiError ? caught.message : 'Only group admins can create invitation links for a private group.');
         return;

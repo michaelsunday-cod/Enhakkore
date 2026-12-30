@@ -1,3 +1,4 @@
+import { notificationPath } from '@enhakkore/shared';
 import { WEBSITE_URL } from '../config/env';
 
 /**
@@ -6,8 +7,9 @@ import { WEBSITE_URL } from '../config/env';
  * paths and Enhakkore addresses are followed; anything else opens the
  * notification centre, so a push can never send the member somewhere unknown.
  */
-export function pushTarget(data: Record<string, unknown> | null | undefined): string {
-  const link = typeof data?.link === 'string' ? data.link.trim() : '';
+export function pushTarget(data: Record<string, unknown> | null | undefined, title = ''): string {
+  const raw = typeof data?.link === 'string' ? data.link.trim() : '';
+  const link = notificationPath(typeof data?.type === 'string' ? data.type : '', title, raw);
   if (link.startsWith('/') && !link.startsWith('//')) return `${WEBSITE_URL}${link}`;
   if (/^https:\/\/(www\.)?theenhakkore\.com(\/|$)/i.test(link)) return link;
   return `${WEBSITE_URL}/account/notifications`;

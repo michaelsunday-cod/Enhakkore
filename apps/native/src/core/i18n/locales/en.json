@@ -67,12 +67,20 @@
     "skip": "Skip for now",
     "ring": "Things to do on Enhakkore",
     "scene": {
-      "sports": "Sports & fitness",
+      "meet": "Meet-ups",
+      "play": "Sport & play",
+      "travel": "Trips",
+      "culture": "Art & culture",
       "goingOut": "Going out",
-      "travel": "Travel",
-      "gaming": "Gaming",
-      "study": "Study groups",
       "giving": "Giving back"
+    },
+    "sceneText": {
+      "meet": "Say hello to new people near you.",
+      "play": "Skate, run or kick a ball with someone.",
+      "travel": "See new places together.",
+      "culture": "Galleries, music and making things.",
+      "goingOut": "Good food and good company.",
+      "giving": "Spend a day helping a community."
     }
   },
   "placeholder": {
@@ -2245,5 +2253,39 @@
     "confirm": "Confirm",
     "resend": "Send a new code",
     "sent": "We sent a new code to {{email}}."
+  },
+  "invite": {
+    "invited": "You’re invited",
+    "hostedBy": "Hosted by {{name}}",
+    "partOf": "Part of {{name}}",
+    "ages": "For people aged {{age}} and over",
+    "going": "{{count}} going",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "action": {
+      "join": "Join",
+      "request": "Ask to join",
+      "waitlist": "Join the waiting list",
+      "going": "I’m going",
+      "tickets": "Get a ticket"
+    },
+    "createAccount": "Create an account to join",
+    "signIn": "Already a member? Sign in",
+    "notNow": "Not now",
+    "details": "See the details",
+    "chat": "Open the chat",
+    "move": "Yes, move me",
+    "in": "You’re in",
+    "waiting": "Request received",
+    "waitingBody": "You will be told when there is an answer.",
+    "ended": "This has already happened.",
+    "cancelled": "This was cancelled.",
+    "closed": "This is not taking people right now.",
+    "locked": "This is private. You need an invitation link or the password.",
+    "opening": "Opening your invitation",
+    "gone": "This invitation is not available",
+    "goneBody": "It may have ended, or part of the link is missing. Ask the person who sent it for a new one.",
+    "goneSignedOut": "It may have ended, or it is only for some members. If you have an account, sign in and open it again.",
+    "offline": "We could not open the invitation"
   }
 }

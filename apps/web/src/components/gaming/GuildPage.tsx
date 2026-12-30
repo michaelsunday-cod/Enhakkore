@@ -1,6 +1,7 @@
 'use client';
 
 import { askConfirm } from '@/components/ui/AskSheet';
+import { invitePath } from '@enhakkore/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
@@ -40,7 +41,7 @@ function RecruitPanel({ slug, name, isGuild, code, invited, recruiting, isLeader
   const [found, setFound] = useState<{ userId: string; name: string; username: string | null; avatarUrl: string | null; card: string | null; status: string | null }[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const url = code && typeof window !== 'undefined' ? `${window.location.origin}/experiences/gaming/groups/${slug}?invite=${code}` : null;
+  const url = code && typeof window !== 'undefined' ? `${window.location.origin}${invitePath({ kind: 'guild', slug, code })}` : null;
   useEffect(() => {
     const term = q.trim().replace(/^@/, '');
     if (term.length < 2) return void setFound(null);

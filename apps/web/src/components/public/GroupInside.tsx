@@ -1,5 +1,6 @@
 'use client';
 
+import { inviteLink } from '@enhakkore/shared';
 import { askConfirm } from '@/components/ui/AskSheet';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
@@ -184,8 +185,8 @@ function ManageAccess({ slug, isPrivate }: { slug: string; isPrivate: boolean })
       <h2 className="font-bold">Invitations & access (admins and moderators)</h2>
       {message && <p className="mt-2 rounded-lg bg-white p-2">{message}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 7 }).then((r) => { setLink(r.link); void load(); }).catch((caught) => setMessage(caught instanceof ApiError ? caught.message : 'Could not create a link.'))} className="h-10 rounded-full bg-acacia-600 px-4 font-bold text-white">New invitation link (7 days)</button>
-        <button type="button" onClick={() => api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 2, maxUses: 1 }).then((r) => { setLink(r.link); void load(); })} className="h-10 rounded-full border border-line bg-white px-4 font-semibold">Single-use link</button>
+        <button type="button" onClick={() => api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 7 }).then((r) => { setLink(inviteLink(r.link)); void load(); }).catch((caught) => setMessage(caught instanceof ApiError ? caught.message : 'Could not create a link.'))} className="h-10 rounded-full bg-acacia-600 px-4 font-bold text-white">New invitation link (7 days)</button>
+        <button type="button" onClick={() => api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 2, maxUses: 1 }).then((r) => { setLink(inviteLink(r.link)); void load(); })} className="h-10 rounded-full border border-line bg-white px-4 font-semibold">Single-use link</button>
       </div>
       {link && (
         <div className="mt-3 rounded-lg bg-white p-3">

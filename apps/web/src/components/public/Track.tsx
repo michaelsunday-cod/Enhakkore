@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { inviteFrom, invitePath } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -43,7 +44,9 @@ function InviteSheet({ subjectType, subjectId, title, onClose }: { subjectType: 
   const [chosen, setChosen] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
-  const url = typeof window === 'undefined' ? '' : window.location.href.split('#')[0];
+  // Things people join go out as an invitation card; places and trips as their page. A code this person was given stays with them.
+  const about = typeof window === 'undefined' ? null : inviteFrom(window.location.pathname);
+  const url = typeof window === 'undefined' ? '' : about ? `${window.location.origin}${invitePath(about)}` : window.location.href.split('#')[0];
   const memberInvites = subjectType !== 'PLACE' && status === 'authenticated';
   const track = () => api.post('/public/track', { subjectType, subjectId, kind: 'SHARE' }).catch(() => undefined);
 

@@ -1,12 +1,16 @@
 /* The Get started ring, and the Google and Apple buttons that stay away until they work. */
-import { WELCOME_FACES, WELCOME_SCENES, WELCOME_SCENE_MS, WELCOME_SPIN_MS } from '@enhakkore/shared';
+import { WELCOME_SCENES, WELCOME_SCENE_MS, WELCOME_SPIN_MS } from '@enhakkore/shared';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import en from '@/core/i18n/locales/en.json';
 import { initI18n } from '@/core/i18n';
 import { ProviderButtons } from '@/features/auth/ProviderButtons';
 import { SIGN_IN_PROVIDERS } from '@/features/auth/providers';
-import { WelcomeRing } from '@/features/onboarding/WelcomeRing';
+import { WelcomeRing, useWelcomeSteps } from '@/features/onboarding/WelcomeRing';
 import * as motionModule from '@/ui/motion';
+
+function Ring() {
+  return <WelcomeRing size={300} {...useWelcomeSteps()} />;
+}
 
 const hidden = { includeHiddenElements: true };
 const scene = () => screen.getByTestId('welcome-scene', hidden);
@@ -21,45 +25,46 @@ afterEach(() => {
 describe('Get started ring', () => {
   it('goes through all six things to do, one after another', async () => {
     jest.useFakeTimers();
-    await render(<WelcomeRing size={300} />);
-    expect(scene()).toHaveTextContent('Sports & fitness');
+    await render(<Ring />);
+    expect(scene()).toHaveTextContent('Meet-ups');
     await pass(WELCOME_SPIN_MS + WELCOME_SCENE_MS);
     for (const next of WELCOME_SCENES.slice(1)) {
       expect(scene()).toHaveTextContent(next.label);
+      expect(screen.getByTestId('welcome-words', hidden)).toHaveTextContent(next.text);
       await pass(WELCOME_SCENE_MS);
     }
-    expect(scene()).toHaveTextContent('Sports & fitness');
+    expect(scene()).toHaveTextContent('Meet-ups');
   });
 
   it('a tap moves it on and stops it turning by itself', async () => {
     jest.useFakeTimers();
-    await render(<WelcomeRing size={300} />);
+    await render(<Ring />);
     await fireEvent.press(screen.getByTestId('welcome-ring'));
-    expect(scene()).toHaveTextContent('Going out');
+    expect(scene()).toHaveTextContent('Sport & play');
     await pass(30_000);
-    expect(scene()).toHaveTextContent('Going out');
+    expect(scene()).toHaveTextContent('Sport & play');
   });
 
   it('with reduced motion it stands still, and a tap still works', async () => {
     jest.useFakeTimers();
     jest.spyOn(motionModule, 'useReducedMotion').mockReturnValue(true);
-    await render(<WelcomeRing size={300} />);
+    await render(<Ring />);
     await pass(30_000);
-    expect(scene()).toHaveTextContent('Sports & fitness');
+    expect(scene()).toHaveTextContent('Meet-ups');
     await fireEvent.press(screen.getByTestId('welcome-ring'));
-    expect(scene()).toHaveTextContent('Going out');
+    expect(scene()).toHaveTextContent('Sport & play');
   });
 
   it('a screen reader hears everything at once', async () => {
-    await render(<WelcomeRing size={300} />);
+    await render(<Ring />);
     const label = screen.getByTestId('welcome-ring').props.accessibilityLabel as string;
     for (const s of WELCOME_SCENES) expect(label).toContain(s.label);
   });
 
-  it('one badge for each person, and the same names as the website', () => {
+  it('says the same words as the website', () => {
     for (const s of WELCOME_SCENES) {
-      expect(s.badges).toHaveLength(WELCOME_FACES.length);
       expect(en.onboarding.scene[s.id]).toBe(s.label);
+      expect(en.onboarding.sceneText[s.id]).toBe(s.text);
     }
   });
 });
