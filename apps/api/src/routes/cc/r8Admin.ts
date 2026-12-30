@@ -8,6 +8,7 @@ import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, changeAccountKeepingAnOwner } from '../../middleware/auth';
 import { disconnectUser } from '../../realtime/socket';
 import { audit } from '../../services/audit';
+import { assertNotOwnReport, withoutOwnReports } from '../../services/reports';
 import { notify, notifyMany } from '../../services/notifications';
 import { baseUrlOf, fileStorage } from '../../services/storage';
 import { MESSAGING_DEFAULTS } from '../messages';
@@ -283,7 +284,7 @@ r8AdminRouter.get(
   '/messages/reports',
   route(async (req, res) => {
     assertPermission(req, 'messages.view');
-    const reports = await prisma.report.findMany({ where: { targetType: { in: ['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE'] } }, orderBy: { createdAt: 'desc' }, take: 200 });
+    const reports = await withoutOwnReports(req, await prisma.report.findMany({ where: { targetType: { in: ['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE'] } }, orderBy: { createdAt: 'desc' }, take: 200 }));
     const reporters = new Map((await prisma.user.findMany({ where: { id: { in: reports.map((r) => r.reporterId).filter((id): id is string => !!id) } }, select: { id: true, name: true, username: true } })).map((u) => [u.id, u]));
     res.json({ items: reports.map((r) => ({ id: r.id, targetType: r.targetType, reason: r.reason, status: r.status, createdAt: r.createdAt, resolution: r.resolution, reporter: r.reporterId ? reporters.get(r.reporterId) ?? null : null })) });
   }),
@@ -295,6 +296,7 @@ r8AdminRouter.post(
     assertPermission(req, 'messages.view');
     const { reason } = z.object({ reason: z.string().trim().min(10, 'Say why you need to open it (at least a sentence).').max(500) }).parse(req.body);
     const report = await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } });
+    await assertNotOwnReport(req, report);
     let conversationId: string | null = null;
     let anchor: Date | null = null;
     if (report.targetType === 'DIRECT_CONVERSATION') conversationId = report.targetId;
@@ -336,12 +338,13 @@ r8AdminRouter.post(
     assertPermission(req, 'messages.edit');
     const input = z.object({ status: z.enum(['RESOLVED', 'DISMISSED']), resolution: z.string().trim().min(3).max(1000), removeMessage: z.boolean().default(false), suspendUserId: z.string().optional() }).parse(req.body);
     const report = await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } });
+    await assertNotOwnReport(req, report);
     if (input.removeMessage && report.targetType !== 'DIRECT_CONVERSATION') {
       await prisma.message.update({ where: { id: report.targetId }, data: { deletedAt: new Date(), body: '', attachments: '[]' } }).catch(() => undefined);
     }
     if (input.suspendUserId) {
       assertPermission(req, 'members.edit');
-      const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId }, select: { id: true, role: true, adminRole: { select: { permissions: true } }, extraRoles: { select: { role: { select: { permissions: true } } } } } });
+      const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId }, select: { id: true, role: true, adminRole: { select: { permissions: true, scope: true } }, extraRoles: { select: { role: { select: { permissions: true, scope: true } } } } } });
       if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account cannot be suspended.');
       if (target.id === req.auth!.id) throw ApiError.badRequest('You cannot change your own account status.');
       if (target.role === 'STAFF') {

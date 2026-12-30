@@ -1,7 +1,8 @@
-import { OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, hasPermission, notificationCategory, type NotificationType } from '@enhakkore/shared';
+import { OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, hasPermission, notificationCategory, rightsOfRoles, type NotificationType } from '@enhakkore/shared';
 import { sendPush } from './push';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { rolesOf } from '../middleware/auth';
 
 interface NotifyInput {
   userId: string;
@@ -106,13 +107,33 @@ export async function notify(input: NotifyInput) {
   }
 }
 
+/** Wait before trying failed recipients of a deduplicated notice once more. */
+const RETRY_AFTER_MS = 500;
+
 export async function notifyMany(userIds: string[], input: Omit<NotifyInput, 'userId'>) {
   const unique = [...new Set(userIds)];
   if (unique.length === 0) return;
   const recipients = await recipientsFor(unique, input.type);
   if (recipients.length === 0) return;
   if (input.dedupeKey) {
-    for (const recipient of recipients) await notify({ ...input, userId: recipient.id });
+    // One recipient's failed write (a busy database, a dropped connection) must not
+    // stop everyone after them from being told. The failed ones are tried once more:
+    // safe, because the dedupe key lets each person hold this notice only once.
+    let failed: string[] = [];
+    for (const recipient of recipients) {
+      try {
+        await notify({ ...input, userId: recipient.id });
+      } catch {
+        failed.push(recipient.id);
+      }
+    }
+    if (failed.length) {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+      const again = failed;
+      failed = [];
+      for (const userId of again) await notify({ ...input, userId }).catch(() => failed.push(userId));
+    }
+    if (failed.length) console.error(`[notifications] ${input.type} not delivered to ${failed.length} of ${recipients.length} recipients after a retry`);
     return;
   }
   await prisma.notification.createMany({
@@ -131,16 +152,24 @@ export async function notifyMany(userIds: string[], input: Omit<NotifyInput, 'us
 /**
  * Notifies every team member whose role has this permission — the people
  * responsible for that kind of request — in their control-centre bell.
+ *
+ * A right limited to someone's own listings does not count here. When the
+ * notice is about one listing, pass the person who manages it as `managerId`:
+ * they hear about it too, if their role lets them open that kind of request.
+ * `exceptIds` leaves people out (a report about them); the owner always hears.
  */
-export async function notifyStaff(permission: string, input: Omit<NotifyInput, 'userId'>) {
+export async function notifyStaff(permission: string, input: Omit<NotifyInput, 'userId'>, options: { managerId?: string | null; exceptIds?: string[] } = {}) {
   const team = await prisma.user.findMany({
     where: { role: { in: ['ADMIN', 'STAFF'] }, status: 'ACTIVE' },
     include: { adminRole: true, extraRoles: { include: { role: true } } },
   });
-  const granted = (user: (typeof team)[number]) =>
-    [user.adminRole, ...user.extraRoles.map((item) => item.role)].flatMap((item) => (item ? parseList(item.permissions) : []));
   const ids = team
-    .filter((user) => (user.role === 'ADMIN' ? true : hasPermission(granted(user), permission)))
+    .filter((user) => {
+      if (user.role === 'ADMIN') return true;
+      if (options.exceptIds?.includes(user.id)) return false;
+      const { full, own } = rightsOfRoles(rolesOf(user));
+      return hasPermission(full, permission) || (user.id === options.managerId && own.includes(permission));
+    })
     .map((user) => user.id);
   await notifyMany(ids, input);
   return ids.length;

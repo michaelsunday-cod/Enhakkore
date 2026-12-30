@@ -45,7 +45,7 @@ function badges(o: Opt) {
   const b: { text: string; tone: string }[] = [];
   if (!o.enabled) b.push({ text: 'Off', tone: 'bg-[#f4efe6] text-[#5d6474]' });
   if (o.hosts && o.hosts !== 'ANYONE') b.push({ text: HOSTS_LABEL[o.hosts], tone: 'bg-[#fbf6ec] text-[#8a6630]' });
-  if (o.alwaysReview || o.category?.requiresReview) b.push({ text: 'Checked first', tone: 'bg-[#fbf6ec] text-[#6b4f24]' });
+  if (o.alwaysReview || o.category?.requiresReview) b.push({ text: o.destination === 'ACTIVITY' ? 'Watched' : 'Checked first', tone: 'bg-[#fbf6ec] text-[#6b4f24]' });
   if (o.minAge || o.adultsOnly) b.push({ text: `${o.minAge ?? 18}+`, tone: 'bg-[#fbf6ec] text-[#8a6630]' });
   if (o.visibility === 'PUBLIC') b.push({ text: 'Public only', tone: 'bg-[#eaf5ef] text-[#1a6340]' });
   if (o.visibility === 'PRIVATE') b.push({ text: 'Private only', tone: 'bg-[#f7f4ee] text-[#232838]' });
@@ -133,6 +133,7 @@ function OptionSheet({ option, onClose, onSaved, onError }: { option: Opt; onClo
   const set = <K extends keyof typeof s>(k: K, v: (typeof s)[K]) => setS((p) => ({ ...p, [k]: v }));
   const edit = (next: Q[]) => { setFields(next); setCustom(true); };
   const trip = option.destination === 'TRAVEL';
+  const activity = option.destination === 'ACTIVITY';
 
   const save = async () => {
     for (const f of fields) {
@@ -178,14 +179,14 @@ function OptionSheet({ option, onClose, onSaved, onError }: { option: Opt; onClo
           <input value={s.blurb} onChange={(e) => set('blurb', e.target.value)} maxLength={160} aria-label="Short description" placeholder="One line members see under the name" className={input} />
         </div>
 
-        <div className="grid gap-2">
+        {activity ? <p className="rounded-xl bg-[#fbf9f5] px-3 py-3 text-[0.82rem] text-[#5d6474]">Anyone can publish an activity, and it goes live straight away.</p> : <div className="grid gap-2">
           <p className={`text-[0.85rem] font-semibold ${INK}`}>Who can host</p>
           <Choices value={s.hosts} onPick={(v) => set('hosts', v as typeof s.hosts)} testId="builder-hosts" options={[
             { key: 'ANYONE', icon: '🙋', title: 'Any member', text: trip ? 'Trips still need a verified travel organiser.' : 'The usual rules still apply (paid or large listings are checked).' },
             { key: 'ORGANISERS', icon: '🪪', title: 'Approved organisers', text: 'Members approved as organisers, verified organisers and the team.' },
             { key: 'STAFF', icon: '🛡️', title: 'Enhakkore team only', text: 'Only team members allowed to publish this kind.' },
           ]} />
-        </div>
+        </div>}
 
         <div className="grid gap-2">
           <p className={`text-[0.85rem] font-semibold ${INK}`}>Minimum host age</p>
@@ -196,7 +197,7 @@ function OptionSheet({ option, onClose, onSaved, onError }: { option: Opt; onClo
         </div>
 
         <div className="grid gap-1 rounded-2xl bg-[#fbf9f5] px-3 py-1">
-          <Toggle on={s.alwaysReview} onChange={(v) => set('alwaysReview', v)} label="Team checks every listing first" hint="Listings wait in the review queue until someone approves them." />
+          <Toggle on={s.alwaysReview} onChange={(v) => set('alwaysReview', v)} label={activity ? 'Ask the team to look at each one' : 'Team checks every listing first'} hint={activity ? 'They still go live straight away. The team’s alert says to look at them.' : 'Listings wait in the review queue until someone approves them.'} />
         </div>
 
         {!trip && (

@@ -48,7 +48,7 @@ export function ActivityJoin({ slug, open, joinMode, initialCount, capacity, cha
     try { await api.post(`/community/activities/${slug}/leave`, {}); setNote('You left the activity.'); await load(); window.dispatchEvent(new Event('enh:listing-joined')); } finally { setBusy(false); }
   };
   return (
-    <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-40 border-t border-[#e9e4da] bg-white/97 px-4 py-3 backdrop-blur md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))]">
+    <div data-action-bar className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-40 border-t border-[#e9e4da] bg-white/97 px-4 py-3 backdrop-blur md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))]">
       <div className="mx-auto flex max-w-3xl items-center gap-3">
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-bold text-[#0b0e16]">{count} {count === 1 ? 'participant' : 'participants'} confirmed</p>

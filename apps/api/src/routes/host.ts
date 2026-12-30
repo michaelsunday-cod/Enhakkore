@@ -1,17 +1,18 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { slugify } from '@enhakkore/shared';
+import { LARGE_ACTIVITY, formatMoney, slugify, stricterAgeLimit } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
-import { requireAuth } from '../middleware/auth';
+import { can, requireAuth } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
 import { notifyMany, notifyStaff } from '../services/notifications';
 import { syncPassesForListing } from '../services/passes';
 import { organiserSections } from './hosting';
+import { paidPriceShape, publishCheck, requirePaidPrice, growsLarge } from '../services/hostRules';
 import { activityIsMixedAge, rosterFilter } from '../services/ageSafety';
 
 /**
@@ -38,8 +39,18 @@ async function ownActivity(id: string, userId: string) {
   return activity;
 }
 
+/**
+ * Stopped by the Enhakkore team (or turned down by it): its host still sees the
+ * page, the people and the reason, but does not change it,
+ * add dates or write to participants until the team puts it back.
+ */
+const STOPPED = ['SUSPENDED', 'ARCHIVED', 'REJECTED'];
+function assertNotStopped(activity: { status: string }) {
+  if (STOPPED.includes(activity.status)) throw ApiError.conflict('The Enhakkore team has stopped this activity, so it cannot be changed or announced for now. Contact the team to put it right.', 'activity_stopped');
+}
+
 /** Everyone who should hear about a change: approved participants and people registered for upcoming sessions. */
-async function audience(activityId: string, sessionId?: string) {
+export async function audience(activityId: string, sessionId?: string) {
   const [participants, registrations] = await Promise.all([
     sessionId ? [] : prisma.activityParticipant.findMany({ where: { activityId, status: { in: ['APPROVED', 'REQUESTED', 'WAITLIST'] } }, select: { userId: true } }),
     prisma.sessionRegistration.findMany({ where: { status: 'REGISTERED', session: sessionId ? { id: sessionId } : { activityId, startsAt: { gte: new Date() } } }, select: { userId: true } }),
@@ -140,6 +151,7 @@ const activitySchema = z
     organiserPhone: z.string().trim().min(7, 'A phone or WhatsApp number for the Enhakkore team (never shown publicly).').max(30),
     coverImage: z.string().url().optional().or(z.literal('')),
     paid: z.boolean().default(false),
+    ...paidPriceShape,
     verification: z.enum(['NONE', 'QR', 'MANUAL']).default('NONE'),
     // A group chat is on unless the organiser turns it off, so people who join land in it.
     chatEnabled: z.boolean().default(true),
@@ -148,6 +160,7 @@ const activitySchema = z
     acceptedRules: z.literal(true, { errorMap: () => ({ message: 'Please accept the activity rules.' }) }),
   })
   .superRefine((value, ctx) => {
+    requirePaidPrice(value, ctx);
     if (value.mode === 'IN_PERSON' && !value.meetingPoint) ctx.addIssue({ code: 'custom', path: ['meetingPoint'], message: 'Give a public meeting place (never a home address).' });
     if (value.scheduleType === 'RECURRING') {
       if (!value.repeatEvery) ctx.addIssue({ code: 'custom', path: ['repeatEvery'], message: 'Choose how often it repeats.' });
@@ -209,9 +222,10 @@ hostRouter.post(
     }
     let slug = slugify(input.title) || `activity-${shortCode(4).toLowerCase()}`;
     if (await prisma.activity.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
-    // Paid or large activities are checked by the team before going live; others publish straight away.
-    const enhanced = input.paid || (input.capacity ?? 0) > 50;
-    const status = !input.publish ? 'DRAFT' : enhanced ? 'PENDING_REVIEW' : 'PUBLISHED';
+    // Anyone publishes straight away, whatever the price, size or category (hostRules).
+    const check = await publishCheck(req, { categoryId: input.categoryId, paid: input.paid, capacity: input.capacity ?? null });
+    const status = input.publish ? 'PUBLISHED' : 'DRAFT';
+    const ageRestriction = stricterAgeLimit(input.ageRestriction, check.ageLimit);
     const dates = input.scheduleType === 'RECURRING' ? sessionDates(input) : [];
     if (input.scheduleType === 'RECURRING' && dates.length === 0) throw ApiError.unprocessable('No dates match that schedule. Check the days and the end date.');
     const startsAt = dates[0] ?? new Date(input.startsAt);
@@ -241,7 +255,7 @@ hostRouter.post(
           level: input.level,
           equipment: input.equipment || null,
           rules: input.rules || null,
-          eligibility: input.ageRestriction ? `Age: ${input.ageRestriction}` : null,
+          eligibility: ageRestriction ? `Age: ${ageRestriction}` : null,
           cancellationTerms: input.cancellationTerms || null,
           organiserName: user.name,
           organiserPhone: input.organiserPhone,
@@ -249,8 +263,9 @@ hostRouter.post(
           source: 'COMMUNITY',
           status,
           publishedAt: status === 'PUBLISHED' ? new Date() : null,
-          reviewLevel: enhanced ? 'ENHANCED' : 'STANDARD',
-          reviewNotes: input.paid ? 'The organiser says this is a paid activity — verify the organiser and the payment arrangements before publishing.' : null,
+          price: input.paid ? input.price : null,
+          currency: input.currency,
+          reviewLevel: check.watch.length ? 'ENHANCED' : 'STANDARD',
           coverImage: input.coverImage || null,
           verification: input.verification,
           chatEnabled: input.chatEnabled,
@@ -265,7 +280,7 @@ hostRouter.post(
       }
       return created;
     });
-    if (status !== 'DRAFT') await announceNew(activity, status);
+    if (status === 'PUBLISHED') await announceNew(activity, check.watch);
     res.status(201).json({
       id: activity.id,
       slug: activity.slug,
@@ -274,9 +289,7 @@ hostRouter.post(
       message:
         status === 'DRAFT'
           ? 'Saved as a draft. Publish it when you are ready.'
-          : status === 'PENDING_REVIEW'
-            ? 'Because it is paid or large, the Enhakkore team checks it before it goes live. You will be notified.'
-            : 'Published. It now appears in Discover and on its own page.',
+          : 'Published. It now appears in Discover and on its own page.',
     });
   }),
 );
@@ -290,15 +303,18 @@ export function describeRepeat(every?: string, days?: number[]) {
   return 'On selected dates';
 }
 
-export async function announceNew(activity: { id: string; slug: string; title: string; organiserUserId: string | null; createdById: string | null }, status: string) {
+/** Tells the team about an activity that has just gone live, with what to look at (`watch`), and adds it to the host's history. */
+export async function announceNew(activity: { id: string; slug: string; title: string; organiserUserId: string | null; createdById: string | null }, watch: string[]) {
+  // The activity is already live: a notice that cannot be sent must not look to its host like a failed publish.
   await notifyStaff('activities.view', {
-    type: 'HOSTED_ACTIVITY',
-    title: status === 'PUBLISHED' ? `New activity published: ${activity.title}` : `Activity waiting for review: ${activity.title}`,
-    body: status === 'PUBLISHED' ? 'Published by a member. Look into it if anything is reported.' : 'Paid or large: check the organiser and arrangements before publishing.',
+    // One the team should look at is a team alert: it is not switched off with a member's own hosting notices.
+    type: watch.length ? 'SYSTEM_ALERT' : 'HOSTED_ACTIVITY',
+    title: `New activity published: ${activity.title}`,
+    body: watch.length ? `It is live. Please look at it, because ${watch.join(', and ')}.` : 'Published by a member. Look into it if anything is reported.',
     link: `/admin/r/activities/${activity.id}`,
-  });
+  }).catch((error) => console.error('New activity notice failed:', error instanceof Error ? error.name : 'unknown error'));
   const owner = activity.organiserUserId ?? activity.createdById;
-  if (owner && status === 'PUBLISHED') await recordActivity({ userId: owner, action: 'CREATED_ACTIVITY', title: `Hosted ${activity.title}`, link: `/activities/${activity.slug}`, subjectType: 'ACTIVITY', subjectId: activity.id });
+  if (owner) await recordActivity({ userId: owner, action: 'CREATED_ACTIVITY', title: `Hosted ${activity.title}`, link: `/activities/${activity.slug}`, subjectType: 'ACTIVITY', subjectId: activity.id }).catch(() => undefined);
 }
 
 const editSchema = z.object({
@@ -310,6 +326,8 @@ const editSchema = z.object({
   startsAt: z.string().datetime().optional(),
   endsAt: z.string().datetime().optional().or(z.literal('')),
   capacity: z.number().int().min(1).max(100000).nullable().optional(),
+  /** In the smallest unit of the activity's own currency; null makes it free. */
+  price: paidPriceShape.price,
   coverImage: z.string().url().optional().or(z.literal('')),
   rules: z.string().trim().max(3000).optional(),
   equipment: z.string().trim().max(1000).optional(),
@@ -324,16 +342,39 @@ hostRouter.patch(
   '/activities/:id',
   route(async (req, res) => {
     const activity = await ownActivity(req.params.id, req.auth!.id);
+    assertNotStopped(activity);
     const input = editSchema.parse(req.body);
     if (input.capacity && input.capacity < activity.spotsTaken) throw ApiError.unprocessable(`${activity.spotsTaken} people are already approved; the capacity cannot be lower.`);
     const { notice, ...fields } = input;
+    // One saved in an event category before events had their own form: a new price or more places meet the event checks.
+    const dearer = !!fields.price && fields.price !== activity.price;
+    const bigger = !!fields.capacity && fields.capacity > (activity.capacity ?? 0);
+    if ((dearer || bigger) && activity.categoryId && (await prisma.category.count({ where: { id: activity.categoryId, kind: 'EVENT' } }))) {
+      await publishCheck(req, { categoryId: activity.categoryId, paid: !!(fields.price ?? activity.price), capacity: fields.capacity ?? activity.capacity }, true);
+    }
     const data: Record<string, unknown> = { ...fields };
+    const large = growsLarge(req, activity.capacity, fields.capacity);
+    if (large) data.reviewLevel = 'ENHANCED';
+    if (fields.price !== undefined) data.price = fields.price || null;
+    const repriced = fields.price !== undefined && (fields.price || null) !== (activity.price || null);
+    const live = ['PUBLISHED', 'FULL', 'PAUSED'].includes(activity.status);
+    const nowPaid = repriced && !!fields.price && !activity.price && !can(req, 'activities.publish');
+    if (nowPaid) data.reviewLevel = 'ENHANCED';
     if (fields.startsAt) data.startsAt = new Date(fields.startsAt);
     if (fields.endsAt !== undefined) data.endsAt = fields.endsAt ? new Date(fields.endsAt) : null;
     if (fields.coverImage !== undefined) data.coverImage = fields.coverImage || null;
     const updated = await prisma.activity.update({ where: { id: activity.id }, data });
+    if (large && live) {
+      await notifyStaff('activities.view', { type: 'SYSTEM_ALERT', title: `Activity now has ${fields.capacity} places: ${activity.title}`, body: `The host raised it past ${LARGE_ACTIVITY} places. It stays live. Please look at it.`, link: `/admin/r/activities/${activity.id}` });
+    }
+    if (nowPaid && live) {
+      await notifyStaff('activities.view', { type: 'SYSTEM_ALERT', title: `Activity is now paid: ${activity.title}`, body: 'It was free, and its host has set a price. It stays live. Please look at it.', link: `/admin/r/activities/${activity.id}` });
+    }
+    if (repriced && live) {
+      await notifyMany(await audience(activity.id), { type: 'EVENT_CHANGE', title: `Price change · ${activity.title}`, body: `${fields.price ? `The price is now ${formatMoney({ amount: fields.price, currency: activity.currency })}` : 'It is now free'}.${notice ? ` ${notice}` : ''}`, link: `/activities/${activity.slug}` });
+    }
     const moved = (fields.startsAt && new Date(fields.startsAt).getTime() !== activity.startsAt?.getTime()) || (fields.meetingPoint !== undefined && fields.meetingPoint !== (activity.meetingPoint ?? ''));
-    if (moved && ['PUBLISHED', 'FULL', 'PAUSED'].includes(activity.status)) {
+    if (moved && live) {
       await notifyMany(await audience(activity.id), { type: 'EVENT_CHANGE', title: `Schedule change · ${activity.title}`, body: notice || 'The organiser changed the time or meeting place. Check the details.', link: `/activities/${activity.slug}` });
       if (activity.verification !== 'NONE') await syncPassesForListing('ACTIVITY', activity.id);
     }
@@ -362,14 +403,17 @@ hostRouter.post(
     if (action === 'unpublish' && (await prisma.activityParticipant.count({ where: { activityId: activity.id, status: 'APPROVED' } })) > 0) {
       throw ApiError.unprocessable('People are already registered. Pause or cancel it instead, so they are told.');
     }
-    // Publishing a paid or large draft goes to the team first.
-    const to = action === 'publish' && activity.reviewLevel === 'ENHANCED' ? 'PENDING_REVIEW' : action === 'resume' ? activity.pausedFrom ?? 'PUBLISHED' : rule.to;
+    // A draft goes live when its host publishes it. The rule is asked again, as the host's age or the team's settings
+    // may have changed since it was saved. What was noted for the team then still counts.
+    const watch = action === 'publish' ? (await publishCheck(req, { categoryId: activity.categoryId, paid: !!activity.price, capacity: activity.capacity }, true)).watch : [];
+    if (action === 'publish' && !watch.length && activity.reviewLevel === 'ENHANCED') watch.push('it was marked for the team when it was saved');
+    const to = action === 'resume' ? activity.pausedFrom ?? 'PUBLISHED' : rule.to;
     const changed = await prisma.activity.updateMany({
       where: { id: activity.id, status: activity.status },
       data: { status: to, ...(action === 'pause' ? { pausedFrom: activity.status } : {}), ...(to === 'PUBLISHED' && !activity.publishedAt ? { publishedAt: new Date() } : {}) },
     });
     if (!changed.count) throw ApiError.conflict('It was changed a moment ago. Refresh and try again.');
-    if (action === 'publish') await announceNew(activity, to);
+    if (action === 'publish') await announceNew(activity, watch);
     if (action === 'cancel') {
       await prisma.activitySession.updateMany({ where: { activityId: activity.id, startsAt: { gte: new Date() }, status: { not: 'CANCELLED' } }, data: { status: 'CANCELLED', notice: reason ?? 'Cancelled by the organiser.' } });
       await prisma.pass.updateMany({ where: { listingType: 'ACTIVITY', listingId: activity.id, status: 'VALID' }, data: { status: 'CANCELLED' } });
@@ -418,6 +462,7 @@ hostRouter.post(
   '/activities/:id/sessions',
   route(async (req, res) => {
     const activity = await ownActivity(req.params.id, req.auth!.id);
+    assertNotStopped(activity);
     const input = z.object({ startsAt: z.string().datetime(), endsAt: z.string().datetime().optional(), meetingPoint: z.string().trim().max(200).optional(), capacity: z.number().int().min(1).max(100000).optional() }).parse(req.body);
     if (new Date(input.startsAt).getTime() < Date.now()) throw ApiError.unprocessable('Choose a date in the future.');
     if ((await prisma.activitySession.count({ where: { activityId: activity.id, startsAt: { gte: new Date() } } })) >= 120) throw ApiError.unprocessable('That is the maximum number of upcoming dates.');
@@ -435,6 +480,7 @@ hostRouter.patch(
   '/activities/:id/sessions/:sessionId',
   route(async (req, res) => {
     const activity = await ownActivity(req.params.id, req.auth!.id);
+    assertNotStopped(activity);
     const input = z.object({ cancel: z.boolean().optional(), startsAt: z.string().datetime().optional(), meetingPoint: z.string().trim().max(200).optional(), notice: z.string().trim().max(500).optional() }).parse(req.body);
     const session = await prisma.activitySession.findFirst({ where: { id: req.params.sessionId, activityId: activity.id } });
     if (!session) throw ApiError.notFound();
@@ -461,6 +507,7 @@ hostRouter.post(
   limiter,
   route(async (req, res) => {
     const activity = await ownActivity(req.params.id, req.auth!.id);
+    assertNotStopped(activity);
     const { message } = z.object({ message: z.string().trim().min(3).max(1000) }).parse(req.body);
     const people = await audience(activity.id);
     await notifyMany(people, { type: 'HOSTED_ACTIVITY', title: `${activity.title}: message from the organiser`, body: message, link: `/activities/${activity.slug}` });

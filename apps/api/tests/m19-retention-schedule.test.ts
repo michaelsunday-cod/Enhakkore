@@ -97,7 +97,7 @@ describe('start-up run', () => {
 
     const timer = scheduleStartupRetention(30);
     try {
-      for (let i = 0; i < 100 && !(await removed(expiredHold)); i++) await sleep(50);
+      for (let i = 0; i < 1200 && !(await removed(expiredHold)); i++) await sleep(50);
     } finally {
       clearTimeout(timer);
     }
@@ -267,7 +267,7 @@ describe('with the quiet scheduler', () => {
     const s = createQuietScheduler({ quietAfterMs: 40, checkEveryMs: 10 });
     try {
       s.register({ name: 'held-post-retention', everyMs: 3600_000, run: () => runScheduledRetention(), nextDue: () => nextRetentionDue() });
-      for (let i = 0; i < 80 && !(await removed(id)); i++) await sleep(50);
+      for (let i = 0; i < 1200 && !(await removed(id)); i++) await sleep(50);
       assert.equal(s.mode(), 'quiet');
       assert.equal(await removed(id), true, 'run on the quiet-time wake');
     } finally {

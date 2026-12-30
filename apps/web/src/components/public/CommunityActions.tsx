@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '@/components/ui';
+import { communityPath, inviteTokenFrom } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
@@ -29,7 +30,7 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
   const [invite, setInvite] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    setInvite(new URLSearchParams(window.location.search).get('invite'));
+    setInvite(inviteTokenFrom(window.location.search));
   }, []);
   const load = useCallback(() => api.get<Detail>(`/public/communities/${slug}`).then(setDetail).catch(() => undefined), [slug]);
   useEffect(() => {
@@ -66,7 +67,7 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
       <div className="rounded-[1.1rem] border border-line bg-[color:var(--color-cream)] p-5">
         <p className="font-semibold text-acacia-700">{memberCount} member{memberCount === 1 ? '' : 's'}</p>
         <p className="mt-1 text-sm text-ink-soft">Join free to get announcements and see who else is in.</p>
-        <Link href={`/join?next=/experiences/communities/${slug}`} className="mt-3 inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Join Enhakkore</Link>
+        <Link href={`/join?next=${encodeURIComponent(communityPath(slug, invite))}`} className="mt-3 inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Join Enhakkore</Link>
       </div>
     );
   }

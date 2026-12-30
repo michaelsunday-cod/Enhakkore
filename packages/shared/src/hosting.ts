@@ -51,11 +51,11 @@ export interface HostOption {
   official?: boolean;
   /** Business or commercial: always checked by the team unless staff publish it. */
   commercial?: boolean;
-  /** Admin setting: who may host it (default: the built-in rules). */
+  /** Admin setting: who may host it (default: the built-in rules). Not used for activities, which anyone can publish. */
   hosts?: HostAudience;
   /** Admin setting: the host must be at least this old. */
   minAge?: number | null;
-  /** Admin setting: the team checks every listing of this kind first. */
+  /** Admin setting. Events: the team checks every listing of this kind first. Activities: they go live, and the team is asked to look. */
   alwaysReview?: boolean;
   /** Admin setting: public and private, public only, or private (link) only. */
   visibility?: HostVisibility;
@@ -123,7 +123,8 @@ export function builderOptions(settings: BuilderSettings | null | undefined): (H
       label: o.label?.trim() || option.label,
       icon: o.icon?.trim() || option.icon,
       blurb: o.blurb?.trim() ?? option.blurb,
-      hosts: o.hosts ?? option.hosts,
+      // Anyone can publish an activity, so this setting only applies to events and trips.
+      hosts: option.destination === 'ACTIVITY' ? 'ANYONE' as const : o.hosts ?? option.hosts,
       minAge: o.minAge ?? option.minAge ?? null,
       alwaysReview: o.alwaysReview ?? option.alwaysReview ?? false,
       visibility: o.visibility ?? option.visibility ?? 'ANY',
@@ -319,16 +320,73 @@ export type HostDecision =
   | { allowed: false; reason: string; apply?: 'ORGANISER' | 'TRAVEL' }
   | { allowed: true; review: boolean; why?: string };
 
-/** Above this many places a member's listing is checked by the team first. */
+/** Above this many places the team is asked to look at an activity. It is live all the same. */
 export const LARGE_ACTIVITY = 50;
+/** Above this many places a member's event is checked by the team first. */
 export const LARGE_EVENT = 100;
+
+/**
+ * Categories whose listings are parties or nights out, so 18+ for hosts and
+ * guests, whichever form is used. Other things in the same sections (concerts,
+ * brunches, game nights, meet-ups, award nights) are open to all ages.
+ */
+const ADULTS_ONLY_SLUG = /(^|-)(party|parties|nightlife|lounges?)(-|$)|(^|-)(club|social|karaoke)-nights?(-|$)/;
+export function isAdultsOnlyCategory(category: { kind: string; slug: string } | null | undefined): boolean {
+  return !!category && category.kind !== 'PLACE' && ADULTS_ONLY_SLUG.test(category.slug);
+}
+
+/** The youngest age an age limit names ("18+", "Age: 21+ only", "Ages 16 +"), or 0. The strictest one counts. */
+export function ageLimitOf(text: string | null | undefined): number {
+  return Math.max(0, ...[...(text ?? '').matchAll(/\b(\d{1,2})\s*\+/g)].map((found) => Number(found[1])));
+}
+
+/**
+ * The age an event is limited to, or 0 when it is open to all ages. Read from its age restriction, also when it is
+ * written in words ("Adults only", "18 and over", "No under 18s"), and from its category or subcategory: parties and
+ * nights out are 18+ even when nobody wrote it down.
+ */
+export function eventMinAge(ageRestriction: string | null | undefined, ...categories: ({ kind: string; slug: string } | null | undefined)[]): number {
+  const text = ageRestriction ?? '';
+  const inWords = [
+    ...text.matchAll(/\b(?:over|above)[\s-]*(\d{2})(?:s|\b)|\b(\d{2})\s*(?:years?(?:\s*old)?|yrs)?\s*(?:and|or|&)\s*(?:over|above|older|up)\b|\bno\s+(?:one\s+)?under[\s-]*(\d{2})(?:s|\b)/gi),
+  ].map((found) => Number(found[1] ?? found[2] ?? found[3]));
+  const adults = /\badults?[\s-]only\b|\b(?:only|strictly)\s+(?:for\s+)?adults\b|\bno\s+(?:minors|children|kids)\b/i.test(text) ? 18 : 0;
+  return Math.max(ageLimitOf(text), adults, ...inWords, categories.some(isAdultsOnlyCategory) ? 18 : 0);
+}
+
+/** The stricter of what the host typed and what this kind always carries. The host's own words stay when they are as strict. */
+export function stricterAgeLimit(typed: string | null | undefined, always: string | null | undefined): string | null {
+  const own = typed?.trim() || null;
+  return always && ageLimitOf(own) < ageLimitOf(always) ? always : own;
+}
+
+/**
+ * An activity keeps its age limit as "Age: 18+" among who can take part. What the team types itself ("18+ only",
+ * "Adults 18+") counts too; other numbers ("groups of 10+ people") do not.
+ */
+export function activityMinAge(eligibility: string | null | undefined, category?: { kind: string; slug: string } | null): number {
+  const lines = [...(eligibility ?? '').matchAll(/\b(?:ages?|aged|adults?(?: only)?)\s*:?\s*\(?(\d{1,2})\s*\+|(?:^|[\n.;,])\s*(\d{2})\s*\+(?=\s*(?:only\b|years?\b|yrs\b|$|[\n.;,]))/gi)].map((found) => Number(found[1] ?? found[2]));
+  return Math.max(0, isAdultsOnlyCategory(category) ? 18 : 0, ...lines);
+}
 
 /**
  * Who may publish what, and whether the team checks it first. The server runs
  * this for every publish; the builder runs it to explain the outcome early.
+ *
+ * Activities never wait for the team: anyone can publish one straight away,
+ * whatever its price, size or category. The only refusal is about age: an
+ * adults-only kind needs a host whose date of birth shows they are old enough.
+ * What the team should look at once it is live is a separate question
+ * (activityWatch).
  */
 export function hostDecision(option: HostOption, ctx: HostContext, req: HostRequest): HostDecision {
-  const staff = option.destination === 'EVENT' ? ctx.canPublishEvents : option.destination === 'ACTIVITY' ? ctx.canPublishActivities : false;
+  if (option.destination === 'ACTIVITY') {
+    const minAge = hostAge(option);
+    if (minAge && ctx.age === null && !ctx.canPublishActivities) return { allowed: false, reason: `Add your date of birth to your profile first. ${option.adultsOnly ? 'Nightlife and parties' : `${option.label} listings`} can only be hosted by members aged ${minAge} or over.` };
+    if (minAge && ctx.age !== null && ctx.age < minAge) return { allowed: false, reason: option.adultsOnly ? `Nightlife and parties can only be hosted by members aged ${minAge} or over.` : `${option.label} can only be hosted by members aged ${minAge} or over.` };
+    return { allowed: true, review: false };
+  }
+  const staff = option.destination === 'EVENT' && ctx.canPublishEvents;
   if (option.hosts === 'STAFF' && !staff) return { allowed: false, reason: `${option.label} listings are published by the Enhakkore team only.` };
   if (option.hosts === 'ORGANISERS' && !staff && !ctx.verifiedOrganizer && !ctx.approvedOrganiser) {
     return { allowed: false, reason: `${option.label} listings are published by approved organisers. Apply as an organiser to host them.`, apply: 'ORGANISER' };
@@ -341,20 +399,32 @@ export function hostDecision(option: HostOption, ctx: HostContext, req: HostRequ
   return decision;
 }
 
+/** The youngest age that may host this kind, or 0. */
+export function hostAge(option: Pick<HostOption, 'adultsOnly' | 'minAge'>): number {
+  return Math.max(option.adultsOnly ? 18 : 0, option.minAge ?? 0);
+}
+
+/**
+ * Why the team should look at an activity that has just gone live, for the
+ * team's alert. It never delays or stops publishing, and hosts are not shown it.
+ */
+export function activityWatch(option: HostOption, ctx: HostContext, req: HostRequest, categoryMarked = false): string[] {
+  if (ctx.canPublishActivities) return [];
+  return [
+    req.paid ? 'it is paid' : null,
+    (req.capacity ?? 0) > LARGE_ACTIVITY ? `it has more than ${LARGE_ACTIVITY} places` : null,
+    option.alwaysReview || categoryMarked ? 'the team watches this kind of activity' : null,
+  ].filter((reason): reason is string => !!reason);
+}
+
 function baseDecision(option: HostOption, ctx: HostContext, req: HostRequest): HostDecision {
   const large = (limit: number) => (req.capacity ?? 0) > limit;
   if (option.destination === 'TRAVEL') {
     if (!ctx.verifiedOrganizer) return { allowed: false, reason: 'Trips are published by verified travel organisers. Apply as a travel organiser to host trips.', apply: 'TRAVEL' };
     return { allowed: true, review: true, why: 'Every trip is checked by the Enhakkore team before it is listed in Travel.' };
   }
+  if (option.adultsOnly && ctx.age === null && !ctx.canPublishEvents) return { allowed: false, reason: 'Add your date of birth to your profile first. Nightlife and parties can only be hosted by members aged 18 or over.' };
   if (option.adultsOnly && ctx.age !== null && ctx.age < 18) return { allowed: false, reason: 'Nightlife and parties can only be hosted by members aged 18 or over.' };
-  if (option.destination === 'ACTIVITY') {
-    if (ctx.canPublishActivities) return { allowed: true, review: false };
-    if (req.paid) return { allowed: true, review: true, why: 'Paid activities are checked by the team before they go live.' };
-    if (large(LARGE_ACTIVITY)) return { allowed: true, review: true, why: `Activities for more than ${LARGE_ACTIVITY} people are checked by the team before they go live.` };
-    if (option.adultsOnly && ctx.age === null) return { allowed: true, review: true, why: 'Add your date of birth to your profile to publish nightlife straight away. Until then the team checks it first.' };
-    return { allowed: true, review: false };
-  }
   // Events
   if (ctx.canPublishEvents) return { allowed: true, review: false };
   if (option.official && !ctx.verifiedOrganizer && !ctx.approvedOrganiser) {

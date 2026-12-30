@@ -8,15 +8,18 @@ import {
   PAYMENT_RECORD_METHODS,
   RELATED_TYPES,
   SUPPORTED_CURRENCIES,
+  moneyInputHelp,
+  refundEvidenceProblem,
   toMajor,
   toMinor,
 } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, can, isHeldForTwoFactor, twoFactorSetupRequired } from '../../middleware/auth';
 import { audit, changedFields } from '../../services/audit';
 import { byCurrency } from '../../services/ledger';
+import { claimRefundReference, refundRefKey, withRefundReferenceGuard } from '../../services/paymentRefs';
 
 /**
  * The money side of the control centre.
@@ -97,6 +100,27 @@ function transactionFiguresChange(
   );
 }
 
+/**
+ * What a line says about its money besides the figures: how and to whom it was
+ * paid, and its proof. Locked with them once a second person has verified the
+ * line; only a note can still be added, after what is there. To correct
+ * anything else, cancel the line and record it again, or move it back to
+ * pending first, so it is checked again.
+ */
+const PROOF_FIELDS = ['paymentMethod', 'reference', 'counterparty', 'receiptUrl', 'relatedType', 'relatedId'] as const;
+type Proof = { [K in (typeof PROOF_FIELDS)[number] | 'notes']?: string | null };
+function assertProofKept(input: Proof, before: Proof & { status: string }): void {
+  if (before.status !== 'VERIFIED') return;
+  if (PROOF_FIELDS.some((key) => input[key] !== undefined && (input[key] ?? '') !== (before[key] ?? ''))) {
+    throw ApiError.unprocessable('This line is verified, so its details and receipt are locked. To correct them, cancel this line with a reason and record it again, so someone checks it again.', 'verified_locked');
+  }
+  if (input.notes !== undefined && !addsToNote(input.notes, before.notes)) {
+    throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { notes: 'This line is verified, so its note stays. Add to it below what is already there.' });
+  }
+}
+/** The new note is the old one, with or without something after it. */
+const addsToNote = (next: string | null, before: string | null | undefined) => (next ?? '').startsWith(before ?? '');
+
 /** True when a PATCH would change a donation's figures. */
 function donationFiguresChange(
   input: { amount?: number; currency?: string; projectId?: string | null },
@@ -130,7 +154,7 @@ function makerChecked(row: { createdById: string | null; createdAt: Date; verifi
  */
 async function verifyPaymentLine(
   req: Parameters<typeof assertPermission>[0],
-  before: { id: string; status: string; type: string; amount: number; currency: string; createdById: string | null; bookingId: string | null; registrationId: string | null },
+  before: { id: string; status: string; updatedAt: Date; notes: string | null; receiptUrl: string | null; type: string; amount: number; currency: string; createdById: string | null; bookingId: string | null; registrationId: string | null },
   status: string,
   notes: { notes?: string | null; receiptUrl?: string | null },
 ) {
@@ -148,18 +172,19 @@ async function verifyPaymentLine(
   assertNotOwnMoney(req, owner, 'This payment is on your own booking, so someone else has to verify it.');
   const now = new Date();
   const moved = await prisma.financeTransaction.updateMany({
-    where: { id: before.id, status: 'PENDING' },
+    // Exactly the line the checker saw: not one whose note or receipt changed meanwhile.
+    where: { id: before.id, status: 'PENDING', updatedAt: before.updatedAt },
     data: { ...notes, status: 'VERIFIED', verifiedById: req.auth!.id, verifiedAt: now },
   });
-  if (moved.count === 0) throw new ApiError(409, 'Someone has just verified this line. Refresh to see it.', 'already_verified');
+  if (moved.count === 0) throw new ApiError(409, 'Someone has just changed or verified this line. Refresh to see it.', 'already_verified');
   const row = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
   await audit(req, {
     action: 'finance',
     entityType: 'transactions',
     entityId: row.id,
-    summary: `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment (second check)`,
-    before: { status: before.status },
-    after: { status: row.status, ...makerChecked(row) },
+    summary: `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment (second check)${proofRemark(row)}`,
+    before: { status: before.status, ...(notes.notes !== undefined ? { notes: before.notes } : {}), ...(notes.receiptUrl !== undefined ? { receiptUrl: before.receiptUrl } : {}) },
+    after: { status: row.status, ...(notes.notes !== undefined ? { notes: row.notes } : {}), ...(notes.receiptUrl !== undefined ? { receiptUrl: row.receiptUrl } : {}), ...makerChecked(row) },
     sensitive: true,
   });
   return row;
@@ -226,6 +251,30 @@ function checkCategory(type: string, category: string) {
   if (!ok) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { category: 'Choose a category that fits the type.' });
 }
 
+/** A typed amount in minor units. One with more decimals than its currency has is a typing mistake, never rounded. */
+function typedMinor(amount: number, currency: string): number {
+  const minor = toMinor(amount, currency);
+  if (minor <= 0 || Math.abs(toMajor(minor, currency) - amount) > 1e-6) {
+    throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { amount: moneyInputHelp('decimals', currency) });
+  }
+  return minor;
+}
+
+/**
+ * Added to the audit entry when a refund without proof gets its second check.
+ * Every way of recording one now asks for proof, so this is one from before.
+ */
+const proofRemark = (row: { type: string; paymentMethod: string | null; reference: string | null; notes: string | null }) =>
+  row.type === 'REFUND' && refundEvidenceProblem({ method: row.paymentMethod, reference: row.reference, note: row.notes }) ? ' — older refund, no proof on file' : '';
+
+/** A refund typed into Finance carries the same proof as one recorded on a booking. */
+function assertRefundEvidence(line: { paymentMethod?: string | null; reference?: string | null; notes?: string | null }) {
+  const missing = refundEvidenceProblem({ method: line.paymentMethod, reference: line.reference, note: line.notes });
+  if (!missing) return;
+  const field = { method: 'paymentMethod', reference: 'reference', note: 'notes' }[missing.field];
+  throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { [field]: missing.message });
+}
+
 financeRouter.post(
   '/transactions',
   route(async (req, res) => {
@@ -234,17 +283,24 @@ financeRouter.post(
     checkCategory(input.type, input.category);
     // Maker-checker: a hand-recorded line starts PENDING; someone else verifies it.
     const status = input.status === 'VERIFIED' ? 'PENDING' : input.status;
-    const row = await prisma.financeTransaction.create({
-      data: {
-        ...input,
-        status,
-        amount: toMinor(input.amount, input.currency),
-        date: new Date(`${input.date}T12:00:00Z`),
-        relatedId: input.relatedType === 'NONE' ? null : (input.relatedId ?? null),
-        relatedLabel: (await relatedLabelFor(input.relatedType, input.relatedId)) ?? input.relatedLabel ?? null,
-        createdById: req.auth!.id,
-      },
-    });
+    const data = {
+      ...input,
+      status,
+      amount: typedMinor(input.amount, input.currency),
+      date: new Date(`${input.date}T12:00:00Z`),
+      relatedId: input.relatedType === 'NONE' ? null : (input.relatedId ?? null),
+      relatedLabel: (await relatedLabelFor(input.relatedType, input.relatedId)) ?? input.relatedLabel ?? null,
+      createdById: req.auth!.id,
+    };
+    // A cancelled line holds no reference: it can be recorded again correctly.
+    const refund = input.type === 'REFUND' && status !== 'CANCELLED';
+    if (refund) assertRefundEvidence(input);
+    const row = await withRefundReferenceGuard(() =>
+      prisma.$transaction(async (tx) => {
+        if (refund) await claimRefundReference(tx, input.reference);
+        return tx.financeTransaction.create({ data: { ...data, refKey: refund ? refundRefKey(input.reference) : null } });
+      }),
+    );
     await audit(req, {
       action: 'finance',
       entityType: 'transactions',
@@ -273,8 +329,25 @@ financeRouter.patch(
         throw ApiError.unprocessable('This line came from a recorded booking or ticket payment, so its amount and details are locked. To correct it, refund on the booking.', 'verified_locked');
       }
       const { status, ...notes } = allowed;
+      // On a refund the note is part of its proof (how cash was handed over): added to, never erased.
+      if (before.type === 'REFUND' && notes.notes !== undefined && !addsToNote(notes.notes, before.notes)) {
+        throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { notes: 'The refund’s own note stays. Add to it below what is already there.' });
+      }
       if (status === undefined || (status === before.status && status !== 'VERIFIED')) {
-        const row = await prisma.financeTransaction.update({ where: { id: before.id }, data: notes });
+        assertProofKept(notes, before);
+        const moved = await prisma.financeTransaction.updateMany({ where: { id: before.id, updatedAt: before.updatedAt }, data: notes });
+        if (moved.count === 0) throw new ApiError(409, 'Someone has just changed this line. Refresh to see it, then try again.', 'transaction_conflict');
+        const row = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
+        const diff = changedFields(before, row);
+        await audit(req, {
+          action: 'finance',
+          entityType: 'transactions',
+          entityId: row.id,
+          summary: `Edited the note or receipt of a ${row.type.toLowerCase()} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment, ${toMajor(row.amount, row.currency)} ${row.currency}`,
+          before: diff.before,
+          after: diff.after,
+          sensitive: true,
+        });
         return res.json(row);
       }
       return res.json(await verifyPaymentLine(req, before, status, notes));
@@ -299,11 +372,12 @@ financeRouter.patch(
         throw makerChecker('Only the person who recorded this line can change its figures. Cancel it and record a corrected line instead.');
       }
     }
+    assertProofKept(input, before);
     if (input.status === 'VERIFIED' && before.status !== 'VERIFIED' && before.createdById === req.auth!.id) {
       throw makerChecker('You recorded this line, so someone else has to verify it.');
     }
     const data: Record<string, unknown> = { ...input };
-    if (input.amount !== undefined) data.amount = toMinor(input.amount, currency);
+    if (input.amount !== undefined) data.amount = typedMinor(input.amount, currency);
     if (input.date) data.date = new Date(`${input.date}T12:00:00Z`);
     if (input.relatedType || input.relatedId !== undefined) {
       data.relatedLabel = (await relatedLabelFor(input.relatedType ?? before.relatedType, input.relatedId ?? before.relatedId)) ?? input.relatedLabel ?? null;
@@ -312,7 +386,34 @@ financeRouter.patch(
       data.verifiedById = req.auth!.id;
       data.verifiedAt = new Date();
     }
-    const row = await prisma.financeTransaction.update({ where: { id: before.id }, data });
+    // A line that is (or becomes) a refund keeps its proof and its reference's key; cancelling frees the reference.
+    if (type === 'REFUND' || before.type === 'REFUND') {
+      const next = { ...before, ...input };
+      // Checking or cancelling an older refund without proof leaves it as it is. Anything else (its
+      // amount, day, who it went to…) makes it a refund recorded now, and that needs the proof.
+      const changed =
+        changesFigures ||
+        before.status === 'CANCELLED' ||
+        (['paymentMethod', 'reference', 'notes', 'counterparty', 'relatedType', 'relatedId', 'relatedLabel'] as const).some((key) => input[key] !== undefined && (input[key] ?? '') !== (before[key] ?? ''));
+      if (type !== 'REFUND' || next.status === 'CANCELLED') data.refKey = null;
+      else if (changed) {
+        assertRefundEvidence(next);
+        data.refKey = refundRefKey(next.reference);
+      }
+    }
+    const row = await withRefundReferenceGuard(() =>
+      prisma.$transaction(async (tx) => {
+        if (data.refKey && data.refKey !== before.refKey) await claimRefundReference(tx, input.reference ?? before.reference, { exceptId: before.id });
+        // Judged on the line as read above, so one edited or verified meanwhile is not written over, and
+        // nobody verifies figures they have not seen.
+        const moved = await tx.financeTransaction.updateMany({ where: { id: before.id, updatedAt: before.updatedAt }, data });
+        if (moved.count === 0) {
+          const refund = type === 'REFUND' || before.type === 'REFUND';
+          throw new ApiError(409, `Someone has just changed this ${refund ? 'refund' : 'line'}. Refresh to see it, then try again.`, refund ? 'refund_conflict' : 'transaction_conflict');
+        }
+        return tx.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
+      }),
+    );
     const diff = changedFields(before, row);
     const verified = input.status === 'VERIFIED' && before.status !== 'VERIFIED';
     await audit(req, {
@@ -320,7 +421,7 @@ financeRouter.patch(
       entityType: 'transactions',
       entityId: row.id,
       summary: verified
-        ? `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} (second check)`
+        ? `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} (second check)${proofRemark(row)}`
         : `Edited ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency}`,
       before: diff.before,
       after: verified ? { ...diff.after, ...makerChecked(row) } : diff.after,
@@ -340,10 +441,15 @@ financeRouter.post(
       throw ApiError.unprocessable('This line came from a recorded booking payment. Use Refund on the booking instead.');
     }
     const { reason } = z.object({ reason: z.string().trim().min(3, 'Say why.').max(500) }).parse(req.body);
-    const row = await prisma.financeTransaction.update({
-      where: { id: before.id },
-      data: { status: 'CANCELLED', notes: `${before.notes ? `${before.notes}\n` : ''}Cancelled: ${reason}` },
+    if (before.status === 'CANCELLED') throw ApiError.conflict('This line is already cancelled.', 'already_cancelled');
+    // Only the line as read above: one verified or edited a moment ago is looked at again first.
+    const moved = await prisma.financeTransaction.updateMany({
+      where: { id: before.id, updatedAt: before.updatedAt },
+      // A cancelled refund no longer holds its reference, so it can be recorded again correctly.
+      data: { status: 'CANCELLED', notes: `${before.notes ? `${before.notes}\n` : ''}Cancelled: ${reason}`, ...(before.type === 'REFUND' ? { refKey: null } : {}) },
     });
+    if (moved.count === 0) throw new ApiError(409, 'Someone has just changed this line. Refresh to see it, then try again.', 'transaction_conflict');
+    const row = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
     await audit(req, { action: 'finance', entityType: 'transactions', entityId: row.id, summary: `Cancelled ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency}: ${reason}`, sensitive: true });
     res.json(row);
   }),
@@ -639,7 +745,9 @@ export { sendCsv };
 financeRouter.get(
   '/receipt',
   route(async (req, res) => {
-    if (!['finance.view', 'donations.view', 'bookings.view'].some((permission) => req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p === permission || p === `${permission.split('.')[0]}.*`))) {
+    const wanted = ['finance.view', 'donations.view', 'bookings.view'];
+    if (!wanted.some((permission) => can(req, permission))) {
+      if (wanted.some((permission) => isHeldForTwoFactor(req.auth, permission))) throw twoFactorSetupRequired();
       throw ApiError.forbidden();
     }
     const ref = typeof req.query.ref === 'string' ? req.query.ref : '';

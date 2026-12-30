@@ -1,11 +1,12 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { resourceByKey, type ResourceDef } from '@enhakkore/shared';
+import { resourceByKey, TEAM_ONLY_FIELDS, type ResourceDef } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission, can } from '../../middleware/auth';
+import { assertPermission, assertRightTo, assertTwoStepOn, can, rightTo } from '../../middleware/auth';
 import { audit, changedFields } from '../../services/audit';
+import { stopFor, tellParticipants } from '../../services/listingNotices';
 import { buildData, ensureSlug, toForm, toPublic, type Row, type SaveContext } from '../../services/resources/engine';
 import { HAS_PUBLISHED_AT, hooksFor } from '../../services/resources/hooks';
 import { storyFields, storyIsChecked, wordChecker } from '../../services/wordHighlights';
@@ -39,21 +40,31 @@ function delegate(resource: ResourceDef): any {
   return (prisma as any)[resource.model];
 }
 
-/** Conditions every query carries: the resource's own, plus ownership for partner roles. */
-function scopeWhere(req: Request, resource: ResourceDef): Row {
-  const hooks = hooksFor(resource);
-  const where: Row = { ...(hooks.baseWhere ?? {}) };
-  if (req.auth?.scope === 'OWN') {
-    if (!resource.ownerField) throw ApiError.forbidden('Your role only covers the listings assigned to you.');
-    where[resource.ownerField] = req.auth.id;
-  }
-  return where;
+type Right = 'ALL' | 'OWN';
+
+/** The viewer's right to do this here, or the usual refusal. OWN reaches only rows they manage. */
+function assertRight(req: Request, resource: ResourceDef, action: string): Right {
+  const right = assertRightTo(req, `${resource.permission}.${action}`);
+  if (right === 'OWN' && !resource.ownerField) throw ApiError.forbidden('Your role only covers the listings assigned to you.');
+  return right;
 }
 
-async function findScoped(req: Request, resource: ResourceDef, id: string): Promise<Row> {
+/** Whether the viewer may do this to this very row: everywhere, or because they manage it. */
+function mayOn(req: Request, resource: ResourceDef, action: string, row: Row | null): boolean {
+  const right = rightTo(req.auth, `${resource.permission}.${action}`);
+  return right === 'ALL' || (right === 'OWN' && !!resource.ownerField && (!row || row[resource.ownerField] === req.auth!.id));
+}
+
+/** Conditions every query carries: the resource's own, plus ownership when the right in use is limited. */
+function scopeWhere(req: Request, resource: ResourceDef, right: Right): Row {
+  const hooks = hooksFor(resource);
+  return { ...(hooks.baseWhere ?? {}), ...(right === 'OWN' ? { [resource.ownerField!]: req.auth!.id } : {}) };
+}
+
+async function findScoped(req: Request, resource: ResourceDef, id: string, right: Right): Promise<Row> {
   const hooks = hooksFor(resource);
   const row = await delegate(resource).findFirst({
-    where: { ...scopeWhere(req, resource), id },
+    where: { ...scopeWhere(req, resource, right), id },
     ...(hooks.include ? { include: hooks.include } : {}),
   });
   if (!row) throw ApiError.notFound('That item does not exist, or is not yours to manage.');
@@ -68,10 +79,10 @@ resourcesRouter.get(
   '/:resource',
   route(async (req, res) => {
     const resource = resolve(req);
-    assertPermission(req, `${resource.permission}.view`);
+    const right = assertRight(req, resource, 'view');
     const hooks = hooksFor(resource);
     const page = pageParams(req.query as Record<string, unknown>, 25, 100);
-    const where: Row = scopeWhere(req, resource);
+    const where: Row = scopeWhere(req, resource, right);
 
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     if (q) where.OR = resource.searchFields.map((field) => ({ [field]: textContains(q) }));
@@ -101,7 +112,7 @@ resourcesRouter.get(
       }),
       delegate(resource).count({ where }),
       resource.statusField
-        ? delegate(resource).groupBy({ by: [resource.statusField], where: scopeWhere(req, resource), _count: { _all: true } })
+        ? delegate(resource).groupBy({ by: [resource.statusField], where: scopeWhere(req, resource, right), _count: { _all: true } })
         : Promise.resolve([]),
     ]);
 
@@ -131,9 +142,8 @@ resourcesRouter.get(
   '/:resource/:id',
   route(async (req, res) => {
     const resource = resolve(req);
-    assertPermission(req, `${resource.permission}.view`);
     const hooks = hooksFor(resource);
-    const row = await findScoped(req, resource, String(req.params.id));
+    const row = await findScoped(req, resource, String(req.params.id), assertRight(req, resource, 'view'));
     const values = toForm(resource, row);
     if (hooks.loadVirtual) Object.assign(values, await hooks.loadVirtual(row));
     const shown = await adminRow(resource, row);
@@ -172,23 +182,76 @@ async function addStoryWordChecks(req: Request, stored: Row[], shown: Row[]): Pr
   });
 }
 
-const statusOnlyPermission = (resource: ResourceDef, req: Request, from: string | null, to: string | null) => {
+const statusOnlyPermission = (resource: ResourceDef, req: Request, row: Row, from: string | null, to: string | null) => {
   if (!resource.statusField || from === to) return;
   if (to === resource.archiveStatus || from === resource.archiveStatus) {
-    if (!can(req, `${resource.permission}.publish`) && !can(req, `${resource.permission}.edit`)) {
-      throw ApiError.forbidden('You do not have permission to archive or restore this.');
-    }
-    return;
+    // Archiving is part of editing. A partner's own listing comes back from the archive as a draft
+    // unless they may publish: otherwise the archive would be a way around the team's review.
+    if (mayOn(req, resource, 'publish', row) || can(req, `${resource.permission}.edit`)) return;
+    if (mayOn(req, resource, 'edit', row) && (to === resource.archiveStatus || to === resource.unpublishStatus)) return;
+    throw ApiError.forbidden('You do not have permission to archive or restore this.');
   }
-  assertPermission(req, `${resource.permission}.publish`);
+  if (!mayOn(req, resource, 'publish', row)) {
+    assertPermission(req, `${resource.permission}.publish`);
+    throw ApiError.forbidden('Your role only covers the listings assigned to you.');
+  }
 };
 
-/** Partner roles cannot reassign a listing, sponsor it, or vouch for its details. */
-function restrictForPartner(req: Request, resource: ResourceDef, data: Row): void {
-  if (req.auth?.scope !== 'OWN') return;
-  if (resource.ownerField) data[resource.ownerField] = req.auth.id;
-  for (const key of ['sponsored', 'featured', 'lastVerifiedAt']) delete data[key];
-  if ('infoSource' in data) data.infoSource = 'BUSINESS_SUBMITTED';
+/** Partners cannot reassign a listing, sponsor it, vouch for its details, or change what TEAM_ONLY_FIELDS lists. */
+function restrictForPartner(req: Request, resource: ResourceDef, data: Row, existing: Row | null): void {
+  if (resource.ownerField) data[resource.ownerField] = req.auth!.id;
+  for (const key of ['sponsored', 'featured', 'lastVerifiedAt', 'visitedAt', 'visitNotes']) delete data[key];
+  // "Verified" means the team checked these details. Once the business changes any of them, they are the business's own again.
+  if (resource.fields.some((field) => field.name === 'infoSource')) {
+    delete data.infoSource;
+    const same = (a: unknown, b: unknown) => JSON.stringify(a === '' || a === '[]' ? null : a ?? null) === JSON.stringify(b === '' || b === '[]' ? null : b ?? null);
+    if (!existing || Object.keys(data).some((key) => !same(data[key], existing[key]))) data.infoSource = 'BUSINESS_SUBMITTED';
+  }
+  const locked = (TEAM_ONLY_FIELDS[resource.key] ?? []).filter((key) => key in data);
+  if (existing) {
+    const changed = locked.filter((key) => (data[key] || null) !== (existing[key] || null));
+    if (changed.length) {
+      const names = changed.map((key) => resource.fields.find((field) => field.name === key)?.label ?? key);
+      throw new ApiError(403, `Only the Enhakkore team can change: ${names.join(', ')}. Nothing has been saved. Send the team your request.`, 'team_only_fields', Object.fromEntries(changed.map((key) => [key, 'Only the Enhakkore team can change this.'])));
+    }
+    for (const key of locked) delete data[key];
+    return;
+  }
+  // A new listing (or a copy) starts without them: it never claims to be Enhakkore's own.
+  for (const key of locked) data[key] = null;
+  if (resource.key === 'events') data.host = 'THIRD_PARTY';
+  if (resource.key === 'experiences') data.provider = req.auth!.name;
+}
+
+/** Where buyers send their money on one event or trip. The same care as Payment settings: only from an account with two-step sign-in on. */
+const PAY_TO_FIELDS = ['paymentInstructions', 'paymentOptions'];
+async function assertTwoStepForPayTo(req: Request, resource: ResourceDef, data: Row, existing: Row | null): Promise<void> {
+  // Empty, missing and null mean the same, and so do the parts of one payment number in another order: only a real change counts.
+  const tidy = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(tidy);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([, part]) => part != null && part !== '').sort(([a], [b]) => a.localeCompare(b)));
+    return value;
+  };
+  const plain = (value: unknown) => {
+    if (value == null || value === '' || value === '[]') return '';
+    if (typeof value !== 'string') return JSON.stringify(tidy(value));
+    try {
+      return value.startsWith('[') ? JSON.stringify(tidy(JSON.parse(value))) : value;
+    } catch {
+      return value;
+    }
+  };
+  const changed = PAY_TO_FIELDS.filter((key) => key in data && plain(data[key]) !== plain(existing?.[key]));
+  if (!changed.length) return;
+  const names = changed.map((key) => resource.fields.find((field) => field.name === key)?.label ?? key);
+  await assertTwoStepOn(req, `Set up two-step sign-in to change: ${names.join(', ')}. Nothing has been saved.`, Object.fromEntries(changed.map((key) => [key, 'Needs two-step sign-in on your account.'])));
+}
+
+/** Stopping (or putting back) an activity or event here tells the people in it, as the moderation queue does. */
+async function tellIfStopped(resource: ResourceDef, before: Row, to: unknown) {
+  const kind = resource.key === 'activities' ? 'ACTIVITY' : resource.key === 'events' ? 'EVENT' : null;
+  const stop = kind && resource.statusField ? stopFor(before[resource.statusField], to as string | undefined) : null;
+  if (kind && stop) await tellParticipants(kind, before.id, stop, true);
 }
 
 function requireConfirmation(req: Request, resource: ResourceDef): void {
@@ -197,11 +260,12 @@ function requireConfirmation(req: Request, resource: ResourceDef): void {
   }
 }
 
-async function save(req: Request, resource: ResourceDef, existing: Row | null): Promise<Row> {
+async function save(req: Request, resource: ResourceDef, existing: Row | null, right: Right, copyOf: Row | null = null): Promise<Row> {
   const hooks = hooksFor(resource);
   const input: Row = (req.body?.values ?? req.body ?? {}) as Row;
   const data = await buildData(resource, input, existing, { partial: !!existing });
-  restrictForPartner(req, resource, data);
+  if (right === 'OWN') restrictForPartner(req, resource, data, existing);
+  await assertTwoStepForPayTo(req, resource, data, existing ?? copyOf);
 
   // Status changes need the publish permission; without it a new item starts
   // as a draft (or pending review) and an edit leaves the status alone.
@@ -209,9 +273,9 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null): 
     const from = existing?.[resource.statusField] ?? null;
     const to = data[resource.statusField] ?? from;
     if (existing) {
-      if (to !== from) statusOnlyPermission(resource, req, from, to);
+      if (to !== from) statusOnlyPermission(resource, req, existing, from, to);
     } else if (to && to !== resource.unpublishStatus && to !== 'DRAFT' && to !== 'PENDING_REVIEW') {
-      if (!can(req, `${resource.permission}.publish`)) data[resource.statusField] = resource.unpublishStatus ?? 'DRAFT';
+      if (!mayOn(req, resource, 'publish', right === 'OWN' ? null : data)) data[resource.statusField] = resource.unpublishStatus ?? 'DRAFT';
     }
     if (HAS_PUBLISHED_AT.has(resource.model) && data[resource.statusField] === resource.publishStatus && !existing?.publishedAt) {
       data.publishedAt = new Date();
@@ -237,6 +301,7 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null): 
     after: diff.after,
     sensitive: !!resource.sensitive,
   });
+  if (existing && resource.statusField) await tellIfStopped(resource, existing, record[resource.statusField]);
   return record;
 }
 
@@ -264,7 +329,7 @@ resourcesRouter.post(
   '/:resource',
   route(async (req, res) => {
     const resource = resolve(req);
-    assertPermission(req, `${resource.permission}.create`);
+    const right = assertRight(req, resource, 'create');
     requireConfirmation(req, resource);
     // Idempotent publishing: the composer sends one key per draft, so a double
     // tap or a retried request returns the record already made instead of a copy.
@@ -273,14 +338,14 @@ resourcesRouter.post(
       const receipt = await prisma.publishReceipt.findUnique({ where: { key: publishKey } });
       if (receipt) {
         const existing = await delegate(resource).findUnique({ where: { id: receipt.recordId } });
-        if (existing) return void res.status(200).json({ id: existing.id, row: await adminRow(resource, existing), replayed: true });
+        if (existing && (right === 'ALL' || existing[resource.ownerField!] === req.auth!.id)) return void res.status(200).json({ id: existing.id, row: await adminRow(resource, existing), replayed: true });
       }
     }
     if (resource.key === 'places' && req.body?.allowDuplicate !== true) {
       const clash = await duplicatePlace((req.body?.values ?? req.body ?? {}) as Row);
       if (clash) throw new ApiError(409, `“${clash.name}” is already listed here. Edit that listing instead of adding a copy.`, 'duplicate', { name: 'Already listed.', existingId: clash.id });
     }
-    const record = await save(req, resource, null);
+    const record = await save(req, resource, null, right);
     if (publishKey) {
       await prisma.publishReceipt
         .create({ data: { key: publishKey, kind: resource.key, recordId: record.id, createdById: req.auth?.id ?? null, href: resource.publicPath ? resource.publicPath.replace('{slug}', record.slug ?? '').replace('{id}', record.id) : null } })
@@ -294,10 +359,10 @@ resourcesRouter.patch(
   '/:resource/:id',
   route(async (req, res) => {
     const resource = resolve(req);
-    assertPermission(req, `${resource.permission}.edit`);
+    const right = assertRight(req, resource, 'edit');
     requireConfirmation(req, resource);
-    const existing = await findScoped(req, resource, String(req.params.id));
-    const record = await save(req, resource, existing);
+    const existing = await findScoped(req, resource, String(req.params.id), right);
+    const record = await save(req, resource, existing, right);
     res.json({ id: record.id, row: await shownRow(req, resource, record) });
   }),
 );
@@ -312,9 +377,12 @@ resourcesRouter.post(
     const { status, note } = statusSchema.parse(req.body);
     if (!resource.statuses.includes(status)) throw ApiError.badRequest('That is not a status this item can have.');
     requireConfirmation(req, resource);
-    const existing = await findScoped(req, resource, String(req.params.id));
+    // Changing a status is publishing or editing; without either there is nothing to look for.
+    const strongest = ['publish', 'edit'].find((action) => can(req, `${resource.permission}.${action}`)) ?? ['publish', 'edit'].find((action) => rightTo(req.auth, `${resource.permission}.${action}`)) ?? 'publish';
+    const right = assertRight(req, resource, strongest);
+    const existing = await findScoped(req, resource, String(req.params.id), right);
     const from = existing[resource.statusField];
-    statusOnlyPermission(resource, req, from, status);
+    statusOnlyPermission(resource, req, existing, from, status);
 
     const data: Row = { [resource.statusField]: status };
     if (HAS_PUBLISHED_AT.has(resource.model) && status === resource.publishStatus && !existing.publishedAt) data.publishedAt = new Date();
@@ -330,6 +398,7 @@ resourcesRouter.post(
       after: { status, ...(note ? { note } : {}) },
       sensitive: !!resource.sensitive,
     });
+    await tellIfStopped(resource, existing, status);
     res.json({ id: record.id, row: await shownRow(req, resource, record) });
   }),
 );
@@ -338,10 +407,10 @@ resourcesRouter.post(
   '/:resource/:id/duplicate',
   route(async (req, res) => {
     const resource = resolve(req);
-    assertPermission(req, `${resource.permission}.create`);
+    const right = assertRight(req, resource, 'create');
     requireConfirmation(req, resource);
     const hooks = hooksFor(resource);
-    const existing = await findScoped(req, resource, String(req.params.id));
+    const existing = await findScoped(req, resource, String(req.params.id), right);
     const values = toForm(resource, existing);
     if (hooks.loadVirtual) {
       const virtual = await hooks.loadVirtual(existing);
@@ -359,7 +428,7 @@ resourcesRouter.post(
     delete values.id;
     if (resource.key === 'countries') throw ApiError.badRequest('Countries cannot be duplicated.');
     req.body = { values };
-    const record = await save(req, resource, null);
+    const record = await save(req, resource, null, right, existing);
     res.status(201).json({ id: record.id });
   }),
 );
@@ -368,7 +437,7 @@ resourcesRouter.delete(
   '/:resource/:id',
   route(async (req, res) => {
     const resource = resolve(req);
-    assertPermission(req, `${resource.permission}.delete`);
+    const right = assertRight(req, resource, 'delete');
     if (req.query.confirm !== 'yes') {
       throw new ApiError(428, 'Deleting cannot be undone. Confirm to continue.', 'confirmation_required');
     }
@@ -376,7 +445,7 @@ resourcesRouter.delete(
       throw ApiError.badRequest(`${resource.plural} cannot be deleted. Set the status to Draft or Archived to hide one.`);
     }
     const hooks = hooksFor(resource);
-    const existing = await findScoped(req, resource, String(req.params.id));
+    const existing = await findScoped(req, resource, String(req.params.id), right);
     if (hooks.beforeDelete) await hooks.beforeDelete(existing);
     await delegate(resource).delete({ where: { id: existing.id } });
     await audit(req, {
@@ -409,14 +478,14 @@ resourcesRouter.post(
     const resource = resolve(req);
     const input = bulkSchema.parse(req.body);
     const needed = input.action === 'delete' ? 'delete' : input.action === 'archive' ? 'edit' : 'publish';
-    assertPermission(req, `${resource.permission}.${needed}`);
+    const right = assertRight(req, resource, needed);
     if (input.action === 'delete' && req.query.confirm !== 'yes') {
       throw new ApiError(428, 'Deleting cannot be undone. Confirm to continue.', 'confirmation_required');
     }
     const hasDemo = resource.fields.some((field) => field.name === 'isDemo');
     if (input.allDemo && !hasDemo) throw ApiError.badRequest('These records have no DEMO marker.');
     if (!input.allDemo && !input.ids?.length) throw ApiError.badRequest('Select at least one row.');
-    const where: Row = { ...scopeWhere(req, resource), ...(input.allDemo ? { isDemo: true } : { id: { in: input.ids } }) };
+    const where: Row = { ...scopeWhere(req, resource, right), ...(input.allDemo ? { isDemo: true } : { id: { in: input.ids } }) };
     const rows: Row[] = await delegate(resource).findMany({ where });
     const status = input.action === 'publish' ? resource.publishStatus : input.action === 'unpublish' ? resource.unpublishStatus : resource.archiveStatus;
     if (input.action !== 'delete' && (!resource.statusField || !status)) throw ApiError.badRequest('This kind of record has no such status.');
@@ -433,6 +502,7 @@ resourcesRouter.post(
           const data: Row = { [resource.statusField!]: status };
           if (HAS_PUBLISHED_AT.has(resource.model) && status === resource.publishStatus && !row.publishedAt) data.publishedAt = new Date();
           await delegate(resource).update({ where: { id: row.id }, data });
+          await tellIfStopped(resource, row, status);
         }
         done.push(row.id);
       } catch (error) {

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { TRIP_STAGE_LABELS, formatMoney } from '@enhakkore/shared';
+import { formatMoney, tripStageLabel } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { CopyButton, SaveButton } from '@/components/public/Actions';
 import { ApplyForm } from '@/components/public/ApplyForm';
@@ -63,6 +63,9 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
   const [trip, { settings, paymentMethods }] = await Promise.all([load(slug), getSite()]);
   if (!trip) notFound();
   const upcoming = trip.departures.filter((departure) => !departure.past);
+  const stageLabel = tripStageLabel(trip.stage, trip.departures);
+  // Agrees with the label: no Join Trip button once no departure takes applications.
+  const canJoin = !trip.isPast && (trip.departures.length === 0 || trip.departures.some((departure) => departure.bookable));
   const wa = waHref(settings, 'trip', trip.title);
   // Which WhatsApp number(s) take trip enquiries — Settings → Contacts → routing.
   const allNumbers = waNumbers(settings);
@@ -105,7 +108,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
         <h1 className="text-[1.6rem] font-bold leading-tight text-acacia-700">{trip.title}</h1>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           <span className="rounded-full bg-[#f6ecd6] px-2.5 py-0.5 text-xs font-bold text-[#6b4f24]">{trip.isPast ? 'Past trip' : 'Group trip'}</span>
-          {trip.stage && <span className="rounded-full bg-[#fbf6ec] px-2.5 py-0.5 text-xs font-bold text-warning">{TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}</span>}
+          {stageLabel && <span className="rounded-full bg-[#fbf6ec] px-2.5 py-0.5 text-xs font-bold text-warning">{stageLabel}</span>}
         </div>
         <ul className="mt-3 space-y-1.5 text-[0.9375rem] text-ink-soft">
           {upcoming[0] && <li className="flex gap-2"><span aria-hidden>📅</span>{tripDates(upcoming[0].startDate, upcoming[0].endDate)} <span className="text-ink-muted">({trip.durationDays} days{trip.durationNights ? ` / ${trip.durationNights} nights` : ''})</span></li>}
@@ -126,9 +129,9 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             <SaveButton itemType="TRIP" itemId={trip.id} />
             <ShareButton subjectType="TRIP" subjectId={trip.id} title={trip.title} />
             <TrackView subjectType="TRIP" subjectId={trip.id} />
-            {trip.stage && (
+            {stageLabel && (
               <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${trip.stage === 'TRIP_CONFIRMED' || trip.stage === 'DEPARTURE_READY' ? 'bg-safari-50 text-safari-700' : trip.stage === 'CANCELLED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>
-                {TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}
+                {stageLabel}
               </span>
             )}
           </div>
@@ -285,9 +288,9 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
 
       {/* Phones: the two actions always within reach. */}
       <div className="h-24 md:hidden" aria-hidden />
-      <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
-        {!trip.isPast && <a href="#join" className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">Join Trip</a>}
-        <a href={wa} target="_blank" rel="noreferrer noopener" className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white ${trip.isPast ? 'flex-1' : ''}`}>
+      <div data-action-bar className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+        {canJoin && <a href="#join" className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">Join Trip</a>}
+        <a href={wa} target="_blank" rel="noreferrer noopener" className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white ${canJoin ? '' : 'flex-1'}`}>
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp
         </a>
       </div>

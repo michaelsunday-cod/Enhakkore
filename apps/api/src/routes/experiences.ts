@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { organiserSections } from './hosting';
+import { announceNew } from './host';
+import { paidPriceShape, publishCheck, requirePaidPrice } from '../services/hostRules';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { recordActivity } from '../services/activity';
@@ -14,6 +16,7 @@ import {
   PLACE_RESOURCE,
   slugify,
   ageFrom,
+  stricterAgeLimit,
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
@@ -31,7 +34,7 @@ import { DEMO_MESSAGE } from './community';
 import { addToChat } from './groups';
 import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
-import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
+import { activityAgeLimit, activitySpaceHost, appearsTo, assertOldEnough, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
 import { activityAccessWhere, communityListedWhere, maySeeActivity, maySeeInside, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
 
@@ -757,6 +760,7 @@ experiencesMember.post(
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');
     // Age safety: a member-hosted activity is a single-category space (services/ageSafety.ts).
     await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'));
+    await assertOldEnough(await activityAgeLimit(session.activity), req.auth!.id, 'activity');
     const capacity = session.capacity ?? session.activity.capacity;
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.sessionRegistration.findUnique({ where: { sessionId_userId: { sessionId: session.id, userId: req.auth!.id } } });
@@ -819,18 +823,19 @@ const submitSchema = z.object({
   gallery: z.array(z.string().url()).max(12).optional(),
   videoUrl: z.string().url().optional().or(z.literal('')),
   paid: z.boolean().default(false),
+  ...paidPriceShape,
   /** How entry is checked. NONE unless the organiser asks for QR or manual check-in. */
   verification: z.enum(['NONE', 'QR', 'MANUAL']).default('NONE'),
   chatEnabled: z.boolean().default(false),
   ageRestriction: z.string().trim().max(60).optional(),
   safetyNotes: z.string().trim().max(2000).optional(),
   acceptedRules: z.literal(true, { errorMap: () => ({ message: 'Please accept the activity rules.' }) }),
-});
+}).superRefine(requirePaidPrice);
 
 /**
- * A member submits an activity or event. It is saved as "Pending review" and
- * shown nowhere until the team publishes it. Large, paid or higher-risk
- * submissions are flagged for enhanced review and organiser verification.
+ * A member publishes an activity with the older short form. The same rule as
+ * the hosting builder (hostRules): it goes live straight away, whatever its
+ * price, size or category, and the team is told.
  */
 experiencesMember.post(
   '/activities/submit',
@@ -845,8 +850,8 @@ experiencesMember.post(
     const category = await prisma.category.findUnique({ where: { id: input.categoryId }, select: { section: true } });
     const approvedFor = await organiserSections(user.id);
     const approvedHere = !!category?.section && approvedFor.includes(category.section);
-    // Paid or large: enhanced review. The reviewer also sees whether the organiser is approved for this category.
-    const enhanced = input.paid || (input.capacity ?? 0) > 50;
+    const check = await publishCheck(req, { categoryId: input.categoryId, paid: input.paid, capacity: input.capacity ?? null });
+    const ageRestriction = stricterAgeLimit(input.ageRestriction, check.ageLimit);
     const activity = await prisma.activity.create({
       data: {
         slug,
@@ -862,39 +867,35 @@ experiencesMember.post(
         timezone: input.timezone,
         capacity: input.capacity ?? null,
         registrationDeadline: input.registrationDeadline ? new Date(input.registrationDeadline) : null,
-        eligibility: [input.eligibility, input.ageRestriction ? `Age: ${input.ageRestriction}` : null].filter(Boolean).join('\n') || null,
+        eligibility: [input.eligibility, ageRestriction ? `Age: ${ageRestriction}` : null].filter(Boolean).join('\n') || null,
         rules: input.rules ?? null,
         requirements: input.safetyNotes ?? null,
         verification: input.verification,
         chatEnabled: input.chatEnabled,
         cancellationTerms: input.cancellationTerms ?? null,
+        price: input.paid ? input.price : null,
+        currency: input.currency,
         organiserName: user.name,
         organiserPhone: input.organiserPhone,
         organiserUserId: user.id,
         source: 'COMMUNITY',
-        status: 'PENDING_REVIEW',
-        reviewLevel: enhanced ? 'ENHANCED' : 'STANDARD',
-        reviewNotes:
-          [
-            input.paid ? 'The organiser says this is a paid activity — verify the organiser and the payment arrangements before publishing.' : null,
-            approvedHere ? null : 'The organiser is not yet approved for this category.',
-          ]
-            .filter(Boolean)
-            .join(' ') || null,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        reviewLevel: check.watch.length ? 'ENHANCED' : 'STANDARD',
         coverImage: input.coverImage || null,
         gallery: JSON.stringify(input.gallery ?? []),
         videoUrl: input.videoUrl || null,
         createdById: user.id,
       },
     });
+    await announceNew(activity, check.watch);
     res.status(201).json({
       id: activity.id,
+      slug: activity.slug,
       status: activity.status,
       reviewLevel: activity.reviewLevel,
       organiserApproved: approvedHere,
-      message: enhanced
-        ? 'Thank you — your submission needs enhanced review because it is large or paid. The team will contact you to verify the details before anything is published.'
-        : 'Thank you — the Enhakkore team will review your activity before it is published. You can follow it under My Experiences.',
+      message: 'Published. It now appears in Explore and on its own page.',
     });
   }),
 );

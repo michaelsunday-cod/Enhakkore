@@ -16,7 +16,7 @@ import { REMOVED_PREFIX } from './heldPostFiles';
 export const DELETED_MEMBER = 'Deleted member';
 
 /** The ids, among these, of deleted accounts. */
-async function deletedAccounts(ids: (string | null | undefined)[]): Promise<Set<string>> {
+export async function deletedAccounts(ids: (string | null | undefined)[]): Promise<Set<string>> {
   const unique = [...new Set(ids.filter((id): id is string => !!id))];
   const deleted = new Set<string>();
   for (let i = 0; i < unique.length; i += 500) {

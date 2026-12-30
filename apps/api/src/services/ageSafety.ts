@@ -1,4 +1,4 @@
-import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, type AgeGroup, ageGroup, ageGroupDobRange, canPrivatelyInteract, inAgeCategoryCooldown } from '@enhakkore/shared';
+import { ADULT_AGE, AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, MINIMUM_AGE, type AgeGroup, activityMinAge, ageFrom, ageGroup, ageGroupDobRange, canPrivatelyInteract, eventMinAge, inAgeCategoryCooldown } from '@enhakkore/shared';
 import type { Prisma } from '@prisma/client';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
@@ -179,9 +179,23 @@ export function appearsToWhere(viewer: ViewerGroup, at = new Date()): Prisma.Use
   return { OR: [{ dateOfBirth: null }, { dateOfBirth: { lte: minors.bornAfter } }, { dateOfBirth: { gt: minors.bornOnOrBefore } }] };
 }
 
-/** Staff and the owner (any admin role or permission): may see members of every category in moderation views. */
-export function isStaffViewer(viewer: { role?: string | null; permissions?: string[] } | null | undefined) {
-  return !!viewer && ((viewer.permissions?.length ?? 0) > 0 || viewer.role === 'ADMIN' || viewer.role === 'STAFF');
+/** The roles an account holds, as isTeamAccount() needs them. */
+export const TEAM_ROLES = { adminRole: { select: { scope: true } }, extraRoles: { select: { role: { select: { scope: true } } } } } as const;
+export type WithTeamRoles = { role?: string | null; adminRole: { scope: string } | null; extraRoles: { role: { scope: string } }[] };
+
+/**
+ * Enhakkore's own team, for the age rules: the owner and staff. A partner account (an outside business: every
+ * role it holds is limited to its own listings) is an ordinary member here, bound by its own age category.
+ */
+export function isTeamAccount(user: WithTeamRoles): boolean {
+  if (user.role !== 'STAFF') return user.role === 'ADMIN';
+  const roles = [user.adminRole, ...user.extraRoles.map((item) => item.role)].filter((role) => role !== null);
+  return roles.length === 0 || roles.some((role) => role.scope !== 'OWN');
+}
+
+/** Staff and the owner may see members of every category in moderation views; partner accounts may not (scope OWN). */
+export function isStaffViewer(viewer: { role?: string | null; permissions?: string[]; scope?: string } | null | undefined) {
+  return !!viewer && ((viewer.permissions?.length ?? 0) > 0 || viewer.role === 'ADMIN' || (viewer.role === 'STAFF' && viewer.scope !== 'OWN'));
 }
 
 /**
@@ -189,7 +203,7 @@ export function isStaffViewer(viewer: { role?: string | null; permissions?: stri
  * a member without a valid date of birth (staff excepted), and never anyone but themselves while the
  * viewer is inside the pause after a change of category. Refusals use the not-found response.
  */
-export async function mayViewProfile(viewer: { id: string; role?: string; permissions?: string[] } | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
+export async function mayViewProfile(viewer: { id: string; role?: string; permissions?: string[]; scope?: string } | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
   if (viewer && viewer.id === target.id) return true;
   const theirs = ageGroup(target.dateOfBirth);
   if (theirs === 'UNKNOWN') return isStaffViewer(viewer);
@@ -211,7 +225,7 @@ export async function assertCanDirectMessage(a: string, b: string) {
  *
  * The policy's "approved mixed-age" spaces keep mixing ages:
  *  - communities, groups and study groups with `official = true`, without a creator (seeded), or
- *    created by a staff or owner account (role STAFF / ADMIN);
+ *    created by a staff or owner account (never a partner account, isTeamAccount);
  *  - activities with `source = 'ADMIN'` (created by the team), without an owner, or owned by a
  *    staff account or by a verified organiser: an OrganiserApplication with status APPROVED and a
  *    recorded identity check (identityCheckedAt), which the team sets after checking identity.
@@ -221,8 +235,8 @@ export async function assertCanDirectMessage(a: string, b: string) {
 
 export async function isStaffAccount(userId: string | null | undefined) {
   if (!userId) return false;
-  const row = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-  return row?.role === 'STAFF' || row?.role === 'ADMIN';
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, ...TEAM_ROLES } });
+  return !!row && isTeamAccount(row);
 }
 
 /** A member the team approved as an organiser after checking their identity. */
@@ -334,4 +348,55 @@ export async function subjectHostId(subjectType: string, subjectId: string): Pro
     case 'COMMUNITY': return (await prisma.community.findUnique({ where: { id: subjectId }, select: { createdById: true } }))?.createdById ?? null;
     default: return null;
   }
+}
+
+/* ------------------------------- Age limits ------------------------------- */
+
+/**
+ * Refuses a place at something with an age limit to members under it, or
+ * without a valid date of birth. Every member is at least MINIMUM_AGE, so a
+ * lower limit ("5+") asks nobody for anything.
+ */
+export async function assertOldEnough(minAge: number, userId: string, what: string) {
+  if (minAge <= MINIMUM_AGE) return;
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } });
+  const age = ageGroup(me?.dateOfBirth ?? null) === 'UNKNOWN' ? null : ageFrom(me!.dateOfBirth!);
+  if (age === null) throw new ApiError(403, `This ${what} is for ages ${minAge}+ only. Add your date of birth in your profile first.`, 'dob_required');
+  if (age < minAge) throw new ApiError(403, `This ${what} is for ages ${minAge}+ only.`, 'age_restricted');
+}
+
+/** The age an event is limited to when it is for adults (18 or more), or 0. Any lower limit is for information, as before. */
+export function adultEventAge(event: { ageRestriction: string | null; category?: { kind: string; slug: string } | null; subcategory?: { kind: string; slug: string } | null }): number {
+  const minAge = eventMinAge(event.ageRestriction, event.category, event.subcategory);
+  return minAge >= ADULT_AGE ? minAge : 0;
+}
+const AGE_CATEGORY = { select: { kind: true, slug: true } } as const;
+export async function eventAgeLimit(eventId: string): Promise<number> {
+  return adultEventAge(await prisma.event.findUniqueOrThrow({ where: { id: eventId }, select: { ageRestriction: true, category: AGE_CATEGORY, subcategory: AGE_CATEGORY } }));
+}
+
+/** Registering for an event for adults: only from an account whose date of birth shows the age. A guest's age is not known, so guests sign in first. */
+export async function assertMayRegisterForEvent(eventId: string, userId: string | null | undefined): Promise<void> {
+  const minAge = await eventAgeLimit(eventId);
+  if (!minAge) return;
+  if (!userId) throw new ApiError(401, `This event is for ages ${minAge}+ only. Sign in (or create a free account) to register.`, 'sign_in_required');
+  await assertOldEnough(minAge, userId, 'event');
+}
+
+/** For staff confirming a registration by hand. One made by a guest before this rule has no account to check: the team decides at the door. */
+export async function oldEnoughForEvent(eventId: string, userId: string | null): Promise<boolean> {
+  if (!userId) return true;
+  try {
+    await assertMayRegisterForEvent(eventId, userId);
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError) return false;
+    throw error;
+  }
+}
+
+/** The youngest age an activity accepts: what its host set, or 18 for parties and nights out. */
+export async function activityAgeLimit(activity: { eligibility: string | null; categoryId: string | null }): Promise<number> {
+  const category = activity.categoryId ? await prisma.category.findUnique({ where: { id: activity.categoryId }, select: { kind: true, slug: true } }) : null;
+  return activityMinAge(activity.eligibility, category);
 }

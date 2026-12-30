@@ -39,7 +39,7 @@ export default function PaymentsPage() {
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="My trip payments">
       <p className="mb-4 max-w-2xl text-sm text-ink-muted">A payment shows as paid only after Enhakkore has verified the money arrived. Uploading a receipt does not mark it paid by itself.</p>
-      <FilterTabs value={tab} onChange={setTab} tabs={[{ key: 'DUE', label: 'To complete', count: data?.due.length }, { key: 'PAID', label: 'Paid', count: data?.paid.length }]} />
+      <FilterTabs value={tab} onChange={setTab} tabs={[{ key: 'DUE', label: 'To complete', count: data?.due.length }, { key: 'PAID', label: 'Paid and refunded', count: data?.paid.length }]} />
       {!data ? <Loading error={error} /> : tab === 'DUE' ? (
         data.due.length === 0 ? <EmptyNote text={data.paid.length ? 'Nothing left to pay.' : 'No payment records yet.'} /> : (
           <ul className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -53,7 +53,7 @@ export default function PaymentsPage() {
       ) : data.paid.length === 0 ? <EmptyNote text="No payment records yet." /> : (
         <ul className="mt-4 grid gap-3 lg:grid-cols-2">
           {data.paid.map((item) => (
-            <Row key={item.id} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone={item.status === 'Refunded' ? 'bg-[#b42318] text-white' : 'bg-[#217a4d] text-white'}
+            <Row key={item.id} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone={item.status === 'Refunded' ? 'bg-[#b42318] text-white' : item.status === 'Being checked' ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-[#217a4d] text-white'}
               right={formatMoney({ amount: item.amount, currency: item.currency })}
               sub={[shortDate(item.date), item.transactionRef ? `Ref ${item.transactionRef}` : null]} />
           ))}

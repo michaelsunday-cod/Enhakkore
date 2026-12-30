@@ -433,6 +433,26 @@ export const PAYMENT_RECORD_METHOD_LABELS: Record<string, string> = {
   CARD: 'Card',
   OTHER: 'Other',
 };
+
+/** Money sent back this way leaves a transaction of its own; the refund quotes its reference. */
+export const REFUND_REFERENCE_METHODS: readonly string[] = ['MOBILE_MONEY', 'BANK_TRANSFER', 'CARD'];
+const REFUND_REFERENCE_MIN = 4;
+const REFUND_NOTE_MIN = 10;
+
+/**
+ * What is missing from a refund before it can be recorded, or null. A bank,
+ * mobile-money or card refund needs the reference of the outgoing transaction;
+ * cash (or anything else) needs a written note of how it was given back.
+ */
+export function refundEvidenceProblem(input: { method?: string | null; reference?: string | null; note?: string | null }): { field: 'method' | 'reference' | 'note'; message: string } | null {
+  if (!input.method) return { field: 'method', message: 'Choose how the money was sent back.' };
+  if (REFUND_REFERENCE_METHODS.includes(input.method)) {
+    if ((input.reference ?? '').replace(/[^\p{L}\p{N}]/gu, '').length >= REFUND_REFERENCE_MIN) return null;
+    return { field: 'reference', message: 'Enter the transaction reference of the money you sent back.' };
+  }
+  if ((input.note ?? '').trim().length >= REFUND_NOTE_MIN) return null;
+  return { field: 'note', message: `Write how the money was given back and who received it (at least ${REFUND_NOTE_MIN} characters).` };
+}
 export const RELATED_TYPES = ['NONE', 'TRIP_DEPARTURE', 'EVENT', 'EXPERIENCE', 'ACTIVITY', 'PLACE', 'CATERING'] as const;
 
 export const DONATION_STATUSES = ['PLEDGED', 'PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED'] as const;
@@ -529,6 +549,18 @@ const SPECIAL_KEYS: ReadonlySet<string> = new Set(SPECIAL_PERMISSIONS.map((item)
 export type Permission = `${PermissionModule}.${PermissionAction}` | SpecialPermission | '*';
 
 /**
+ * Areas that open only once the account has two-step sign-in switched on
+ * (Repair 4 Part C, S-9): money, payment details, settings, the team and the
+ * security centre. Until then those rights are on hold; everything else works.
+ */
+export const TWO_FACTOR_MODULES = ['finance', 'donations', 'payments', 'settings', 'staff', 'security'] as const;
+
+/** The protected areas these rights reach (the owner, `*`, reaches them all). */
+export function twoFactorModulesOf(granted: readonly string[]): string[] {
+  return TWO_FACTOR_MODULES.filter((module) => granted.some((permission) => permission === '*' || permission.startsWith(`${module}.`)));
+}
+
+/**
  * True when the granted list allows this permission. `trips.*` grants every
  * trips action in the grid; a special permission needs `*` or its own name.
  */
@@ -538,6 +570,36 @@ export function hasPermission(granted: readonly string[] | null | undefined, wan
   if (SPECIAL_KEYS.has(wanted)) return false;
   const [module] = wanted.split('.');
   return granted.includes(`${module}.*`);
+}
+
+/**
+ * What a role limited to "only the listings assigned to them" (scope OWN) can
+ * ever do: work on its own places, experiences and events, add photos, and read
+ * enquiries about its own places. Every other permission on such a role gives
+ * nothing, because those sections have no owner to check against.
+ */
+const OWN_LISTING_ACTIONS = ['view', 'create', 'edit', 'publish', 'delete'] as const;
+export const PARTNER_PERMISSIONS: readonly string[] = [
+  ...['places', 'experiences', 'events'].flatMap((module) => OWN_LISTING_ACTIONS.map((action) => `${module}.${action}`)),
+  'media.view',
+  'media.create',
+  'enquiries.view',
+];
+
+/** Where buyers send money, whose name is on it and where tickets are sold: the team decides these, never a partner. */
+export const TEAM_ONLY_FIELDS: Record<string, string[]> = { events: ['paymentInstructions', 'host', 'hostName', 'externalUrl'], experiences: ['provider'] };
+
+/**
+ * The permissions several roles give together. `full` comes only from roles
+ * that cover everything in their sections. `own` is what limited roles add: it
+ * reaches the person's own listings and nothing else, whatever other roles they
+ * hold. A right held both ways is full.
+ */
+export function rightsOfRoles(roles: readonly { scope: string; permissions: readonly string[] }[]): { full: string[]; own: string[] } {
+  const of = (own: boolean) => [...new Set(roles.filter((role) => (role.scope === 'OWN') === own).flatMap((role) => role.permissions))];
+  const full = of(false);
+  const limited = of(true);
+  return { full, own: PARTNER_PERMISSIONS.filter((permission) => hasPermission(limited, permission) && !hasPermission(full, permission)) };
 }
 
 const all = (module: PermissionModule) => `${module}.*`;
@@ -561,7 +623,7 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
   },
   {
     name: 'Finance Manager',
-    description: 'Income, expenses, donations, payment verification and financial reports.',
+    description: 'Income, expenses, donations, checking recorded payments, trip payments and financial reports. Ticket payments are recorded by Events staff.',
     permissions: [all('finance'), all('donations'), 'bookings.view', 'bookings.edit', 'events.view', 'payments.view', 'trips.view'],
   },
   {
@@ -611,8 +673,9 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
   },
   {
     name: 'Customer Support',
-    description: 'Enquiries, and read access to bookings, registrations and members.',
-    permissions: [all('enquiries'), 'bookings.view', 'bookings.edit', 'events.view', 'members.view', 'activities.view'],
+    description: 'Enquiries, and read-only access to bookings, registrations and members.',
+    // Read-only for bookings and money (Repair 4 Part C, A-16): no receipt decisions, payments or cancellations.
+    permissions: [all('enquiries'), 'bookings.view', 'events.view', 'members.view', 'activities.view'],
   },
   {
     name: 'Predictions Manager',

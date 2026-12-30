@@ -5,6 +5,8 @@ import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { notify } from '../../services/notifications';
+import { assertNotOwnReport, reportQueue } from '../../services/reports';
+import { tellParticipants } from '../../services/listingNotices';
 import { wordChecker } from '../../services/wordHighlights';
 
 /**
@@ -57,25 +59,29 @@ async function pendingListings(req: Request) {
 }
 
 async function openReports(req: Request) {
-  if (!can(req, 'reviews.view')) return [];
-  const rows = await prisma.report.findMany({ where: { status: { in: ['OPEN', 'REVIEWING'] } }, orderBy: { createdAt: 'asc' }, take: LIMIT });
+  if (!can(req, 'reviews.view')) return { items: [], total: 0 };
+  // Urgent ones first, then the oldest, so a serious new report is never behind a full page of older ones.
+  const { ids: ranked, urgent } = await reportQueue(req);
+  const found = new Map((await prisma.report.findMany({ where: { id: { in: ranked.slice(0, LIMIT) } } })).map((r) => [r.id, r]));
+  const rows = ranked.slice(0, LIMIT).flatMap((id) => found.get(id) ?? []);
   const ids = (type: string) => rows.filter((r) => r.targetType === type).map((r) => r.targetId);
   const [people, activities, events] = await Promise.all([
     names([...rows.map((r) => r.reporterId), ...ids('USER')]),
     prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') } }, select: { id: true, title: true, slug: true, status: true } }),
     prisma.event.findMany({ where: { id: { in: ids('EVENT') } }, select: { id: true, title: true, slug: true, status: true } }),
   ]);
-  return rows.map((r) => {
+  const items = rows.map((r) => {
     const listing = r.targetType === 'ACTIVITY' ? activities.find((a) => a.id === r.targetId) : r.targetType === 'EVENT' ? events.find((e) => e.id === r.targetId) : null;
     const user = r.targetType === 'USER' ? people.get(r.targetId) ?? null : null;
     return {
-      id: r.id, reason: r.reason, details: r.details, status: r.status, createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
+      id: r.id, reason: r.reason, details: r.details, status: r.status, urgent: urgent.has(r.id), createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
       reporter: r.reporterId ? people.get(r.reporterId) ?? null : null,
       target: listing
         ? { title: listing.title, status: listing.status, url: `${PATH[r.targetType as Kind]}${listing.slug}`, actionable: true }
         : user ? { title: user.name, status: null, url: `/admin/members?id=${user.id}`, actionable: false } : null,
     };
   });
+  return { items, total: ranked.length };
 }
 
 moderationRouter.get(
@@ -98,12 +104,12 @@ moderationRouter.get(
     const wordFilter = { on: check({}).on };
     res.json({
       listings,
-      reports,
+      reports: reports.items,
       placeReviews: placeReviews.map((r) => ({ ...r, wordCheck: check({ body: r.body }) })),
       wordFilter,
       applications: applications.map((a) => ({ ...a, categories: safeList(a.categories) })),
       campaigns,
-      counts: { listings: listings.length, reports: reports.length, placeReviews: placeReviews.length, applications: applications.length, campaigns: campaigns.length },
+      counts: { listings: listings.length, reports: reports.total, placeReviews: placeReviews.length, applications: applications.length, campaigns: campaigns.length },
     });
   }),
 );
@@ -200,6 +206,7 @@ async function decide(req: Request, kind: Kind, id: string, action: Action, note
     const m = MESSAGE[action](listing.title, WORD[kind]);
     await notify({ userId: listing.owner, type: kind === 'TRIP' ? 'TRIP_STATUS' : 'HOSTED_ACTIVITY', title: m.title, body: note ? `${m.body} Note from the team: ${note}` : m.body, link: action === 'changes' || action === 'remove' || action === 'reject' ? '/host' : `${PATH[kind]}${listing.slug}`, entityId: listing.id }).catch(() => null);
   }
+  if (kind !== 'TRIP' && ['suspend', 'restore', 'remove'].includes(action)) await tellParticipants(kind, listing.id, action as 'suspend' | 'restore' | 'remove');
   return { id: listing.id, kind, status: rule.to };
 }
 
@@ -225,6 +232,7 @@ moderationRouter.post(
     }).parse(req.body);
     const report = await prisma.report.findUnique({ where: { id: req.params.id } });
     if (!report) throw ApiError.notFound('That report was not found.');
+    await assertNotOwnReport(req, report);
     if (['RESOLVED', 'DISMISSED'].includes(report.status)) throw ApiError.conflict('This report was already closed.', 'wrong_state');
     if (input.status !== 'REVIEWING' && !input.note) throw ApiError.unprocessable('Say what was done. It is kept in the moderation history.');
     let listing: { status: string } | null = null;

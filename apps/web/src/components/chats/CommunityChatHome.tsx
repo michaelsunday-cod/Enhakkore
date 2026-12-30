@@ -61,7 +61,11 @@ export function CommunityChatHome({ slug }: { slug: string }) {
       setNote(r.joined ? `You joined ${target.name}.` : r.message ?? 'Request sent.');
       await load();
       if (r.joined && self) setNote('Welcome! You’re in.');
-    } catch (e) { setNote(e instanceof ApiError ? e.message : 'Could not join.'); } finally { setBusy(null); }
+    } catch (e) {
+      // Private: its own page takes the password or the invitation.
+      if (e instanceof ApiError && e.code === 'private_group') return router.push(`/experiences/communities/${target.slug}`);
+      setNote(e instanceof ApiError ? e.message : 'Could not join.');
+    } finally { setBusy(null); }
   }
 
   if (error) return <div className="px-6 py-20 text-center"><p className="font-semibold">{error}</p><Link href="/chats?tab=communities" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#d4b07a] px-5 text-sm font-semibold text-[#0b0d14]">Back to Communities</Link></div>;

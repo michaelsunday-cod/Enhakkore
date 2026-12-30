@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { localToUtc } from '@enhakkore/shared';
+import { ACTIVITY_REVIEW_SUMMARY, CURRENCIES, formatMoney, localToUtc, moneyInputHelp, parseMoneyInput } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
@@ -18,21 +19,24 @@ interface Country {
 }
 
 /**
- * A member submits an event or activity. It goes to the team as "Pending
- * review" and is published only once approved. Large or paid ones are flagged
- * for enhanced review, including organiser verification.
+ * A member publishes an activity. It goes live straight away, whatever its
+ * price, size or category (hostRules on the server).
  */
 export function PublishActivityForm({ categories }: { categories: { id: string; name: string; group: string | null }[] }) {
   const { status, user } = useSession();
   const [countries, setCountries] = useState<Country[]>([]);
   const [countryId, setCountryId] = useState('');
+  const [paid, setPaid] = useState(false);
+  const [currency, setCurrency] = useState('TZS');
+  const [price, setPrice] = useState('');
+  const typedPrice = parseMoneyInput(price, currency);
   const [cities, setCities] = useState<{ id: string; name: string; timezone: string | null }[]>([]);
   const [cityId, setCityId] = useState('');
   const countryCode = countries.find((row) => row.id === countryId)?.code;
   const [mode, setMode] = useState<'IN_PERSON' | 'ONLINE'>('IN_PERSON');
   const [cover, setCover] = useState<string>('');
   const [uploading, setUploading] = useState(false);
-  const [result, setResult] = useState<{ message: string } | null>(null);
+  const [result, setResult] = useState<{ message: string; status: string; slug: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -59,7 +63,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
     return (
       <div className="rounded-[1.2rem] border border-line bg-[color:var(--color-cream)] p-6 text-center">
         <p className="font-display text-2xl text-acacia-700">Members can publish activities</p>
-        <p className="mt-2 text-ink-soft">Create a free member account, then submit your activity for review.</p>
+        <p className="mt-2 text-ink-soft">Create a free member account, then publish your activity.</p>
         <div className="mt-4 flex justify-center gap-2">
           <Link href="/join?next=/experiences/publish" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Join Enhakkore</Link>
           <Link href="/signin?next=/experiences/publish" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">Sign in</Link>
@@ -70,9 +74,12 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
   if (result) {
     return (
       <div className="rounded-[1.2rem] border border-safari-100 bg-safari-50 p-6">
-        <p className="font-display text-2xl text-acacia-700">Submitted for review</p>
+        <p className="font-display text-2xl text-acacia-700">Your activity is live</p>
         <p className="mt-2 text-ink-soft">{result.message}</p>
-        <Link href="/account/experiences" className="mt-4 inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">My published activities</Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href={`/activities/${result.slug}`} className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">See the page</Link>
+          <Link href="/account/host" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-bold text-ink">Manage my activities</Link>
+        </div>
       </div>
     );
   }
@@ -82,6 +89,11 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
     const controls = container ? Array.from(container.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea')) : [];
     for (const control of controls) if (!control.checkValidity()) return control.reportValidity();
     if (step === 0 && !countryId) return setError('Choose a country.');
+    if (step === 1 && paid && !typedPrice.ok) {
+      const text = typedPrice.problem === 'empty' || typedPrice.problem === 'zero' ? 'Enter the price, so people see what it costs before they join.' : moneyInputHelp(typedPrice.problem, currency);
+      setFields({ price: text });
+      return setError(text);
+    }
     setError(null);
     if (step === 2 && formRef.current) {
       const form = new FormData(formRef.current);
@@ -92,7 +104,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         ['Where', mode === 'ONLINE' ? 'Online' : [get('meetingPoint'), cities.find((c) => c.id === cityId)?.name, countries.find((c) => c.id === countryId)?.name].filter(Boolean).join(', ')],
         ['Starts', get('startsAt').replace('T', ' ')],
         ['Capacity', get('capacity') || 'No limit'],
-        ['Paid', form.get('paid') === 'on' ? 'Yes — enhanced review' : 'Free'],
+        ['Paid', paid && typedPrice.ok ? formatMoney({ amount: typedPrice.minor, currency }) : 'Free'],
         ['Group chat', form.get('chatEnabled') === 'on' ? 'On' : 'Off'],
         ['Entry check', verification === 'NONE' ? 'None' : verification === 'QR' ? 'Enhakkore Pass with QR' : 'Manual check-in'],
       ]);
@@ -120,7 +132,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         setError(null);
         setFields({});
         try {
-          const response = await api.post<{ message: string }>('/community/activities/submit', {
+          const response = await api.post<{ message: string; status: string; slug: string }>('/community/activities/submit', {
             title: get('title'),
             description: get('description'),
             categoryId: get('categoryId'),
@@ -138,7 +150,9 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
             cancellationTerms: get('cancellation'),
             organiserPhone: get('phone'),
             coverImage: cover,
-            paid: form.get('paid') === 'on',
+            paid,
+            price: paid && typedPrice.ok ? typedPrice.minor : null,
+            currency,
             verification,
             chatEnabled: form.get('chatEnabled') === 'on',
             ageRestriction: get('age'),
@@ -153,7 +167,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
             const firstBad = Object.keys(caught.fields)[0];
             const where = firstBad ? STEP_OF[firstBad] : undefined;
             if (where !== undefined) setStep(where);
-          } else setError('Could not submit. Check your connection and try again.');
+          } else setError('Could not publish. Check your connection and try again.');
         } finally {
           setBusy(false);
         }
@@ -186,7 +200,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         <L label="Country" error={fields.countryId}>
           <SearchSelect ariaLabel="Country" placeholder="Type a country…" value={countryId} options={countries.map((country) => ({ value: country.id, label: country.name }))} onChange={(next) => { setCountryId(next); setCityId(''); }} />
         </L>
-        <L label="City">
+        <L label="City" error={fields.cityId}>
           <SearchSelect
             ariaLabel="City"
             placeholder="Type a city…"
@@ -206,14 +220,14 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
             }}
           />
         </L>
-        {mode === 'IN_PERSON' && <L label="Meeting place (public place, never a home address)"><input name="meetingPoint" className="field" maxLength={200} /></L>}
+        {mode === 'IN_PERSON' && <L label="Meeting place (public place, never a home address)" error={fields.meetingPoint}><input name="meetingPoint" className="field" maxLength={200} /></L>}
         <L label="Starts (local time)" error={fields.startsAt}><input name="startsAt" type="datetime-local" className="field" required /></L>
-        <L label="Ends (optional)"><input name="endsAt" type="datetime-local" className="field" /></L>
-        <L label="Registration closes (optional)"><input name="deadline" type="datetime-local" className="field" /></L>
-        <L label="Capacity (optional)"><input name="capacity" type="number" min={1} className="field" /></L>
+        <L label="Ends (optional)" error={fields.endsAt}><input name="endsAt" type="datetime-local" className="field" /></L>
+        <L label="Registration closes (optional)" error={fields.registrationDeadline}><input name="deadline" type="datetime-local" className="field" /></L>
+        <L label="Capacity (optional)" error={fields.capacity}><input name="capacity" type="number" min={1} className="field" /></L>
         <L label="Your phone / WhatsApp (for the team only)" error={fields.organiserPhone}><input name="phone" type="tel" className="field" required defaultValue={user?.phone ?? ''} /></L>
       </div>
-      <L label="Cover photo (optional)">
+      <L label="Cover photo (optional)" error={fields.coverImage}>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -226,7 +240,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
               const stored = await uploadFile('TRIP_IMAGE', file);
               setCover(stored.url ?? '');
             } catch {
-              setError('The photo could not be uploaded. You can submit without it.');
+              setError('The photo could not be uploaded. You can publish without it.');
             } finally {
               setUploading(false);
             }
@@ -238,19 +252,25 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       </div>
 
       <div ref={(el) => { stepRefs.current[1] = el; }} className={step === 1 ? 'grid gap-4' : 'hidden'}>
-      <L label="Who can take part"><input name="eligibility" className="field" placeholder="All levels, beginners welcome…" /></L>
-      <L label="Age (optional)"><input name="age" className="field" maxLength={60} placeholder="16+, 18+, all ages…" /></L>
-      <L label="Rules"><textarea name="rules" className="field" /></L>
-      <L label="Safety: what participants should know or bring (optional)"><textarea name="safety" className="field" placeholder="Water, trainers, first-aid point, who to contact on the day…" /></L>
-      <L label="Cancellation conditions"><textarea name="cancellation" className="field" /></L>
+      <L label="Who can take part" error={fields.eligibility}><input name="eligibility" className="field" placeholder="All levels, beginners welcome…" /></L>
+      <L label="Age (optional)" error={fields.ageRestriction}><input name="age" className="field" maxLength={60} placeholder="16+, 18+, all ages…" /></L>
+      <L label="Rules" error={fields.rules}><textarea name="rules" className="field" /></L>
+      <L label="Safety: what participants should know or bring (optional)" error={fields.safetyNotes}><textarea name="safety" className="field" placeholder="Water, trainers, first-aid point, who to contact on the day…" /></L>
+      <L label="Cancellation conditions" error={fields.cancellationTerms}><textarea name="cancellation" className="field" /></L>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
         <input type="checkbox" name="chatEnabled" className="mt-1" />
         <span>Open a group chat for confirmed participants (moderated; members can report and block). You can switch it off later.</span>
       </label>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
-        <input type="checkbox" name="paid" className="mt-1" />
-        <span>This activity is paid, or I plan to charge participants. (Paid and large events need enhanced review and organiser verification. No payment is collected through Enhakkore at launch.)</span>
+        <input type="checkbox" name="paid" checked={paid} onChange={(event) => setPaid(event.target.checked)} className="mt-1" />
+        <span>This activity is paid, or I plan to charge participants. (You collect the money yourself. Enhakkore does not collect it.)</span>
       </label>
+      {paid && (
+        <div className="grid grid-cols-[1fr_8rem] gap-3">
+          <label className="grid gap-1 text-sm font-semibold text-ink-soft">Price per person<MoneyInput value={price} onChange={(text) => { setPrice(text); setFields({}); }} currency={currency} error={fields.price} required /></label>
+          <label className="grid gap-1 text-sm font-semibold text-ink-soft">Currency<Select value={currency} onChange={(event) => setCurrency(event.target.value)} className="field">{Object.keys(CURRENCIES).map((code) => <option key={code} value={code}>{code}</option>)}</Select></label>
+        </div>
+      )}
       </div>
 
       <div ref={(el) => { stepRefs.current[2] = el; }} className={step === 2 ? 'grid gap-3' : 'hidden'}>
@@ -273,7 +293,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
           <div key={label} className="grid grid-cols-[8rem_1fr] gap-2"><dt className="text-ink-muted">{label}</dt><dd className="text-ink [overflow-wrap:anywhere]">{value || '—'}</dd></div>
         ))}
       </dl>
-      <p className="text-sm text-ink-soft">After you submit, it is saved as “Pending review”, seen only by you and the team. Nothing is published until the team approves it.</p>
+      <p className="text-sm text-ink-soft">{ACTIVITY_REVIEW_SUMMARY}</p>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
         <input type="checkbox" name="acceptedRules" className="mt-1" required />
         <span>I accept the <Link href="/legal/activityRules" className="underline">event and activity rules</Link> and the <Link href="/legal/community" className="underline">community guidelines</Link>.</span>
@@ -283,7 +303,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       <div className="flex gap-2">
         {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className="h-12 rounded-full border border-line-strong px-6 font-semibold text-ink">Back</button>}
         <button disabled={busy || uploading} className="h-12 flex-1 rounded-full bg-acacia-600 font-bold text-white disabled:opacity-50">
-          {step < STEPS.length - 1 ? 'Continue' : busy ? 'Submitting…' : 'Submit for review'}
+          {step < STEPS.length - 1 ? 'Continue' : busy ? 'Publishing…' : 'Publish'}
         </button>
       </div>
     </form>
@@ -292,7 +312,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
 
 const STEPS = ['Details', 'Participation & safety', 'Entry check', 'Review'];
 /** Which step holds each field, to go back to it when the server reports a problem. */
-const STEP_OF: Record<string, number> = { title: 0, categoryId: 0, description: 0, countryId: 0, startsAt: 0, organiserPhone: 0, eligibility: 1, rules: 1, cancellationTerms: 1, acceptedRules: 3 };
+const STEP_OF: Record<string, number> = { title: 0, categoryId: 0, description: 0, countryId: 0, cityId: 0, meetingPoint: 0, startsAt: 0, endsAt: 0, registrationDeadline: 0, capacity: 0, organiserPhone: 0, coverImage: 0, eligibility: 1, ageRestriction: 1, rules: 1, safetyNotes: 1, cancellationTerms: 1, price: 1, currency: 1, verification: 2, acceptedRules: 3 };
 
 function L({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (

@@ -4,8 +4,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { alertNewReport } from '../services/reports';
 import { messagePage, finishPage } from '../services/messageCursor';
-import { requireAuth, type AuthUser } from '../middleware/auth';
+import { requireAuth, rightTo, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
 import { broadcastMessage, emitToUser, namedToViewer, removeFromConversation } from '../realtime/socket';
@@ -14,7 +15,7 @@ import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
 import { maySeeActivity } from '../services/privateCommunityAccess';
-import { ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
+import { TEAM_ROLES, ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, isTeamAccount, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
 
 /**
  * Group chats for events, activities and communities.
@@ -107,7 +108,7 @@ async function seesAllIdsOf(subjectType: string, subjectId: string, organiserUse
 /** The recipients (of `ids`) who may see `author` by name: the same rule as the live copies (realtime/socket.ts namedToViewer). */
 async function namedTo(ids: string[], author: { id: string; dateOfBirth?: Date | null }, seesAllIds: string[]): Promise<Set<string>> {
   if (isHiddenOwner(author.id)) return new Set(ids);
-  const viewers = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, dateOfBirth: true, ageCategoryChangedAt: true } });
+  const viewers = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, ...TEAM_ROLES, dateOfBirth: true, ageCategoryChangedAt: true } });
   const byId = new Map(viewers.map((v) => [v.id, v]));
   return new Set(ids.filter((id) => namedToViewer(byId.get(id), id, author, seesAllIds)));
 }
@@ -133,13 +134,17 @@ async function accessOf(subjectType: Subject, subjectId: string, viewer: AuthUse
       prisma.sessionRegistration.findFirst({ where: { userId: viewer.id, status: 'REGISTERED', session: { activityId: subjectId } }, select: { id: true } }),
     ]);
     const lifecycle = lifecycleOf(activity.status, activity.startsAt, activity.endsAt);
-    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: !!(participant || session), isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null, section: category?.section ?? null, image: activity.coverImage, lifecycle, readOnly: readOnlyFor(lifecycle, activity.chatAfterEnd), startsAt: activity.startsAt };
+    // Out of a private community means out of its activities' chats too.
+    const mayBeIn = !!(participant || session) && (await maySeeActivity(subjectId, viewer));
+    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: mayBeIn, isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null, section: category?.section ?? null, image: activity.coverImage, lifecycle, readOnly: readOnlyFor(lifecycle, activity.chatAfterEnd), startsAt: activity.startsAt };
   }
   if (subjectType === 'EVENT') {
     const event = await prisma.event.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, managerId: true, createdById: true, coHostIds: true, poster: true, status: true, startsAt: true, endsAt: true, chatAccess: true, chatAfterEnd: true, category: { select: { section: true } } } });
     if (!event) return null;
     const registration = await prisma.eventRegistration.findFirst({ where: eventAttendeeWhere(subjectId, event.chatAccess, viewer.id), select: { id: true } });
-    const hosts = [event.managerId, event.createdById, ...parseIds(event.coHostIds)].filter((id): id is string => !!id);
+    // The partner who manages it counts only while they still have the partner role.
+    const manager = event.managerId === viewer.id && !rightTo(viewer, 'events.view') ? null : event.managerId;
+    const hosts = [manager, event.createdById, ...parseIds(event.coHostIds)].filter((id): id is string => !!id);
     const lifecycle = lifecycleOf(event.status, event.startsAt, event.endsAt);
     return { title: event.title, href: `/events/${event.slug}`, enabled: event.chatEnabled, isMember: !!registration, isOrganiser: hosts.includes(viewer.id), isStaff, organiserUserId: event.managerId ?? event.createdById, category: 'EVENT', section: event.category?.section ?? 'EVENTS', image: event.poster, lifecycle, readOnly: readOnlyFor(lifecycle, event.chatAfterEnd), startsAt: event.startsAt };
   }
@@ -740,10 +745,10 @@ async function moderatorMayLift(conversationId: string, bannedById: string | nul
   if (bannedById === actorId) return true;
   if (bannedById === organiserUserId) return false;
   const [banner, bannerRow] = await Promise.all([
-    prisma.user.findUnique({ where: { id: bannedById }, select: { role: true } }),
+    prisma.user.findUnique({ where: { id: bannedById }, select: { role: true, ...TEAM_ROLES } }),
     prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId, userId: bannedById } }, select: { role: true } }),
   ]);
-  if (!banner || banner.role === 'ADMIN' || banner.role === 'STAFF') return false;
+  if (!banner || isTeamAccount(banner)) return false;
   return bannerRow?.role === 'MODERATOR';
 }
 
@@ -1093,7 +1098,8 @@ groupChatsRouter.post(
     const input = z.object({ reason: z.string().trim().min(3, 'Say briefly what is wrong.').max(200), details: z.string().max(2000).optional() }).parse(req.body);
     const message = await prisma.message.findFirst({ where: { id: req.params.messageId, conversationId: conversation.id } });
     if (!message) throw ApiError.notFound('That message does not exist.');
-    await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: `${info.title}: “${message.body.slice(0, 300)}”${input.details ? `\n${input.details}` : ''}` } });
+    const report = await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: `${info.title}: “${message.body.slice(0, 300)}”${input.details ? `\n${input.details}` : ''}` } });
+    void alertNewReport(report, { subjectUserId: message.userId });
     res.status(201).json({ reported: true });
   }),
 );

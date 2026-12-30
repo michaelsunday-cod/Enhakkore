@@ -79,7 +79,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               {ended || item.status === 'CANCELLED' ? (
                 <p className="text-sm text-ink-muted">Registration is closed.</p>
               ) : item.registrationMode === 'ENHAKKORE' && item.status === 'PUBLISHED' ? (
-                <RegisterForm slug={slug} tickets={tickets} whatsappHref={wa} />
+                <RegisterForm slug={slug} tickets={tickets} whatsappHref={wa} minAge={typeof item.minAge === 'number' ? item.minAge : null} />
               ) : item.registrationMode === 'EXTERNAL' && item.externalUrl ? (
                 <a href={String(item.externalUrl)} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center rounded-full bg-acacia-600 font-bold text-white">Get tickets from the organiser</a>
               ) : (
@@ -96,7 +96,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
       {/* Phones: register and WhatsApp always within reach. */}
       <div className="h-24 md:hidden" aria-hidden />
-      <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+      <div data-action-bar className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {!ended && item.status !== 'CANCELLED' && (item.registrationMode === 'ENHAKKORE' || item.externalUrl) ? (
           <EventRegisterBar
             slug={slug}

@@ -186,6 +186,8 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
       }
       setError('Saved to your wishlist (press again on the item to remove it).');
     } catch (caught) {
+      // Private: its own page takes the password or the invitation.
+      if (action.kind === 'JOIN_GROUP' && caught instanceof ApiError && caught.code === 'private_group') return void (window.location.href = `/experiences/communities/${action.slug}`);
       setError(caught instanceof ApiError ? caught.message : 'That did not work.');
     }
   }

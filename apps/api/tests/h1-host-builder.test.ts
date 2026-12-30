@@ -159,18 +159,17 @@ describe('H1 hosting builder', () => {
     assert.ok(sessions >= 4, `expected weekly sessions, got ${sessions}`);
   });
 
-  test('paid or large activities go to review', async () => {
+  test('paid and large activities go live straight away', async () => {
     const m = await member();
     const body = await withDetails(m.token, listing('running', { title: `Paid run ${stamp}`, participation: { price: 5000, paymentInstructions: 'Pay at the start' } }));
     const r = await api.request('POST', '/host/builder/publish', { token: m.token, body });
     assert.equal(r.status, 201, JSON.stringify(r.body));
-    assert.equal(r.body.status, 'PENDING_REVIEW');
-    assert.equal(r.body.review, true);
+    assert.equal(r.body.status, 'PUBLISHED');
+    assert.equal(r.body.review, false);
     const big = await withDetails(m.token, listing('running', { title: `Big run ${stamp}`, participation: { capacity: 500 } }));
-    assert.equal((await api.request('POST', '/host/builder/publish', { token: m.token, body: big })).body.status, 'PENDING_REVIEW');
-    // Pending listings are not public.
+    assert.equal((await api.request('POST', '/host/builder/publish', { token: m.token, body: big })).body.status, 'PUBLISHED');
     const slug = (await prisma.activity.findUniqueOrThrow({ where: { id: r.body.id } })).slug;
-    assert.equal((await api.request('GET', `/public/activities/${slug}`)).status, 404);
+    assert.equal((await api.request('GET', `/public/activities/${slug}`)).status, 200);
   });
 
   test('nightlife is refused for under-18s', async () => {

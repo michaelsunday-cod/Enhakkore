@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ACTIVITY_REVIEW_SUMMARY } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { CardGrid, Empty, PageHero } from '@/components/public/Cards';
 import { CategoryChips, Filters, Pager } from '@/components/public/Filters';
@@ -25,7 +26,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
       <PageHero
         kicker="Enhakkore Activities"
         title="Find people to do things with"
-        intro="Pickup basketball, morning runs, FC nights, hikes and more — organised by the community and by Enhakkore. Every activity is reviewed before it is published."
+        intro={`Pickup basketball, morning runs, FC nights, hikes and more — organised by the community and by Enhakkore. ${ACTIVITY_REVIEW_SUMMARY}`}
       >
         <div className="flex flex-wrap gap-3">
           <Link href="/activities/host" className="inline-flex h-12 items-center rounded-full bg-clay-400 px-6 font-bold text-acacia-700 shadow-sm hover:bg-clay-500 hover:text-white">
@@ -67,7 +68,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
           ) : (
             <Empty
               title={past ? 'No past activities here yet' : 'Nothing scheduled here yet'}
-              body="Activities appear once they have been reviewed. Be the first: host one in your city, and we will help you get people together."
+              body="Be the first: host one in your city, and we will help you get people together."
               action={
                 <>
                   <Link href="/activities/host" className="inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">

@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { hasPermission, type Role } from '@enhakkore/shared';
+import { hasPermission, rightsOfRoles, twoFactorModulesOf, type Role } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError } from '../lib/http';
 import { parseList } from '../lib/json';
@@ -18,9 +18,11 @@ export interface AuthUser {
   organizerId: string | null;
   /** The session this request belongs to. */
   sessionId: string;
-  /** Control-centre permissions: `*` for the owner, the assigned role's for staff, none for members. */
+  /** Control-centre permissions that cover everything in their sections: `*` for the owner, the assigned roles' for staff, none for members. */
   permissions: string[];
-  /** ALL, or OWN for partner roles limited to their assigned listings. */
+  /** Rights that reach only the person's own listings (from roles limited to them). See rightTo(). */
+  ownPermissions: string[];
+  /** OWN for a partner account: every role it holds is limited to its assigned listings. */
   scope: 'ALL' | 'OWN';
   adminRoleName: string | null;
   /**
@@ -29,6 +31,12 @@ export interface AuthUser {
    * Null for sessions minted any other way (password change, reset, renew).
    */
   authAt: number | null;
+  /**
+   * Protected areas (finance, donations, payments, settings, staff, security) whose
+   * rights wait until this account switches two-step sign-in on (Repair 4 Part C, S-9).
+   * Empty once it is on, or when the account holds none of them.
+   */
+  twoFactorHeld: string[];
 }
 
 declare global {
@@ -167,6 +175,7 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
           role: true,
           status: true,
           passwordChangedAt: true,
+          totpEnabled: true,
           organizer: { select: { id: true } },
           adminRole: { select: { name: true, permissions: true, scope: true } },
           extraRoles: { select: { role: { select: { name: true, permissions: true, scope: true } } } },
@@ -185,10 +194,11 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
   }
 
   const role = user.role as Role;
-  // A staff member may hold several roles: permissions are the union, and the
-  // OWN scope applies only when every role they hold is limited to their own listings.
+  // A staff member may hold several roles. What a limited role (scope OWN) gives stays limited to
+  // their own listings whatever else they hold: it is kept apart in `ownPermissions`, which no
+  // ordinary permission check reads.
   const staffRoles = role === 'STAFF' ? [user.adminRole, ...user.extraRoles.map((item) => item.role)].filter((item): item is NonNullable<typeof item> => !!item) : [];
-  const permissions = role === 'ADMIN' ? ['*'] : [...new Set(staffRoles.flatMap((item) => parseList(item.permissions)))];
+  const rights = role === 'ADMIN' ? { full: ['*'], own: [] } : rightsOfRoles(staffRoles.map((item) => ({ scope: item.scope, permissions: parseList(item.permissions) })));
 
   return {
     id: user.id,
@@ -198,11 +208,36 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
     status: user.status,
     organizerId: user.organizer?.id ?? null,
     sessionId: session.id,
-    permissions,
+    permissions: rights.full,
+    ownPermissions: rights.own,
     scope: staffRoles.length > 0 && staffRoles.every((item) => item.scope === 'OWN') ? 'OWN' : 'ALL',
     adminRoleName: role === 'ADMIN' ? 'Owner' : staffRoles.map((item) => item.name).join(', ') || null,
     authAt: typeof payload.authAt === 'number' && Number.isFinite(payload.authAt) ? payload.authAt : null,
+    // Read live with the account, so switching two-step sign-in on (or off) applies on the next request.
+    twoFactorHeld: user.totpEnabled ? [] : twoFactorModulesOf([...rights.full, ...rights.own]),
   };
+}
+
+/* ------------------------- Two-step sign-in for protected areas ------------------------- */
+
+export const TWO_FACTOR_SETUP_REQUIRED = 'two_factor_setup_required';
+export const twoFactorSetupRequired = () => new ApiError(403, 'Set up two-step sign-in to open this area.', TWO_FACTOR_SETUP_REQUIRED);
+
+/**
+ * For one action inside an area that is otherwise open: recording money, or changing where customers send it, needs
+ * two-step sign-in on the account that does it, whatever its role. Read live, so turning it on (or off) counts at once.
+ */
+export async function assertTwoStepOn(req: Request, message: string, fields?: Record<string, string>): Promise<void> {
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { totpEnabled: true } });
+  if (!me.totpEnabled) throw new ApiError(403, message, TWO_FACTOR_SETUP_REQUIRED, fields);
+}
+export const RECORD_PAYMENT_NEEDS_TWO_STEP = 'Set up two-step sign-in to record a payment (menu → My two-factor sign-in). Nothing has been saved.';
+
+/** Whether this permission sits in an area on hold until two-step sign-in is on. `*` means owner-only work. */
+export function isHeldForTwoFactor(auth: Partial<Pick<AuthUser, 'twoFactorHeld'>> | undefined, permission: string): boolean {
+  const held = auth?.twoFactorHeld ?? [];
+  if (held.length === 0) return false;
+  return permission === '*' || held.includes(permission.split('.')[0]!);
 }
 
 function extractToken(req: Request): string | null {
@@ -257,13 +292,22 @@ export function requireOrganizer(req: Request, _res: Response, next: NextFunctio
   next();
 }
 
-/** The owner only. */
-export const requireAdmin = requireRole('ADMIN');
+/** The owner only, with two-step sign-in on (owner-only work covers the team, roles and security). */
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  requireRole('ADMIN')(req, res, (error?: unknown) => {
+    if (error) return next(error);
+    if (isHeldForTwoFactor(req.auth, '*')) return next(twoFactorSetupRequired());
+    next();
+  });
+}
+
+/** Holds any control-centre right, limited to their own listings or not. */
+export const isTeamMember = (auth: Pick<AuthUser, 'permissions'> & { ownPermissions?: string[] }): boolean => auth.permissions.length + (auth.ownPermissions?.length ?? 0) > 0;
 
 /** Anyone who works in the control centre: the owner, or staff with a role. */
 export function requireStaff(req: Request, _res: Response, next: NextFunction) {
   if (!req.auth) return next(ApiError.unauthorized());
-  if (req.auth.role !== 'ADMIN' && !(req.auth.role === 'STAFF' && req.auth.permissions.length > 0)) {
+  if (req.auth.role !== 'ADMIN' && !(req.auth.role === 'STAFF' && isTeamMember(req.auth))) {
     return next(ApiError.forbidden('This area is for the Enhakkore team.'));
   }
   next();
@@ -277,6 +321,7 @@ export function requireStaff(req: Request, _res: Response, next: NextFunction) {
 export function requirePermission(...wanted: string[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.auth) return next(ApiError.unauthorized());
+    if (wanted.some((permission) => isHeldForTwoFactor(req.auth, permission))) return next(twoFactorSetupRequired());
     const missing = wanted.find((permission) => !hasPermission(req.auth!.permissions, permission));
     if (missing) {
       return next(ApiError.forbidden(`You do not have permission for this (${missing}). Ask the owner to change your role.`));
@@ -288,13 +333,37 @@ export function requirePermission(...wanted: string[]) {
 /** Throws unless the viewer has the permission. For checks inside a handler. */
 export function assertPermission(req: Request, permission: string): void {
   if (!req.auth) throw ApiError.unauthorized();
+  if (isHeldForTwoFactor(req.auth, permission)) throw twoFactorSetupRequired();
   if (!hasPermission(req.auth.permissions, permission)) {
     throw ApiError.forbidden(`You do not have permission for this (${permission}). Ask the owner to change your role.`);
   }
 }
 
 export function can(req: Request, permission: string): boolean {
-  return !!req.auth && hasPermission(req.auth.permissions, permission);
+  return !!req.auth && !isHeldForTwoFactor(req.auth, permission) && hasPermission(req.auth.permissions, permission);
+}
+
+/* ---------------------------- Limited (own) rights ---------------------------- */
+
+/**
+ * `can`, `assertPermission` and `requirePermission` never count a right that
+ * comes from a role limited to the person's own listings. A route that is safe
+ * for partners asks here instead, and must then narrow what it touches to the
+ * viewer's own listings whenever the answer is 'OWN'.
+ */
+export function rightTo(auth: Pick<AuthUser, 'permissions' | 'ownPermissions'> & Partial<Pick<AuthUser, 'twoFactorHeld'>> | undefined, permission: string): 'ALL' | 'OWN' | null {
+  if (!auth) return null;
+  if (isHeldForTwoFactor(auth, permission)) return null;
+  if (hasPermission(auth.permissions, permission)) return 'ALL';
+  return auth.ownPermissions.includes(permission) ? 'OWN' : null;
+}
+
+/** The right, or the usual refusal. */
+export function assertRightTo(req: Request, permission: string): 'ALL' | 'OWN' {
+  const right = rightTo(req.auth, permission);
+  if (right) return right;
+  assertPermission(req, permission);
+  throw ApiError.forbidden();
 }
 
 /* --------------------------- Recent re-authentication --------------------------- */
@@ -372,20 +441,24 @@ export function requireRecentAuth(req: Request, _res: Response, next: NextFuncti
 
 /* ------------------------- Acting on another account ------------------------- */
 
-type TargetAccount = {
-  id: string;
-  role: string;
-  adminRole?: { permissions: string } | null;
-  extraRoles?: { role: { permissions: string } }[];
-};
+type RoleHolder = { adminRole?: { permissions: string; scope: string } | null; extraRoles?: { role: { permissions: string; scope: string } }[] };
+type TargetAccount = RoleHolder & { id: string; role: string };
 
-/** The control-centre permissions an account holds (owner: `*`). */
+/** Every role an account holds, ready for rightsOfRoles. */
+export const rolesOf = (user: RoleHolder) =>
+  [user.adminRole, ...(user.extraRoles ?? []).map((item) => item.role)].filter((role): role is NonNullable<typeof role> => !!role).map((role) => ({ scope: role.scope, permissions: parseList(role.permissions) }));
+
+/** The control-centre permissions an account holds (owner: `*`), limited ones included. */
 export function permissionsOf(target: TargetAccount): string[] {
   if (target.role === 'ADMIN') return ['*'];
   if (target.role !== 'STAFF') return [];
-  const lists = [target.adminRole?.permissions, ...(target.extraRoles ?? []).map((item) => item.role.permissions)].filter((item): item is string => !!item);
-  return [...new Set(lists.flatMap((item) => parseList(item)))];
+  const rights = rightsOfRoles(rolesOf(target));
+  return [...rights.full, ...rights.own];
 }
+
+/** Only the rights that cover everything in their sections, for checks on an account that is not the viewer. */
+export const fullPermissionsOf = (target: RoleHolder & { role: string }): string[] =>
+  target.role === 'ADMIN' ? ['*'] : target.role === 'STAFF' ? rightsOfRoles(rolesOf(target)).full : [];
 
 /**
  * Hierarchy rule for team actions on another account (audit item 5):

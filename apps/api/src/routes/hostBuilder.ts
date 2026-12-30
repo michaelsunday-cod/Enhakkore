@@ -3,28 +3,30 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
   HOST_GROUPS,
-  type HostContext,
   type HostDestination,
   type HostField,
   type HostOption,
   cleanDetails,
   fieldsFor,
+  activityWatch,
   hostDecision,
   missingDetails,
   otherOption,
   slugify,
+  isAdultsOnlyCategory,
+  stricterAgeLimit,
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode, uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
-import { can, requireAuth } from '../middleware/auth';
+import { requireAuth } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
 import { ageGroup, canPrivatelyInteract } from '../services/ageSafety';
 import { allBuilderOptions } from '../services/builderSettings';
+import { hostContext } from '../services/hostRules';
 import { notifyStaff } from '../services/notifications';
 import { announceNew, describeRepeat, sessionDates } from './host';
-import { organiserSections } from './hosting';
 
 /**
  * The Universal Hosting Builder: one way to create activities, events and
@@ -42,35 +44,6 @@ const draftLimiter = rateLimit({ windowMs: 60 * 1000, limit: env.isProduction ? 
 
 const MAX_DRAFTS = 30;
 const MAX_DRAFT_BYTES = 120_000;
-
-/* ------------------------------ Who is hosting ------------------------------ */
-
-function ageFrom(dob: Date | null): number | null {
-  if (!dob) return null;
-  const now = new Date();
-  let age = now.getUTCFullYear() - dob.getUTCFullYear();
-  const m = now.getUTCMonth() - dob.getUTCMonth();
-  if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) age--;
-  return age;
-}
-
-export async function hostContext(req: Request): Promise<HostContext & { organizerId: string | null }> {
-  const userId = req.auth!.id;
-  const [user, organizer, sections] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { dateOfBirth: true, status: true } }),
-    prisma.organizer.findUnique({ where: { userId }, select: { id: true, verificationStatus: true } }),
-    organiserSections(userId),
-  ]);
-  if (user.status !== 'ACTIVE') throw ApiError.forbidden('Your account cannot host right now.');
-  return {
-    canPublishEvents: can(req, 'events.publish'),
-    canPublishActivities: can(req, 'activities.publish'),
-    verifiedOrganizer: organizer?.verificationStatus === 'VERIFIED',
-    approvedOrganiser: sections.length > 0,
-    age: ageFrom(user.dateOfBirth),
-    organizerId: organizer?.verificationStatus === 'VERIFIED' ? organizer.id : null,
-  };
-}
 
 /** Categories the options file under, with the admin's builder settings. */
 type BuilderOption = Awaited<ReturnType<typeof allBuilderOptions>>[number];
@@ -121,7 +94,13 @@ hostBuilderRouter.get(
       const row = categoryFor(option, rows);
       if (row && (!row.hostable || row.status !== 'PUBLISHED')) return [];
       if (option.custom && option.destination !== 'TRAVEL' && !row) return [];
-      return [{ ...option, categoryId: row?.id ?? null, alwaysReviewed: !!row?.requiresReview || !!option.alwaysReview, fields: fieldsFor(option, fieldsOverride ?? configuredFields(row)) }];
+      return [{
+        ...option,
+        categoryId: row?.id ?? null,
+        // Activities never wait for the team. That it watches a kind is not told to hosts, nor to older apps, which would announce a check.
+        ...(option.destination === 'ACTIVITY' ? { alwaysReview: false, alwaysReviewed: false } : { alwaysReviewed: !!row?.requiresReview || !!option.alwaysReview }),
+        fields: fieldsFor(option, fieldsOverride ?? configuredFields(row)),
+      }];
     });
     const { organizerId: _organizerId, ...context } = ctx;
     res.json({ groups: HOST_GROUPS, options, context, destinations: ctx.verifiedOrganizer ? destinations : [] });
@@ -362,7 +341,7 @@ hostBuilderRouter.post(
     const ctx = await hostContext(req);
     const paid = input.participation.price > 0;
     const capacity = input.participation.capacity ?? null;
-    const decision = hostDecision(base, ctx, { paid, capacity });
+    const decision = hostDecision({ ...base, adultsOnly: base.adultsOnly || isAdultsOnlyCategory(category) }, ctx, { paid, capacity });
     if (!decision.allowed) throw ApiError.forbidden(decision.reason);
 
     // Extra fields: only the chosen kind's, cleaned; required ones must be there.
@@ -387,16 +366,19 @@ hostBuilderRouter.post(
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phone: true } });
     if (!input.host.organiserPhone) input.host.organiserPhone = user.phone ?? '';
 
-    const review = decision.review || !!category?.requiresReview;
+    // Only events (and trips) can wait for the team. An activity is live at once, whatever its price, size or category.
+    const review = base.destination !== 'ACTIVITY' && (decision.review || !!category?.requiresReview);
+    const watch = base.destination === 'ACTIVITY' ? activityWatch(base, ctx, { paid, capacity }, !!category?.requiresReview) : [];
     if (base.visibility === 'PUBLIC' && input.participation.joinMode === 'INVITE') throw ApiError.unprocessable(`${base.label} listings must be public. Choose "Anyone can join" or "You approve each person".`);
     if (base.visibility === 'PRIVATE' && base.destination !== 'TRAVEL' && input.participation.joinMode !== 'INVITE') throw ApiError.unprocessable(`${base.label} listings are private. Choose "Invite only".`);
     const privateListing = input.participation.joinMode === 'INVITE';
     const visibility = privateListing ? 'PRIVATE' : 'PUBLIC';
-    const ageRestriction = base.adultsOnly ? '18+' : base.minAge ? input.participation.ageRestriction || `${base.minAge}+` : input.participation.ageRestriction || null;
+    const adultsOnly = base.adultsOnly || isAdultsOnlyCategory(category);
+    const ageRestriction = stricterAgeLimit(input.participation.ageRestriction, adultsOnly ? '18+' : base.minAge ? `${base.minAge}+` : null);
     const why = decision.review ? decision.why : category?.requiresReview ? 'Listings in this category are checked by the team before they go live.' : undefined;
 
     let result: { type: HostDestination; id: string; slug: string; status: string; url: string };
-    if (base.destination === 'ACTIVITY') result = await createActivity(input, { base, categoryId: category?.id ?? null, details, review, visibility, ageRestriction, coHostIds, userId, userName: user.name, why });
+    if (base.destination === 'ACTIVITY') result = await createActivity(input, { base, categoryId: category?.id ?? null, details, watch, visibility, ageRestriction, coHostIds, userId, userName: user.name });
     else if (base.destination === 'EVENT') result = await createEvent(input, { base, category, details, review, visibility, ageRestriction, coHostIds, userId, userName: user.name, why });
     else {
       if (!ctx.organizerId) throw ApiError.forbidden('Trips are published by verified travel organisers.');
@@ -413,13 +395,11 @@ hostBuilderRouter.post(
 interface CreateCommon {
   base: HostOption;
   details: Record<string, unknown>;
-  review: boolean;
   visibility: string;
   ageRestriction: string | null;
   coHostIds: string[];
   userId: string;
   userName: string;
-  why?: string;
 }
 
 async function freeSlug(title: string, exists: (slug: string) => Promise<boolean>, prefix: string) {
@@ -428,7 +408,7 @@ async function freeSlug(title: string, exists: (slug: string) => Promise<boolean
   return slug;
 }
 
-async function createActivity(input: ListingInput, c: CreateCommon & { categoryId: string | null }) {
+async function createActivity(input: ListingInput, c: CreateCommon & { categoryId: string | null; watch: string[] }) {
   const s = input.schedule;
   const p = input.participation;
   const loc = input.location;
@@ -437,7 +417,7 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
   if (s.type === 'RECURRING' && !dates.length) throw ApiError.unprocessable('No dates match that schedule. Check the days and the end date.');
   const startsAt = dates[0] ?? new Date(s.startsAt);
   const endsAt = s.type === 'ONE_TIME' ? (s.endsAt ? new Date(s.endsAt) : new Date(startsAt.getTime() + s.durationMinutes * 60_000)) : s.endsAt ? new Date(s.endsAt) : null;
-  const status = c.review ? 'PENDING_REVIEW' : 'PUBLISHED';
+  const status = 'PUBLISHED';
   const meetingPoint = loc.meetingPoint || loc.venue || null;
   const activity = await prisma.$transaction(async (tx) => {
     const created = await tx.activity.create({
@@ -480,9 +460,8 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
         organiserUserId: c.userId,
         source: 'COMMUNITY',
         status,
-        publishedAt: status === 'PUBLISHED' ? new Date() : null,
-        reviewLevel: c.review ? 'ENHANCED' : 'STANDARD',
-        reviewNotes: c.review ? `Hosting builder: ${c.why ?? 'needs a check'}${p.price > 0 ? ' Paid — verify the organiser and payment arrangements.' : ''}` : null,
+        publishedAt: new Date(),
+        reviewLevel: c.watch.length ? 'ENHANCED' : 'STANDARD',
         coverImage: input.coverImage || null,
         gallery: JSON.stringify(input.gallery),
         videoUrl: input.videoUrl || null,
@@ -505,11 +484,11 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
     }
     return created;
   });
-  await announceNew(activity, status);
+  await announceNew(activity, c.watch);
   return { type: 'ACTIVITY' as const, id: activity.id, slug: activity.slug, status, url: `/activities/${activity.slug}` };
 }
 
-async function createEvent(input: ListingInput, c: CreateCommon & { category: CategoryRow | null }) {
+async function createEvent(input: ListingInput, c: CreateCommon & { category: CategoryRow | null; review: boolean; why?: string }) {
   const s = input.schedule;
   const p = input.participation;
   const loc = input.location;

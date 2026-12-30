@@ -44,7 +44,25 @@ on the next deploy (also once only). Use one method, not both.
   set on the API (see the handover); until then a developer has to reset it.
 - **Two-factor sign-in:** menu → **My two-factor sign-in** → *Set up* → add the key
   to Google Authenticator / Microsoft Authenticator / 1Password → type the 6-digit
-  code → *Turn on*. Everyone with finance, staff or settings access should use it.
+  code → *Turn on*.
+- **Required for some areas:** the owner, and anyone whose role includes finance,
+  donations, payment settings, website settings, staff or security, must have
+  two-factor sign-in on before those areas open. Until then the control centre shows
+  a **Set up two-step sign-in** notice in place of those pages (marked 🔒 in the
+  menu) and the API refuses them; everything else (places, events, trips, bookings,
+  enquiries and so on) works as usual. Turning it on opens them straight away, with
+  no need to sign in again. Turning it off closes them again.
+- **Payment instructions of an event or trip** can be changed only from an account with
+  two-factor sign-in on, whatever its role: they tell customers where to send money.
+  Everything else on the form saves as usual.
+- **Recording a payment** needs two-factor sign-in on too: on a trip application, on an
+  event registration, and when approving a receipt. Opening a receipt, starting the check
+  and turning it down work without it.
+- **Events for adults (18+):** people register from an account whose date of birth shows
+  the age. Guests are asked to sign in, and you cannot confirm a member who is too young.
+- **Lost phone:** follow *Lost authenticator* in section 38. A team member is reset by
+  the owner; the owner uses a temporary recovery code set in Render. The protected
+  areas then wait until that person sets two-factor sign-in up again.
 
 ![Two-factor](/manual/21-two-factor.webp)
 
@@ -69,7 +87,10 @@ publish*. The server checks every action, so hiding a button is never the only
 protection. Starting roles: Super Administrator, Finance, Travel, Explore,
 Experiences, Gaming, Events, Content, Community, Impact, Customer Support, Business
 Partner and Property Manager (partners see only the listings assigned to them).
-Edit the grid of any role in **Team & permissions**, or create your own roles.
+Customer Support is read-only for bookings and money: it sees trip bookings,
+receipts and registrations but cannot approve receipts, record payments or cancel.
+Finance checks recorded payments and trip payments; ticket payments are recorded by
+Events staff. Edit the grid of any role in **Team & permissions**, or create your own roles.
 
 ## 5–7. Hotels, restaurants, destinations and attractions
 
@@ -88,7 +109,8 @@ Important fields:
 - **Room types / Menu / Availability (verified only):** fill only what the business
   confirmed.
 - **Who provided these details:** *Verified by Enhakkore*, *Submitted by the
-  business* or *Not yet verified*. It is shown on the page.
+  business* or *Not yet verified*. It is shown on the page. When a partner changes a
+  verified place, it goes back to *Submitted by the business* until the team checks it.
 - **Public source used / Source checked on:** for researched listings.
 - **Sponsored listing:** only for paid placements — it is labelled on the website.
 - **DEMO record:** tick for example content.
@@ -142,10 +164,10 @@ team members can open a group.
 
 ## 12–13. Events, activities and recurring jogging sessions
 
-Menu → **Experiences → Events & activities → + Add activity**. Member submissions
-arrive as **Pending review** (large or paid ones are marked *Enhanced review* —
-verify the organiser first; the review note also says when the organiser is not yet
-approved for that category). Use **Publish**, **Unpublish** or **Archive**.
+Menu → **Experiences → Events & activities → + Add activity**. Activities
+from members are live as soon as they are published (section 45). Paid, large and
+watched ones are marked under **Team watch** so you can look at them. Use
+**Unpublish** or **Archive**, or suspend one from the moderation page.
 
 Each activity and event has two R6 settings under **Participants**:
 **Entry check** (*None* by default; *Enhakkore Pass with QR code*; or *Manual
@@ -339,8 +361,9 @@ required*, *Approved*, *Rejected*, *Suspended*.
 4. **Approve selected**, **Ask for more information** (write the note — the applicant
    sees it), **Reject**, or later **Suspend**. The applicant is notified each time.
 
-Approval does not publish anything by itself: every experience an organiser submits
-is still reviewed. Organisers see their submissions, registrations, check-ins and
+Approval does not publish anything by itself. It lets an organiser create paid events and
+events in the categories you approved. Paid, large and official events still wait for the
+team's check; activities go live straight away and are moderated afterwards. Organisers see their submissions, registrations, check-ins and
 chats in their **organiser dashboard** on the Host & Organise page.
 
 ## 31. Enhakkore Pass and the check-in scanner
@@ -428,6 +451,17 @@ A trip can have a **Booking deposit per person** (Travel → trips → *Booking 
 For the Arusha Escape it is **TZS 5,000**, part of the TZS 270,000 price — the balance
 after the deposit is TZS 265,000. It is never charged on top.
 
+The deposit is in **the trip's own currency**. If a traveller chooses a price in another
+currency, the deposit does not apply: **the full price is due before the place is
+confirmed**. Nothing is ever converted. Someone with the *Confirm without payment*
+permission can still confirm earlier; they give a reason, and who did it and when is kept
+in the audit log.
+
+**Typing amounts.** Type them the way you would say them: `250`, `250.50`, `1,250` or
+`150000`. Under the box you see how the amount was understood ("$250.50"). Dollars and
+other currencies with cents use a **dot** for the cents; shillings have none. An amount
+that could mean two things, like `250,50`, is refused so you can correct it.
+
 How a traveller books: **Join Trip** on the trip page → details (participants, phone,
 terms) → their booking page shows the price, deposit and balance and the payment
 methods (from **Payment settings**, scope *Trips*). Automatic mobile-money prompts are
@@ -437,12 +471,45 @@ method and **upload the receipt** and/or the transaction ID.
 Menu → **Travel & Impact → Payments & receipts**:
 1. **Open receipt** (private — only the team can open it; opening is logged).
 2. Check the money is in the receiving account (M-Pesa statement, bank).
-3. **Approve payment** and enter the amount that actually arrived — it is recorded in
+3. **Approve payment** and enter the amount that actually arrived (it starts from what the
+   traveller reported, and you can correct it) — it is recorded in
    Finance, and once the deposit is covered the place is **confirmed**, the traveller is
    told and the trip group chat opens to them. Or **Reject** with a reason they will see.
 
 A receipt alone never confirms anything. Only the trip currency can be paid today —
 no exchange-rate source is connected, so no converted amount is shown.
+
+### Recording a refund
+
+Send the money back first, then open the booking in **Trip applications → Record a
+refund**. The form records the refund; it does not send any money.
+
+- **Amount** — never more than has been paid and not yet given back.
+- **How it was sent back** — for mobile money, bank transfer and card, the **transaction
+  reference of the money you sent** (not the traveller's original payment). For cash or
+  anything else, a **written note**: who handed it over, where, and how the traveller
+  acknowledged it.
+- **Reason** — always. If the refund closes the booking, the traveller sees it.
+- **What happens to the booking** — keep it open, or close it and give its seats back. A
+  booking that is already declined, cancelled or completed keeps its status, and no seats
+  move.
+
+One transaction reference can be used for one refund only. If a colleague recorded a
+refund on the same booking while your form was open, yours is **not** saved: the form shows
+the booking as it is now, so you can see whether yours is still needed.
+
+A recorded refund is **waiting for a second check**. Someone else verifies it in Finance
+once they have seen that the money left. Until then the traveller sees "Refund recorded,
+being checked", not "Refunded".
+
+**After the second check** a line in the books is locked: amount, reference, method, who was
+paid and the receipt. You can still add to its note. To correct a line entered by hand,
+**Cancel** it with a reason and record it again; another person then checks the new one. To
+correct a booking payment, refund it on the booking.
+
+A refund recorded before proof was required can still be verified or cancelled as it is,
+and the audit trail says that no proof was on file. Changing anything else on it, such as
+its amount or date, needs the proof first.
 
 ## 36. Official communities and study groups
 
@@ -482,17 +549,52 @@ it says it is not connected and does nothing.
 
 ## 38. Your Super Admin account: sign-in, setup and recovery
 
-- **Sign in:** https://enhakkore-one.vercel.app/admin/login (password, then the
+- **Sign in:** https://www.theenhakkore.com/admin/login (password, then the
   6-digit code once two-factor is on).
 - **First setup (once):** with `SETUP_TOKEN` set on the API, open `/admin/setup`,
   enter the token, your name, email and a 12+ character password. Setup then closes
   for good. Delete `SETUP_TOKEN` from Render afterwards. Turn on two-factor at
   `/admin/two-factor`.
-- **Forgot the password:** `/forgot-password` works once email is connected. Until
-  then: in Render → API service → Environment add `OWNER_RECOVERY_TOKEN` (24+ random
-  characters), wait for the redeploy, open `/admin/recover`, enter the token, your
-  email and a new password (tick the box if you also lost your authenticator).
-  Every session is signed out and the recovery is audited. Delete the variable after.
+- **Forgot the password:** use `/forgot-password`. It does not switch two-factor off.
+
+### Lost authenticator
+
+**A team member lost theirs.** No code from Render is needed.
+
+1. The owner confirms who is asking, in person or on a call to a number already known.
+   Never act on a message alone.
+2. The owner opens **Staff & roles**, finds the person, presses **Lost authenticator**
+   and writes how they were identified. The owner's own two-factor
+   sign-in must be on, and the owner may be asked for their password again.
+3. That person is signed out everywhere and gets an email. They sign in with their
+   password and set up two-factor sign-in again.
+
+**The owner lost theirs.** This uses a temporary recovery code. Only someone who can
+change the API service in Render can set it, so they are the second person involved.
+
+1. The owner asks whoever manages the Render account, in person or on a call. They
+   confirm it is really the owner.
+2. That person makes a new random code of 24 characters or more with a password
+   manager. Never reuse one, and never take one from a manual or a test.
+3. In Render → API service → **Environment**, they add `OWNER_RECOVERY_TOKEN` with that
+   code, save, and wait until the service is live again (a few minutes).
+4. They give the owner the code on the call or in person. Never send it by email,
+   chat, screenshot or the control-centre assistant.
+5. The owner opens https://www.theenhakkore.com/admin/recover, enters the code, their
+   email and a new password, and ticks **I lost my authenticator**.
+6. **They delete `OWNER_RECOVERY_TOKEN` from Render straight away** and wait for the
+   service to be live again. `/admin/recover` must then say that recovery is not
+   switched on. The code works until it is deleted, so this step is not optional.
+7. The owner signs in and sets up two-factor sign-in again. Every earlier session was
+   signed out. **Security & audit** shows the recovery, and never the code.
+
+Recovery works for the owner's account only. A wrong code and a wrong email give the
+same answer, and repeated tries are slowed down and recorded.
+
+**Practising it.** Never practise on the live service. On a developer's own computer or
+on staging, set `OWNER_RECOVERY_TOKEN` to a made-up value and follow steps 5 to 7 with a
+test account. The automated tests (`owner-recovery`) do the same on every change, with a
+code made up for that run.
 
 ## 39. Team accounts and roles
 
@@ -565,7 +667,7 @@ If a colleague decided first, you are told ("Someone has already decided this re
 
 Members create activities and events in **Account → Host & organise → Create new**. There are six categories: Activities, Events, Trips & Tours, Gaming, Study Groups, and Communities & Groups. Gaming opens Gaming Sessions and Tournaments.
 
-- **Publishing.** Free activities of up to 50 people go live straight away, and the team gets a bell notification ("New activity published"). **Paid** activities, and those with more than 50 places, wait as *Pending review* in **Experiences → Activities** until you publish them.
+- **Publishing.** Anyone can publish an activity, and it goes live straight away, whatever its price, size or category. The team gets a bell notification ("New activity published"). For paid activities, those with more than 50 places, and kinds you chose to watch, it says what to look at. Find them later in **Experiences → Activities** with the **Team watch** filter. If something is wrong, suspend or remove it: it disappears from the site at once and the host is told why. Nightlife and parties can only be hosted by members aged 18 or over. Events and trips keep their own checks.
 - **Schedules.** An activity can be one-time, recurring (weekly or fortnightly on chosen days, monthly, or on chosen dates) or ongoing. Each date of a recurring programme is a separate session with its own registrations and attendance. When the organiser cancels one date, only that date is cancelled and only the people registered for it are told.
 - **States.** Draft → Published → Paused / Cancelled / Completed. Paused activities stay visible but take no registrations.
 - **Organiser tools.** Approve, waitlist or decline requests; send an announcement; edit (a change of meeting place notifies participants); mark attendance by name or scan QR passes; export a participants CSV (names and usernames only, no phone numbers or emails).
@@ -1037,7 +1139,7 @@ Your powers are the same either way. Only the owner account sees or changes this
 |---|---|
 | Website slow the first time in a while | The free API plan sleeps; the first visit wakes it (30–60 s). Upgrade Render to Starter to avoid this. |
 | "Setup is closed" on `/admin/setup` | The founder account exists. Sign in at `/admin/login`. |
-| Lost the authenticator phone | Ask a developer to switch off two-factor sign-in for your account, then set it up again. Keep your authenticator backed up (1Password or Authy). |
+| Lost the authenticator phone | Section 38. The owner resets it for a team member; for the owner, a temporary recovery code is set in Render and removed straight afterwards. No developer change is needed. |
 | Enquiries not arriving on WhatsApp | Check **Notifications** — "not configured" means the WhatsApp Business Platform is not connected yet. |
 | Uploaded photos disappeared after a deploy | Connect Cloudinary (handover). |
 | A page shows old content | Changes appear within about a minute. |

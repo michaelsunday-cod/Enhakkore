@@ -3,7 +3,7 @@ import { ENQUIRY_TYPE_LABELS, RESERVATION_STATUS_LABELS, ENQUIRY_STATUS_LABELS }
 import { route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
-import { paymentSummary } from './tripPayments';
+import { REFUND_BEING_CHECKED, paymentSummary, refundsBeingChecked, statusesForTraveller } from './tripPayments';
 
 /**
  * The six "Bookings & trips" pages of the Account Centre. Each reads the
@@ -234,6 +234,7 @@ centreRouter.get(
       orderBy: { departure: { startDate: 'asc' } },
     });
     const now = Date.now();
+    const checking = await refundsBeingChecked(rows);
     res.json({
       items: rows.map((b) => {
         const past = b.departure.endDate.getTime() < now;
@@ -246,8 +247,8 @@ centreRouter.get(
           startDate: b.departure.startDate,
           endDate: b.departure.endDate,
           travellers: b.travellers,
-          status: b.status,
-          statusLabel: { PENDING_PAYMENT: 'Accepted · awaiting payment', CONFIRMED: past ? 'Completed' : 'Confirmed', COMPLETED: 'Completed', CANCELLED: 'Cancelled', REFUNDED: 'Refunded' }[b.status] ?? b.status,
+          status: statusesForTraveller(b, checking.has(b.id)).status,
+          statusLabel: { PENDING_PAYMENT: 'Accepted · awaiting payment', CONFIRMED: past ? 'Completed' : 'Confirmed', COMPLETED: 'Completed', CANCELLED: 'Cancelled', REFUNDED: checking.has(b.id) ? REFUND_BEING_CHECKED : 'Refunded' }[b.status] ?? b.status,
           phase,
           outstanding: Math.max(0, b.totalAmount - b.amountPaid),
           currency: b.currency,
@@ -268,17 +269,19 @@ centreRouter.get(
     const bookings = await prisma.booking.findMany({
       where: { userId, status: { notIn: ['APPLIED', 'DECLINED'] } },
       include: {
-        trip: { select: { title: true, heroImage: true, depositAmount: true } },
+        trip: { select: { title: true, heroImage: true, depositAmount: true, currency: true } },
         departure: { select: { startDate: true, bookingDeadline: true } },
         // Only real money: test (simulated) gateway payments are never shown as paid.
         payments: { where: { status: { in: ['SUCCEEDED', 'REFUNDED'] }, simulated: false }, orderBy: { settledAt: 'asc' } },
         receipts: { where: { status: { in: ['SUBMITTED', 'UNDER_VERIFICATION'] } }, select: { reference: true, amount: true, createdAt: true } },
       },
     });
+    // Money given back, whole or in part, from the books. A refund nobody has checked yet does not say "Refunded".
+    const refunds = await prisma.financeTransaction.findMany({ where: { type: 'REFUND', status: { in: ['PENDING', 'VERIFIED'] }, bookingId: { in: bookings.map((b) => b.id) } }, select: { id: true, bookingId: true, amount: true, currency: true, date: true, status: true, reference: true } });
     const paid: unknown[] = [];
     const due: unknown[] = [];
     for (const b of bookings) {
-      const summary = paymentSummary(b, b.trip.depositAmount);
+      const summary = paymentSummary(b, b.trip);
       let running = 0;
       for (const p of b.payments) {
         const kind = summary.deposit !== null && running < summary.deposit ? (running + p.amount <= summary.deposit ? 'Deposit payment' : 'Deposit and balance') : summary.deposit !== null ? 'Balance payment' : 'Payment';
@@ -294,6 +297,22 @@ centreRouter.get(
           date: p.settledAt ?? p.createdAt,
           status: p.status === 'REFUNDED' ? 'Refunded' : 'Paid · verified',
           transactionRef: p.providerRef,
+          href: `/account/applications/${b.reference}`,
+        });
+      }
+      for (const r of refunds.filter((line) => line.bookingId === b.id)) {
+        paid.push({
+          id: r.id,
+          bookingReference: b.reference,
+          title: b.trip.title,
+          image: b.trip.heroImage,
+          kind: 'Refund',
+          amount: r.amount,
+          currency: r.currency,
+          date: r.date,
+          // No "refund" in this word: installed apps turn any status that has it into "Refunded".
+          status: r.status === 'VERIFIED' ? 'Refunded' : 'Being checked',
+          transactionRef: r.reference,
           href: `/account/applications/${b.reference}`,
         });
       }

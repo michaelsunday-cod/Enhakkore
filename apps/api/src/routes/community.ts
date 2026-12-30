@@ -9,20 +9,22 @@ import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { alertNewReport } from '../services/reports';
 import { returnSeats } from '../services/bookings';
 import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { textContains } from '../lib/search';
 import { requireAuth } from '../middleware/auth';
 import { notify, notifyStaff } from '../services/notifications';
-import { paymentSummary } from './tripPayments';
+import { paymentSummary, refundsBeingChecked, statusesForTraveller } from './tripPayments';
 import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
+import { APPLY_GRACE_MS } from './public';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
-import { activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
+import { activityAgeLimit, activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertMayRegisterForEvent, assertOldEnough, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -127,6 +129,12 @@ const ENQUIRY_THANKS: Record<string, string> = {
   VOLUNTEER: 'Thank you for offering your time. The impact team will contact you about upcoming opportunities.',
 };
 
+/** Who manages the place an enquiry is about, when it is one a partner may read (cc/operations partnerEnquiries). */
+async function enquiryManager(enquiry: { type: string; subjectType: string | null; subjectId: string | null }): Promise<string | null> {
+  if (enquiry.type === 'PARTNERSHIP' || enquiry.subjectType !== 'PLACE' || !enquiry.subjectId) return null;
+  return (await prisma.place.findUnique({ where: { id: enquiry.subjectId }, select: { managerId: true } }))?.managerId ?? null;
+}
+
 communityRouter.post(
   '/enquiries',
   formLimiter,
@@ -181,13 +189,14 @@ communityRouter.post(
       },
     });
     const notice = await notifyEnquiry(enquiry);
+    const managerId = await enquiryManager(enquiry);
     // The responsible team members see it in the control centre straight away.
     await notifyStaff(enquiry.type === 'PARTNERSHIP' ? 'partnerships.view' : 'enquiries.view', {
       type: 'ENQUIRY_RECEIVED',
       title: `New ${(ENQUIRY_TYPE_LABELS[enquiry.type] ?? 'enquiry').toLowerCase()} · ${enquiry.reference}`,
       body: [enquiry.subjectTitle, enquiry.startDate?.toISOString().slice(0, 10), enquiry.people ? `${enquiry.people} people` : null].filter(Boolean).join(' · ') || enquiry.message.slice(0, 120),
       link: `/admin/enquiries?ref=${enquiry.reference}`,
-    });
+    }, { managerId });
     if (enquiry.userId) {
       await notify({
         userId: enquiry.userId,
@@ -251,7 +260,7 @@ communityRouter.post(
     }
     if (departure.startDate.getTime() < Date.now()) throw ApiError.unprocessable('That departure has already left.', 'departure_past');
     if (departure.status === 'CLOSED') throw ApiError.unprocessable('Applications for this date are closed.', 'departure_closed');
-    if (departure.bookingDeadline && departure.bookingDeadline.getTime() + 12 * 3600000 < Date.now()) {
+    if (departure.bookingDeadline && departure.bookingDeadline.getTime() + APPLY_GRACE_MS < Date.now()) {
       throw ApiError.unprocessable('The application deadline for this date has passed.', 'deadline_passed');
     }
 
@@ -331,7 +340,8 @@ communityRouter.get(
       include: { trip: { select: { title: true, slug: true, heroImage: true } }, departure: { select: { startDate: true, endDate: true } } },
       orderBy: { createdAt: 'desc' },
     });
-    res.json(rows.map((row) => ({ reference: row.reference, status: row.status, paymentStatus: row.paymentStatus, travellers: row.travellers, totalAmount: row.totalAmount, amountPaid: row.amountPaid, currency: row.currency, trip: row.trip, departure: row.departure, createdAt: row.createdAt })));
+    const checking = await refundsBeingChecked(rows);
+    res.json(rows.map((row) => ({ reference: row.reference, ...statusesForTraveller(row, checking.has(row.id)), refundPending: checking.has(row.id), travellers: row.travellers, totalAmount: row.totalAmount, amountPaid: row.amountPaid, currency: row.currency, trip: row.trip, departure: row.departure, createdAt: row.createdAt })));
   }),
 );
 
@@ -342,7 +352,7 @@ communityRouter.get(
     const booking = await prisma.booking.findFirst({
       where: { reference: req.params.reference, userId: req.auth!.id, channel: 'APPLICATION' },
       include: {
-        trip: { select: { title: true, slug: true, heroImage: true, paymentInstructions: true, paymentOptions: true, cancellationPolicy: true, depositAmount: true } },
+        trip: { select: { title: true, slug: true, heroImage: true, paymentInstructions: true, paymentOptions: true, cancellationPolicy: true, depositAmount: true, currency: true } },
         departure: { include: { conversation: { select: { id: true } } } },
         travellerList: { select: { fullName: true, phone: true, email: true } },
         payments: { where: { status: 'SUCCEEDED' }, select: { amount: true, currency: true, method: true, settledAt: true, providerRef: true } },
@@ -350,11 +360,12 @@ communityRouter.get(
     });
     if (!booking) throw ApiError.notFound('We could not find that application.');
     const methods = await prisma.paymentMethod.findMany({ where: { status: 'ENABLED' }, orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }] });
+    const refundPending = (await refundsBeingChecked([booking])).has(booking.id);
     res.json({
       reference: booking.reference,
-      status: booking.status,
-      paymentStatus: booking.paymentStatus,
-      paymentSummary: paymentSummary(booking, booking.trip.depositAmount),
+      ...statusesForTraveller(booking, refundPending),
+      refundPending,
+      paymentSummary: paymentSummary(booking, booking.trip),
       travellers: booking.travellerList,
       priceTier: booking.priceTier,
       totalAmount: booking.totalAmount,
@@ -426,6 +437,8 @@ communityRouter.post(
     if (!event) throw ApiError.notFound('That event is not open for registration.');
     if (event.registrationMode !== 'ENHAKKORE') throw ApiError.unprocessable('Registration for this event is handled by its organiser.');
     if ((event.endsAt ?? event.startsAt).getTime() < Date.now()) throw ApiError.unprocessable('This event has already taken place.');
+    // An event for adults checks the age here, so every page, app or direct request meets the same rule.
+    await assertMayRegisterForEvent(event.id, req.auth?.id);
     const ticket = event.tickets.find((item) => item.id === input.ticketId && item.active);
     if (!ticket) throw ApiError.badRequest('Choose a ticket.');
     // One canonical phone and email, so reformatting a number is not a new person.
@@ -531,6 +544,7 @@ communityRouter.post(
     // Age safety: a member-hosted activity belongs to its organiser's category (single-category member
     // space); approved mixed-age activities (team-made, staff or verified organisers) stay open to all.
     await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'));
+    await assertOldEnough(await activityAgeLimit(activity), req.auth!.id, 'activity');
     const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
     const before = await prisma.activityParticipant.findUnique({ where: key });
     const chatFor = () => addToSubjectChat({ subjectType: 'ACTIVITY', subjectId: activity.id }, activity.title, req.auth!.id, activity.chatEnabled);
@@ -644,6 +658,7 @@ communityRouter.post(
     const { message } = z.object({ message: z.string().trim().min(3).max(600) }).parse(req.body);
     const activity = await prisma.activity.findUnique({ where: { id: req.params.activityId }, include: { participants: { where: { status: 'APPROVED' } } } });
     if (!activity || activity.organiserUserId !== req.auth!.id) throw ApiError.notFound();
+    if (['SUSPENDED', 'ARCHIVED', 'REJECTED'].includes(activity.status)) throw ApiError.conflict('The Enhakkore team has stopped this activity, so nothing can be announced for now.', 'activity_stopped');
     await prisma.notification.createMany({
       data: activity.participants.map((participant) => ({ userId: participant.userId, type: 'ANNOUNCEMENT', title: `Update · ${activity.title}`, body: message, link: `/activities/${activity.slug}` })),
     });
@@ -913,7 +928,8 @@ communityRouter.post(
         details: z.string().trim().max(2000).optional(),
       })
       .parse(req.body);
-    await prisma.report.create({ data: { ...input, reporterId: req.auth!.id } });
+    const report = await prisma.report.create({ data: { ...input, reporterId: req.auth!.id } });
+    void alertNewReport(report, { subjectUserId: input.targetType === 'USER' ? input.targetId : null });
     res.status(201).json({ ok: true, message: 'Thank you. The community team will look into it.' });
   }),
 );
@@ -1240,7 +1256,7 @@ communityRouter.post(
     if (!enquiry) throw ApiError.notFound('Request not found.');
     if (['CANCELLED', 'DECLINED', 'UNSUCCESSFUL', 'CLOSED', 'SPAM'].includes(enquiry.status)) throw ApiError.unprocessable('This request is already closed.');
     await prisma.enquiry.update({ where: { id: enquiry.id }, data: { status: 'CANCELLED' } });
-    await notifyStaff('enquiries.view', { type: 'ENQUIRY_UPDATE', title: `Cancelled by the customer · ${enquiry.reference}`, body: enquiry.subjectTitle ?? enquiry.type, link: `/admin/enquiries?ref=${enquiry.reference}` });
+    await notifyStaff('enquiries.view', { type: 'ENQUIRY_UPDATE', title: `Cancelled by the customer · ${enquiry.reference}`, body: enquiry.subjectTitle ?? enquiry.type, link: `/admin/enquiries?ref=${enquiry.reference}` }, { managerId: await enquiryManager(enquiry) });
     res.json({ status: 'CANCELLED' });
   }),
 );

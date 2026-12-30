@@ -2,13 +2,15 @@ import crypto from 'node:crypto';
 import { hashPassword } from '../../lib/passwords';
 import { Router } from 'express';
 import { z } from 'zod';
-import { PERMISSION_ACTIONS, PERMISSION_MODULES, SPECIAL_PERMISSIONS } from '@enhakkore/shared';
+import { PERMISSION_ACTIONS, PARTNER_PERMISSIONS, PERMISSION_MODULES, SPECIAL_PERMISSIONS } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { parseList } from '../../lib/json';
+import { registrationsSeenBy } from '../../services/partnerScope';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { maskDeletedActors, maskDeletedSignIns } from '../../services/auditPrivacy';
+import { withoutOwnReports } from '../../services/reports';
 import { audit } from '../../services/audit';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
@@ -67,8 +69,8 @@ const TARGET_SELECT = {
   role: true,
   status: true,
   totpEnabled: true,
-  adminRole: { select: { permissions: true } },
-  extraRoles: { select: { role: { select: { permissions: true } } } },
+  adminRole: { select: { permissions: true, scope: true } },
+  extraRoles: { select: { role: { select: { permissions: true, scope: true } } } },
 } as const;
 
 /* --------------------------------- Members -------------------------------- */
@@ -122,10 +124,10 @@ peopleRouter.get(
       can(req, 'security.view')
         ? prisma.session.findMany({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true, createdAt: true, lastSeenAt: true, ip: true, userAgent: true } })
         : Promise.resolve([]),
-      prisma.report.findMany({ where: { targetType: 'USER', targetId: user.id }, orderBy: { createdAt: 'desc' } }),
+      prisma.report.findMany({ where: { targetType: 'USER', targetId: user.id }, orderBy: { createdAt: 'desc' } }).then((rows) => withoutOwnReports(req, rows)),
     ]);
     const registrations = await prisma.eventRegistration.findMany({
-      where: { OR: [{ userId: user.id }, { email: user.email }] },
+      where: { AND: [{ OR: [{ userId: user.id }, { email: user.email }] }, registrationsSeenBy(req)] },
       select: { id: true, reference: true, status: true, quantity: true, amountDue: true, amountPaid: true, currency: true, event: { select: { title: true, startsAt: true } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -194,6 +196,7 @@ peopleRouter.get(
       modules: PERMISSION_MODULES,
       actions: PERMISSION_ACTIONS,
       special: SPECIAL_PERMISSIONS,
+      partnerPermissions: PARTNER_PERMISSIONS,
     });
   }),
 );
@@ -205,6 +208,13 @@ const roleSchema = z.object({
   scope: z.enum(['ALL', 'OWN']).default('ALL'),
 });
 
+/** A role limited to its own listings can only hold rights that have an owner to check. Says which ones do not. */
+function assertPartnerSafe(role: { scope: string; permissions: string[] }): void {
+  if (role.scope !== 'OWN') return;
+  const bad = role.permissions.find((permission) => !PARTNER_PERMISSIONS.includes(permission));
+  if (bad) throw ApiError.unprocessable(`A role that only sees its own listings cannot hold “${bad}”: that section has no owner to check. Remove it, or let the role see everything in its sections.`, 'not_partner_safe');
+}
+
 /** Only the owner shapes roles: a role that can grant itself more is no boundary at all. */
 peopleRouter.post(
   '/roles',
@@ -214,6 +224,7 @@ peopleRouter.post(
     const input = roleSchema.parse(req.body);
     const bad = input.permissions.find((permission) => !VALID_PERMISSIONS.has(permission));
     if (bad) throw ApiError.badRequest(`Unknown permission: ${bad}`);
+    assertPartnerSafe(input);
     const role = await prisma.adminRole.create({ data: { ...input, permissions: JSON.stringify(input.permissions) } });
     await audit(req, { action: 'permissions', entityType: 'roles', entityId: role.id, summary: `Created role “${role.name}”${input.permissions.includes('*') ? ' with FULL ACCESS (*)' : ''}`, after: input, sensitive: true });
     res.status(201).json({ ...role, permissions: input.permissions });
@@ -230,6 +241,8 @@ peopleRouter.patch(
     if (bad) throw ApiError.badRequest(`Unknown permission: ${bad}`);
     const before = await prisma.adminRole.findUniqueOrThrow({ where: { id: req.params.id } });
     const { permissions, ...rest } = input;
+    // Renaming an older role is allowed as it is; changing what it may do or whom it covers is checked whole.
+    if (permissions || rest.scope) assertPartnerSafe({ scope: rest.scope ?? before.scope, permissions: permissions ?? parseList(before.permissions) });
     const role = await prisma.adminRole.update({
       where: { id: before.id },
       data: { ...rest, ...(permissions ? { permissions: JSON.stringify(permissions) } : {}) },
@@ -438,8 +451,11 @@ peopleRouter.post(
     const now = new Date();
     await prisma.$transaction([
       prisma.user.update({ where: { id: target.id }, data: { totpEnabled: false, totpSecret: null } }),
+      // Links and codes sent while two-factor was on would now work without it.
+      prisma.passwordResetToken.updateMany({ where: { userId: target.id, usedAt: null }, data: { usedAt: now } }),
       prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: now, revokedBy: req.auth!.id } }),
     ]);
+    await disconnectUser(target.id);
     void sendEmail({
       to: target.email,
       subject: 'Two-factor sign-in was switched off on your Enhakkore account',

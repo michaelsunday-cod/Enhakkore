@@ -52,9 +52,13 @@ export interface PublicUser {
   organiserSections?: string[];
   /** Admin control centre permissions. Empty for members. */
   permissions?: string[];
+  /** Those of `permissions` that reach only the person's own listings. */
+  ownPermissions?: string[];
   adminRoleName?: string | null;
   /** ALL, or OWN for partner roles limited to their assigned listings. */
   adminScope?: string;
+  /** Protected control-centre areas waiting until this account switches two-step sign-in on. */
+  twoFactorHeld?: string[];
   /** Only ever sent to the member themselves. */
   dateOfBirth?: string | null;
 }

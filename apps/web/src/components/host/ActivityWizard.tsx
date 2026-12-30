@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { localToUtc } from '@enhakkore/shared';
+import { CURRENCIES, formatMoney, localToUtc, moneyInputHelp, parseMoneyInput } from '@enhakkore/shared';
 import { CropUpload } from '@/components/uploads/CropUpload';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -30,11 +31,11 @@ function Field({ label, error, hint, children }: { label: string; error?: string
 }
 
 /**
- * Create an activity (or an event) in four steps. The result is one Activity
+ * Create an activity in four steps (events have their own form, /host?group=EVENT). The result is one Activity
  * record with its sessions: Discover, the activity page, the organiser's
  * dashboard, participants' Account Centres and the admin dashboard all read it.
  */
-export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVENT' }) {
+export function ActivityWizard() {
   const { status, user } = useSession();
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -51,7 +52,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
     scheduleType: 'ONE_TIME' as 'ONE_TIME' | 'RECURRING' | 'ONGOING', startDate: '', startTime: '06:30', durationMinutes: 90, endDate: '',
     repeatEvery: 'WEEKLY' as 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'CUSTOM', repeatDays: [6] as number[], customDates: [] as string[], customDraft: '',
     capacity: '', registrationDeadline: '', level: 'ALL', equipment: '', rules: '', cancellationTerms: '', ageRestriction: '',
-    organiserPhone: '', coverImage: null as string | null, paid: false, verification: 'NONE' as 'NONE' | 'QR' | 'MANUAL', chatEnabled: true, joinMode: 'INSTANT' as 'INSTANT' | 'APPROVAL', acceptedRules: false,
+    organiserPhone: '', coverImage: null as string | null, paid: false, price: '', currency: 'TZS', verification: 'NONE' as 'NONE' | 'QR' | 'MANUAL', chatEnabled: true, joinMode: 'INSTANT' as 'INSTANT' | 'APPROVAL', acceptedRules: false,
   });
   const set = <K extends keyof typeof f>(key: K, value: (typeof f)[K]) => setF((current) => ({ ...current, [key]: value }));
 
@@ -61,9 +62,9 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
       const tz = rows.find((row) => row.code === 'TZ');
       if (tz) setF((current) => (current.countryId ? current : { ...current, countryId: tz.id }));
     }).catch(() => undefined);
-    api.get<{ categories: Category[] }>('/public/catalogue').then((data) => setCategories(data.categories.filter((c) => c.kind === kind || (kind === 'ACTIVITY' && c.kind === 'ACTIVITY')))).catch(() => undefined);
+    api.get<{ categories: Category[] }>('/public/catalogue').then((data) => setCategories(data.categories.filter((c) => c.kind === 'ACTIVITY'))).catch(() => undefined);
     api.get<{ groups: { id: string; name: string; kind: string }[] }>('/host/overview').then((data) => setGroups(data.groups)).catch(() => undefined);
-  }, [kind]);
+  }, []);
   useEffect(() => {
     if (user?.phone) setF((current) => (current.organiserPhone ? current : { ...current, organiserPhone: user.phone ?? '' }));
   }, [user?.phone]);
@@ -100,6 +101,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
     return out;
   }, [f.scheduleType, f.repeatEvery, f.repeatDays, f.startDate, f.endDate, f.customDates]);
 
+  const typedPrice = parseMoneyInput(f.price, f.currency);
   function check(target: number) {
     const e: Record<string, string> = {};
     if (target >= 1) {
@@ -119,6 +121,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
     if (target >= 3) {
       if (f.organiserPhone.trim().length < 7) e.organiserPhone = 'A phone or WhatsApp number for the Enhakkore team (never shown publicly).';
     }
+    if (target >= 3 && f.paid && !typedPrice.ok) e.price = typedPrice.problem === 'empty' || typedPrice.problem === 'zero' ? 'Enter the price, so people see what it costs before they join.' : moneyInputHelp(typedPrice.problem, f.currency);
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -142,7 +145,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         capacity: f.capacity ? Number(f.capacity) : null,
         registrationDeadline: f.registrationDeadline ? utc(f.registrationDeadline) : '',
         level: f.level, equipment: f.equipment, rules: f.rules, cancellationTerms: f.cancellationTerms, ageRestriction: f.ageRestriction,
-        organiserPhone: f.organiserPhone, coverImage: f.coverImage ?? '', paid: f.paid, verification: f.verification, chatEnabled: f.chatEnabled, joinMode: f.joinMode,
+        organiserPhone: f.organiserPhone, coverImage: f.coverImage ?? '', paid: f.paid, price: f.paid && typedPrice.ok ? typedPrice.minor : null, currency: f.currency, verification: f.verification, chatEnabled: f.chatEnabled, joinMode: f.joinMode,
         publish, acceptedRules: true,
       });
       router.push(`/account/host/activities/${result.id}?created=${result.status}`);
@@ -157,11 +160,10 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
 
   if (status === 'loading') return <p className="text-sm text-ink-muted">Loading…</p>;
   if (status !== 'authenticated') {
-    return <p className="rounded-2xl border border-line bg-white p-5 text-sm"><Link href={`/signin?next=/account/host/new/activity${kind === 'EVENT' ? '?kind=event' : ''}`} className="font-semibold text-acacia-700 underline">Sign in</Link> to host.</p>;
+    return <p className="rounded-2xl border border-line bg-white p-5 text-sm"><Link href={'/signin?next=/account/host/new/activity'} className="font-semibold text-acacia-700 underline">Sign in</Link> to host.</p>;
   }
 
   const chip = (active: boolean) => `min-h-10 rounded-full px-3.5 text-sm font-semibold ${active ? 'bg-clay-400 text-acacia-700' : 'border border-line bg-white text-ink-soft'}`;
-  const noun = kind === 'EVENT' ? 'event' : 'activity';
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -180,7 +182,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         {step === 0 && (
           <>
             <CropUpload label="Cover photo (optional)" kind="AVATAR" aspect={2} outputWidth={1400} value={f.coverImage} onChange={(url) => set('coverImage', url)} />
-            <Field label={`${kind === 'EVENT' ? 'Event' : 'Activity'} title *`} error={errors.title}><input value={f.title} onChange={(e) => set('title', e.target.value)} maxLength={160} className="field" placeholder={kind === 'EVENT' ? 'Sunset Acoustic Evening' : 'Saturday Beach Jog'} /></Field>
+            <Field label="Activity title *" error={errors.title}><input value={f.title} onChange={(e) => set('title', e.target.value)} maxLength={160} className="field" placeholder="Saturday Beach Jog" /></Field>
             <Field label="One-line summary (optional)"><input value={f.summary} onChange={(e) => set('summary', e.target.value)} maxLength={300} className="field" placeholder="A community jog for all fitness levels." /></Field>
             <Field label="Description *" error={errors.description}><textarea value={f.description} onChange={(e) => set('description', e.target.value)} maxLength={8000} rows={4} className="field" placeholder="What happens, who it is for, what to bring." /></Field>
             <Field label="Category *" error={errors.categoryId}>
@@ -230,7 +232,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         {step === 1 && (
           <>
             <fieldset className="grid gap-2">
-              <legend className="mb-1 text-sm font-semibold text-ink-soft">{kind === 'EVENT' ? 'Event' : 'Activity'} type</legend>
+              <legend className="mb-1 text-sm font-semibold text-ink-soft">Activity type</legend>
               {([
                 ['ONE_TIME', 'One-time', 'Happens once on a specific date.'],
                 ['RECURRING', 'Recurring', 'Repeats on selected days; each date has its own registration and attendance.'],
@@ -276,7 +278,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         {step === 2 && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Capacity (optional)" hint="Leave empty for no limit. Above 50, the team checks it before it goes live."><input type="number" min={1} max={100000} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} className="field" placeholder="40" /></Field>
+              <Field label="Capacity (optional)" hint="Leave empty for no limit."><input type="number" min={1} max={100000} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} className="field" placeholder="40" /></Field>
               <Field label="Level"><Select value={f.level} onChange={(e) => set('level', e.target.value)} className="field"><option value="ALL">All levels</option><option value="BEGINNER">Beginner</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option></Select></Field>
               <Field label="Age restriction (optional)"><input value={f.ageRestriction} onChange={(e) => set('ageRestriction', e.target.value)} maxLength={60} className="field" placeholder="18+" /></Field>
               <Field label="What to bring (optional)"><input value={f.equipment} onChange={(e) => set('equipment', e.target.value)} maxLength={1000} className="field" placeholder="Water, running shoes" /></Field>
@@ -290,7 +292,13 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
               <span className="text-xs font-normal text-ink-muted">{f.joinMode === 'INSTANT' ? 'People are in at once and go straight to the group chat — nobody waits.' : 'Each person sends a request; you accept them in Host & Organise.'}</span>
             </Field>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.chatEnabled} onChange={(e) => set('chatEnabled', e.target.checked)} className="h-5 w-5" /> Group chat for registered participants</label>
-            <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.paid} onChange={(e) => set('paid', e.target.checked)} className="h-5 w-5" /> There is a cost to take part (the team checks paid activities before they go live; Enhakkore does not collect the money)</label>
+            <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.paid} onChange={(e) => set('paid', e.target.checked)} className="h-5 w-5" /> There is a cost to take part (you collect the money yourself; Enhakkore does not)</label>
+            {f.paid && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Price per person *"><MoneyInput value={f.price} onChange={(text) => set('price', text)} currency={f.currency} error={errors.price} required /></Field>
+                <Field label="Currency"><Select value={f.currency} onChange={(e) => set('currency', e.target.value)} className="field">{Object.keys(CURRENCIES).map((code) => <option key={code} value={code}>{code}</option>)}</Select></Field>
+              </div>
+            )}
             <Field label="Rules (optional)"><textarea value={f.rules} onChange={(e) => set('rules', e.target.value)} maxLength={3000} rows={2} className="field" placeholder="Be on time. Respect other participants." /></Field>
             <Field label="Cancellation terms (optional)"><textarea value={f.cancellationTerms} onChange={(e) => set('cancellationTerms', e.target.value)} maxLength={2000} rows={2} className="field" /></Field>
             <Field label="Your phone or WhatsApp *" error={errors.organiserPhone} hint="Only the Enhakkore team sees it — never participants."><input type="tel" value={f.organiserPhone} onChange={(e) => set('organiserPhone', e.target.value)} maxLength={30} className="field" /></Field>
@@ -307,10 +315,11 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
                 ['Where', f.mode === 'ONLINE' ? 'Online' : [f.meetingPoint, cities.find((c) => c.id === f.cityId)?.name].filter(Boolean).join(', ')],
                 ['When', f.scheduleType === 'ONE_TIME' ? `${f.startDate} ${f.startTime}` : f.scheduleType === 'ONGOING' ? `Ongoing from ${f.startDate}` : `${{ WEEKLY: 'Weekly', FORTNIGHTLY: 'Fortnightly', MONTHLY: 'Monthly', CUSTOM: 'Selected dates' }[f.repeatEvery]}${f.repeatEvery === 'WEEKLY' || f.repeatEvery === 'FORTNIGHTLY' ? ` on ${f.repeatDays.map((d) => DAY_NAMES[d]).join(', ')}` : ''} at ${f.startTime}`],
                 ['Capacity', f.capacity || 'No limit'],
+                ['Price', f.paid ? (typedPrice.ok ? formatMoney({ amount: typedPrice.minor, currency: f.currency }) : '') : 'Free'],
                 ['Entry', { NONE: 'No pass', QR: 'QR pass', MANUAL: 'Checked by name' }[f.verification]],
               ].map(([k, v]) => <div key={k} className="rounded-xl bg-sand p-3"><dt className="text-xs text-ink-muted">{k}</dt><dd className="font-semibold">{v || '—'}</dd></div>)}
             </dl>
-            <p className="rounded-xl bg-[#fbf6ec] p-3 text-xs text-ink-soft">{f.paid || Number(f.capacity) > 50 ? `Because it is ${f.paid ? 'paid' : 'large'}, the Enhakkore team checks it before it goes live.` : `Publishing makes it visible in Discover straight away. The Enhakkore team is told and looks into anything reported.`} Registering for it never makes anyone a member of a community or group.</p>
+            <p className="rounded-xl bg-[#fbf6ec] p-3 text-xs text-ink-soft">Publishing makes it visible in Discover straight away. The Enhakkore team is told and looks into anything reported. Registering for it never makes anyone a member of a community or group.</p>
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={f.acceptedRules} onChange={(e) => set('acceptedRules', e.target.checked)} className="mt-0.5 h-5 w-5" /> <span>I will meet in a public place, keep participants safe, and follow the <Link href="/legal" className="underline">community rules</Link>.</span></label>
             {errors.acceptedRules && <p className="text-xs font-semibold text-danger">{errors.acceptedRules}</p>}
           </>
@@ -324,7 +333,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
             {step < 3 ? (
               <button type="button" onClick={() => check(step + 1) && setStep(step + 1)} className="min-h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700">Next →</button>
             ) : (
-              <button type="button" disabled={busy} onClick={() => submit(true)} className="min-h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700 disabled:opacity-50">{busy ? 'Publishing…' : `Publish ${noun}`}</button>
+              <button type="button" disabled={busy} onClick={() => submit(true)} className="min-h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700 disabled:opacity-50">{busy ? 'Publishing…' : 'Publish activity'}</button>
             )}
           </div>
         </div>

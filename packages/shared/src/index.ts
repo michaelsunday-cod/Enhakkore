@@ -18,3 +18,5 @@ export * from './appLinks';
 export * from './hosting';
 export * from './stepUp';
 export * from './contentModeration';
+export * from './pageRules';
+export * from './text';
