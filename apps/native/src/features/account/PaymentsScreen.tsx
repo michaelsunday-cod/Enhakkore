@@ -85,7 +85,7 @@ export function PaymentsScreen() {
             image={row.image}
             title={row.title}
             testID={`payment-paid-${row.id}`}
-            onPress={() => open(row.bookingReference)}
+            onPress={() => (row.href?.startsWith('/events/') ? router.push((appPathFor(row.href) ?? '/account/experiences') as never) : open(row.bookingReference))}
             lines={[tr(`acct.payments.paidKind.${row.kind.replace(/\s+/g, '')}`, { defaultValue: row.kind }), day(row.date), row.transactionRef ? tr('acct.payments.ref', { ref: row.transactionRef }) : null]}
             right={
               <View style={{ alignItems: 'flex-end', gap: 4 }}>

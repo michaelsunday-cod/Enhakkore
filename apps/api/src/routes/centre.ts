@@ -6,7 +6,7 @@ import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { paymentSummary } from './tripPayments';
 import { forTraveller, moneyBackFor, ticketMoneyBackFor, outstandingOf } from '../services/refundsDue';
-import { moneyBackLines } from '@enhakkore/shared';
+import { moneyBackLines, moneyBackOpen, type MoneyBack } from '@enhakkore/shared';
 
 /**
  * The six "Bookings & trips" pages of the Account Centre. Each reads the
@@ -324,21 +324,55 @@ centreRouter.get(
         });
       }
     }
+    // The traveller's tickets, for their refunds and the money still owed on them.
+    const tickets = await prisma.eventRegistration.findMany({ where: { userId }, select: { id: true, reference: true, refundDue: { select: { id: true } }, event: { select: { title: true, slug: true, poster: true } } }, orderBy: { createdAt: 'desc' } });
+    // F5 — My trip payments is the history: refunds sent by hand are rows of their own, from the books.
+    // Being checked until a second person verifies them, then Refunded; refused or cancelled lines are not money that moved.
+    // A refund through the payment gateway is not in the books: its payment row above already says Refunded, so nothing is counted twice.
+    const allBookings = await prisma.booking.findMany({ where: { userId }, select: { id: true, reference: true, trip: { select: { title: true, heroImage: true } } } });
+    const tripOf = new Map(allBookings.map((b) => [b.id, b]));
+    const ticketOf = new Map(tickets.map((t) => [t.id, t]));
+    const refundLines = tripOf.size + ticketOf.size === 0 ? [] : await prisma.financeTransaction.findMany({
+      where: { type: 'REFUND', status: { in: ['PENDING', 'VERIFIED'] }, OR: [{ bookingId: { in: [...tripOf.keys()] } }, { registrationId: { in: [...ticketOf.keys()] } }] },
+      select: { id: true, amount: true, currency: true, status: true, date: true, bookingId: true, registrationId: true },
+    });
+    for (const line of refundLines) {
+      const trip = line.bookingId ? tripOf.get(line.bookingId) : undefined;
+      const ticket = line.registrationId ? ticketOf.get(line.registrationId) : undefined;
+      if (!trip && !ticket) continue;
+      paid.push({
+        id: line.id,
+        bookingReference: trip ? trip.reference : ticket!.reference,
+        title: trip ? trip.trip.title : ticket!.event.title,
+        image: trip ? trip.trip.heroImage : ticket!.event.poster ?? '',
+        kind: 'Refund',
+        amount: line.amount,
+        currency: line.currency,
+        date: line.date,
+        status: line.status === 'VERIFIED' ? 'Refunded' : 'Being checked',
+        transactionRef: null,
+        href: trip ? `/account/applications/${trip.reference}` : `/events/${ticket!.event.slug}`,
+      });
+    }
     paid.sort((a, b) => +new Date((b as { date: Date }).date) - +new Date((a as { date: Date }).date));
-    // Money coming back: still to be sent, being checked, and returned.
+    // F5 — Money owed back is only what is still outstanding: to be sent, or sent and being checked.
+    // Money already returned and checked leaves this list (it is in the history above), so no amount is shown here as owed once it is back.
+    const outstanding = (back: MoneyBack): MoneyBack => ({ currency: back.currency, owed: back.owed, checking: back.checking, returned: 0, kept: 0, returnedAt: null });
     const returns = bookings.flatMap((b) => {
       const back = backs.get(b.id);
-      const label = back ? moneyBackLines(back, b.user.locale === 'sw' ? 'sw' : 'en').join(' ') : '';
-      return back && label ? [{ bookingReference: b.reference, title: b.trip.title, image: b.trip.heroImage, ...back, label, href: `/account/applications/${b.reference}` }] : [];
+      if (!back || !moneyBackOpen(back)) return [];
+      const open = outstanding(back);
+      return [{ bookingReference: b.reference, title: b.trip.title, image: b.trip.heroImage, ...open, label: moneyBackLines(open, b.user.locale === 'sw' ? 'sw' : 'en').join(' '), href: `/account/applications/${b.reference}` }];
     });
     // The same for tickets: their money coming back stands beside the trips'.
-    const owedTickets = await prisma.eventRegistration.findMany({ where: { userId, refundDue: { isNot: null } }, select: { id: true, reference: true, event: { select: { title: true, slug: true, poster: true } } }, orderBy: { createdAt: 'desc' } });
+    const owedTickets = tickets.filter((row) => row.refundDue);
     const locale = owedTickets.length > 0 ? await localeOf(userId) : 'en';
     const ticketBacks = await ticketMoneyBackFor(owedTickets.map((row) => row.id));
     for (const row of owedTickets) {
       const back = ticketBacks.get(row.id);
-      const label = back ? moneyBackLines(back, locale).join(' ') : '';
-      if (back && label) returns.push({ bookingReference: row.reference, title: row.event.title, image: row.event.poster ?? '', ...back, label, href: `/events/${row.event.slug}` });
+      if (!back || !moneyBackOpen(back)) continue;
+      const open = outstanding(back);
+      returns.push({ bookingReference: row.reference, title: row.event.title, image: row.event.poster ?? '', ...open, label: moneyBackLines(open, locale).join(' '), href: `/events/${row.event.slug}` });
     }
     res.json({ paid, due, returns });
   }),
