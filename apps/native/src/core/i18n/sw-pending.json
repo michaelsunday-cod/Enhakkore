@@ -8,6 +8,16 @@
     "settings.group.signin",
     "settings.group.about",
     "host.nextStep",
-    "host.allReady"
+    "host.allReady",
+    "auth.orWith",
+    "auth.withGoogle",
+    "auth.withApple",
+    "onboarding.ring",
+    "onboarding.scene.sports",
+    "onboarding.scene.goingOut",
+    "onboarding.scene.travel",
+    "onboarding.scene.gaming",
+    "onboarding.scene.study",
+    "onboarding.scene.giving"
   ]
 }

@@ -311,7 +311,7 @@ export const elevation = {
 /**
  * Font families: the names the app loads its font files under (apps/native/src/ui/fonts.ts).
  * Schibsted Grotesk everywhere (approved 30 December 2026); titles are its bold weight.
- * `wordmark` is only for the name ENHAKKORE in the logo and the opening animation, which has not changed.
+ * `wordmark` is only for the name Enhakkore in the logo and the opening animation.
  */
 export const fonts = {
   body: 'SchibstedGrotesk',
@@ -319,7 +319,7 @@ export const fonts = {
   bodySemibold: 'SchibstedGrotesk-SemiBold',
   bodyBold: 'SchibstedGrotesk-Bold',
   display: 'SchibstedGrotesk-Bold',
-  wordmark: 'InstrumentSerif',
+  wordmark: 'SchibstedGrotesk-Bold',
   gaming: 'Rajdhani-SemiBold',
 } as const;
 

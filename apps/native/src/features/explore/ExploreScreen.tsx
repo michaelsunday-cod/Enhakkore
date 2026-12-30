@@ -173,7 +173,7 @@ export function ExploreScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} testID="explore-top-bar">
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <BrandMark size={32} id="explore-top-mark" />
+          <BrandMark size={34} />
         </View>
         <Text variant="heading" weight="bold" accessibilityRole="header" accessibilityLabel={tr('tabs.explore')} numberOfLines={1} style={{ flexShrink: 1 }} testID="explore-brand">
           Enhakkore

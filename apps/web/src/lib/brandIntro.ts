@@ -7,7 +7,7 @@
  * failure, so the attribute alone cannot be trusted later on.
  */
 export const INTRO_SEEN_KEY = 'enh-intro';
-export const INTRO_TOTAL_MS = 3200;
+export const INTRO_TOTAL_MS = 2200;
 
 export type IntroDecision = { play: boolean; at: number };
 

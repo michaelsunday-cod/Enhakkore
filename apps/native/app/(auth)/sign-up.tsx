@@ -8,6 +8,7 @@ import { errorMessage, fieldErrors } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { CountryField } from '@/features/auth/CountryField';
 import { Button, Screen, Text, TextField, useTheme } from '@/ui';
+import { BrandMark } from '@/ui/Logo';
 
 const DOB = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -64,6 +65,7 @@ export default function SignUpScreen() {
 
   return (
     <Screen keyboard>
+      <BrandMark size={44} />
       <Text variant="title" accessibilityRole="header">
         {t('auth.signUp')}
       </Text>

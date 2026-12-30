@@ -1,4 +1,5 @@
 import { act, renderRouter, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
 import { Appearance, Platform } from 'react-native';
 import { tokenStore } from '@/core/session/tokenStore';
 import { memoryStore, setStoreForTests } from '@/core/storage/store';
@@ -70,9 +71,12 @@ describe('the real app on iPhone (phone set to light)', () => {
     chooseTheme('dark');
     const app = await renderRouter('app', { initialUrl: '/' });
     await settle();
+    // An ordinary page of the sign-in stack: the sign-in page itself is black in every theme (below).
+    await act(async () => router.push('/sign-up'));
+    await settle();
     try {
       const first = styles();
-      expect(first.length).toBeGreaterThanOrEqual(2); // the root screen and the sign-in screen inside it
+      expect(first.length).toBeGreaterThanOrEqual(2); // the root screen and the sign-up screen inside it
       expect(first).toEqual(first.map(() => 'light'));
 
       await act(async () => chooseTheme('light'));
@@ -89,6 +93,26 @@ describe('the real app on iPhone (phone set to light)', () => {
       expect(styles()).toEqual(first.map(() => 'dark'));
     } finally {
       // Unmounted here: left to the automatic clean-up after a theme change, Jest never finishes.
+      await act(async () => app.unmount());
+    }
+  });
+
+  it('the sign-in page is black in every theme, so its signs stay light', async () => {
+    await tokenStore.set(null);
+    chooseTheme('light');
+    const app = await renderRouter('app', { initialUrl: '/' });
+    await settle();
+    try {
+      const onSignIn = styles();
+      expect(onSignIn.length).toBeGreaterThanOrEqual(2);
+      expect(onSignIn).toEqual(onSignIn.map(() => 'light'));
+
+      // Create account is an ordinary light page: dark signs again.
+      await act(async () => router.push('/sign-up'));
+      await settle();
+      expect(styles().length).toBeGreaterThanOrEqual(2);
+      expect(new Set(styles())).toEqual(new Set(['dark']));
+    } finally {
       await act(async () => app.unmount());
     }
   });

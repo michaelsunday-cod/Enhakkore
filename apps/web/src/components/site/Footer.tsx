@@ -23,8 +23,8 @@ export function Footer({ settings }: { settings: SiteSettings }) {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/brand/refined/enhakkore-mark-header.webp" alt="" width={66} height={44} className="h-11 w-auto" />
                 <span className="flex flex-col items-start leading-none">
-                  <span className="text-[1.25rem] font-semibold tracking-[0.3em] text-white">ENHAKKORE</span>
-                  <span className="mt-1.5 text-[0.625rem] font-medium tracking-[0.42em] text-clay-400">TRAVEL &amp; IMPACT</span>
+                  <span className="text-[1.5rem] font-bold tracking-[-0.025em] text-white">Enhakkore</span>
+                  <span className="mt-1.5 text-[0.8125rem] font-medium text-clay-400">Travel &amp; Impact</span>
                 </span>
               </span>
             </Link>

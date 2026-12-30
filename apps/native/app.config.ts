@@ -8,7 +8,7 @@ import { APP_LINK_HOSTS, APP_LINK_RULES } from '@enhakkore/shared';
  * Nothing secret lives here: the app holds no keys.
  */
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://enhakkore.onrender.com/api';
-const NIGHT = '#080A10'; // the Midnight Horizon ground (obsidian), behind the icon and splash
+const NIGHT = '#0A0A0A'; // black, behind the icon and the launch screen (BRAND_GROUND in packages/shared/src/brand.ts)
 
 /**
  * App links (A7): the website addresses Android may open in the app, built
@@ -137,7 +137,7 @@ const config: ExpoConfig = {
     ],
     // Phone notifications. The Android build needs the owner's Firebase file
     // (google-services.json); without it the app works and simply has no push.
-    ['expo-notifications', { defaultChannel: 'enhakkore', color: '#E7CD91', icon: './assets/brand/notification-icon.png' }],
+    ['expo-notifications', { defaultChannel: 'enhakkore', color: '#0A0A0A', icon: './assets/brand/notification-icon.png' }],
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
     // Release builds use the Google Play upload key when the build is given one; otherwise the
     // development key, as before. See docs/native-app/PLAY_SIGNING.md.

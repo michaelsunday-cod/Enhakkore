@@ -1,6 +1,6 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -42,6 +42,9 @@ export default function RootLayout() {
   const [storeReady, setStoreReady] = useState(false);
   // The opening animation plays once per start, over the app while it loads.
   const [intro, setIntro] = useState(true);
+  // The sign-in page is black in every theme, like the opening, so its clock and signs stay light.
+  const segments: string[] = useSegments();
+  const blackPage = intro || (segments[0] === '(auth)' && segments.length === 1);
 
   useEffect(() => wireAppLifecycle(), []);
 
@@ -69,9 +72,9 @@ export default function RootLayout() {
           <ConfirmProvider>
             <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
               <SessionProvider>
-                <Bars intro={intro} />
+                <Bars intro={blackPage} />
                 <ThemeSync />
-                <IntroShowing.Provider value={intro}>
+                <IntroShowing.Provider value={blackPage}>
                   <RootNavigator />
                 </IntroShowing.Provider>
                 {/* "Waiting for review" when a post is held for a moderator. */}
@@ -83,9 +86,9 @@ export default function RootLayout() {
           </ConfirmProvider>
         </ToastProvider>
       </ThemeProvider>
-      {/* The opening belongs to the logo and the launch screen, which are the same in every theme. */}
+      {/* The opening belongs to the logo and the launch screen, which are black and white in every theme. */}
       {intro ? (
-        <ThemeProvider fixed={{ id: 'midnight-horizon', mode: 'dark' }}>
+        <ThemeProvider fixed={{ id: 'monochrome', mode: 'dark' }}>
           <BrandIntro onDone={() => setIntro(false)} />
         </ThemeProvider>
       ) : null}

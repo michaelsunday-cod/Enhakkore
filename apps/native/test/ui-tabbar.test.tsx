@@ -1,5 +1,6 @@
-/* The bottom tab bar and the tabs layout that uses it, plus the rest of the navigation chrome: the opening animation, the sign-in sky and the sign-in headline. */
+/* The bottom tab bar and the tabs layout that uses it, plus the rest of the navigation chrome: the opening animation and the sign-in page. */
 import { themes, type as typeScale } from '@enhakkore/design-tokens';
+import { BRAND_GROUND, BRAND_ON_GROUND } from '@enhakkore/shared';
 import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { renderRouter } from 'expo-router/testing-library';
@@ -12,7 +13,6 @@ import { getAnimatedStyle } from 'react-native-reanimated';
 import { i18n, initI18n } from '@/core/i18n';
 import SignInScreen from '../app/(auth)/index';
 import TabsLayout from '../app/(tabs)/_layout';
-import { Aurora, starField } from '../src/ui/Aurora';
 import { BrandIntro, INTRO_PLAY } from '../src/ui/BrandIntro';
 import type { IconName } from '../src/ui/Icon';
 import { REGISTRY } from '../src/ui/icons/registry';
@@ -25,7 +25,7 @@ import { midnight, render } from './midnight';
 
 // expo-router's testing library swaps Reanimated and worklets for stand-ins in which every
 // animation ends at once. Point those stand-ins at the real modules (the ones the other UI tests
-// use), so the pill's spring, the intro's timing and the sky's entrance play out as on a phone.
+// use), so the pill's spring, and the intro's timing play out as on a phone.
 jest.mock('react-native-reanimated/mock', () => jest.requireActual('react-native-reanimated'));
 jest.mock('react-native-worklets/src/mock', () => jest.requireActual('react-native-worklets'));
 jest.mock('expo-haptics', () => ({
@@ -406,12 +406,13 @@ describe('tabs layout', () => {
 });
 
 describe('BrandIntro', () => {
-  test('plays once and hands over to the app in about 900 ms', async () => {
+  test('plays once and hands over to the app in under 1.2 s', async () => {
     jest.useFakeTimers();
     const onDone = jest.fn();
     await render(<BrandIntro onDone={onDone} />);
-    expect(screen.getByTestId('brand-intro')).toHaveStyle({ backgroundColor: c.background });
-    expect(screen.getAllByText('K')).toHaveLength(2);
+    expect(screen.getByTestId('brand-intro')).toHaveStyle({ backgroundColor: BRAND_GROUND });
+    expect(screen.getAllByText('k')).toHaveLength(2);
+    expect(INTRO_PLAY).toBeLessThanOrEqual(1050);
     await advance(INTRO_PLAY - 100);
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByTestId('brand-intro')).toBeOnTheScreen();
@@ -446,94 +447,47 @@ describe('BrandIntro', () => {
   });
 });
 
-describe('Aurora', () => {
-  const glow = () => screen.getByTestId('aurora-glow', hidden);
-  const stars = () => screen.getByTestId('aurora-stars', hidden);
-
-  test('a night sky on obsidian that never takes a touch', async () => {
-    await render(<Aurora />);
-    const sky = screen.getByTestId('aurora', hidden);
-    expect(sky).toHaveStyle({ backgroundColor: c.background, overflow: 'hidden' });
-    expect(sky.props.pointerEvents).toBe('none');
-  });
-
-  test('arrives once within 1.2 s, then holds perfectly still', async () => {
-    jest.useFakeTimers();
-    await render(<Aurora />);
-    await advance(16);
-    expect(animatedNow(glow()).opacity!).toBeLessThan(1);
-    expect(animatedNow(stars()).opacity!).toBeLessThan(1);
-    await advance(1200);
-    expectAnimated(glow()).toHaveAnimatedStyle({ opacity: 1, transform: [{ translateY: 0 }] });
-    expectAnimated(stars()).toHaveAnimatedStyle({ opacity: 1 });
-    await advance(10_000);
-    expectAnimated(glow()).toHaveAnimatedStyle({ opacity: 1, transform: [{ translateY: 0 }] });
-    expectAnimated(stars()).toHaveAnimatedStyle({ opacity: 1 });
-  });
-
-  test('with reduced motion the finished sky is there from the start', async () => {
-    jest.useFakeTimers();
-    reduceMotion();
-    await render(<Aurora />);
-    await advance(16);
-    expectAnimated(glow()).toHaveAnimatedStyle({ opacity: 1, transform: [{ translateY: 0 }] });
-    expectAnimated(stars()).toHaveAnimatedStyle({ opacity: 1 });
-  });
-
-  test('a fixed star field: the same stars every time, all in the upper sky', () => {
-    const a = starField(24, 400, 800);
-    expect(a).toHaveLength(24);
-    expect(starField(24, 400, 800)).toEqual(a);
-    for (const s of a) {
-      expect(s.x).toBeGreaterThanOrEqual(0);
-      expect(s.x).toBeLessThanOrEqual(400);
-      expect(s.y).toBeLessThanOrEqual(800 * 0.62);
-      expect(s.o).toBeGreaterThan(0);
-      expect(s.o).toBeLessThanOrEqual(1);
-    }
-  });
-});
-
 /** The sign-in screen with stand-ins for the pages its links open. */
 const AUTH_ROUTES = { index: SignInScreen, forgot: stub('Forgot'), 'sign-up': stub('Sign up') };
 const headline = () => screen.getByTestId('sign-in-headline');
 
-describe('sign-in headline', () => {
-  test('each promise shows once, then the last one stays', async () => {
+describe('sign-in page', () => {
+  test('black with a white line in every theme, and the email form there from the start', async () => {
     await renderRouter(AUTH_ROUTES, { initialUrl: '/' });
-    expect(headline()).toHaveTextContent('Travel further.');
+    expect(headline()).toHaveTextContent('Come meet, play & belong');
     expect(headline().props.accessibilityRole).toBe('header');
-    await advance(3200 + 150 + 30);
-    expect(headline()).toHaveTextContent('Connect deeper.');
-    await advance(3200 + 150 + 30);
-    expect(headline()).toHaveTextContent('Create impact.');
-    await advance(20_000);
-    expect(headline()).toHaveTextContent('Create impact.');
-    // The sign-in form is untouched.
-    expect(screen.getByLabelText('Email')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeOnTheScreen();
+    expect(headline()).toHaveStyle({ fontFamily: theme.fonts.display, color: BRAND_ON_GROUND });
+    expect(JSON.stringify(screen.toJSON())).toContain(`"backgroundColor":"${BRAND_GROUND}"`);
+    // No tap first: the iPhone and Android checks, and password managers, find the fields at once.
+    expect(screen.getByTestId('sign-in-email')).toBeOnTheScreen();
+    expect(screen.getByTestId('sign-in-password')).toBeOnTheScreen();
+    for (const name of ['Sign in', 'Create account', 'Forgot your password?']) expect(screen.getByText(name)).toBeOnTheScreen();
   });
 
-  test('with reduced motion the last promise is there from the start', async () => {
-    reduceMotion();
+  test('Create account keeps its outline inside a link', async () => {
     await renderRouter(AUTH_ROUTES, { initialUrl: '/' });
-    expect(headline()).toHaveTextContent('Create impact.');
-    await advance(10_000);
-    expect(headline()).toHaveTextContent('Create impact.');
+    const link = screen.getByRole('link', { name: 'Create account' });
+    const face = link.children[0] as unknown as { props: { style: object } };
+    expect(StyleSheet.flatten(face.props.style as never)).toMatchObject({ borderWidth: 1, borderColor: buildTheme().colors.borderControl, alignItems: 'center' });
   });
 
-  test('the kicker and headline take the default theme\'s colours', async () => {
-    const c = buildTheme().colors;
-    await renderRouter(AUTH_ROUTES, { initialUrl: '/' });
-    expect(screen.getByText('WELCOME TO ENHAKKORE')).toHaveStyle({ color: c.highlightText, fontSize: typeScale.micro.size, letterSpacing: 2.4 });
-    expect(headline()).toHaveStyle({ fontFamily: theme.fonts.display, color: c.text });
+  test('Swahili keeps its approved line', async () => {
+    initI18n('sw');
+    try {
+      await renderRouter(AUTH_ROUTES, { initialUrl: '/' });
+      expect(headline()).toHaveTextContent('Safiri mbali. Ungana zaidi.');
+    } finally {
+      await act(async () => {
+        initI18n('en');
+      });
+    }
   });
 });
 
 describe('colours and motion rules', () => {
   const read = (...parts: string[]) => readFileSync(join(__dirname, '..', ...parts), 'utf8');
 
-  test.each(['TabBar', 'BrandIntro', 'Aurora'])('%s has no hex or rgb colour of its own and nothing that loops', (name) => {
+  test.each(['TabBar', 'BrandIntro', 'Logo'])('%s has no hex or rgb colour of its own and nothing that loops', (name) => {
     const source = read('src', 'ui', `${name}.tsx`);
     expect(source).not.toMatch(/['"`]#[0-9a-fA-F]{3,8}['"`]/);
     expect(source).not.toMatch(/\brgba?\(/);
@@ -541,9 +495,11 @@ describe('colours and motion rules', () => {
   });
 
   test('the opening animation runs on the UI thread (Reanimated), not through the JS-driven Animated API', () => {
-    const source = read('src', 'ui', 'BrandIntro.tsx');
-    expect(source).not.toMatch(/useNativeDriver/);
-    expect(source).toMatch(/useAnimatedProps/);
+    for (const file of ['BrandIntro.tsx', 'Logo.tsx']) {
+      const source = read('src', 'ui', file);
+      expect(source).not.toMatch(/useNativeDriver/);
+      expect(source).toMatch(/useAnimatedStyle/);
+    }
   });
 
   test.each([['index.tsx'], ['_layout.tsx']])('app/(auth)/%s uses theme colours and nothing that loops', (file) => {

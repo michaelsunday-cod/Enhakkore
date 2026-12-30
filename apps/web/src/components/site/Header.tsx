@@ -107,7 +107,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
   const emblem = logoOnDarkUrl || '/brand/refined/enhakkore-mark-header.webp';
   // The logo appears on the homepage header only; elsewhere a quiet wordmark leads home.
   const isHome = pathname === '/';
-  const wordmark = (brandName || 'Enhakkore').split(/\s+/)[0]!.toUpperCase();
+  const wordmark = (brandName || 'Enhakkore').split(/\s+/)[0]!;
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -170,7 +170,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
               // eslint-disable-next-line @next/next/no-img-element
               <img src={emblem} alt="" width={52} height={35} className="h-9 w-auto max-w-full object-contain" />
             ) : (
-              <span className="text-[0.95rem] font-semibold tracking-[0.28em] text-white/90">{wordmark}</span>
+              <span className="text-[1.125rem] font-bold tracking-[-0.02em] text-white/90">{wordmark}</span>
             )}
           </Link>
           <div className="-mr-2 flex items-center justify-end">
@@ -199,7 +199,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
               <img src={emblem} alt="" width={56} height={38} className="h-[2.35rem] w-auto" />
             )}
             <span className={cx('flex-col leading-none', isHome ? 'hidden xl:flex' : 'flex')}>
-              <span className="text-[1.05rem] font-semibold tracking-[0.3em] text-white">{wordmark}</span>
+              <span className="text-[1.25rem] font-bold tracking-[-0.02em] text-white">{wordmark}</span>
               {isHome && <span className="mt-1 text-[0.5625rem] font-medium tracking-[0.42em] text-clay-400">TRAVEL &amp; IMPACT</span>}
             </span>
           </Link>

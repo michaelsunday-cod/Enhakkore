@@ -1,0 +1,26 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const read = (p) => readFileSync(join(__dirname, '../../..', p), 'utf8');
+
+test('the brand black and white are the same in the shared file, the website and the app', () => {
+  const shared = read('packages/shared/src/brand.ts');
+  const ground = /BRAND_GROUND = '(#[0-9A-F]{6})'/.exec(shared)[1];
+  const on = /BRAND_ON_GROUND = '(#[0-9A-F]{6})'/.exec(shared)[1];
+  assert.ok(read('apps/web/src/app/globals.css').includes(`--brand-ground: ${ground}; --brand-on-ground: ${on};`));
+  assert.ok(read('apps/web/src/app/manifest.ts').includes(`background_color: '${ground}'`));
+  assert.ok(read('apps/native/app.config.ts').includes(`const NIGHT = '${ground}'`));
+});
+
+test('Google and Apple stay off the sign-in pages until they work', () => {
+  assert.match(read('apps/web/src/components/auth/ProviderButtons.tsx'), /SIGN_IN_PROVIDERS: SignInProvider\[\] = \[\];/);
+  assert.match(read('apps/web/src/components/auth/ProviderButtons.tsx'), /if \(!providers\.length\) return null;/);
+});
+
+test('the gathering mark and the ring stand still with Reduce Motion', () => {
+  const css = read('apps/web/src/app/globals.css');
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce) { .mark-play > * { animation: none !important; } }'));
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.welcome-seat, \.welcome-seat\.is-opening \{ transition: none; \}/);
+});

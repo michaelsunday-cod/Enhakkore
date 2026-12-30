@@ -25,14 +25,7 @@
     "predictions": "Predictions"
   },
   "auth": {
-    "kicker": "WELCOME TO ENHAKKORE",
-    "heroLines": [
-      "Travel further.",
-      "Connect deeper.",
-      "Create impact."
-    ],
-    "welcomeTitle": "Travel further. Connect deeper.",
-    "welcomeBody": "Sign in to your Enhakkore account, or create one in a minute.",
+    "headline": "Come meet,\nplay & belong",
     "signIn": "Sign in",
     "signUp": "Create account",
     "email": "Email",
@@ -61,14 +54,26 @@
     "sendCode": "Send code",
     "resetWithCode": "Set new password",
     "codeSent": "If an account exists for that email, a code is on its way. It expires soon.",
-    "emailOff": "Email sending is not connected yet, so no code can arrive. Contact Enhakkore on WhatsApp for help."
+    "emailOff": "Email sending is not connected yet, so no code can arrive. Contact Enhakkore on WhatsApp for help.",
+    "orWith": "or continue with",
+    "withGoogle": "Continue with Google",
+    "withApple": "Continue with Apple"
   },
   "onboarding": {
     "title": "What are you into?",
     "body": "Pick a few interests so Enhakkore can show you the right activities and communities.",
     "pickMore": "Pick at least 3",
     "done": "Done",
-    "skip": "Skip for now"
+    "skip": "Skip for now",
+    "ring": "Things to do on Enhakkore",
+    "scene": {
+      "sports": "Sports & fitness",
+      "goingOut": "Going out",
+      "travel": "Travel",
+      "gaming": "Gaming",
+      "study": "Study groups",
+      "giving": "Giving back"
+    }
   },
   "placeholder": {
     "title": "{{section}} is coming to the app",

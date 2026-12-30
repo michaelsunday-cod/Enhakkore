@@ -22,6 +22,7 @@ import { Card, cardLook } from '../src/ui/Card';
 import * as colourThemeModule from '../src/core/settings/colourTheme';
 import { CrashScreen, FALLBACK } from '../src/ui/CrashScreen';
 import { REGISTRY } from '../src/ui/icons/registry';
+import { MARK_CANOPY } from '@enhakkore/shared';
 import { Logo } from '../src/ui/Logo';
 import * as motionModule from '../src/ui/motion';
 import { ReportSheet } from '../src/ui/ReportSheet';
@@ -568,14 +569,15 @@ describe('BackButton', () => {
 });
 
 describe('Logo', () => {
-  test('one image named Enhakkore: the gold mark above the ivory wordmark', async () => {
+  test('one image named Enhakkore: the mark above the name, in one colour', async () => {
     await render(<Logo width={140} />);
     const logo = screen.getByRole('image', { name: en.common.appName });
-    expect(logo).toHaveStyle({ alignSelf: 'center', gap: 10 });
-    expect(screen.getByText('ENHAKKORE', hidden)).toHaveStyle({ color: horizon.ivory });
-    // The mark's gradient runs from champagne gold to its deeper end.
-    expect(c.gradientStart).toBe(horizon.gold);
-    expect(c.gradientEnd).toBe(horizon.goldDeep);
+    expect(logo).toHaveStyle({ alignSelf: 'center', gap: 7 });
+    expect(screen.getByText('Enhakkore', hidden)).toHaveStyle({ color: c.text, fontFamily: 'SchibstedGrotesk-Bold' });
+    // The shared shape, and no gradient anywhere.
+    const drawn = JSON.stringify(screen.toJSON());
+    expect(drawn).toContain(MARK_CANOPY);
+    expect(drawn).not.toMatch(/LinearGradient/);
   });
 
   test('fades and rises in once, over a page-length moment', async () => {

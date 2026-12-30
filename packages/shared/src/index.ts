@@ -22,3 +22,4 @@ export * from './themes';
 export * from './refunds';
 export * from './text';
 export * from './pageRules';
+export * from './brand';

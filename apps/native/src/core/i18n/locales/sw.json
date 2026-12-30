@@ -25,14 +25,7 @@
     "predictions": "Utabiri"
   },
   "auth": {
-    "kicker": "KARIBU ENHAKKORE",
-    "heroLines": [
-      "Safiri mbali.",
-      "Ungana zaidi.",
-      "Leta mabadiliko."
-    ],
-    "welcomeTitle": "Safiri mbali. Ungana zaidi.",
-    "welcomeBody": "Ingia kwenye akaunti yako ya Enhakkore, au fungua mpya kwa dakika moja.",
+    "headline": "Safiri mbali. Ungana zaidi.",
     "signIn": "Ingia",
     "signUp": "Fungua akaunti",
     "email": "Barua pepe",

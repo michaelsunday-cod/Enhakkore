@@ -1,5 +1,14 @@
 # Enhakkore brand asset library
 
+**30 December 2026: the Enhakkore mark is now the meeting tree** (chosen by the owner): people
+gathered under one shade tree and one more stepping in. It is one colour, black or white. The
+shape itself is in `packages/shared/src/brand.ts`, used by the website and the app; these files
+were drawn from it: `refined/enhakkore-icon-180/192/512.png`, `enhakkore-emblem-square-512.png`,
+`enhakkore-emblem-on-dark-96.png`, `enhakkore-mark-header.webp`, and in `/partners/`
+`enhakkore-mark*.webp` and `enhakkore-wordmark.webp`. The favicon files (`favicon-32.png`,
+`favicon.ico`, `enhakkore-icon-32.png`) were left as they were, by the owner's instruction. The
+notes below describe the earlier logo and the files that still show it. The WSC logo is unchanged.
+
 - `originals/` — the original Enhakkore and WSC logo files, untouched master references
   (the same files the site uses from `/partners/`). Never edit or overwrite these.
 - `refined/` — prepared versions made from the originals by cropping, resizing and

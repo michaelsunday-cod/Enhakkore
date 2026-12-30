@@ -6,6 +6,7 @@ import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { Button, Card, Screen, Text, TextField } from '@/ui';
+import { BrandMark } from '@/ui/Logo';
 
 export default function ForgotScreen() {
   const { t } = useTranslation();
@@ -39,6 +40,7 @@ export default function ForgotScreen() {
 
   return (
     <Screen keyboard>
+      <BrandMark size={44} />
       <Text variant="title" accessibilityRole="header">
         {t('auth.resetTitle')}
       </Text>

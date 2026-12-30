@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <NightAuthShell light lead="Choose a new password and you are back in.">
+    <NightAuthShell compact>
       <Suspense fallback={null}>
         <ResetPasswordForm />
       </Suspense>

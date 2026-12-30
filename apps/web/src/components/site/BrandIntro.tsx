@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { INTRO_SEEN_KEY, INTRO_TOTAL_MS, introAfterRebuild, introAllowed, type IntroDecision } from '@/lib/brandIntro';
 
 /**
@@ -25,12 +26,11 @@ function environment() {
 
 const noSubscription = () => () => {};
 
-const WORD = 'ENHAKKORE';
+const WORD = 'Enhakkore';
 
 /**
- * The opening animation: the ring draws itself, the three bars of the E slide
- * out, the point of light lands, a glint and a warm glow, then ENHAKKORE
- * letter by letter — and it all fades into the page. About 2.8 seconds; a tap
+ * The opening animation: the shade tree opens, two people walk in, the third hops up under it,
+ * the name rises letter by letter, and it all fades into the page. About 1.8 seconds; a tap
  * skips it. The animation is CSS, so it finishes even before scripts load.
  */
 export function BrandIntro() {
@@ -57,36 +57,10 @@ export function BrandIntro() {
       {!gone && (
         <div ref={ref} className={rebuild === 'fade' ? 'enh-intro is-skipped' : 'enh-intro'} onClick={skip} role="presentation" aria-hidden>
           <div className="enh-intro-stage">
-            <span className="enh-intro-glow" />
-            <svg width="125" height="125" viewBox="0 0 64 64" aria-hidden>
-              <defs>
-                <linearGradient id="enh-intro-g" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#f6ecd6" />
-                  <stop offset="1" stopColor="#b38a52" />
-                </linearGradient>
-              </defs>
-              <g fill="#e3c891" opacity="0.14">
-                <path d="M44 13.5A22 22 0 1 0 44 50.5" fill="none" stroke="#e3c891" strokeWidth="3.2" strokeLinecap="round" />
-                <rect x="20" y="19" width="22" height="4.4" rx="2.2" />
-                <rect x="20" y="29.8" width="34" height="4.4" rx="2.2" />
-                <rect x="20" y="40.6" width="22" height="4.4" rx="2.2" />
-                <circle cx="56.5" cy="32" r="2.6" />
-              </g>
-              <path className="ring" pathLength={100} d="M44 13.5A22 22 0 1 0 44 50.5" fill="none" stroke="url(#enh-intro-g)" strokeWidth="3.2" strokeLinecap="round" />
-              <g fill="url(#enh-intro-g)">
-                <rect className="bar" x="20" y="19" width="22" height="4.4" rx="2.2" />
-                <rect className="bar" x="20" y="29.8" width="34" height="4.4" rx="2.2" />
-                <rect className="bar" x="20" y="40.6" width="22" height="4.4" rx="2.2" />
-              </g>
-              <circle className="dot" cx="56.5" cy="32" r="2.6" fill="url(#enh-intro-g)" />
-              <g className="glint" fill="#fff">
-                <path d="M44 13.5A22 22 0 1 0 44 50.5" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="3.2" strokeLinecap="round" />
-                <circle cx="56.5" cy="32" r="2.6" />
-              </g>
-            </svg>
+            <BrandMark play size={125} />
             <div className="enh-intro-word">
               {WORD.split('').map((ch, i) => (
-                <span key={i} style={{ animationDelay: `${1.3 + i * 0.045}s` }}>{ch}</span>
+                <span key={i} style={{ animationDelay: `${0.55 + i * 0.03}s` }}>{ch}</span>
               ))}
             </div>
           </div>

@@ -129,8 +129,10 @@ export function Button({
   onPress,
   onPressIn,
   onPressOut,
-  ...rest
+  ...passed
 }: ButtonProps) {
+  // <Link asChild> hands its child a style of its own, which would wipe the button's fill and outline.
+  const { style: _fromLink, ...rest } = passed as typeof passed & { style?: unknown };
   const t = useTheme();
   const inactive = !!disabled || !!loading || success;
   const [pressed, setPressed] = useState(false);

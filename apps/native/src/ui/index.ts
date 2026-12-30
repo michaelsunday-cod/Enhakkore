@@ -71,7 +71,6 @@ export { ActionSheet, type SheetAction } from './ActionSheet';
 // Brand.
 export { Logo, BrandMark, Wordmark } from './Logo';
 export { BrandIntro, INTRO_MARK, INTRO_PLAY } from './BrandIntro';
-export { Aurora, starField, type Star } from './Aurora';
 
 // The phone's clock and signs, following the app's theme.
 export { IntroShowing, barStyleFor, stackStatusBar, useBarStyle, type BarStyle } from './statusBar';

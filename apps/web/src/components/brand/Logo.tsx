@@ -2,19 +2,19 @@ import Image from 'next/image';
 import type { CSSProperties } from 'react';
 
 /**
- * The Enhakkore mark (Champagne Night): an open ring, the E inside it and one
- * point of light where the ring opens, in a champagne-gold gradient.
+ * The Enhakkore mark, the meeting tree, as picture files (BrandMark.tsx draws the same shape
+ * as a vector, in the colour of the words around it).
  *
  * The files keep their earlier names and sizes so every page, email and
  * setting that points at them shows the new mark:
- *   /partners/enhakkore-mark.webp        deep gold, for light grounds
- *   /partners/enhakkore-mark-light.webp  bright champagne, for dark grounds
- *   /partners/enhakkore-mark-mono.webp   single-colour charcoal, for print
- *   /partners/enhakkore-wordmark.webp    mark + ENHAKKORE + TRAVEL & IMPACT
+ *   /partners/enhakkore-mark.webp        black, for light grounds
+ *   /partners/enhakkore-mark-light.webp  white, for dark grounds
+ *   /partners/enhakkore-mark-mono.webp   black, for print
+ *   /partners/enhakkore-wordmark.webp    mark + Enhakkore + Travel & Impact
  */
 
 const MARK = '/partners/enhakkore-mark.webp';
-/** The bright champagne mark, for dark surfaces. */
+/** The white mark, for dark surfaces. */
 const MARK_LIGHT = '/partners/enhakkore-mark-light.webp';
 /** Intrinsic proportions of the cropped emblem. */
 const MARK_RATIO = 300 / 155;
@@ -24,7 +24,7 @@ interface MarkProps {
   className?: string;
   style?: CSSProperties;
   title?: string;
-  /** Use the cream artwork, for dark backgrounds. */
+  /** Use the white artwork, for dark backgrounds. */
   light?: boolean;
 }
 
