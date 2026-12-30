@@ -71,8 +71,15 @@ export async function publishCheck(req: Request, listing: { categoryId: string |
     allBuilderOptions(),
   ]);
   if (listing.categoryId && !category) throw ApiError.badRequest('Choose a category from the list.');
-  // Only for a new one: a draft saved before events had their own form can still be published by its host.
-  if (category?.kind === 'EVENT' && !saved) throw ApiError.unprocessable('This is an event. Create it with the event form in Host & Organise, so it gets the usual event checks.', 'use_event_form');
+  if (category?.kind === 'EVENT') {
+    // A new one belongs in the event form. One saved before events had their own form may still go live from here,
+    // but only when the event form would have published it straight away too.
+    const eventForm = () => ApiError.unprocessable('This is an event. Create it with the event form in Host & Organise, so it gets the usual event checks.', 'use_event_form');
+    if (!saved || category.requiresReview) throw eventForm();
+    const named = all.filter((option) => option.destination === 'EVENT' && option.categorySlugs?.some((slug) => category.slug === slug || category.slug.startsWith(`${slug}--`)));
+    const strict = (named.length ? named : [otherOption('EVENT')]).map((option) => hostDecision({ ...option, adultsOnly: option.adultsOnly || isAdultsOnlyCategory(category) }, ctx, { paid: listing.paid, capacity: listing.capacity }));
+    if (strict.some((decision) => !decision.allowed || decision.review)) throw eventForm();
+  }
   const notOpen = () => ApiError.unprocessable('That kind of listing is not open for hosting right now.');
   if (category && (!category.hostable || category.status !== 'PUBLISHED')) throw notOpen();
 

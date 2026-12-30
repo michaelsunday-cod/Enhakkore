@@ -24,7 +24,7 @@ import { APPLY_GRACE_MS } from './public';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
-import { activityAgeLimit, activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertOldEnough, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
+import { activityAgeLimit, activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertMayRegisterForEvent, assertOldEnough, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -437,6 +437,8 @@ communityRouter.post(
     if (!event) throw ApiError.notFound('That event is not open for registration.');
     if (event.registrationMode !== 'ENHAKKORE') throw ApiError.unprocessable('Registration for this event is handled by its organiser.');
     if ((event.endsAt ?? event.startsAt).getTime() < Date.now()) throw ApiError.unprocessable('This event has already taken place.');
+    // An event for adults checks the age here, so every page, app or direct request meets the same rule.
+    await assertMayRegisterForEvent(event.id, req.auth?.id);
     const ticket = event.tickets.find((item) => item.id === input.ticketId && item.active);
     if (!ticket) throw ApiError.badRequest('Choose a ticket.');
     // One canonical phone and email, so reformatting a number is not a new person.

@@ -132,6 +132,7 @@
       "holding": "Tunakushikilia nafasi…",
       "noPayment": "Hakuna malipo yanayochukuliwa kwenye programu. Nafasi zako zinashikiliwa na kuthibitishwa baada ya timu kuhakiki malipo yako.",
       "signInPaid": "Ingia ili ukate tiketi",
+      "signInAgeBody": "Tukio hili ni kwa wenye miaka {{age}} na zaidi pekee. Ingia (au fungua akaunti bure) ili tuthibitishe tarehe yako ya kuzaliwa.",
       "signInPaidBody": "Tiketi za kulipia zinahitaji akaunti ya Enhakkore. Ingia (au fungua akaunti bure) ili uzikate.",
       "problem": {
         "ticket": "Chagua tiketi.",

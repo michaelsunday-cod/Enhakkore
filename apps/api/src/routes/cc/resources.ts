@@ -4,7 +4,7 @@ import { resourceByKey, TEAM_ONLY_FIELDS, type ResourceDef } from '@enhakkore/sh
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { TWO_FACTOR_SETUP_REQUIRED, assertPermission, assertRightTo, can, rightTo } from '../../middleware/auth';
+import { assertPermission, assertRightTo, assertTwoStepOn, can, rightTo } from '../../middleware/auth';
 import { audit, changedFields } from '../../services/audit';
 import { stopFor, tellParticipants } from '../../services/listingNotices';
 import { buildData, ensureSlug, toForm, toPublic, type Row, type SaveContext } from '../../services/resources/engine';
@@ -243,10 +243,8 @@ async function assertTwoStepForPayTo(req: Request, resource: ResourceDef, data: 
   };
   const changed = PAY_TO_FIELDS.filter((key) => key in data && plain(data[key]) !== plain(existing?.[key]));
   if (!changed.length) return;
-  const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { totpEnabled: true } });
-  if (me.totpEnabled) return;
   const names = changed.map((key) => resource.fields.find((field) => field.name === key)?.label ?? key);
-  throw new ApiError(403, `Set up two-step sign-in to change: ${names.join(', ')}. Nothing has been saved.`, TWO_FACTOR_SETUP_REQUIRED, Object.fromEntries(changed.map((key) => [key, 'Needs two-step sign-in on your account.'])));
+  await assertTwoStepOn(req, `Set up two-step sign-in to change: ${names.join(', ')}. Nothing has been saved.`, Object.fromEntries(changed.map((key) => [key, 'Needs two-step sign-in on your account.'])));
 }
 
 /** Stopping (or putting back) an activity or event here tells the people in it, as the moderation queue does. */

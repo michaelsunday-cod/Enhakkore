@@ -346,6 +346,12 @@ hostRouter.patch(
     const input = editSchema.parse(req.body);
     if (input.capacity && input.capacity < activity.spotsTaken) throw ApiError.unprocessable(`${activity.spotsTaken} people are already approved; the capacity cannot be lower.`);
     const { notice, ...fields } = input;
+    // One saved in an event category before events had their own form: a new price or more places meet the event checks.
+    const dearer = !!fields.price && fields.price !== activity.price;
+    const bigger = !!fields.capacity && fields.capacity > (activity.capacity ?? 0);
+    if ((dearer || bigger) && activity.categoryId && (await prisma.category.count({ where: { id: activity.categoryId, kind: 'EVENT' } }))) {
+      await publishCheck(req, { categoryId: activity.categoryId, paid: !!(fields.price ?? activity.price), capacity: fields.capacity ?? activity.capacity }, true);
+    }
     const data: Record<string, unknown> = { ...fields };
     const large = growsLarge(req, activity.capacity, fields.capacity);
     if (large) data.reviewLevel = 'ENHANCED';

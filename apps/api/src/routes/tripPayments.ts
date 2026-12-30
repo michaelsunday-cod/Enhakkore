@@ -7,7 +7,7 @@ import { paymentReference, shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { isTransactionConflict, retryOnConflict } from '../lib/txConflict';
-import { assertPermission, requireAuth, requireStaff } from '../middleware/auth';
+import { RECORD_PAYMENT_NEEDS_TWO_STEP, assertPermission, assertTwoStepOn, requireAuth, requireStaff } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { confirmBooking } from '../services/bookings';
 import { ledgerIncome } from '../services/ledger';
@@ -377,6 +377,8 @@ tripPaymentsAdmin.post(
   route(async (req, res) => {
     assertPermission(req, 'bookings.edit');
     const input = decisionSchema.parse(req.body);
+    // Approving is what records the money. Looking at a receipt, starting the check and turning it down stay open.
+    if (input.action === 'approve') await assertTwoStepOn(req, RECORD_PAYMENT_NEEDS_TWO_STEP);
     const receipt = await prisma.paymentReceipt.findUnique({
       where: { id: req.params.id },
       include: { booking: { include: { trip: { select: { title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } }, user: { select: { name: true } } } } },

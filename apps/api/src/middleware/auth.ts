@@ -223,6 +223,16 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
 export const TWO_FACTOR_SETUP_REQUIRED = 'two_factor_setup_required';
 export const twoFactorSetupRequired = () => new ApiError(403, 'Set up two-step sign-in to open this area.', TWO_FACTOR_SETUP_REQUIRED);
 
+/**
+ * For one action inside an area that is otherwise open: recording money, or changing where customers send it, needs
+ * two-step sign-in on the account that does it, whatever its role. Read live, so turning it on (or off) counts at once.
+ */
+export async function assertTwoStepOn(req: Request, message: string, fields?: Record<string, string>): Promise<void> {
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { totpEnabled: true } });
+  if (!me.totpEnabled) throw new ApiError(403, message, TWO_FACTOR_SETUP_REQUIRED, fields);
+}
+export const RECORD_PAYMENT_NEEDS_TWO_STEP = 'Set up two-step sign-in to record a payment (menu → My two-factor sign-in). Nothing has been saved.';
+
 /** Whether this permission sits in an area on hold until two-step sign-in is on. `*` means owner-only work. */
 export function isHeldForTwoFactor(auth: Partial<Pick<AuthUser, 'twoFactorHeld'>> | undefined, permission: string): boolean {
   const held = auth?.twoFactorHeld ?? [];

@@ -215,6 +215,8 @@ export interface EventDetail {
   address?: string | null;
   dressCode?: string | null;
   ageRestriction?: string | null;
+  /** Set on an event for adults: registering needs an account of this age. */
+  minAge?: number | null;
   remaining?: number | null;
   host?: string;
   hostName?: string | null;

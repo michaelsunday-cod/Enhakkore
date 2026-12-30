@@ -174,7 +174,7 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
           ) : null}
         </View>
       </SafeAreaView>
-      <EventRegisterSheet visible={sheet} slug={slug} title={e.title} tickets={tickets} existing={e.viewer?.registration ?? null} whatsapp={wa} onClose={() => setSheet(false)} onRegistered={(r) => void registered(r)} />
+      <EventRegisterSheet visible={sheet} slug={slug} title={e.title} tickets={tickets} existing={e.viewer?.registration ?? null} whatsapp={wa} minAge={e.minAge ?? null} onClose={() => setSheet(false)} onRegistered={(r) => void registered(r)} />
     </View>
   );
 }

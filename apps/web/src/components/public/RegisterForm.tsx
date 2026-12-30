@@ -25,7 +25,7 @@ interface Result {
 }
 
 /** Registration for an Enhakkore-hosted event. Places are held; payment is verified by the team. */
-export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; tickets: Ticket[]; whatsappHref: string }) {
+export function RegisterForm({ slug, tickets, whatsappHref, minAge = null }: { slug: string; tickets: Ticket[]; whatsappHref: string; minAge?: number | null }) {
   const { user, status } = useSession();
   const available = tickets.filter((ticket) => ticket.remaining === null || ticket.remaining > 0);
   const [ticketId, setTicketId] = useState(available[0]?.id ?? '');
@@ -34,8 +34,8 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ticket = tickets.find((item) => item.id === ticketId);
-  // Paid tickets need an account (the API answers 401 sign_in_required); free ones stay open to guests.
-  const signInFirst = !!ticket && ticket.price > 0 && !user && status !== 'loading';
+  // Paid tickets and events for adults need an account (the API answers 401 sign_in_required); other free ones stay open to guests.
+  const signInFirst = !!ticket && (ticket.price > 0 || !!minAge) && !user && status !== 'loading';
   const signInHref = `/signin?next=${encodeURIComponent(`/events/${slug}`)}`;
 
   if (available.length === 0) return <p className="rounded-xl bg-sand p-4 text-sm font-semibold text-ink-muted">Sold out.</p>;
@@ -100,7 +100,7 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
           window.dispatchEvent(new Event('enh:listing-joined'));
         } catch (caught) {
           if (caught instanceof ApiError && caught.status === 401) {
-            setError('Sign in (or create a free account) to book paid tickets.');
+            setError(caught.message);
             return;
           }
           setError(caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'Could not register. Try again, or message us on WhatsApp.');
@@ -133,10 +133,11 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
       <label className="grid gap-1 text-[0.8125rem] font-semibold text-ink-soft">Email (optional)<input name="email" type="email" defaultValue={user?.email} className="field" /></label>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {ticket && ticket.price > 0 && <p className="text-sm font-semibold text-acacia-700">Total: {formatMoney({ amount: ticket.price * quantity, currency: ticket.currency })}</p>}
+      {minAge && <p className="text-sm text-ink-soft">For ages {minAge}+ only. We check the date of birth on your account.</p>}
       {error && <p className="text-sm text-danger">{error}</p>}
       {signInFirst ? (
         <a href={signInHref} className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white">
-          Sign in to book paid tickets
+          {minAge ? 'Sign in to register' : 'Sign in to book paid tickets'}
         </a>
       ) : (
         <button disabled={busy || !ticketId} className="h-12 rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white disabled:opacity-50">{busy ? 'Holding your places…' : 'Register'}</button>

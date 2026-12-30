@@ -13,8 +13,8 @@ import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
-import { activityAgeLimit, assertOldEnough } from '../../services/ageSafety';
+import { RECORD_PAYMENT_NEEDS_TWO_STEP, assertNotOwnMoney, assertPermission, assertRightTo, assertTwoStepOn, can } from '../../middleware/auth';
+import { activityAgeLimit, assertOldEnough, eventAgeLimit, oldEnoughForEvent } from '../../services/ageSafety';
 import { eventsSeenBy, isPartner, ownPlaceIds, registrationsSeenBy } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
 import { confirmBooking, returnSeats } from '../../services/bookings';
@@ -513,6 +513,7 @@ operationsRouter.post(
   '/applications/:id/payments',
   route(async (req, res) => {
     assertPermission(req, 'bookings.edit');
+    await assertTwoStepOn(req, RECORD_PAYMENT_NEEDS_TWO_STEP);
     const input = paymentSchema.parse(req.body);
     const booking = await loadApplication(req.params.id);
     // Maker-checker: nobody records money on their own booking (it would confirm their place).
@@ -946,6 +947,7 @@ operationsRouter.post(
   '/registrations/:id/payments',
   route(async (req, res) => {
     assertPermission(req, 'events.edit');
+    await assertTwoStepOn(req, RECORD_PAYMENT_NEEDS_TWO_STEP);
     const input = paymentSchema.parse(req.body);
     const registration = await prisma.eventRegistration.findUnique({ where: { id: req.params.id }, include: { event: true } });
     if (!registration) throw ApiError.notFound();
@@ -957,6 +959,8 @@ operationsRouter.post(
     // P-1: ticket payments have no Payment row, so the key lives on the ledger line (also unique).
     const refKey = paymentRefKey(input.method, input.reference);
     await assertReferenceUnused(prisma, input.reference);
+    // Money that arrived is always recorded; it does not by itself let someone too young into an 18+ event.
+    const mayConfirm = registration.status === 'CONFIRMED' || (await oldEnoughForEvent(registration.eventId, registration.userId));
     await withReferenceGuard(() => prisma.$transaction(async (tx) => {
       await claimReference(tx, input.reference);
       // Status and balance are checked at the moment of writing (an expired
@@ -971,7 +975,7 @@ operationsRouter.post(
         throw overpaid();
       }
       const updated = await tx.eventRegistration.findUniqueOrThrow({ where: { id: registration.id } });
-      if (input.confirmWhenPaid && updated.amountPaid >= updated.amountDue) {
+      if (input.confirmWhenPaid && mayConfirm && updated.amountPaid >= updated.amountDue) {
         await tx.eventRegistration.update({ where: { id: registration.id }, data: { status: 'CONFIRMED' } });
       }
       await ledgerIncome(tx, {
@@ -1013,6 +1017,10 @@ operationsRouter.post(
       status === 'CONFIRMED' && registration.status !== 'CONFIRMED' && registration.amountPaid < registration.amountDue
         ? { reason: assertMayConfirmUnpaid(req, reason), amountPaid: registration.amountPaid, due: registration.amountDue }
         : null;
+    // An 18+ event: a member who is too young (or has no date of birth) is not let in by hand either.
+    if (status === 'CONFIRMED' && registration.status !== 'CONFIRMED' && !(await oldEnoughForEvent(registration.eventId, registration.userId))) {
+      throw ApiError.conflict(`This person cannot be confirmed: the event is for ages ${await eventAgeLimit(registration.eventId)}+ only, and their account does not show that age.`, 'age_restricted');
+    }
     if (status === 'CANCELLED') {
       await releaseRegistration(registration.id, 'CANCELLED');
       await leaveSubjectChat('EVENT', registration.eventId, registration.userId);
