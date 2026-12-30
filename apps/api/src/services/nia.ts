@@ -4,6 +4,7 @@ import { readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { ENHAKKORE_ORGANIZER_SLUG } from './resources/hooks';
+import { activityAccessWhere } from './privateCommunityAccess';
 import { expandQuery, scoreText } from './semantic';
 
 /**
@@ -117,7 +118,7 @@ export async function searchPlatform(query: string, categories: string[], limit 
     on('experiences') ? prisma.experience.findMany({ where: { status: 'PUBLISHED', ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
     on('trips') ? prisma.trip.findMany({ where: { status: 'PUBLISHED', organizer: { slug: ENHAKKORE_ORGANIZER_SLUG }, ...anyOf(['title', 'summary', 'description']) }, take: 10 }) : [],
     on('events') ? prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: EVENT_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED') }, ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
-    on('activities') ? prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ACTIVITY_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED') }, ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
+    on('activities') ? prisma.activity.findMany({ where: { visibility: 'PUBLIC', AND: [activityAccessWhere(null)], status: { in: ACTIVITY_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED') }, ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
     on('communities') || on('study_groups')
       ? prisma.community.findMany({ where: { status: 'PUBLISHED', kind: { in: [...(on('communities') ? ['COMMUNITY'] : []), ...(on('study_groups') ? ['STUDY_GROUP'] : [])] }, ...anyOf(['name', 'summary', 'description', 'subject', 'topic', 'course', 'tags']) }, take: 25 })
       : [],

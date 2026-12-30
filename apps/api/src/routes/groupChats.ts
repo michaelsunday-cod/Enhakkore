@@ -20,6 +20,7 @@ import { participantFilter, participantWhere } from '../services/participantPriv
 import { outsideLink, recordFilterCatch, sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { TEAM_ROLES, ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, isTeamAccount, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
 import { gapHiddenWhere, historyEndFor, isSpaceType, spaceCategory, spaceRecord, endOtherCategoryPlaces } from '../services/spaceAge';
+import { maySeeActivity } from '../services/privateCommunityAccess';
 
 /**
  * Group chats for events, activities and communities.
@@ -692,6 +693,8 @@ groupChatsRouter.get(
     const info = await access(subject.subjectType, subject.subjectId, req.auth!);
     if (!info) throw ApiError.notFound();
     const runs = info.isOrganiser || info.isStaff;
+    // Not even the number of participants of a private community's activity reaches people outside it.
+    if (subject.subjectType === 'ACTIVITY' && !runs && !info.isMember && !(await maySeeActivity(subject.subjectId, req.auth))) throw ApiError.notFound();
     let userIds: string[] = [];
     let visible = runs || info.isMember;
     if (subject.subjectType === 'ACTIVITY') {

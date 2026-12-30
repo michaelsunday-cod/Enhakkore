@@ -34,6 +34,7 @@ import { popularityScores, rankByPopularity } from '../services/popularity';
 import { env } from '../env';
 import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
 import { googlePhotoUri } from '../services/googlePlaces';
+import { activityAccessWhere, communityListedWhere } from '../services/privateCommunityAccess';
 import { appearsTo, viewerGroup } from '../services/ageSafety';
 import { listedHostName, listedHostNameWhere, ownerHiddenFrom, warmOwnerPresence } from '../services/ownerPresence';
 import { DELETED_ORGANISER, activitiesForPublic, organiserNameSearchWhere } from '../services/deletedAccounts';
@@ -317,7 +318,7 @@ publicRouter.get(
   '/activities',
   route(async (req, res) => {
     const page = pageParams(req.query as Record<string, unknown>, 24, 60);
-    const and: Row[] = [{ visibility: 'PUBLIC' }, { status: { in: ACTIVITY_PUBLIC_STATUSES } }, geoWhere(req), activityWhen(req)];
+    const and: Row[] = [{ visibility: 'PUBLIC' }, activityAccessWhere(req.auth), { status: { in: ACTIVITY_PUBLIC_STATUSES } }, geoWhere(req), activityWhen(req)];
     const mode = str(req.query.mode);
     if (mode) and.push({ mode });
     const level = str(req.query.level);
@@ -350,7 +351,8 @@ publicRouter.get(
   '/activities/:slug',
   route(async (req, res) => {
     const row = await prisma.activity.findFirst({
-      where: { slug: req.params.slug, status: { in: ACTIVITY_PUBLIC_STATUSES } },
+      // An activity of a private community answers everyone else like one that does not exist.
+      where: { slug: req.params.slug, status: { in: ACTIVITY_PUBLIC_STATUSES }, AND: [activityAccessWhere(req.auth)] },
       include: GEO,
     });
     if (!row) throw ApiError.notFound('That activity is not available.');
@@ -942,11 +944,11 @@ publicRouter.get(
     const cityWhere = city ? { cityId: city.id } : {};
 
     const [weekendActivities, weekendEvents, weekendExperiences, activities, events, experiences, places, trips, stories, projects, catering, newest] = await Promise.all([
-      prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, startsAt: { gte: start, lte: end }, ...cityWhere }, include: GEO, orderBy: { startsAt: 'asc' }, take: 8 }),
+      prisma.activity.findMany({ where: { visibility: 'PUBLIC', AND: [activityAccessWhere(req.auth)], status: { in: ['PUBLISHED', 'FULL'] }, startsAt: { gte: start, lte: end }, ...cityWhere }, include: GEO, orderBy: { startsAt: 'asc' }, take: 8 }),
       prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'SOLD_OUT'] }, startsAt: { lte: end }, OR: [{ startsAt: { gte: start } }, { endsAt: { gte: start } }], ...cityWhere }, include: { ...GEO, tickets: true }, orderBy: { startsAt: 'asc' }, take: 8 }),
       prisma.experience.findMany({ where: { status: 'PUBLISHED', startsAt: { gte: start, lte: end }, ...cityWhere }, include: GEO, take: 6 }),
       prisma.activity.findMany({
-        where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] },
+        where: { visibility: 'PUBLIC', AND: [activityAccessWhere(req.auth)], status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] },
         include: GEO,
         orderBy: [{ featured: 'desc' }, { startsAt: 'asc' }],
         take: 8,
@@ -959,7 +961,7 @@ publicRouter.get(
       prisma.impactProject.findMany({ where: { isDemo: false, status: { in: ['ACTIVE', 'COMPLETED', 'FUNDED'] } }, orderBy: [{ featured: 'desc' }, { updatedAt: 'desc' }], take: 3 }),
       prisma.cateringPackage.findMany({ where: { status: 'PUBLISHED' }, orderBy: { sortOrder: 'asc' }, take: 3 }),
       Promise.all([
-        prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, coverImage: true } }),
+        prisma.activity.findMany({ where: { visibility: 'PUBLIC', AND: [activityAccessWhere(req.auth)], status: { in: ['PUBLISHED', 'FULL'] }, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, coverImage: true } }),
         prisma.place.findMany({ where: { status: 'PUBLISHED', publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { name: true, slug: true, publishedAt: true, coverImage: true } }),
         prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'SOLD_OUT'] }, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, poster: true } }),
         prisma.experience.findMany({ where: { status: 'PUBLISHED', publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, coverImage: true } }),
@@ -1082,7 +1084,7 @@ publicRouter.get(
     const take = 12;
     const now = new Date();
     const [activities, places, experiences, events, trips, tournaments, communities, cities, countries] = await Promise.all([
-      want('activity') ? prisma.activity.findMany({ where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: ACTIVITY_PUBLIC_STATUSES } }, loc, text(['title', 'summary', 'platformName']), dateRangeWhere('startsAt')] }, include: GEO, take }) : [],
+      want('activity') ? prisma.activity.findMany({ where: { AND: [{ visibility: 'PUBLIC' }, activityAccessWhere(req.auth), { status: { in: ACTIVITY_PUBLIC_STATUSES } }, loc, text(['title', 'summary', 'platformName']), dateRangeWhere('startsAt')] }, include: GEO, take }) : [],
       want('place') ? prisma.place.findMany({ where: { AND: [{ status: 'PUBLISHED' }, loc, text(['name', 'summary', 'area'])] }, include: GEO, take }) : [],
       want('experience') ? prisma.experience.findMany({ where: { AND: [{ status: 'PUBLISHED' }, loc, text(['title', 'summary'])] }, include: GEO, take }) : [],
       want('event') ? prisma.event.findMany({ where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: EVENT_PUBLIC_STATUSES } }, loc, text(['title', 'summary', 'venue']), dateRangeWhere('startsAt')] }, include: GEO, take }) : [],
@@ -1102,7 +1104,7 @@ publicRouter.get(
           })
         : [],
       want('tournament') ? prisma.tournament.findMany({ where: { AND: [{ status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS', 'COMPLETED'] } }, loc, parsed.textual ? { OR: [{ title: textContains(parsed.textual) }, { game: { name: textContains(parsed.textual) } }] } : {}, dateRangeWhere('startsAt')] }, include: { game: true, country: true, city: true }, take }) : [],
-      want('community') ? prisma.community.findMany({ where: { AND: [{ status: 'PUBLISHED' }, loc, parsed.textual ? { OR: [{ name: textContains(parsed.textual) }, { summary: textContains(parsed.textual) }] } : {}] }, include: { country: true, city: true }, take }) : [],
+      want('community') ? prisma.community.findMany({ where: { AND: [{ status: 'PUBLISHED' }, communityListedWhere(req.auth), loc, parsed.textual ? { OR: [{ name: textContains(parsed.textual) }, { summary: textContains(parsed.textual) }] } : {}] }, include: { country: true, city: true }, take }) : [],
       !type && parsed.textual ? prisma.city.findMany({ where: { status: 'PUBLISHED', name: textContains(parsed.textual) }, include: { country: true }, take: 6 }) : [],
       !type && parsed.textual ? prisma.country.findMany({ where: { status: 'PUBLISHED', name: textContains(parsed.textual) }, take: 4 }) : [],
     ]);
@@ -1135,7 +1137,7 @@ publicRouter.get(
     const take = 4;
     const [trips, activities, places, tournaments, cities, categories, games] = await Promise.all([
       prisma.trip.findMany({ where: { ...LIVE.trip, title: textContains(q) }, select: { title: true, slug: true }, take }),
-      prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, title: textContains(q) }, select: { title: true, slug: true }, take }),
+      prisma.activity.findMany({ where: { visibility: 'PUBLIC', AND: [activityAccessWhere(req.auth)], status: { in: ['PUBLISHED', 'FULL'] }, title: textContains(q) }, select: { title: true, slug: true }, take }),
       prisma.place.findMany({ where: { status: 'PUBLISHED', name: textContains(q) }, select: { name: true, slug: true }, take }),
       prisma.tournament.findMany({ where: { status: { in: TOURNAMENT_SEARCH_STATUSES }, OR: [{ title: textContains(q) }, { game: { name: textContains(q) } }] }, select: { title: true, slug: true }, take }),
       prisma.city.findMany({ where: { status: 'PUBLISHED', name: textContains(q) }, include: { country: true }, take }),

@@ -26,6 +26,7 @@ import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
+import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
 import { OWNER_ALIAS, hiddenOwnerIds, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere } from '../services/participantPrivacy';
@@ -608,7 +609,7 @@ communityRouter.post(
     const { message } = z.object({ message: z.string().trim().max(500).optional() }).parse(req.body ?? {});
     const activity = await prisma.activity.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'FULL'] } } });
     if (activity?.isDemo) throw ApiError.conflict(DEMO_MESSAGE);
-    if (!activity) throw ApiError.notFound('That activity is not taking requests.');
+    if (!activity || !(await maySeeActivity(activity.id, req.auth))) throw ApiError.notFound('That activity is not taking requests.');
     if (activity.startsAt && !activity.recurrence && activity.scheduleType === 'ONE_TIME' && (activity.endsAt ?? activity.startsAt).getTime() < Date.now()) {
       throw ApiError.unprocessable('This activity has already happened.');
     }
@@ -858,18 +859,19 @@ communityRouter.get(
     const link = await prisma.connection.findFirst({
       where: { OR: [{ requesterId: req.auth!.id, addresseeId: user.id }, { requesterId: user.id, addresseeId: req.auth!.id }] },
     });
+    // What someone does inside a private community shows on their profile only to people who are in it too.
     const isSelf = user.id === req.auth!.id;
     // An activity whose organiser turned "Show who is going" off is not named on its participants' profiles,
     // a private activity is named only to the people in it (services/participantPrivacy.ts), and an invisible website owner's communities are not listed: each would say what its own page does not.
     const ownerHidden = !isSelf && (await hiddenOwnerIds()).has(user.id);
     const [going, communities, published] = await Promise.all([
       prisma.activityParticipant.findMany({
-        where: { userId: user.id, status: 'APPROVED', activity: { status: { in: ['PUBLISHED', 'FULL'] }, ...(isSelf ? {} : { attendeesVisible: true, AND: [namedActivityWhere(req.auth)] }) } },
+        where: { userId: user.id, status: 'APPROVED', activity: { status: { in: ['PUBLISHED', 'FULL'] }, AND: [activityAccessWhere(req.auth), ...(isSelf ? [] : [namedActivityWhere(req.auth)])], ...(isSelf ? {} : { attendeesVisible: true }) } },
         select: { activity: { select: { title: true, slug: true } } },
         take: 6,
       }),
-      prisma.communityMember.findMany({ where: { userId: user.id, status: 'ACTIVE', community: { status: 'PUBLISHED' } }, select: { community: { select: { name: true, slug: true } } }, take: 20 }),
-      prisma.activity.findMany({ where: { organiserUserId: user.id, visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL', 'COMPLETED'] } }, select: { title: true, slug: true }, take: 12 }),
+      prisma.communityMember.findMany({ where: { userId: user.id, status: 'ACTIVE', community: { status: 'PUBLISHED', AND: [communityInsideWhere(req.auth)] } }, select: { community: { select: { name: true, slug: true } } }, take: 20 }),
+      prisma.activity.findMany({ where: { organiserUserId: user.id, visibility: 'PUBLIC', AND: [activityAccessWhere(req.auth)], status: { in: ['PUBLISHED', 'FULL', 'COMPLETED'] } }, select: { title: true, slug: true }, take: 12 }),
     ]);
     const card = memberCard(user, user.id === req.auth!.id ? 'SELF' : 'MEMBERS');
     res.json({
@@ -1047,7 +1049,7 @@ communityRouter.get(
       prisma.place.findMany({ where: { id: { in: ids('PLACE') }, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, coverImage: true, googlePhotoCount: true } }),
       prisma.experience.findMany({ where: { id: { in: ids('EXPERIENCE') }, status: 'PUBLISHED' }, select: { id: true, title: true, slug: true, coverImage: true } }),
       prisma.event.findMany({ where: { id: { in: ids('EVENT') } }, select: { id: true, title: true, slug: true, poster: true, startsAt: true } }),
-      prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') } }, select: { id: true, title: true, slug: true, coverImage: true, startsAt: true } }),
+      prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') }, AND: [activityAccessWhere(req.auth)] }, select: { id: true, title: true, slug: true, coverImage: true, startsAt: true } }),
       prisma.country.findMany({ where: { id: { in: ids('COUNTRY') } }, select: { id: true, name: true, slug: true, heroImage: true } }),
       prisma.city.findMany({ where: { id: { in: ids('CITY') } }, select: { id: true, name: true, slug: true, heroImage: true, country: { select: { slug: true, name: true } } } }),
       prisma.community.findMany({ where: { id: { in: ids('COMMUNITY') } }, select: { id: true, name: true, slug: true, coverImage: true, parent: { select: { coverImage: true } } } }),
@@ -1252,7 +1254,7 @@ communityRouter.post(
   socialLimiter,
   route(async (req, res) => {
     const input = inviteSchema.parse(req.body);
-    const target = await inviteTarget(input.subjectType, input.subjectId);
+    const target = await inviteTarget(input.subjectType, input.subjectId, req.auth);
     if (!target) throw ApiError.notFound('That listing is not available.');
     const usernames = [...new Set(input.usernames.map((u) => u.replace(/^@/, '')))];
     const users = await prisma.user.findMany({ where: { username: { in: usernames }, status: 'ACTIVE' }, select: { id: true, username: true, dateOfBirth: true } });
@@ -1276,9 +1278,9 @@ communityRouter.post(
   }),
 );
 
-async function inviteTarget(type: string, id: string): Promise<{ title: string; href: string } | null> {
+async function inviteTarget(type: string, id: string, viewer: PrivateViewer): Promise<{ title: string; href: string } | null> {
   if (type === 'ACTIVITY') {
-    const row = await prisma.activity.findFirst({ where: { id, status: { in: ['PUBLISHED', 'FULL'] } }, select: { title: true, slug: true } });
+    const row = await prisma.activity.findFirst({ where: { id, status: { in: ['PUBLISHED', 'FULL'] }, AND: [activityAccessWhere(viewer)] }, select: { title: true, slug: true } });
     return row && { title: row.title, href: `/activities/${row.slug}` };
   }
   if (type === 'EVENT') {

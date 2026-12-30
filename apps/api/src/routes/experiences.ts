@@ -35,6 +35,7 @@ import { addToChat } from './groups';
 import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
 import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
+import { activityAccessWhere, communityListedWhere, maySeeActivity, maySeeInside, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
 import { defaultHostName, hiddenOwnerIds } from '../services/ownerPresence';
 import { activitiesForPublic } from '../services/deletedAccounts';
@@ -72,8 +73,13 @@ function geo(req: { query: Record<string, unknown> }): Row {
   return where;
 }
 
-function toCommunity(row: Row): Row {
+/** `inside`: the viewer may see inside it. When and where a PRIVATE community meets is for its members only. */
+function toCommunity(row: Row, inside = false): Row {
   const out = toPublic(COMMUNITY_RESOURCE, row);
+  if (row.accessType === 'PRIVATE' && !inside) {
+    out.schedule = null;
+    out.meetingPoint = null;
+  }
   out.memberCount = row._count?.members ?? 0;
   delete out.createdById;
   return out;
@@ -134,7 +140,7 @@ export async function trendingItems(limit: number) {
   const now = new Date();
   const [places, activities, events, trips, tournaments, experiences] = await Promise.all([
     prisma.place.findMany({ where: { ...LIVE.place, isDemo: false }, include: GEO, take: 200 }),
-    prisma.activity.findMany({ where: { visibility: 'PUBLIC', isDemo: false, status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, include: GEO, take: 200 }),
+    prisma.activity.findMany({ where: { visibility: 'PUBLIC', AND: [activityAccessWhere(null)], isDemo: false, status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, include: GEO, take: 200 }),
     prisma.event.findMany({ where: { visibility: 'PUBLIC', isDemo: false, status: { in: ['PUBLISHED'] }, OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }, include: GEO, take: 200 }),
     prisma.trip.findMany({ where: LIVE.trip, include: TRIP_PUBLIC_INCLUDE, take: 50 }),
     prisma.tournament.findMany({ where: { isDemo: false, status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS'] } }, include: TOURNAMENT_INCLUDE, take: 100 }),
@@ -167,7 +173,7 @@ export async function trendingItems(limit: number) {
 /* ------------------------------- Experiences hub --------------------------- */
 
 /** Activities, events, communities and tournaments of one of the eight sections. */
-async function sectionContent(section: string | undefined, req: { query: Record<string, unknown> }) {
+async function sectionContent(section: string | undefined, req: { query: Record<string, unknown>; auth?: PrivateViewer }) {
   const now = new Date();
   const q = str(req.query.q);
   const categorySlug = str(req.query.category);
@@ -178,7 +184,7 @@ async function sectionContent(section: string | undefined, req: { query: Record<
   const includeTournaments = !section || section === 'GAMING';
   const [activities, events, communities, tournaments] = await Promise.all([
     prisma.activity.findMany({
-      where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: ['PUBLISHED', 'FULL'] } }, { OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, categoryFilter, location, activityText] },
+      where: { AND: [{ visibility: 'PUBLIC' }, activityAccessWhere(req.auth), { status: { in: ['PUBLISHED', 'FULL'] } }, { OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, categoryFilter, location, activityText] },
       include: GEO,
       orderBy: [{ featured: 'desc' }, { startsAt: 'asc' }],
       take: 60,
@@ -190,7 +196,7 @@ async function sectionContent(section: string | undefined, req: { query: Record<
       take: 60,
     }),
     prisma.community.findMany({
-      where: { AND: [{ status: 'PUBLISHED' }, section ? { category: { section } } : {}, location, q ? { OR: [{ name: textContains(q) }, { summary: textContains(q) }] } : {}] },
+      where: { AND: [{ status: 'PUBLISHED' }, communityListedWhere(req.auth), section ? { category: { section } } : {}, location, q ? { OR: [{ name: textContains(q) }, { summary: textContains(q) }] } : {}] },
       include: COMMUNITY_INCLUDE,
       orderBy: [{ featured: 'desc' }, { name: 'asc' }],
       take: 30,
@@ -256,7 +262,7 @@ experiencesPublic.get(
       sections: EXPERIENCE_SECTIONS.map((section) => ({ ...section, count: counts.find((row) => row.key === section.key)?.count ?? 0 })),
       upcoming: upcoming.slice(0, 18),
       popular,
-      communities: content.communities.slice(0, 6).map(toCommunity),
+      communities: content.communities.slice(0, 6).map((row) => toCommunity(row)),
       guided: guided.map((row) => toPublic(EXPERIENCE_RESOURCE, row)),
     });
   }),
@@ -275,7 +281,7 @@ experiencesPublic.get(
       categories: categories.map((row) => ({ name: row.name, slug: row.slug, icon: row.icon })),
       games: games.map((row) => ({ name: row.name, slug: row.slug, icon: row.icon, group: row.group })),
       upcoming: upcomingCards(content),
-      communities: content.communities.map(toCommunity),
+      communities: content.communities.map((row) => toCommunity(row)),
     });
   }),
 );
@@ -375,9 +381,9 @@ experiencesPublic.get(
     const row = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } }, include: COMMUNITY_INCLUDE });
     if (!row) throw ApiError.notFound('That community is not listed.');
     const viewerMembership = req.auth ? await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: row.id, userId: req.auth.id } } }) : null;
-    const staffViewer = !!req.auth && (req.auth.permissions.includes('*') || req.auth.permissions.some((p) => p.startsWith('communities.')));
+    const staffViewer = !!req.auth && (req.auth.permissions.includes('*') || req.auth.permissions.some((p) => p.startsWith('communities.'))) && req.auth.scope !== 'OWN';
     // Private groups: basic information only for non-members. Chat, members, files and sessions stay hidden.
-    if (row.accessType === 'PRIVATE' && viewerMembership?.status !== 'ACTIVE' && !staffViewer) {
+    if (!staffViewer && !(await maySeeInside(row.id, req.auth))) {
       return res.json({
         community: { ...toCommunity(row), hasPassword: !!row.passwordHash },
         locked: true,
@@ -429,7 +435,7 @@ experiencesPublic.get(
         })
       : [];
     res.json({
-      community: { ...toCommunity(row), hasPassword: !!row.passwordHash, restricted: row.status === 'RESTRICTED' },
+      community: { ...toCommunity(row, true), hasPassword: !!row.passwordHash, restricted: row.status === 'RESTRICTED' },
       locked: false,
       announcements: announcements.map((item) => ({ id: item.id, title: item.title, body: item.body, createdAt: item.createdAt })),
       activities: (await activitiesForPublic(activities)).map(toActivity),
@@ -745,7 +751,7 @@ experiencesPublic.get(
   '/activities/:slug/sessions',
   route(async (req, res) => {
     const activity = await prisma.activity.findFirst({ where: { slug: req.params.slug, status: { in: ACTIVITY_PUBLIC_STATUSES } } });
-    if (!activity) throw ApiError.notFound('That activity is not available.');
+    if (!activity || !(await maySeeActivity(activity.id, req.auth))) throw ApiError.notFound('That activity is not available.');
     const sessions = await prisma.activitySession.findMany({
       where: { activityId: activity.id },
       include: { _count: { select: { registrations: { where: { status: 'REGISTERED' } } } } },
@@ -782,6 +788,7 @@ experiencesMember.post(
   route(async (req, res) => {
     const session = await prisma.activitySession.findUnique({ where: { id: req.params.id }, include: { activity: true } });
     if (!session || !ACTIVITY_PUBLIC_STATUSES.includes(session.activity.status as any)) throw ApiError.notFound('That session is not available.');
+    if (!(await maySeeActivity(session.activityId, req.auth))) throw ApiError.notFound('That session is not available.');
     if (session.activity.isDemo) throw ApiError.conflict(DEMO_MESSAGE);
     if (session.activity.status === 'PAUSED') throw ApiError.conflict('The organiser has paused this activity for now.');
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');

@@ -49,8 +49,15 @@ dns.setDefaultResultOrder('ipv4first');
 const app = createApp();
 const server = http.createServer(app);
 
+/**
+ * BACKGROUND_JOBS=off: this server answers requests but starts no recurring work
+ * (reminders, expiries, clean-ups, imports, live scores). For a second server on
+ * the same database, so that nothing is sent or done twice. Unset: everything runs.
+ */
+const backgroundJobs = process.env.BACKGROUND_JOBS?.trim().toLowerCase() !== 'off';
+
 attachRealtime(server);
-if (env.nodeEnv !== 'test') {
+if (env.nodeEnv !== 'test' && backgroundJobs) {
   startJobs();
   // Enhakkore Nearby: positions expire within minutes; this deletes them.
   startNearbyCleanup();
@@ -90,10 +97,12 @@ function keepAwake() {
 server.listen(env.port, () => {
   if (env.nodeEnv === 'production') keepAwake();
   if (env.nodeEnv === 'production') void logDatabaseRoundTrip();
-  if (env.nodeEnv === 'production') void logSportsStatus();
+  // Also starts the fixture warm-up and the coverage audit.
+  if (env.nodeEnv === 'production' && backgroundJobs) void logSportsStatus();
   const gateway = paymentGateway();
   console.log(`\n  ENHAKKORE API  ·  http://localhost:${env.port}/api`);
   console.log(`  environment    ·  ${env.nodeEnv}`);
+  console.log(`  background     ·  ${backgroundJobs ? 'jobs on' : 'jobs off (BACKGROUND_JOBS=off)'}`);
   console.log(`  realtime       ·  ws://localhost:${env.port}/realtime`);
   console.log(`  email          ·  ${env.email.provider === 'resend' ? 'Resend (sent)' : 'not connected — no emails are sent'}`);
   console.log(
