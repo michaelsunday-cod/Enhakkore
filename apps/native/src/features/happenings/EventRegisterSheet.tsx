@@ -37,6 +37,7 @@ export function EventRegisterSheet({
   whatsapp,
   onClose,
   onRegistered,
+  minAge = null,
 }: {
   visible: boolean;
   slug: string;
@@ -48,6 +49,7 @@ export function EventRegisterSheet({
   whatsapp: string | null;
   onClose: () => void;
   onRegistered: (result: RegisterResult) => void;
+  minAge?: number | null;
 }) {
   const t = useTheme();
   const dark = useDarkSide();
@@ -77,9 +79,10 @@ export function EventRegisterSheet({
   const ticket = available.find((x) => x.id === ticketId);
   const max = maxQuantity(ticket);
   const total = ticket && ticket.price > 0 ? formatMoney({ amount: ticket.price * quantity, currency: ticket.currency } as Money) : null;
-  // Paid tickets need an account (the API answers 401 sign_in_required); free tickets stay open to guests.
+  // Paid tickets and events for adults need an account (the API answers 401 sign_in_required); other free tickets stay open to guests.
   const [signInNeeded, setSignInNeeded] = useState(false);
-  const mustSignIn = !user && ((!!ticket && ticket.price > 0) || signInNeeded);
+  const mustSignIn = !user && ((!!ticket && ticket.price > 0) || !!minAge || signInNeeded);
+  const signInBody = minAge ? tr('listing.register.signInAgeBody', { age: minAge }) : tr('listing.register.signInPaidBody');
   const goSignIn = () => {
     onClose();
     router.push('/(auth)' as never);
@@ -104,7 +107,7 @@ export function EventRegisterSheet({
       }
       if (error instanceof ApiError && error.status === 401) {
         setSignInNeeded(true);
-        setProblem(tr('listing.register.signInPaidBody'));
+        setProblem(signInBody);
         return;
       }
       setProblem(error instanceof ApiError ? Object.values(error.fields ?? {})[0] ?? error.message : errorMessage(error));
@@ -189,7 +192,7 @@ export function EventRegisterSheet({
           {total ? <Text weight="bold" center>{tr('listing.register.total', { total })}</Text> : null}
           {mustSignIn ? (
             <>
-              <Text variant="caption" tone="muted" center>{tr('listing.register.signInPaidBody')}</Text>
+              <Text variant="caption" tone="muted" center>{signInBody}</Text>
               <Button label={tr('listing.register.signInPaid')} onPress={goSignIn} testID="event-register-sign-in" />
             </>
           ) : (

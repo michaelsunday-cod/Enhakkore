@@ -55,6 +55,11 @@ on the next deploy (also once only). Use one method, not both.
 - **Payment instructions of an event or trip** can be changed only from an account with
   two-factor sign-in on, whatever its role: they tell customers where to send money.
   Everything else on the form saves as usual.
+- **Recording a payment** needs two-factor sign-in on too: on a trip application, on an
+  event registration, and when approving a receipt. Opening a receipt, starting the check
+  and turning it down work without it.
+- **Events for adults (18+):** people register from an account whose date of birth shows
+  the age. Guests are asked to sign in, and you cannot confirm a member who is too young.
 - **Lost phone:** follow *Lost authenticator* in section 38. A team member is reset by
   the owner; the owner uses a temporary recovery code set in Render. The protected
   areas then wait until that person sets two-factor sign-in up again.

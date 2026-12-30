@@ -63,7 +63,7 @@ function PaymentDetails({ instructions, methods }: { instructions: string | null
 }
 
 /** Registration for an Enhakkore-hosted event. Places are held; payment is verified by the team. */
-export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Africa/Dar_es_Salaam' }: { slug: string; tickets: Ticket[]; whatsappHref: string; zone?: string }) {
+export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Africa/Dar_es_Salaam', minAge = null }: { slug: string; tickets: Ticket[]; whatsappHref: string; zone?: string; minAge?: number | null }) {
   const { user, status } = useSession();
   // Prices the API reported as changed since the page loaded (B5): shown here, and sent back once agreed.
   const [changed, setChanged] = useState<Record<string, { price: number; currency: string }>>({});
@@ -75,8 +75,8 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ticket = tickets.find((item) => item.id === ticketId);
-  // Paid tickets need an account (the API answers 401 sign_in_required); free ones stay open to guests.
-  const signInFirst = !!ticket && ticket.price > 0 && !user && status !== 'loading';
+  // Paid tickets and events for adults need an account (the API answers 401 sign_in_required); other free ones stay open to guests.
+  const signInFirst = !!ticket && (ticket.price > 0 || !!minAge) && !user && status !== 'loading';
   const signInHref = `/signin?next=${encodeURIComponent(`/events/${slug}`)}`;
   // Repair 5 (J-8): a signed-in member who is already registered sees their registration, not the form again.
   const mine = useEventViewer(slug)?.viewer?.registration ?? null;
@@ -167,7 +167,7 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
             return;
           }
           if (caught instanceof ApiError && caught.status === 401) {
-            setError('Sign in (or create a free account) to book paid tickets.');
+            setError(caught.message);
             return;
           }
           setError(caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'Could not register. Try again, or message us on WhatsApp.');
@@ -200,10 +200,11 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
       <label className="grid gap-1 text-[0.8125rem] font-semibold text-ink-soft">Email (optional)<input name="email" type="email" defaultValue={user?.email} className="field" /></label>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {ticket && ticket.price > 0 && <p className="text-sm font-semibold text-acacia-700">Total: {formatMoney({ amount: ticket.price * quantity, currency: ticket.currency })}</p>}
+      {minAge && <p className="text-sm text-ink-soft">For ages {minAge}+ only. We check the date of birth on your account.</p>}
       {error && <p className="text-sm text-danger">{error}</p>}
       {signInFirst ? (
         <a href={signInHref} className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white">
-          Sign in to book paid tickets
+          {minAge ? 'Sign in to register' : 'Sign in to book paid tickets'}
         </a>
       ) : (
         <button disabled={busy || !ticketId} className="h-12 rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white disabled:opacity-50">{busy ? 'Holding your places…' : 'Register'}</button>

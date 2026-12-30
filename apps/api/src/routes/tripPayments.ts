@@ -8,7 +8,7 @@ import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireConfirmedEmail } from '../services/emailGate';
 import { isTransactionConflict, retryOnConflict } from '../lib/txConflict';
-import { assertPermission, requireAuth, requireStaff } from '../middleware/auth';
+import { RECORD_PAYMENT_NEEDS_TWO_STEP, assertPermission, assertTwoStepOn, requireAuth, requireStaff } from '../middleware/auth';
 import { audit, auditRow } from '../services/audit';
 import { confirmBooking } from '../services/bookings';
 import { deletedAmong } from '../services/deletedAccounts';
@@ -389,6 +389,8 @@ tripPaymentsAdmin.post(
   route(async (req, res) => {
     assertPermission(req, 'bookings.edit');
     const input = decisionSchema.parse(req.body);
+    // Approving is what records the money. Looking at a receipt, starting the check and turning it down stay open.
+    if (input.action === 'approve') await assertTwoStepOn(req, RECORD_PAYMENT_NEEDS_TWO_STEP);
     // Plain reads: a brief database race (SQLite's writer lock) is retried a few
     // times instead of answering "busy, try again".
     const receipt = await retryOnConflict(() => prisma.paymentReceipt.findUnique({

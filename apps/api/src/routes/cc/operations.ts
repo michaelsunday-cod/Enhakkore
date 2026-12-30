@@ -13,8 +13,8 @@ import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
-import { activityAgeLimit, assertOldEnough } from '../../services/ageSafety';
+import { RECORD_PAYMENT_NEEDS_TWO_STEP, assertNotOwnMoney, assertPermission, assertRightTo, assertTwoStepOn, can } from '../../middleware/auth';
+import { activityAgeLimit, assertOldEnough, eventAgeLimit, oldEnoughForEvent } from '../../services/ageSafety';
 import { eventsSeenBy, isPartner, ownPlaceIds, registrationsSeenBy } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
 import { OPEN_STATUSES as OPEN_REPORT, readableReport, tellReporter } from '../../services/reports';
@@ -552,6 +552,7 @@ operationsRouter.post(
   '/applications/:id/payments',
   route(async (req, res) => {
     assertPermission(req, 'bookings.edit');
+    await assertTwoStepOn(req, RECORD_PAYMENT_NEEDS_TWO_STEP);
     const booking = await loadApplication(req.params.id);
     // Maker-checker: nobody records money on their own booking (it would confirm their place).
     assertNotOwnMoney(req, booking.userId);

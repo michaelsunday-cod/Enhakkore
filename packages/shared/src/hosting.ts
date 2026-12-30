@@ -340,6 +340,20 @@ export function ageLimitOf(text: string | null | undefined): number {
   return Math.max(0, ...[...(text ?? '').matchAll(/\b(\d{1,2})\s*\+/g)].map((found) => Number(found[1])));
 }
 
+/**
+ * The age an event is limited to, or 0 when it is open to all ages. Read from its age restriction, also when it is
+ * written in words ("Adults only", "18 and over", "No under 18s"), and from its category or subcategory: parties and
+ * nights out are 18+ even when nobody wrote it down.
+ */
+export function eventMinAge(ageRestriction: string | null | undefined, ...categories: ({ kind: string; slug: string } | null | undefined)[]): number {
+  const text = ageRestriction ?? '';
+  const inWords = [
+    ...text.matchAll(/\b(?:over|above)[\s-]*(\d{2})(?:s|\b)|\b(\d{2})\s*(?:years?(?:\s*old)?|yrs)?\s*(?:and|or|&)\s*(?:over|above|older|up)\b|\bno\s+(?:one\s+)?under[\s-]*(\d{2})(?:s|\b)/gi),
+  ].map((found) => Number(found[1] ?? found[2] ?? found[3]));
+  const adults = /\badults?[\s-]only\b|\b(?:only|strictly)\s+(?:for\s+)?adults\b|\bno\s+(?:minors|children|kids)\b/i.test(text) ? 18 : 0;
+  return Math.max(ageLimitOf(text), adults, ...inWords, categories.some(isAdultsOnlyCategory) ? 18 : 0);
+}
+
 /** The stricter of what the host typed and what this kind always carries. The host's own words stay when they are as strict. */
 export function stricterAgeLimit(typed: string | null | undefined, always: string | null | undefined): string | null {
   const own = typed?.trim() || null;

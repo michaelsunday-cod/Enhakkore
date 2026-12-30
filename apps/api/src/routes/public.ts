@@ -35,7 +35,7 @@ import { env } from '../env';
 import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
 import { googlePhotoUri } from '../services/googlePlaces';
 import { activityAccessWhere, communityListedWhere } from '../services/privateCommunityAccess';
-import { appearsTo, viewerGroup } from '../services/ageSafety';
+import { adultEventAge, appearsTo, viewerGroup } from '../services/ageSafety';
 import { listedHostName, listedHostNameWhere, ownerHiddenFrom, warmOwnerPresence } from '../services/ownerPresence';
 import { DELETED_ORGANISER, activitiesForPublic, organiserNameSearchWhere } from '../services/deletedAccounts';
 import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, type TravellerUser, travellerBadgeFor } from '../services/travellerPrivacy';
@@ -651,6 +651,8 @@ publicRouter.get(
     // Expired unpaid holds give their tickets back before "remaining" is shown.
     if (await releaseExpiredHolds(row.id).catch(() => 0)) row = (await query()) ?? row;
     const event = toEvent(row);
+    // Registering needs an account of this age, so the page can ask for a sign-in first.
+    event.minAge = adultEventAge(row) || null;
     if (row.privateLocation && req.auth) {
       const allowed =
         row.createdById === req.auth.id ||

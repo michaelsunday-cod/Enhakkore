@@ -20,7 +20,8 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
+import { RECORD_PAYMENT_NEEDS_TWO_STEP, assertNotOwnMoney, assertPermission, assertRightTo, assertTwoStepOn, can } from '../../middleware/auth';
+import { eventAgeLimit, oldEnoughForEvent } from '../../services/ageSafety';
 import { audit, auditRow } from '../../services/audit';
 import { deletedAmong, linesWithoutNames, withoutContacts } from '../../services/deletedAccounts';
 import { releaseExpiredHolds } from '../../services/eventHolds';
@@ -281,7 +282,10 @@ registrationsRouter.post(
   '/registrations/:id/payments',
   route(async (req, res) => {
     const row = await mayChange(req, ['events.edit'], 'You cannot record a payment on your own registration. Ask another member of the team.');
+    await assertTwoStepOn(req, RECORD_PAYMENT_NEEDS_TWO_STEP);
     const input = ticketPaymentSchema.parse(req.body);
+    // Money that arrived is always recorded; it does not by itself let someone too young into an 18+ event.
+    const mayConfirm = row.status === 'CONFIRMED' || (await oldEnoughForEvent(row.eventId, row.userId));
     const minor = minorOf(input, row.currency);
     if (minor > MAX_MANUAL_PAYMENT) throw ApiError.unprocessable('That is more than can be recorded in one payment. Check the amount.', 'invalid_amount');
     const seen = { ...row, totalAmount: ticketValue(row) };
@@ -304,7 +308,7 @@ registrationsRouter.post(
             throw new ApiError(409, 'This ticket changed at the same moment, and this payment would now pay more than is due. Nothing has been saved. Refresh and check the balance.', 'payment_conflict');
           }
           const back = await takePayment(tx, ticket, { amount: minor, confirmed: input.confirmOwedBack, sourceKey: `payment:${paymentId}`, actorId: req.auth!.id });
-          const covers = input.confirmWhenPaid && ticket.status === 'PENDING_PAYMENT' && freeMoney(ticket) >= ticket.totalAmount;
+          const covers = input.confirmWhenPaid && mayConfirm && ticket.status === 'PENDING_PAYMENT' && freeMoney(ticket) >= ticket.totalAmount;
           await tx.eventRegistration.update({ where: { id: row.id }, data: { paymentReference: input.reference || row.paymentReference, ...(covers ? { status: 'CONFIRMED' } : {}) } });
           await ledgerIncome(tx, {
             amount: minor,
@@ -401,6 +405,10 @@ registrationsRouter.post(
     if (row.status === 'REFUNDED') throw ApiError.unprocessable('This registration was refunded. Ask the person to register again.', 'invalid_transition');
     if (row.status === 'CANCELLED') throw ApiError.unprocessable('This ticket is closed. Use “Open again”, which records that the ticket holder agreed and what happens to their money.', 'reopen_required');
     if (eventIsCancelled(row.event)) throw ApiError.unprocessable('The whole event was cancelled, so its tickets cannot be confirmed.', 'event_cancelled');
+    // An 18+ event: a member who is too young (or has no date of birth) is not let in by hand either.
+    if (row.status !== 'CONFIRMED' && !(await oldEnoughForEvent(row.eventId, row.userId))) {
+      throw ApiError.conflict(`This person cannot be confirmed: the event is for ages ${await eventAgeLimit(row.eventId)}+ only, and their account does not show that age.`, 'age_restricted');
+    }
     const unpaid = await retryOnConflict(() =>
       prisma.$transaction(async (tx) => {
         const ticket = await lockTicket(tx, row.id, asShown);

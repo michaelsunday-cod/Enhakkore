@@ -1,4 +1,4 @@
-import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, MINIMUM_AGE, type AgeGroup, activityMinAge, ageFrom, ageGroup, ageGroupDobRange, canPrivatelyInteract, inAgeCategoryCooldown } from '@enhakkore/shared';
+import { ADULT_AGE, AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, MINIMUM_AGE, type AgeGroup, activityMinAge, ageFrom, ageGroup, ageGroupDobRange, canPrivatelyInteract, eventMinAge, inAgeCategoryCooldown } from '@enhakkore/shared';
 import type { Prisma } from '@prisma/client';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
@@ -377,6 +377,36 @@ export async function assertOldEnough(minAge: number, userId: string, what: stri
   const age = ageGroup(me?.dateOfBirth ?? null) === 'UNKNOWN' ? null : ageFrom(me!.dateOfBirth!);
   if (age === null) throw new ApiError(403, `This ${what} is for ages ${minAge}+ only. Add your date of birth in your profile first.`, 'dob_required');
   if (age < minAge) throw new ApiError(403, `This ${what} is for ages ${minAge}+ only.`, 'age_restricted');
+}
+
+/** The age an event is limited to when it is for adults (18 or more), or 0. Any lower limit is for information, as before. */
+export function adultEventAge(event: { ageRestriction: string | null; category?: { kind: string; slug: string } | null; subcategory?: { kind: string; slug: string } | null }): number {
+  const minAge = eventMinAge(event.ageRestriction, event.category, event.subcategory);
+  return minAge >= ADULT_AGE ? minAge : 0;
+}
+const AGE_CATEGORY = { select: { kind: true, slug: true } } as const;
+export async function eventAgeLimit(eventId: string): Promise<number> {
+  return adultEventAge(await prisma.event.findUniqueOrThrow({ where: { id: eventId }, select: { ageRestriction: true, category: AGE_CATEGORY, subcategory: AGE_CATEGORY } }));
+}
+
+/** Registering for an event for adults: only from an account whose date of birth shows the age. A guest's age is not known, so guests sign in first. */
+export async function assertMayRegisterForEvent(eventId: string, userId: string | null | undefined): Promise<void> {
+  const minAge = await eventAgeLimit(eventId);
+  if (!minAge) return;
+  if (!userId) throw new ApiError(401, `This event is for ages ${minAge}+ only. Sign in (or create a free account) to register.`, 'sign_in_required');
+  await assertOldEnough(minAge, userId, 'event');
+}
+
+/** For staff confirming a registration by hand. One made by a guest before this rule has no account to check: the team decides at the door. */
+export async function oldEnoughForEvent(eventId: string, userId: string | null): Promise<boolean> {
+  if (!userId) return true;
+  try {
+    await assertMayRegisterForEvent(eventId, userId);
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError) return false;
+    throw error;
+  }
 }
 
 /** The youngest age an activity accepts: what its host set, or 18 for parties and nights out. */
