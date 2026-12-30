@@ -275,6 +275,16 @@ describe('activity and event participants', () => {
     });
   }
 
+  test('EVENT: a manager without the partner role is not its organiser: “Show who is going” off gives them the count only', async () => {
+    const e = await event(false);
+    // Named as the manager, but this account holds no partner role (no events.view).
+    await prisma.event.update({ where: { id: e.id }, data: { managerId: outsider.id } });
+    const r = await people('EVENT', e.id, outsider.token);
+    assert.equal(r.body.visible, false, JSON.stringify(r.body));
+    assert.deepEqual(r.body.items, []);
+    for (const p of everyone) absent(r.body, p, 'former partner manager');
+  });
+
   test('a member’s profile does not name an activity whose participants are not shown', async () => {
     const goer = await member('goer');
     const [on, off] = [await activity(true), await activity(false)];
