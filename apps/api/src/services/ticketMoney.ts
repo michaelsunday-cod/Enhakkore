@@ -71,7 +71,11 @@ export const passScanned = async (db: Tx | typeof prisma, registrationId: string
   (await db.pass.count({ where: { subjectType: PASS_OF_TICKET, subjectId: registrationId, OR: [{ checkedInAt: { not: null } }, { status: 'CHECKED_IN' }] } })) > 0;
 
 /** Cancels `quantity` of the valid tickets; the rest stay as they are, at their share of the present value. */
-export async function cancelSome(tx: Tx, ticket: LockedTicket, input: { quantity: number; value: number; reason: string; actorId: string }): Promise<Changed> {
+/**
+ * `mayConfirm`: false when the holder is too young for an 18+ event (or shows no age). Their
+ * remaining tickets are then left waiting, never confirmed because the money now covers them.
+ */
+export async function cancelSome(tx: Tx, ticket: LockedTicket, input: { quantity: number; value: number; reason: string; actorId: string; mayConfirm: boolean }): Promise<Changed> {
   assertEventStands(ticket);
   const problem = cancelSomeProblem(ticket, await passScanned(tx, ticket.id), input.quantity);
   if (problem) throw ApiError.unprocessable(`${problem} Nothing has been saved.`, 'cannot_cancel_some');
@@ -85,7 +89,7 @@ export async function cancelSome(tx: Tx, ticket: LockedTicket, input: { quantity
   Object.assign(ticket, { validQuantity: left, currentValue: after, totalAmount: after });
   await givePlacesBack(tx, ticket, input.quantity);
   const owed = await addOwed(tx, ticket, { amount: owes, cause: 'TICKETS_CANCELLED', reason: input.reason, sourceKey: `adjust:${change.id}`, actorId: input.actorId, adjustmentId: change.id });
-  return { owed, confirmed: await confirmIfPaid(tx, ticket) };
+  return { owed, confirmed: input.mayConfirm ? await confirmIfPaid(tx, ticket) : false };
 }
 
 /* ---------------------------- Closing all of them --------------------------- */

@@ -460,11 +460,13 @@ registrationsRouter.post(
   route(async (req, res) => {
     const row = await mayChange(req, ['events.edit'], TEAM_ONLY);
     const input = cancelSomeSchema.parse(req.body);
+    // An 18+ event: cancelling some tickets never confirms the rest for someone too young (or with no age shown).
+    const mayConfirm = await oldEnoughForEvent(row.eventId, row.userId);
     const done = await retryOnConflict(() =>
       prisma.$transaction(async (tx) => {
         const ticket = await lockTicket(tx, row.id, input);
         const before = figuresForAudit(ticket);
-        const change = await cancelSome(tx, ticket, { ...input, actorId: req.auth!.id });
+        const change = await cancelSome(tx, ticket, { ...input, actorId: req.auth!.id, mayConfirm });
         await tx.auditLog.create({
           data: auditRow(req, { action: 'finance', entityType: 'registrations', entityId: row.id, summary: `Cancelled ${input.quantity} of ${before.validQuantity} valid tickets on ${row.reference}: ${input.reason}`, before, after: { ...figuresForAudit(ticket), reason: input.reason, ...(change.owed ? { owedBack: change.owed.amount } : {}) }, sensitive: true }),
         });
@@ -528,6 +530,10 @@ registrationsRouter.post(
     const input = reopenSchema.parse(req.body);
     const agreedOn = new Date(`${input.agreedOn}T12:00:00Z`);
     if (Number.isNaN(agreedOn.getTime()) || agreedOn.getTime() > Date.now() + 86_400_000) throw new ApiError(422, 'That day has not come yet.', 'validation_error', { agreedOn: 'That day has not come yet.' });
+    // An 18+ event: a ticket of someone too young (or with no age shown) is not opened again, as it could not be confirmed.
+    if (!(await oldEnoughForEvent(row.eventId, row.userId))) {
+      throw ApiError.conflict(`This ticket cannot be opened again: the event is for ages ${await eventAgeLimit(row.eventId)}+ only, and the holder's account does not show that age.`, 'age_restricted');
+    }
     const done = await retryOnConflict(() =>
       prisma.$transaction(async (tx) => {
         // Same order as a new registration: the event first, so its limits cannot be raced.

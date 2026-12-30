@@ -188,6 +188,61 @@ describe('C. registering for an event for adults', () => {
   });
 });
 
+describe('C2. the two other ways staff could confirm a ticket', () => {
+  test('“Open again”: a closed ticket of someone too young is not opened again, and nothing changes; an adult’s is', async () => {
+    const e = await d.event({ price: 10_000 });
+    const [teen, adult] = [await member('creopen', yearsAgo(17)), await member('creopen', yearsAgo(30))];
+    const ids = [];
+    for (const who of [teen, adult]) {
+      const t = await d.buy(e, 1, { member: who as never });
+      await d.ok(d.pay(t.id, 10_000));
+      await d.ok(d.close(t.id));
+      ids.push(t.id);
+    }
+    // The limit was added after they bought, paid and were closed.
+    await prisma.event.update({ where: { id: e.id }, data: { ageRestriction: '18+' } });
+    const before = await reg(ids[0]!);
+    const refused = await d.reopen(ids[0]!, 10_000);
+    assert.deepEqual([refused.status, refused.body.error?.code], [409, 'age_restricted'], JSON.stringify(refused.body));
+    const after = await reg(ids[0]!);
+    assert.deepEqual([after.status, after.amountPaid, after.updatedAt.toISOString()], [before.status, before.amountPaid, before.updatedAt.toISOString()], 'nothing saved');
+    assert.equal((await d.reopen(ids[1]!, 10_000)).status, 200);
+    assert.equal((await reg(ids[1]!)).status, 'CONFIRMED');
+  });
+
+  test('cancelling some tickets never confirms the rest for someone too young; for an adult it does', async () => {
+    const e = await d.event({ price: 10_000 });
+    const [teen, adult] = [await member('ccsome', yearsAgo(17)), await member('ccsome', yearsAgo(30))];
+    const ids = [];
+    for (const who of [teen, adult]) {
+      const t = await d.buy(e, 2, { member: who as never });
+      await d.ok(d.pay(t.id, 10_000));
+      assert.equal((await reg(t.id)).status, 'PENDING_PAYMENT');
+      ids.push(t.id);
+    }
+    await prisma.event.update({ where: { id: e.id }, data: { ageRestriction: '18+' } });
+    // One ticket goes: the 10,000 held now covers the one left.
+    assert.equal((await d.cancelSome(ids[0]!, 1)).status, 200);
+    assert.equal((await reg(ids[0]!)).status, 'PENDING_PAYMENT', 'the money is on the books, the place is not confirmed');
+    assert.equal((await d.cancelSome(ids[1]!, 1)).status, 200);
+    assert.equal((await reg(ids[1]!)).status, 'CONFIRMED');
+  });
+
+  test('events without an adult limit: both stay as they were for a teenager', async () => {
+    const e = await d.event({ price: 10_000 });
+    const teen = await member('cnolimit', yearsAgo(15));
+    const a = await d.buy(e, 1, { member: teen as never });
+    await d.ok(d.pay(a.id, 10_000));
+    await d.ok(d.close(a.id));
+    assert.equal((await d.reopen(a.id, 10_000)).status, 200);
+    assert.equal((await reg(a.id)).status, 'CONFIRMED');
+    const b = await d.buy(e, 2, { member: (await member('cnolimit', yearsAgo(15))) as never });
+    await d.ok(d.pay(b.id, 10_000));
+    await d.ok(d.cancelSome(b.id, 1));
+    assert.equal((await reg(b.id)).status, 'CONFIRMED');
+  });
+});
+
 describe('D. recording a payment and two-step sign-in', () => {
   const twoStep = (staff: Staff, on: boolean) => prisma.user.update({ where: { id: staff.id }, data: on ? { totpEnabled: true, totpSecret: 'sample' } : { totpEnabled: false, totpSecret: null } });
   const NEEDED = [403, 'two_factor_setup_required'];
