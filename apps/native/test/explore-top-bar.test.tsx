@@ -55,6 +55,12 @@ describe('Explore top row (agreed mockup)', () => {
     expect(screen.queryByTestId('explore-search')).toBeNull();
   });
 
+  it('the profile icon opens your account', async () => {
+    await showExplore();
+    await fireEvent.press(screen.getByTestId('account-button'));
+    expect(mockPush).toHaveBeenCalledWith('/me');
+  });
+
   it('Create opens Create & Host', async () => {
     await showExplore();
     await fireEvent.press(screen.getByTestId('explore-create'));

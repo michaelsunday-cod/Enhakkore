@@ -8,7 +8,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { openAppPath } from './appPath';
 import { useSession } from '@/core/session/SessionProvider';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
-import { AccountButton } from '@/ui/AccountButton';
 import { BrandMark } from '@/ui/Logo';
 import { Chips, UnderlineTabs } from './Chips';
 import { ExploreCardView } from './ExploreCardView';
@@ -120,7 +119,7 @@ export function ExploreScreen() {
           if (searchOpen) { setSearch(''); setQ(''); }
           setSearchOpen(!searchOpen);
         }} />
-        <AccountButton />
+        <TopIcon icon="person-outline" label={tr('tabs.me')} testID="account-button" onPress={() => router.push('/me')} />
       </View>
 
       {searchOpen ? (
@@ -255,7 +254,8 @@ export function ExploreScreen() {
 }
 
 /** A round 44-point button in the top row (Create, Search), its outline in the theme's border colour. */
-function TopIcon({ icon, label, onPress, testID, selected = false }: { icon: 'add' | 'search' | 'close'; label: string; onPress: () => void; testID: string; selected?: boolean }) {
+/** A plain outline icon in the top row, as in the agreed mockup. Create's plus sits in a rounded square. */
+function TopIcon({ icon, label, onPress, testID, selected = false }: { icon: 'add' | 'search' | 'close' | 'person-outline'; label: string; onPress: () => void; testID: string; selected?: boolean }) {
   const t = useTheme();
   return (
     <Pressable
@@ -265,9 +265,15 @@ function TopIcon({ icon, label, onPress, testID, selected = false }: { icon: 'ad
       accessibilityState={{ selected }}
       testID={testID}
       hitSlop={4}
-      style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: t.colors.border, backgroundColor: selected ? t.colors.surfaceRaised : t.colors.surface, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: selected ? t.colors.surfaceRaised : 'transparent', opacity: pressed ? 0.6 : 1 })}
     >
-      <Ionicons name={icon} size={22} color={t.colors.text} />
+      {icon === 'add' ? (
+        <View style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: t.colors.text, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="add" size={20} color={t.colors.text} />
+        </View>
+      ) : (
+        <Ionicons name={icon} size={icon === 'person-outline' ? 27 : 26} color={t.colors.text} />
+      )}
     </Pressable>
   );
 }

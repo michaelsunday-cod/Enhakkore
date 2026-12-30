@@ -196,6 +196,17 @@ describe('choosing in Settings', () => {
     expect(availableThemes()).toEqual(['monochrome', 'champagne-night']); // Also at the next start, before the server answers.
   });
 
+  it('draws each theme like the website: light and dark side by side, Midnight Horizon dark only', async () => {
+    await open();
+    for (const id of ['monochrome', 'raspberry', 'champagne-night']) {
+      expect(screen.getByTestId(`theme-preview-${id}-light`)).toBeTruthy();
+      expect(screen.getByTestId(`theme-preview-${id}-dark`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('theme-preview-midnight-horizon-dark')).toBeTruthy();
+    expect(screen.queryByTestId('theme-preview-midnight-horizon-light')).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId('theme-preview-raspberry-dark').props.style).backgroundColor).toBe(buildTheme('raspberry', 'dark').colors.background);
+  });
+
   it('a theme that is always dark says so instead of offering Light', async () => {
     await open();
     await fireEvent.press(screen.getByTestId('theme-light'));
