@@ -17,35 +17,35 @@ export const BRAND_GROUND = '#0A0A0A';
 export const BRAND_ON_GROUND = '#FFFFFF';
 
 /**
- * What people do together on Enhakkore, one picture after another on Get started. Each scene has a
- * round picture (`<id>.webp`) and a blurred ground made from the same day (`<id>-wash.webp`), in
- * apps/web/public/welcome and apps/native/assets/images/welcome. The pictures were supplied by the
- * owner for this page. The words say what the picture shows, never a number or a promise.
+ * What people do together on Enhakkore, one glass bubble each on Get started. Every bubble has its own
+ * picture (`<id>.webp`, faces softened) in apps/web/public/welcome and
+ * apps/native/assets/images/welcome, over one blurred ground (`ground.webp`). The pictures were supplied
+ * by the owner for this page. The words say what the picture shows, never a number or a promise.
  */
 export const WELCOME_SCENES = [
   { id: 'meet', label: 'Meet-ups', text: 'Say hello to new people near you.' },
-  { id: 'play', label: 'Sport & play', text: 'Skate, run or kick a ball with someone.' },
-  { id: 'travel', label: 'Trips', text: 'See new places together.' },
-  { id: 'culture', label: 'Art & culture', text: 'Galleries, music and making things.' },
+  { id: 'travel', label: 'Group trips', text: 'See new places together.' },
+  { id: 'giving', label: 'Charity & impact', text: 'Spend a day helping a community.' },
   { id: 'goingOut', label: 'Going out', text: 'Good food and good company.' },
-  { id: 'giving', label: 'Giving back', text: 'Spend a day helping a community.' },
+  { id: 'community', label: 'Communities', text: 'Find people who like what you like.' },
 ] as const;
 export type WelcomeSceneId = (typeof WELCOME_SCENES)[number]['id'];
-/**
- * Where the round pictures sit: the middle of each and its size, as parts of a square. The first
- * place is the big one in the middle. At every step each picture moves to the place before its own.
- */
-export const WELCOME_SEATS = [
-  { x: 0.5, y: 0.47, size: 0.46 },
-  { x: 0.86, y: 0.3, size: 0.24 },
-  { x: 0.8, y: 0.78, size: 0.28 },
-  { x: 0.42, y: 0.9, size: 0.19 },
-  { x: 0.13, y: 0.7, size: 0.25 },
-  { x: 0.17, y: 0.22, size: 0.27 },
-] as const;
-/** How long each scene stays, and how long the ring takes to spin open (milliseconds). */
-export const WELCOME_SCENE_MS = 2600;
+/** Where each bubble rests: its middle and its size, as parts of a square. It never changes place with another. */
+export const WELCOME_SEATS: Record<WelcomeSceneId, { x: number; y: number; size: number }> = {
+  meet: { x: 0.27, y: 0.24, size: 0.42 },
+  travel: { x: 0.74, y: 0.27, size: 0.36 },
+  giving: { x: 0.79, y: 0.69, size: 0.34 },
+  goingOut: { x: 0.46, y: 0.6, size: 0.3 },
+  community: { x: 0.2, y: 0.77, size: 0.32 },
+};
+/** Where a bubble comes forward to while its words are shown. */
+export const WELCOME_ZOOM = { x: 0.5, y: 0.5, size: 0.84 } as const;
+/** How long a bubble stays forward with its words, how long all of them rest before the next, and how long the opening takes (milliseconds). */
+export const WELCOME_SCENE_MS = 2800;
+export const WELCOME_REST_MS = 1100;
 export const WELCOME_SPIN_MS = 1500;
+/** Every turn has two halves: forward with words, then back at rest without them. */
+export const welcomeTurn = (step: number) => ({ index: Math.floor(step / 2) % WELCOME_SCENES.length, zoomed: step % 2 === 1 });
 
 /** The other ways to sign in. Their marks are drawn exactly as Google and Apple publish them. */
 export type SignInProviderId = 'google' | 'apple';

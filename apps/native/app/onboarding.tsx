@@ -21,8 +21,7 @@ export default function OnboardingScreen() {
 }
 
 /**
- * Get started: pictures of real days out take turns in the middle over their own blurred background,
- * with words that say what each shows. Then the member picks what they like.
+ * Get started: bubbles with real days out come forward one after another and say what they show. Then the member picks what they like.
  * Done and Skip stay at the bottom, always in reach. Same interest list as the website's
  * onboarding; saved to the member's profile.
  */
@@ -58,13 +57,13 @@ function GetStarted() {
   };
 
   // Big enough to enjoy, small enough that the first interests show under it.
-  const ring = Math.round(Math.min(width - theme.space[5] * 2, height * 0.4, 400));
+  const ring = Math.round(Math.min(width - theme.space[5] * 2, height * 0.44, 400));
 
   return (
     <View style={{ flex: 1, backgroundColor: BRAND_GROUND }}>
       <ScrollView contentContainerStyle={{ paddingBottom: theme.space[5] }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingTop: insets.top + theme.space[4], paddingBottom: theme.space[6], paddingHorizontal: theme.space[4], alignItems: 'center' }}>
-          <WelcomeGround step={scenes.step} />
+          <WelcomeGround />
           {/* The picture melts into the black the rest of the page stands on. */}
           <GradientFill stops={[{ offset: 0.6, color: BRAND_GROUND, opacity: 0 }, { offset: 1, color: BRAND_GROUND }]} />
           <OfflineBanner />

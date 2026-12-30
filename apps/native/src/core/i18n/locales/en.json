@@ -68,19 +68,17 @@
     "ring": "Things to do on Enhakkore",
     "scene": {
       "meet": "Meet-ups",
-      "play": "Sport & play",
-      "travel": "Trips",
-      "culture": "Art & culture",
+      "travel": "Group trips",
+      "giving": "Charity & impact",
       "goingOut": "Going out",
-      "giving": "Giving back"
+      "community": "Communities"
     },
     "sceneText": {
       "meet": "Say hello to new people near you.",
-      "play": "Skate, run or kick a ball with someone.",
       "travel": "See new places together.",
-      "culture": "Galleries, music and making things.",
+      "giving": "Spend a day helping a community.",
       "goingOut": "Good food and good company.",
-      "giving": "Spend a day helping a community."
+      "community": "Find people who like what you like."
     }
   },
   "placeholder": {

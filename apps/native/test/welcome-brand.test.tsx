@@ -1,5 +1,6 @@
 /* The Get started ring, and the Google and Apple buttons that stay away until they work. */
-import { WELCOME_SCENES, WELCOME_SCENE_MS, WELCOME_SPIN_MS } from '@enhakkore/shared';
+import { WELCOME_REST_MS, WELCOME_SCENES, WELCOME_SCENE_MS, WELCOME_SEATS, WELCOME_SPIN_MS } from '@enhakkore/shared';
+import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import en from '@/core/i18n/locales/en.json';
 import { initI18n } from '@/core/i18n';
@@ -14,6 +15,7 @@ function Ring() {
 
 const hidden = { includeHiddenElements: true };
 const scene = () => screen.getByTestId('welcome-scene', hidden);
+const none = () => screen.queryByTestId('welcome-scene', hidden);
 const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 
 beforeAll(() => initI18n('en'));
@@ -23,36 +25,46 @@ afterEach(() => {
 });
 
 describe('Get started ring', () => {
-  it('goes through all six things to do, one after another', async () => {
+  it('brings each bubble forward with its words, and back without them before the next', async () => {
     jest.useFakeTimers();
     await render(<Ring />);
-    expect(scene()).toHaveTextContent('Meet-ups');
-    await pass(WELCOME_SPIN_MS + WELCOME_SCENE_MS);
-    for (const next of WELCOME_SCENES.slice(1)) {
-      expect(scene()).toHaveTextContent(next.label);
-      expect(screen.getByTestId('welcome-words', hidden)).toHaveTextContent(next.text);
+    expect(none()).toBeNull();
+    await pass(WELCOME_SPIN_MS + 300);
+    for (const now of WELCOME_SCENES) {
+      expect(scene()).toHaveTextContent(now.label);
+      expect(screen.getByTestId('welcome-words', hidden)).toHaveTextContent(now.text);
       await pass(WELCOME_SCENE_MS);
+      expect(none()).toBeNull();
+      await pass(WELCOME_REST_MS);
     }
     expect(scene()).toHaveTextContent('Meet-ups');
   });
 
-  it('a tap moves it on and stops it turning by itself', async () => {
+  it('a tap brings the next one forward and stops it moving by itself', async () => {
     jest.useFakeTimers();
     await render(<Ring />);
     await fireEvent.press(screen.getByTestId('welcome-ring'));
-    expect(scene()).toHaveTextContent('Sport & play');
+    expect(scene()).toHaveTextContent('Meet-ups');
+    await fireEvent.press(screen.getByTestId('welcome-ring'));
+    expect(scene()).toHaveTextContent('Group trips');
     await pass(30_000);
-    expect(scene()).toHaveTextContent('Sport & play');
+    expect(scene()).toHaveTextContent('Group trips');
   });
 
-  it('with reduced motion it stands still, and a tap still works', async () => {
+  it('with reduced motion the first is forward and stands still, and a tap still works', async () => {
     jest.useFakeTimers();
     jest.spyOn(motionModule, 'useReducedMotion').mockReturnValue(true);
     await render(<Ring />);
     await pass(30_000);
     expect(scene()).toHaveTextContent('Meet-ups');
     await fireEvent.press(screen.getByTestId('welcome-ring'));
-    expect(scene()).toHaveTextContent('Sport & play');
+    expect(scene()).toHaveTextContent('Group trips');
+  });
+
+  it('no picture is used twice', () => {
+    expect(new Set(WELCOME_SCENES.map((s) => WELCOME_SEATS[s.id])).size).toBe(WELCOME_SCENES.length);
+    const files = WELCOME_SCENES.map((s) => readFileSync(`${__dirname}/../assets/images/welcome/${s.id}.webp`).toString('base64'));
+    expect(new Set(files).size).toBe(WELCOME_SCENES.length);
   });
 
   it('a screen reader hears everything at once', async () => {

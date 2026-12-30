@@ -22,5 +22,5 @@ test('Google and Apple stay off the sign-in pages until they work', () => {
 test('the gathering mark and the ring stand still with Reduce Motion', () => {
   const css = read('apps/web/src/app/globals.css');
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce) { .mark-play > * { animation: none !important; } }'));
-  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.welcome-cluster, \.welcome-upright, \.welcome-seat, \.welcome-wash \{ transition: none; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.welcome-cluster, \.welcome-upright, \.welcome-seat, \.welcome-words, \.welcome-words\.is-shown \{ transition: none; \}/);
 });
