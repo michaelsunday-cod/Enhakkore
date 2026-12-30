@@ -203,7 +203,7 @@ describe('activity and event participants', () => {
   }
   async function event(attendeesVisible: boolean) {
     n += 1;
-    const e = await prisma.event.create({ data: { slug: `p2-e-${stamp}-${n}`, title: `P2 concert ${stamp} ${n}`, description: 'A concert.', startsAt: new Date(Date.now() + 5 * 86_400_000), status: 'PUBLISHED', chatEnabled: true, managerId: host.id, registrationMode: 'ENHAKKORE', attendeesVisible } });
+    const e = await prisma.event.create({ data: { slug: `p2-e-${stamp}-${n}`, title: `P2 concert ${stamp} ${n}`, description: 'A concert.', startsAt: new Date(Date.now() + 5 * 86_400_000), status: 'PUBLISHED', chatEnabled: true, createdById: host.id, registrationMode: 'ENHAKKORE', attendeesVisible } });
     for (const p of everyone) await prisma.eventRegistration.create({ data: { reference: `P2${stamp}${n}${p.username}`.slice(0, 40), eventId: e.id, userId: p.id, name: p.name, email: `${p.username}@test.local`, phone: '+255700000000', quantity: 1, amountDue: 0, status: 'CONFIRMED' } });
     return e;
   }
