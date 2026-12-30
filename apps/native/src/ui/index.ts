@@ -64,6 +64,7 @@ export { Confirmation, type ConfirmationProps, type ConfirmationAction } from '.
 export { ConfirmProvider, useConfirm, type Confirm, type ConfirmOptions } from './useConfirm';
 export { ToastProvider, useToast, useToastInset, ToastOutlet, TOAST_DURATION, type ToastApi, type ToastOptions, type ToastAction, type ToastTone } from './Toast';
 export { ReportSheet, type ReportReason } from './ReportSheet';
+export { ActionSheet, type SheetAction } from './ActionSheet';
 
 // Brand.
 export { Logo, BrandMark, Wordmark } from './Logo';

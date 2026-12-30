@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
+import { Button, Card, Icon, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
@@ -149,13 +149,17 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
       </ScrollView>
 
       <SafeAreaView edges={['bottom']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border }}>
+        {bar === 'hosting' ? (
+          // The state is a short line above the buttons, so the buttons keep their full width and one line of words.
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: t.space[4], paddingTop: t.space[2] }}>
+            <Icon name="badge-check" size={16} color={t.colors.text} />
+            <Text variant="caption" weight="semibold" testID="event-bar-state">{tr('listing.bar.hosting')}</Text>
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: t.space[2], paddingHorizontal: t.space[4], paddingVertical: t.space[3] }}>
           {bar === 'hosting' ? (
-            <View style={{ flex: 1, flexDirection: 'row', gap: t.space[2] }}>
-              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', borderRadius: 999, backgroundColor: t.colors.accent }}>
-                <Text weight="bold" style={{ color: t.colors.highlightText }} testID="event-bar-state">{tr('listing.bar.hosting')}</Text>
-              </View>
-              <Button label={tr('happening.manage')} full={false} onPress={() => router.push(`/account/hosting/event/${e.id}` as never)} testID="event-manage" />
+            <View style={{ flex: 1 }}>
+              <Button label={tr('happening.manage')} icon="settings" onPress={() => router.push(`/account/hosting/event/${e.id}` as never)} testID="event-manage" />
             </View>
           ) : bar === 'registered' || bar === 'paymentPending' || bar === 'awaiting' ? (
             <Pressable onPress={() => setSheet(true)} accessibilityRole="button" accessibilityHint={tr('listing.bar.detailsHint')} testID="event-bar-state" style={{ flex: 1, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: bar === 'registered' ? t.colors.successSurface : t.colors.accent }}>

@@ -55,16 +55,15 @@ describe('Monochrome', () => {
     assert.deepEqual([dark.background, dark.text], ['#161616', '#FFFFFF']);
     assert.ok(contrastRatio(dark.surface, dark.background) > 1.05);
   });
-  // Brand accents only. Main buttons, lines, chips, the header and the focus ring stay black and white.
-  const AMBER_ROLES = ['gold', 'goldPressed', 'goldSoft', 'highlight', 'highlightText', 'tabActive', 'headerAccent'];
-  test('has no colour except red, green, the warning colour and amber for brand accents', () => {
-    const coloured = ['danger', 'dangerSurface', 'success', 'successSurface', 'warning', 'warningSurface', ...AMBER_ROLES];
+  // No accent colour: only red, green and the warning colour carry meaning.
+  test('has no colour except red, green and the warning colour', () => {
+    const coloured = ['danger', 'dangerSurface', 'success', 'successSurface', 'warning', 'warningSurface'];
     for (const c of [light, dark]) for (const [role, value] of Object.entries(c)) if (value.startsWith('#') && !coloured.includes(role)) assert.equal(spread(value), 0, `${role} ${value}`);
   });
-  test('the accents are the logo\'s warm amber', () => {
-    for (const c of [light, dark]) for (const role of AMBER_ROLES) {
-      const [r, g, b] = rgb(c[role as keyof typeof c]);
-      assert.ok(r > g && g > b && r - b > 20, `${role} ${c[role as keyof typeof c]} is not a warm amber`);
+  test('accent roles are black on white and white on charcoal', () => {
+    for (const role of ['gold', 'highlight', 'highlightText', 'tabActive'] as const) {
+      assert.equal(light[role], '#0A0A0A', role);
+      assert.equal(dark[role], '#FFFFFF', role);
     }
   });
   test('main buttons and the focus ring stay black and white', () => {

@@ -67,14 +67,14 @@ describe('Explore top row (agreed mockup)', () => {
     expect(mockPush).toHaveBeenCalledWith('/host');
   });
 
-  it('Search opens a field and closing it clears the search', async () => {
+  it('Search opens a field and Back clears the search', async () => {
     await showExplore();
     await fireEvent.press(screen.getByTestId('explore-search-button'));
     await fireEvent.changeText(screen.getByTestId('explore-search'), 'run');
     await fireEvent(screen.getByTestId('explore-search'), 'submitEditing');
     expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'run' }));
     expect(screen.getByText(/run/)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('explore-search-button'));
+    await fireEvent.press(screen.getByTestId('explore-search-close'));
     expect(screen.queryByTestId('explore-search')).toBeNull();
     // Back to the unsearched list (served from the cache, so no new request is needed).
     expect(screen.queryByText(/run/)).toBeNull();

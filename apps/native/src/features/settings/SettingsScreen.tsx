@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { PrivacySwitches } from '@enhakkore/api-client';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +19,20 @@ import { useStepUp } from './StepUpSheet';
  * members, signed-in devices and changing the password (its own screen).
  * Language, notifications and Nearby have their own places in My Account.
  */
+/** A labelled group of settings, as in My Account: a short heading, then its cards. */
+function Group({ k, children }: { k: 'look' | 'safety' | 'signin' | 'about'; children: ReactNode }) {
+  const t = useTheme();
+  const { t: tr } = useTranslation();
+  return (
+    <View style={{ gap: t.space[2] }} testID={`settings-group-${k}`}>
+      <Text variant="label" tone="muted" accessibilityRole="header">
+        {tr(`settings.group.${k}`)}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
 export function SettingsScreen() {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
@@ -83,7 +98,11 @@ export function SettingsScreen() {
         <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{tr('settings.title')}</Text>
       </View>
 
-      <AppearanceCard />
+      <Group k="look">
+        <AppearanceCard />
+      </Group>
+
+      <Group k="safety">
 
       <Card>
         <Text variant="heading" weight="bold">{tr('settings.privacy')}</Text>
@@ -108,6 +127,14 @@ export function SettingsScreen() {
           ))
         )}
       </Card>
+      </Group>
+
+      <Group k="signin">
+      <Card>
+        <Text variant="heading" weight="bold">{tr('settings.security')}</Text>
+        <Text tone="muted">{tr('settings.passwordBody')}</Text>
+        <Button label={tr('settings.changePassword')} variant="secondary" onPress={() => router.push('/account/password' as never)} testID="settings-change-password" />
+      </Card>
 
       <Card>
         <Text variant="heading" weight="bold">{tr('settings.devices')}</Text>
@@ -127,16 +154,14 @@ export function SettingsScreen() {
         {others.length > 1 ? <Button label={tr('settings.signOutOthers')} variant="danger" onPress={() => void signOut('others')} testID="settings-sign-out-others" /> : null}
       </Card>
 
-      <Card>
-        <Text variant="heading" weight="bold">{tr('settings.security')}</Text>
-        <Text tone="muted">{tr('settings.passwordBody')}</Text>
-        <Button label={tr('settings.changePassword')} variant="secondary" onPress={() => router.push('/account/password' as never)} testID="settings-change-password" />
-      </Card>
+      </Group>
 
-      <Button label={tr('settings.policies')} variant="ghost" onPress={() => router.push('/legal')} />
-      <Text variant="caption" tone="muted" style={{ textAlign: 'center' }} testID="settings-version">
-        {versionLabel(tr, APP_VERSION, APP_BUILD)}
-      </Text>
+      <Group k="about">
+        <Button label={tr('settings.policies')} variant="secondary" icon="external-link" iconPosition="end" onPress={() => router.push('/legal')} />
+        <Text variant="caption" tone="muted" style={{ textAlign: 'center' }} testID="settings-version">
+          {versionLabel(tr, APP_VERSION, APP_BUILD)}
+        </Text>
+      </Group>
       {stepUpSheet}
     </Screen>
   );

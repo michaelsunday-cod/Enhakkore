@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, type GestureResponderEvent, type PressableProps } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Icon, type IconName } from './Icon';
+import { spring, timing, useReducedMotion } from './motion';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 import { useTheme, type Theme } from './theme';
@@ -29,6 +31,31 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
   loading?: boolean;
   /** Default true: as wide as its container. False: as wide as its label. */
   full?: boolean;
+  /** Shares a row equally with its neighbours (flex 1), for button rows that must not wrap. */
+  grow?: boolean;
+  /**
+   * Done: the button turns green with a tick that pops in, takes no presses and is
+   * announced. Set it only once the server has confirmed (never before), and pass the
+   * done words as the label ("Published"). With Reduce Motion the tick simply appears.
+   */
+  success?: boolean;
+}
+
+/** The tick on a done button: it grows in with a small spring, or appears at once with Reduce Motion. */
+function SuccessTick({ size, color }: { size: number; color: string }) {
+  const reduce = useReducedMotion();
+  const grow = useSharedValue(reduce ? 1 : 0.3);
+  const show = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => {
+    grow.value = reduce ? 1 : withSpring(1, spring.heart);
+    show.value = reduce ? 1 : withTiming(1, timing.micro);
+  }, [reduce, grow, show]);
+  const style = useAnimatedStyle(() => ({ opacity: show.value, transform: [{ scale: grow.value }] }));
+  return (
+    <Animated.View style={style} testID="button-success-tick">
+      <Icon name="circle-check" size={size} color={color} strokeWidth={2.25} />
+    </Animated.View>
+  );
 }
 
 /** The colours of a button in one state. */
@@ -90,6 +117,8 @@ export function Button({
   loading,
   disabled,
   full = true,
+  grow = false,
+  success = false,
   accessibilityState,
   onPress,
   onPressIn,
@@ -97,7 +126,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const t = useTheme();
-  const inactive = !!disabled || !!loading;
+  const inactive = !!disabled || !!loading || success;
   const [pressed, setPressed] = useState(false);
   // A press that turns into loading or disabled may never see its release.
   useEffect(() => {
@@ -105,20 +134,25 @@ export function Button({
   }, [inactive]);
 
   // Loading keeps the button's own colours (only the spinner shows it is working).
-  const look = buttonLook(t, variant, { pressed: pressed && !inactive, disabled: !!disabled && !loading });
+  const look = success
+    ? { fill: t.colors.success, ink: t.colors.onStatus, border: t.colors.success, borderWidth: 1 }
+    : buttonLook(t, variant, { pressed: pressed && !inactive, disabled: !!disabled && !loading });
   const box = sizeOf(t, size);
-  const glyph = loading ? (
+  const glyph = success ? (
+    <SuccessTick size={box.icon} color={look.ink} />
+  ) : loading ? (
     <ActivityIndicator size="small" color={look.ink} />
   ) : icon ? (
     <Icon name={icon} size={box.icon} color={look.ink} strokeWidth={t.layout.icon.strokeActive} />
   ) : null;
-  const glyphAtEnd = !!icon && iconPosition === 'end';
+  const glyphAtEnd = !success && !!icon && iconPosition === 'end';
 
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ ...accessibilityState, disabled: inactive, busy: !!loading }}
+      accessibilityState={{ ...accessibilityState, disabled: inactive && !success, busy: !!loading }}
+      accessibilityLiveRegion={success ? 'polite' : undefined}
       disabled={inactive}
       haptic={variant === 'primary' || variant === 'danger' || variant === 'dangerOutline' ? 'light' : false}
       hitSlop={box.height < t.touchTarget ? (t.touchTarget - box.height) / 2 : undefined}
@@ -131,7 +165,7 @@ export function Button({
         onPressOut?.(e);
       }}
       onPress={onPress}
-      containerStyle={{ alignSelf: full ? 'stretch' : 'flex-start' }}
+      containerStyle={grow ? { flex: 1, minWidth: 0 } : { alignSelf: full ? 'stretch' : 'flex-start' }}
       style={{
         minHeight: box.height,
         paddingHorizontal: box.padding,
@@ -152,6 +186,10 @@ export function Button({
         variant="label"
         weight="semibold"
         center
+        // Words stay on one line (a label wrapping inside a button looks broken); they shrink a little first.
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
         style={{ color: look.ink, fontSize: box.text.size, lineHeight: box.text.lineHeight, flexShrink: 1 }}
       >
         {label}

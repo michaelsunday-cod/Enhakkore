@@ -12,8 +12,8 @@ import { palettes, raspberry } from './redesign/tokens';
  *  - champagne-night   the website's look until now; the app's own light and dark
  *                      versions are the ones it had before Midnight Horizon
  *  - raspberry         the redesign's palette (redesign/tokens.ts)
- *  - monochrome        the default: white pages, or charcoal in dark mode, black and
- *                      white controls, and the logo's warm amber for brand accents only
+ *  - monochrome        the default: white pages, or charcoal in dark mode, black,
+ *                      white and grey only (no accent colour)
  *
  * Red and green are not theme colours. Each theme only sets how light or dark
  * they are, so that they read on its own surfaces: `danger` is always a red
@@ -27,17 +27,13 @@ export const meaning = {
 } as const;
 
 /**
- * The logo's warm amber (its champagne gold, around #B08050), the one brand colour in
- * Monochrome. It is only for accents: accent buttons, highlights, the chosen tab and
- * accent words. Main buttons, lines, chips and the focus ring stay black and white.
+ * Monochrome has no brand colour: black, white and greys only. The roles other themes
+ * fill with their accent (gold, highlight, the chosen tab, the header accent) are black
+ * on white pages and white on charcoal. Red (danger) and green (success) keep their meaning.
  */
-export const amber = {
-  /** A fill with near-black words on it, on white pages. */
-  fill: '#C29152', pressed: '#A87A3E', tint: '#F7EDDF',
-  /** Words and icons in amber on white or light grey. */
-  words: '#80551E',
-  /** A fill, and words or icons, on charcoal and on the black header. */
-  fillDark: '#D4A762', tintDark: '#3A3024', onDark: '#E0B87F',
+export const mono = {
+  light: { fill: '#0A0A0A', pressed: '#333333', tint: '#EFEFEF', on: '#FFFFFF', words: '#0A0A0A' },
+  dark: { fill: '#FFFFFF', pressed: '#D6D6D6', tint: '#2E2E2E', on: '#161616', words: '#FFFFFF' },
 } as const;
 
 const monochromeLight: ThemeColors = {
@@ -45,10 +41,10 @@ const monochromeLight: ThemeColors = {
   text: '#0A0A0A', textMuted: '#525252', textFaint: '#666666', textInverse: '#FFFFFF',
   border: '#E4E4E4', borderStrong: '#767676', borderControl: '#767676',
   primary: '#0A0A0A', onPrimary: '#FFFFFF', accent: '#F4F4F4', onAccent: '#0A0A0A',
-  header: '#0A0A0A', onHeader: '#FFFFFF', headerAccent: amber.onDark,
-  tabBar: '#FFFFFF', tabActive: amber.words, tabInactive: '#666666',
-  gold: amber.fill, goldPressed: amber.pressed, goldSoft: amber.tint, onGold: '#0A0A0A',
-  highlight: amber.fill, onHighlight: '#0A0A0A', highlightText: amber.words, focus: '#0A0A0A',
+  header: '#0A0A0A', onHeader: '#FFFFFF', headerAccent: '#FFFFFF',
+  tabBar: '#FFFFFF', tabActive: mono.light.words, tabInactive: '#666666',
+  gold: mono.light.fill, goldPressed: mono.light.pressed, goldSoft: mono.light.tint, onGold: mono.light.on,
+  highlight: mono.light.fill, onHighlight: mono.light.on, highlightText: mono.light.words, focus: '#0A0A0A',
   gradientStart: '#3D3D3D', gradientEnd: '#0A0A0A',
   ...meaning.light, onStatus: '#FFFFFF',
   warning: '#8A4B00', warningSurface: '#FBF0DD', info: '#3D3D3D', infoSurface: '#EFEFEF',
@@ -61,10 +57,10 @@ const monochromeDark: ThemeColors = {
   text: '#FFFFFF', textMuted: '#BDBDBD', textFaint: '#A3A3A3', textInverse: '#161616',
   border: '#383838', borderStrong: '#858585', borderControl: '#858585',
   primary: '#FFFFFF', onPrimary: '#161616', accent: '#2A2A2A', onAccent: '#FFFFFF',
-  header: '#1F1F1F', onHeader: '#FFFFFF', headerAccent: amber.onDark,
-  tabBar: '#1B1B1B', tabActive: amber.onDark, tabInactive: '#A3A3A3',
-  gold: amber.fillDark, goldPressed: amber.fill, goldSoft: amber.tintDark, onGold: '#161616',
-  highlight: amber.fillDark, onHighlight: '#161616', highlightText: amber.onDark, focus: '#FFFFFF',
+  header: '#1F1F1F', onHeader: '#FFFFFF', headerAccent: '#FFFFFF',
+  tabBar: '#1B1B1B', tabActive: mono.dark.words, tabInactive: '#A3A3A3',
+  gold: mono.dark.fill, goldPressed: mono.dark.pressed, goldSoft: mono.dark.tint, onGold: mono.dark.on,
+  highlight: mono.dark.fill, onHighlight: mono.dark.on, highlightText: mono.dark.words, focus: '#FFFFFF',
   gradientStart: '#FFFFFF', gradientEnd: '#A3A3A3',
   ...meaning.dark, onStatus: '#161616',
   warning: '#F0B454', warningSurface: '#382B17', info: '#D6D6D6', infoSurface: '#2E2E2E',

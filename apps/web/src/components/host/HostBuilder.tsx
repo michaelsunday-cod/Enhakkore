@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { whereComplete, joinComplete, whereLayout, type WhereField } from '@/lib/hostWhere';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   CURRENCIES,
   formatMoney,
@@ -48,6 +49,8 @@ interface Place { cityId: string; cityName: string; countryId: string; venue: st
 interface ManagedGroup { id: string; name: string; role: string }
 
 const DAYS = [['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]] as const;
+/** How long the green "Published" button shows before the success page. */
+const PUBLISHED_PAUSE_MS = 900;
 const LOCAL_KEY = 'enh.host.local.v1';
 const PLACES_KEY = 'enh.host.places';
 
@@ -130,6 +133,7 @@ export function HostBuilder() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'bad' } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [published, setPublished] = useState<Published | null>(null);
   const [preview, setPreview] = useState<'look' | 'final' | null>(null);
   const [cover, setCover] = useState<{ progress: number; error: string | null } | null>(null);
@@ -340,8 +344,8 @@ export function HostBuilder() {
     basics: f.title.trim().length >= 4 && f.description.trim().length >= minDescription,
     cover: !isTrip || !!f.coverImage,
     when: isTrip ? f.departures.length > 0 : !!f.startDate && (f.scheduleType !== 'MULTI_DAY' || (!!f.endDate && f.endDate >= f.startDate)) && (f.scheduleType !== 'RECURRING' || f.repeatEvery !== 'CUSTOM' || f.customDates.length > 0),
-    where: !!f.countryId && (f.mode === 'ONLINE' ? !!f.onlineDetails.trim() : !!(f.venue.trim() || f.meetingPoint.trim() || f.privateLocation.trim() || f.cityId)),
-    join: !f.paid || (Number(f.price) > 0 && (isTrip || !!f.paymentInstructions.trim())),
+    where: whereComplete(f, isTrip),
+    join: joinComplete(f, isTrip),
     details: missing.length === 0,
     trip: !isTrip || !!f.tripDestinationId,
   };
@@ -462,6 +466,14 @@ export function HostBuilder() {
       dirty.current = false;
       writeLocal(LOCAL_KEY, null);
       setLocalDraft(null);
+      if (!result.review) {
+        // The server said yes: the button turns green with a tick for a moment, then the success page.
+        busyRef.current = false;
+        setBusy(false);
+        setConfirmed(true);
+        await new Promise((r) => window.setTimeout(r, PUBLISHED_PAUSE_MS));
+        setConfirmed(false);
+      }
       setPublished(result);
       setPreview(null);
       setDrafts((cur) => { const next = cur.filter((d) => d.id !== draftRef.current); if (user?.id) writeCache(`host-drafts:${user.id}`, next); return next; });
@@ -754,7 +766,7 @@ export function HostBuilder() {
       {sheet === 'when' && <WhenSheet f={f} set={set} patch={patch} isEvent={isEvent} zone={zone} sessions={sessionPreview} errors={errors} onClose={() => setSheet(null)} />}
       {sheet === 'trip' && <TripSheet f={f} set={set} config={config} errors={errors} onClose={() => setSheet(null)} />}
       {sheet === 'where' && (
-        <WhereSheet f={f} set={set} patch={patch} isTrip={isTrip} countries={countries} cities={cities} country={country} errors={errors}
+        <WhereSheet kind={destination ?? 'ACTIVITY'} f={f} set={set} patch={patch} isTrip={isTrip} countries={countries} cities={cities} country={country} errors={errors}
           onCity={async (value, label) => {
             if (!value) return patch({ cityId: '', cityName: '' });
             if (!value.startsWith('geo:')) return patch({ cityId: value, cityName: label });
@@ -845,9 +857,16 @@ export function HostBuilder() {
                     <span>I’ll keep participants safe, use a public meeting point and follow the <Link href="/legal" className="font-semibold underline">community rules</Link>.</span>
                   </label>
                   {errors.acceptedRules && <p className="mt-1 text-[0.78rem] font-semibold text-[#b42318]">{errors.acceptedRules}</p>}
-                  <button type="button" onClick={() => void publish()} disabled={busy} data-testid="host-confirm" className="mt-3 h-12 w-full rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white transition active:scale-[0.98] disabled:opacity-60">
+                  {confirmed ? (
+                    <p role="status" aria-live="polite" data-testid="host-published" className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#15753A] text-[0.95rem] font-semibold text-white">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="motion-safe:animate-[enh-tick_260ms_ease-out]"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.6L16 9.5" /></svg>
+                      Published
+                    </p>
+                  ) : (
+                  <button type="button" onClick={() => void publish()} disabled={busy} aria-busy={busy} data-testid="host-confirm" className="mt-3 h-12 w-full rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white transition active:scale-[0.98] disabled:opacity-60">
                     {busy ? (decision?.allowed && decision.review ? 'Submitting…' : 'Publishing…') : decision?.allowed && decision.review ? 'Submit for review' : 'Publish now'}
                   </button>
+                  )}
                 </>
               ) : (
                 <div className="flex gap-2">
@@ -1004,11 +1023,13 @@ function TripSheet({ f, set, config, errors, onClose }: { f: Form; set: SetForm;
   );
 }
 
-function WhereSheet({ f, set, patch, isTrip, countries, cities, country, errors, onCity, onClose }: { f: Form; set: SetForm; patch: (p: Partial<Form>) => void; isTrip: boolean; countries: Country[]; cities: City[]; country?: Country; errors: Record<string, string>; onCity: (value: string, label: string) => Promise<void> | void; onClose: () => void }) {
+function WhereSheet({ kind, f, set, patch, isTrip, countries, cities, country, errors, onCity, onClose }: { kind: Destination; f: Form; set: SetForm; patch: (p: Partial<Form>) => void; isTrip: boolean; countries: Country[]; cities: City[]; country?: Country; errors: Record<string, string>; onCity: (value: string, label: string) => Promise<void> | void; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [remote, setRemote] = useState<SearchOption[]>([]);
   const [pickCountry, setPickCountry] = useState(!country);
   const [extra, setExtra] = useState('');
+  const layout = whereLayout(kind, f);
+  const [moreWhere, setMoreWhere] = useState(false);
   const recent = useMemo(() => readLocal<Place[]>(PLACES_KEY, []).filter((p) => p.countryId === f.countryId), [f.countryId]);
 
   useEffect(() => {
@@ -1023,6 +1044,31 @@ function WhereSheet({ f, set, patch, isTrip, countries, cities, country, errors,
   const localCities = needle ? cities.filter((c) => c.name.toLowerCase().includes(needle)).slice(0, 6) : [];
   const remoteCities = remote.filter((r) => !localCities.some((c) => c.name.toLowerCase() === r.label.toLowerCase())).slice(0, 6);
   const recentHits = (needle ? recent.filter((p) => `${p.venue} ${p.meetingPoint} ${p.cityName}`.toLowerCase().includes(needle)) : recent).slice(0, 4);
+
+  /* One field of the sheet; which ones show first depends on the kind (see lib/hostWhere). */
+  const whereInput = (k: WhereField, what: Destination): ReactNode => {
+    if (k === 'venue') return <Field label="Venue" hint={what === 'EVENT' ? 'Required. A public place people will recognise.' : 'A public place name.'} error={what === 'EVENT' ? errors['location.meetingPoint'] : undefined}><input value={f.venue} onChange={(e) => set('venue', e.target.value)} maxLength={200} className={input} placeholder="e.g. Coco Beach" /></Field>;
+    if (k === 'meeting') return <Field label={what === 'TRAVEL' ? 'Meeting or pick-up point' : 'Public meeting point'} hint="Everyone sees this. Never a home address." error={what === 'EVENT' ? undefined : errors['location.meetingPoint']}><input value={f.meetingPoint} onChange={(e) => set('meetingPoint', e.target.value)} maxLength={200} className={input} placeholder="e.g. By the main gate" /></Field>;
+    if (k === 'points') return (
+      <div className="grid gap-2" data-testid="host-extra-points">
+        <p className={`text-[0.85rem] font-semibold ${INK}`}>{what === 'TRAVEL' ? 'Other pick-up points' : 'More meeting points'} <span className="font-normal text-[#5d6474]">· Optional</span></p>
+        {f.extraPoints.map((p, i) => <div key={`${p}-${i}`} className="flex items-center justify-between rounded-xl bg-[#fbf9f5] px-3 py-2 text-[0.85rem]"><span className="min-w-0 truncate">{p}</span><button type="button" onClick={() => set('extraPoints', f.extraPoints.filter((_, j) => j !== i))} className="grid h-8 w-8 place-items-center text-[#b42318]" aria-label={`Remove ${p}`}>✕</button></div>)}
+        {f.extraPoints.length < 4 && (
+          <div className="flex gap-2"><input value={extra} onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && extra.trim()) { e.preventDefault(); set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); } }} maxLength={120} className={input} placeholder="e.g. Second pick-up at the mall" aria-label="Another meeting point" />
+            <button type="button" disabled={!extra.trim()} onClick={() => { set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); }} className="h-12 shrink-0 rounded-xl bg-[#f4efe6] px-4 text-sm font-semibold text-[#0b0e16] disabled:opacity-50">Add</button></div>
+        )}
+      </div>
+    );
+    if (k === 'region') return <Field label="Region or area" hint="Optional."><input value={f.region} onChange={(e) => set('region', e.target.value)} maxLength={120} className={input} /></Field>;
+    if (k === 'directions') return <Field label="Directions" hint="Optional. Landmarks, parking, which entrance."><textarea value={f.directions} onChange={(e) => set('directions', e.target.value)} maxLength={800} rows={2} className={textarea} /></Field>;
+    return (
+      <div className="rounded-2xl border border-[#e9e4da] p-4">
+        <Field label="🔒 Exact spot (private)" hint="Optional. Only people whose place is confirmed see this. Keep the public point general.">
+          <input value={f.privateLocation} onChange={(e) => set('privateLocation', e.target.value)} maxLength={300} className={input} placeholder="Exact address, gate or room" data-testid="host-private-location" />
+        </Field>
+      </div>
+    );
+  };
 
   const close = () => {
     if (f.mode === 'IN_PERSON' && (f.venue.trim() || f.meetingPoint.trim())) {
@@ -1081,23 +1127,12 @@ function WhereSheet({ f, set, patch, isTrip, countries, cities, country, errors,
               </div>
             )}
 
-            <Field label="Venue" hint="A public place name."><input value={f.venue} onChange={(e) => set('venue', e.target.value)} maxLength={200} className={input} placeholder="e.g. Coco Beach" /></Field>
-            <Field label="Public meeting point" hint="Everyone sees this. Never a home address." error={errors['location.meetingPoint']}><input value={f.meetingPoint} onChange={(e) => set('meetingPoint', e.target.value)} maxLength={200} className={input} placeholder="e.g. By the main gate" /></Field>
-            <div className="grid gap-2">
-              <p className={`text-[0.85rem] font-semibold ${INK}`}>More meeting points</p>
-              {f.extraPoints.map((p, i) => <div key={`${p}-${i}`} className="flex items-center justify-between rounded-xl bg-[#fbf9f5] px-3 py-2 text-[0.85rem]"><span className="min-w-0 truncate">{p}</span><button type="button" onClick={() => set('extraPoints', f.extraPoints.filter((_, j) => j !== i))} className="grid h-8 w-8 place-items-center text-[#b42318]" aria-label={`Remove ${p}`}>✕</button></div>)}
-              {f.extraPoints.length < 4 && (
-                <div className="flex gap-2"><input value={extra} onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && extra.trim()) { e.preventDefault(); set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); } }} maxLength={120} className={input} placeholder="e.g. Second pick-up at the mall" aria-label="Another meeting point" />
-                  <button type="button" disabled={!extra.trim()} onClick={() => { set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); }} className="h-12 shrink-0 rounded-xl bg-[#f4efe6] px-4 text-sm font-semibold text-[#0b0e16] disabled:opacity-50">Add</button></div>
-              )}
-            </div>
-            <Field label="Region or area" hint="Optional."><input value={f.region} onChange={(e) => set('region', e.target.value)} maxLength={120} className={input} /></Field>
-            <Field label="Directions" hint="Optional. How to find it."><textarea value={f.directions} onChange={(e) => set('directions', e.target.value)} maxLength={800} rows={2} className={textarea} /></Field>
-            <div className="rounded-2xl border border-[#e9e4da] p-4">
-              <Field label="🔒 Exact spot (private)" hint="Only people whose place is confirmed see this. Keep the public point general.">
-                <input value={f.privateLocation} onChange={(e) => set('privateLocation', e.target.value)} maxLength={300} className={input} placeholder="Exact address, gate or room" data-testid="host-private-location" />
-              </Field>
-            </div>
+            {layout.first.map((k) => <Fragment key={k}>{whereInput(k, kind)}</Fragment>)}
+            {layout.later.length > 0 && (moreWhere ? layout.later.map((k) => <Fragment key={k}>{whereInput(k, kind)}</Fragment>) : (
+              <button type="button" onClick={() => setMoreWhere(true)} data-testid="host-where-more" className={`flex min-h-12 w-full items-center justify-between rounded-2xl border border-dashed border-[#d8d0c2] px-4 text-left text-[0.88rem] font-semibold ${INK}`}>
+                <span>More options <span className="font-normal text-[#5d6474]">· Optional</span></span><span aria-hidden>＋</span>
+              </button>
+            ))}
           </>
         )}
       </div>

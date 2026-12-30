@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CURRENCIES, type HostField } from '@enhakkore/shared';
 import { Image } from 'expo-image';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Button, Text, useTheme } from '@/ui';
 import { findUsernames, useManagedGroups } from './data';
-import { addMinutes, validTime, type BuilderConfig, type City, type ConfigOption, type Country, type Form } from './form';
+import { addMinutes, validTime, whereFilled, whereLayout, type BuilderConfig, type City, type ConfigOption, type Country, type Form, type HostDestination, type WhereField } from './form';
 import { Chip, DayStrip, Field, Input, Label, Pill, Pills, RadioCard, Segment, Sheet, Stepper, ToggleRow, niceDate } from './parts';
 
 export type SetForm = <K extends keyof Form>(key: K, value: Form[K]) => void;
@@ -176,13 +176,15 @@ export function WhenSheet({ visible, f, set, patch, errors, onClose, isEvent, zo
 
 /* --------------------------------- Where --------------------------------- */
 
-export function WhereSheet({ visible, f, set, patch, errors, onClose, isTrip, countries, cities, country }: Common & { isTrip: boolean; countries: Country[]; cities: City[]; country?: Country }) {
+export function WhereSheet({ visible, f, set, patch, errors, onClose, isTrip, kind = isTrip ? 'TRAVEL' : 'ACTIVITY', countries, cities, country }: Common & { isTrip: boolean; kind?: HostDestination; countries: Country[]; cities: City[]; country?: Country }) {
   const { t: tr } = useTranslation();
   const t = useTheme();
   const [pickCountry, setPickCountry] = useState(false);
   const [cq, setCq] = useState('');
   const [q, setQ] = useState('');
   const [extra, setExtra] = useState('');
+  // Opens by itself when the draft already has something in the extra fields.
+  const [moreWhere, setMoreWhere] = useState(() => whereLayout(kind, f).later.some((k) => whereFilled(k, f)));
   const countryHits = useMemo(() => {
     const n = cq.trim().toLowerCase();
     return (n ? countries.filter((c) => c.name.toLowerCase().includes(n)) : countries).slice(0, 40);
@@ -248,33 +250,64 @@ export function WhereSheet({ visible, f, set, patch, errors, onClose, isTrip, co
               ) : null}
             </View>
           )}
-          <Field label={tr('host.where.venue')} hint={tr('host.where.venueHint')}>
-            <Input value={f.venue} onChangeText={(v) => set('venue', v)} maxLength={200} placeholder={tr('host.where.venuePlaceholder')} testID="host-venue" />
-          </Field>
-          <Field label={tr('host.where.meeting')} hint={tr('host.where.meetingHint')} error={errors['location.meetingPoint']}>
-            <Input value={f.meetingPoint} onChangeText={(v) => set('meetingPoint', v)} maxLength={200} placeholder={tr('host.where.meetingPlaceholder')} testID="host-meeting" />
-          </Field>
-          <View style={{ gap: 8 }}>
-            <Label>{tr('host.where.morePoints')}</Label>
-            {f.extraPoints.map((p, i) => <Chip key={`${p}-${i}`} label={p} onRemove={() => set('extraPoints', f.extraPoints.filter((_, j) => j !== i))} />)}
-            {f.extraPoints.length < 4 ? (
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Input value={extra} onChangeText={setExtra} maxLength={120} placeholder={tr('host.where.morePlaceholder')} style={{ flex: 1 }} onSubmitEditing={() => { if (extra.trim()) { set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); } }} />
-                <Button label={tr('host.add')} variant="secondary" full={false} disabled={!extra.trim()} onPress={() => { set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); }} />
+          {(() => {
+            // Only what this kind needs is shown first; the rest waits behind "More options".
+            const venue = (
+              <Field key="venue" label={tr('host.where.venue')} hint={kind === 'EVENT' ? `${tr('host.required')} · ${tr('host.where.venueHint')}` : tr('host.where.venueHint')} error={kind === 'EVENT' ? errors['location.meetingPoint'] : undefined}>
+                <Input value={f.venue} onChangeText={(v) => set('venue', v)} maxLength={200} placeholder={tr('host.where.venuePlaceholder')} testID="host-venue" />
+              </Field>
+            );
+            const meeting = (
+              <Field key="meeting" label={tr('host.where.meeting')} hint={tr('host.where.meetingHint')} error={kind === 'EVENT' ? undefined : errors['location.meetingPoint']}>
+                <Input value={f.meetingPoint} onChangeText={(v) => set('meetingPoint', v)} maxLength={200} placeholder={tr('host.where.meetingPlaceholder')} testID="host-meeting" />
+              </Field>
+            );
+            const points = (
+              <View key="points" style={{ gap: 8 }} testID="host-extra-points">
+                <Label>{tr('host.where.morePoints')}</Label>
+                {f.extraPoints.map((p, i) => <Chip key={`${p}-${i}`} label={p} onRemove={() => set('extraPoints', f.extraPoints.filter((_, j) => j !== i))} />)}
+                {f.extraPoints.length < 4 ? (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Input value={extra} onChangeText={setExtra} maxLength={120} placeholder={tr('host.where.morePlaceholder')} style={{ flex: 1 }} onSubmitEditing={() => { if (extra.trim()) { set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); } }} />
+                    <Button label={tr('host.add')} variant="secondary" full={false} disabled={!extra.trim()} onPress={() => { set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); }} />
+                  </View>
+                ) : null}
               </View>
-            ) : null}
-          </View>
-          <Field label={tr('host.where.region')} hint={tr('host.optional')}>
-            <Input value={f.region} onChangeText={(v) => set('region', v)} maxLength={120} />
-          </Field>
-          <Field label={tr('host.where.directions')} hint={tr('host.where.directionsHint')}>
-            <Input value={f.directions} onChangeText={(v) => set('directions', v)} maxLength={800} multiline />
-          </Field>
-          <View style={{ gap: 8, padding: t.space[4], borderRadius: 18, borderWidth: 1, borderColor: t.colors.border }}>
-            <Field label={`🔒 ${tr('host.where.private')}`} hint={tr('host.where.privateHint')}>
-              <Input value={f.privateLocation} onChangeText={(v) => set('privateLocation', v)} maxLength={300} placeholder={tr('host.where.privatePlaceholder')} testID="host-private-location" />
-            </Field>
-          </View>
+            );
+            const region = (
+              <Field key="region" label={tr('host.where.region')} hint={tr('host.optional')}>
+                <Input value={f.region} onChangeText={(v) => set('region', v)} maxLength={120} />
+              </Field>
+            );
+            const directions = (
+              <Field key="directions" label={tr('host.where.directions')} hint={`${tr('host.optional')} · ${tr('host.where.directionsHint')}`}>
+                <Input value={f.directions} onChangeText={(v) => set('directions', v)} maxLength={800} multiline />
+              </Field>
+            );
+            const privateBox = (
+              <View key="private" style={{ gap: 8, padding: t.space[4], borderRadius: 18, borderWidth: 1, borderColor: t.colors.border }}>
+                <Field label={`🔒 ${tr('host.where.private')}`} hint={tr('host.where.privateHint')}>
+                  <Input value={f.privateLocation} onChangeText={(v) => set('privateLocation', v)} maxLength={300} placeholder={tr('host.where.privatePlaceholder')} testID="host-private-location" />
+                </Field>
+              </View>
+            );
+            const { first, later } = whereLayout(kind, f);
+            const all: Record<WhereField, ReactNode> = { venue, meeting, points, region, directions, private: privateBox };
+            return (
+              <>
+                {first.map((k) => all[k])}
+                {later.length ? (
+                  moreWhere ? (
+                    later.map((k) => all[k])
+                  ) : (
+                    <Pressable onPress={() => setMoreWhere(true)} accessibilityRole="button" testID="host-where-more" style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Text weight="semibold" style={{ textDecorationLine: 'underline' }}>{`${tr('host.rows.more')} · ${tr('host.optional')}`}</Text>
+                    </Pressable>
+                  )
+                ) : null}
+              </>
+            );
+          })()}
         </>
       )}
     </Sheet>

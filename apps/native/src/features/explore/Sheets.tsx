@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Modal, Pressable, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Switch, Text, useTheme } from '@/ui';
 import { Chips } from './Chips';
@@ -86,9 +86,37 @@ export interface FilterValues {
   city: string;
   from: string;
   past: boolean;
+  /** What the list shows: '' is the usual list (Discover, or All events); else 'upcoming', 'recaps' or 'voting'. */
+  show: string;
 }
 
-/** City, start date and (events) past events. */
+export const NO_FILTERS: FilterValues = { city: '', from: '', past: false, show: '' };
+
+/** The "Show" choices for a tab, first one the default. Communities have none. */
+export function showOptions(tab: 'activities' | 'communities' | 'events', tr: (k: string) => string, searching = false): { key: string; label: string }[] {
+  if (tab === 'activities') return [{ key: '', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }, ...(searching ? [] : [{ key: 'recaps', label: tr('recaps.title') }])];
+  if (tab === 'events') return [{ key: '', label: tr('voting.allEvents') }, { key: 'voting', label: tr('voting.tab') }];
+  return [];
+}
+
+/** A day as the date chips show it: Today, Tomorrow, or "Sat 3 Jan". */
+export function dayLabel(iso: string, tr: (k: string) => string, language: string): string {
+  if (iso === isoDay(0)) return tr('explore.today');
+  if (iso === isoDay(1)) return tr('explore.tomorrow');
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(language === 'sw' ? 'sw-TZ' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** Only what the tab can use: no date for communities, past events only on events. */
+export function filtersFor(tab: 'activities' | 'communities' | 'events', v: FilterValues): FilterValues {
+  const show = showOptions(tab, (k) => k).some((o) => o.key === v.show) ? v.show : '';
+  return { city: v.city, from: tab === 'communities' ? '' : v.from, past: tab === 'events' ? v.past : false, show };
+}
+
+/**
+ * Filters in three short groups: what to show, where, and when.
+ * Picks are a draft until "Show results"; "Clear filters" starts again.
+ */
 export function FiltersSheet({
   visible,
   tab,
@@ -99,6 +127,7 @@ export function FiltersSheet({
   values,
   onApply,
   onClose,
+  searching = false,
 }: {
   visible: boolean;
   tab: 'activities' | 'communities' | 'events';
@@ -110,6 +139,8 @@ export function FiltersSheet({
   values: FilterValues;
   onApply: (values: FilterValues) => void;
   onClose: () => void;
+  /** Inside search: Recaps cannot be searched, so it is not offered. */
+  searching?: boolean;
 }) {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
@@ -119,26 +150,29 @@ export function FiltersSheet({
     if (visible) setDraft(values);
   }, [visible, values]);
   const days = useMemo(
-    () => [
-      { key: '', label: tr('explore.anyDate') },
-      { key: isoDay(0), label: tr('explore.today') },
-      { key: isoDay(1), label: tr('explore.tomorrow') },
-      ...Array.from({ length: 12 }, (_, i) => {
-        const d = new Date();
-        d.setDate(d.getDate() + i + 2);
-        return { key: isoDay(i + 2), label: d.toLocaleDateString(i18n.language === 'sw' ? 'sw-TZ' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
-      }),
-    ],
+    () => [{ key: '', label: tr('explore.anyDate') }, ...Array.from({ length: 14 }, (_, i) => ({ key: isoDay(i), label: dayLabel(isoDay(i), tr, i18n.language) }))],
     [tr, i18n.language],
+  );
+  const shows = showOptions(tab, tr, searching);
+  // Recaps are a feed of past moments: city and date do not apply to them.
+  const recaps = tab === 'activities' && draft.show === 'recaps';
+  const heading = (text: string) => (
+    <Text variant="label" tone="muted" accessibilityRole="header">
+      {text}
+    </Text>
   );
   return (
     <Sheet visible={visible} title={tr('explore.filters')} onClose={onClose}>
-      <View style={{ paddingHorizontal: t.space[4], gap: t.space[5], flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: t.space[4], gap: t.space[5], paddingBottom: t.space[4] }} keyboardShouldPersistTaps="handled">
+        {shows.length ? (
+          <View style={{ gap: t.space[2] }} testID="filters-show">
+            {heading(tr(`explore.tabs.${tab}`))}
+            <Chips label={tr(`explore.tabs.${tab}`)} selected={draft.show} onSelect={(show) => setDraft({ ...draft, show })} items={shows} />
+          </View>
+        ) : null}
         {country && onCountry ? (
           <View style={{ gap: t.space[2] }}>
-            <Text variant="label" tone="muted">
-              {tr('explore.country')}
-            </Text>
+            {heading(tr('explore.country'))}
             <Pressable
               onPress={onCountry}
               accessibilityRole="button"
@@ -154,21 +188,19 @@ export function FiltersSheet({
             </Pressable>
           </View>
         ) : null}
-        <View style={{ gap: t.space[2] }}>
-          <Text variant="label" tone="muted">
-            {tr('explore.city')}
-          </Text>
-          {countryChosen ? (
-            <Chips label={tr('explore.city')} selected={draft.city} onSelect={(city) => setDraft({ ...draft, city })} items={[{ key: '', label: tr('explore.allCities') }, ...cities.map((c) => ({ key: c.name, label: c.name, count: c.count }))]} />
-          ) : (
-            <Text tone="muted">{tr('explore.pickCountryFirst')}</Text>
-          )}
-        </View>
-        {tab !== 'communities' ? (
-          <View style={{ gap: t.space[2] }}>
-            <Text variant="label" tone="muted">
-              {tr('explore.fromDate')}
-            </Text>
+        {recaps ? null : (
+          <View style={{ gap: t.space[2] }} testID="filters-city">
+            {heading(tr('explore.city'))}
+            {countryChosen ? (
+              <Chips label={tr('explore.city')} selected={draft.city} onSelect={(city) => setDraft({ ...draft, city })} items={[{ key: '', label: tr('explore.allCities') }, ...cities.map((c) => ({ key: c.name, label: c.name, count: c.count }))]} />
+            ) : (
+              <Text tone="muted">{tr('explore.pickCountryFirst')}</Text>
+            )}
+          </View>
+        )}
+        {tab !== 'communities' && !recaps ? (
+          <View style={{ gap: t.space[2] }} testID="filters-date">
+            {heading(tr('explore.fromDate'))}
             <Chips label={tr('explore.fromDate')} selected={draft.from} onSelect={(from) => setDraft({ ...draft, from })} items={days} />
           </View>
         ) : null}
@@ -178,11 +210,10 @@ export function FiltersSheet({
             <Switch value={draft.past} onValueChange={(past) => setDraft({ ...draft, past })} accessibilityLabel={tr('explore.includePast')} />
           </View>
         ) : null}
-        <View style={{ flex: 1 }} />
-        <View style={{ gap: t.space[2], paddingBottom: t.space[4] }}>
-          <Button label={tr('explore.showResults')} onPress={() => onApply(draft)} />
-          <Button label={tr('explore.clearFilters')} variant="ghost" onPress={() => onApply({ city: '', from: '', past: false })} />
-        </View>
+      </ScrollView>
+      <View style={{ gap: t.space[2], paddingHorizontal: t.space[4], paddingBottom: t.space[4] }}>
+        <Button label={tr('explore.showResults')} onPress={() => onApply(filtersFor(tab, draft))} testID="filters-apply" />
+        <Button label={tr('explore.clearFilters')} variant="ghost" onPress={() => onApply(NO_FILTERS)} testID="filters-clear" />
       </View>
     </Sheet>
   );

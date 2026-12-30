@@ -63,6 +63,9 @@ async function pickAndUpload(onProgress: (p: number) => void, multiple = false):
  * as the website's. Every change is kept on the phone at once and saved to
  * the account a moment later, so nothing is lost when the app closes.
  */
+/** How long the green "Published" button stays before the done screen: long enough to see and hear. */
+export const PUBLISHED_PAUSE_MS = 900;
+
 export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind?: string; draftId?: string; resumeLocal?: boolean }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
@@ -80,6 +83,8 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  // The server confirmed a live listing: the Publish button shows the green tick before the done screen.
+  const [confirmed, setConfirmed] = useState(false);
   const [published, setPublished] = useState<Published | null>(null);
   const [upload, setUpload] = useState<{ target: 'cover' | 'gallery'; progress: number } | null>(null);
 
@@ -223,6 +228,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   const refusal = useMemo(() => paidRefusalFor(option, config.data?.context), [option, config.data?.context]);
   const parts = completion(f, option);
   const partList = (isTrip ? (['basics', 'cover', 'trip', 'where', 'join', 'details'] as const) : (['basics', 'when', 'where', 'join', 'details'] as const)).filter((p) => p !== 'details' || (option?.fields.some((x) => x.required) ?? false));
+  const nextGap = firstGap(f, option);
   const doneCount = partList.filter((p) => parts[p] && (p !== 'trip' || f.departures.length > 0)).length;
   const sessions = useMemo(() => sessionPreview(f), [f]);
   const missing = option ? missingDetails(option.fields, f.details) : [];
@@ -252,6 +258,12 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
       const result = await client.post<Published>('/host/builder/publish', publishBody(f, option, zone, draftRef.current));
       dirty.current = false;
       writeLocalCopy(null);
+      if (!result.review) {
+        // Only now, with the server's answer in hand, does the button say "Published".
+        setBusy(false);
+        setConfirmed(true);
+        await new Promise((done) => setTimeout(done, PUBLISHED_PAUSE_MS));
+      }
       setSheet(null);
       setPublished(result);
       void qc.invalidateQueries({ queryKey: hostKeys.drafts });
@@ -465,6 +477,10 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: t.space[4], paddingTop: t.space[3], paddingBottom: t.space[6], backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <View style={{ flex: 1, gap: 6 }}>
           <Text variant="caption" weight="semibold" testID="host-progress">{tr('host.progress', { done: doneCount, total: partList.length })}</Text>
+          {/* Say what comes next, so the end is always in sight. */}
+          <Text variant="caption" tone="muted" numberOfLines={1} testID="host-next">
+            {nextGap ? tr('host.nextStep', { step: tr(`host.gaps.${nextGap.key}`, { field: nextGap.field ?? '' }) }) : tr('host.allReady')}
+          </Text>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: t.colors.surfaceRaised, overflow: 'hidden' }}>
             <View style={{ width: `${Math.round((doneCount / Math.max(1, partList.length)) * 100)}%`, height: '100%', backgroundColor: t.colors.primary }} />
           </View>
@@ -480,13 +496,13 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
 
       <KindSheet visible={sheet === 'kind'} options={options} current={f.optionKey} onClose={() => setSheet(null)} onPick={(o) => { setF(chooseKind(fRef.current, o, options)); dirty.current = true; setSheet(null); }} />
       <WhenSheet visible={sheet === 'when'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isEvent={isEvent} zone={zone} sessions={sessions} />
-      <WhereSheet visible={sheet === 'where'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isTrip={isTrip} countries={countries.data ?? []} cities={cities.data ?? []} country={country} />
+      <WhereSheet visible={sheet === 'where'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isTrip={isTrip} kind={option?.destination ?? 'ACTIVITY'} countries={countries.data ?? []} cities={cities.data ?? []} country={country} />
       <JoinSheet visible={sheet === 'join'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isTrip={isTrip} option={option} paidRefusal={refusal} reviewed={!!decision?.allowed && decision.review} />
       <HostSheet visible={sheet === 'host'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isTrip={isTrip} />
       <MoreSheet visible={sheet === 'more'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isTrip={isTrip} />
       {isTrip ? <TripSheet visible={sheet === 'trip'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} config={config.data} /> : null}
       <FieldSheet visible={!!fieldSheet} field={fieldSheet} value={fieldSheet ? f.details[fieldSheet.key] : undefined} missing={!!fieldSheet && missing.some((m) => m.key === fieldSheet.key)} onChange={(v) => fieldSheet && set('details', { ...fRef.current.details, [fieldSheet.key]: v })} onClose={() => setSheet(null)} />
-      <PreviewSheet visible={sheet === 'preview'} f={f} option={option} where={where} whenIso={startIso(f, zone)} zone={zone} sessions={sessions.length} host={hostText} joinText={joinText} decision={decision} busy={busy} error={errors.acceptedRules} onRules={(v) => set('acceptedRules', v)} onPublish={() => void publish()} onClose={() => setSheet(null)} />
+      <PreviewSheet visible={sheet === 'preview'} f={f} option={option} where={where} whenIso={startIso(f, zone)} zone={zone} sessions={sessions.length} host={hostText} joinText={joinText} decision={decision} busy={busy} done={confirmed} error={errors.acceptedRules} onRules={(v) => set('acceptedRules', v)} onPublish={() => void publish()} onClose={() => setSheet(null)} />
     </SafeAreaView>
   );
 }
@@ -529,9 +545,9 @@ export function KindPicker({ options, onPick }: { options: ConfigOption[]; onPic
 
 /* --------------------------------- Preview --------------------------------- */
 
-function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host, joinText, decision, busy, error, onRules, onPublish, onClose }: {
+function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host, joinText, decision, busy, done = false, error, onRules, onPublish, onClose }: {
   visible: boolean; f: Form; option: ConfigOption; where: string; whenIso: string; zone: string; sessions: number; host: string; joinText: string;
-  decision: ReturnType<typeof decisionFor>; busy: boolean; error?: string; onRules: (v: boolean) => void; onPublish: () => void; onClose: () => void;
+  decision: ReturnType<typeof decisionFor>; busy: boolean; done?: boolean; error?: string; onRules: (v: boolean) => void; onPublish: () => void; onClose: () => void;
 }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
@@ -554,7 +570,7 @@ function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host
       title={tr('host.preview.title')}
       onClose={onClose}
       testID="host-preview-sheet"
-      footer={<Button label={busy ? tr('host.preview.publishing') : review ? tr('host.preview.submit') : tr('host.preview.publish')} loading={busy} onPress={onPublish} testID="host-publish" />}
+      footer={<Button label={done ? tr('host.preview.published') : busy ? tr('host.preview.publishing') : review ? tr('host.preview.submit') : tr('host.preview.publish')} loading={busy && !done} success={done} onPress={onPublish} testID="host-publish" />}
     >
       <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
         <View style={{ aspectRatio: 16 / 9, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>

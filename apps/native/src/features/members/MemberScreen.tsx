@@ -3,13 +3,13 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, OfflineBanner, ReportSheet, Text, useTheme, StatusShade } from '@/ui';
+import { ActionSheet, Button, Card, IconButton, OfflineBanner, ReportSheet, Text, useConfirm, useTheme, StatusShade } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { CHAT_REPORT_REASONS } from '../chats/safety';
@@ -45,6 +45,8 @@ export function MemberScreen({ username }: { username: string }) {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const confirm = useConfirm();
   const reasons = useMemo(
     () =>
       CHAT_REPORT_REASONS.map((key) => ({
@@ -98,15 +100,12 @@ export function MemberScreen({ username }: { username: string }) {
       setBusy(false);
     }
   };
-  const block = () =>
-    Alert.alert(tr('report.blockTitle', { name: c.username ? `@${c.username}` : c.name }), tr('report.blockBody'), [
-      { text: tr('common.cancel'), style: 'cancel' },
-      {
-        text: tr('report.block'),
-        style: 'destructive',
-        onPress: () => void run(() => api.chats.block(id!), tr('member.blocked')).then(() => qc.invalidateQueries({ queryKey: ['settings', 'blocked'] })),
-      },
-    ]);
+  const block = async () => {
+    const yes = await confirm({ title: tr('report.blockTitle', { name: handle }), body: tr('report.blockBody'), confirmLabel: tr('report.block'), destructive: true });
+    if (!yes) return;
+    await run(() => api.chats.block(id!), tr('member.blocked'));
+    await qc.invalidateQueries({ queryKey: ['settings', 'blocked'] });
+  };
 
   const place = [c.city, c.country].filter(Boolean).join(', ');
   const cover = absolute(c.coverImage);
@@ -132,137 +131,87 @@ export function MemberScreen({ username }: { username: string }) {
         </View>
         <View style={{ paddingHorizontal: t.space[4], gap: t.space[3] }}>
           <OfflineBanner />
-          <View
-            style={{
-              marginTop: -48,
-              alignSelf: 'flex-start',
-              borderRadius: 52,
-              borderWidth: 4,
-              borderColor: t.colors.background,
-            }}
-          >
-            <Avatar name={c.username ?? c.name} uri={absolute(c.avatarUrl)} size={96} />
-          </View>
-          <View style={{ gap: 2 }}>
-            <Text variant="title" accessibilityRole="header">
-              {handle}
+          {/* The member's card: who they are, then what you can do, in one place. */}
+          <Card style={{ marginTop: -40, gap: t.space[3] }} testID="member-card">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+              <Avatar name={c.username ?? c.name} uri={absolute(c.avatarUrl)} size={72} />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text variant="title" accessibilityRole="header" numberOfLines={1}>
+                  {c.name || handle}
+                </Text>
+                {c.username && c.name && c.name.replace(/^@/, '') !== c.username ? (
+                  <Text tone="muted" numberOfLines={1}>
+                    @{c.username}
+                  </Text>
+                ) : null}
+                {place ? (
+                  <Text variant="caption" tone="muted" numberOfLines={1}>
+                    {place}
+                  </Text>
+                ) : null}
+              </View>
+              {!isMe && r && !r.blocked ? <IconButton icon="ellipsis-vertical" label={tr('report.menu')} onPress={() => setMenu(true)} testID="member-menu" /> : null}
+            </View>
+            {c.headline ? <Text weight="semibold">{c.headline}</Text> : null}
+            {c.bio ? <Text style={{ lineHeight: 22 }}>{c.bio}</Text> : null}
+            {c.interests.length ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+                {c.interests.map((tag) => (
+                  <View key={tag} style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: t.colors.border }}>
+                    <Text variant="caption">{tag}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Text variant="caption" tone="faint">
+              {tr('member.since', { date: new Date(c.memberSince).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) })}
             </Text>
-            {c.headline ? <Text tone="muted">{c.headline}</Text> : null}
-            {place ? (
-              <Text variant="caption" tone="muted">
-                {place}
+
+            {isMe ? (
+              <Button label={tr('member.editProfile')} variant="secondary" icon="pencil" onPress={() => router.push('/account/profile')} />
+            ) : !r ? (
+              rel.isPending && id ? <ActivityIndicator color={t.colors.primary} /> : null
+            ) : r.blocked ? (
+              <View style={{ gap: t.space[2] }}>
+                <Text tone="muted">{tr('member.youBlocked')}</Text>
+                <Button label={tr('member.unblock')} variant="secondary" onPress={() => void run(() => api.settings.unblock(id!), tr('member.unblocked'))} loading={busy} />
+              </View>
+            ) : (
+              <View style={{ gap: t.space[2] }}>
+                {/* One row, equal widths, words on one line: Message first when it is allowed, then Follow, then the friend button. */}
+                <View style={{ flexDirection: 'row', gap: t.space[2] }} testID="member-actions">
+                  {canOpenChat(r) ? <Button label={tr('member.message')} icon="message-circle" grow disabled={busy} onPress={() => void openChat()} testID="member-message" /> : null}
+                  <Button
+                    label={tr(`member.${followLabelKey(r)}`)}
+                    variant={r.following || canOpenChat(r) ? 'secondary' : 'primary'}
+                    grow
+                    disabled={busy}
+                    onPress={() => void run(() => (r.following ? api.members.unfollow(id!) : api.members.follow(id!)))}
+                    testID="member-follow"
+                  />
+                  {friendState(r) === 'friends' ? (
+                    <IconButton icon="users" label={tr('member.friends')} variant="filled" selected disabled onPress={() => undefined} testID="member-friend" />
+                  ) : friendState(r) === 'accept' ? (
+                    <IconButton icon="user-plus" label={tr('member.acceptFriend')} variant="filled" badge={1} disabled={busy} onPress={() => void run(() => api.members.acceptFriend(r.friendRequest!.id), tr('member.nowFriends'))} testID="member-friend" />
+                  ) : friendState(r) === 'sent' ? (
+                    <IconButton icon="clock" label={tr('member.requestSent')} variant="filled" disabled onPress={() => undefined} testID="member-friend" />
+                  ) : (
+                    <IconButton icon="user-plus" label={tr('member.addFriend')} variant="filled" disabled={busy} onPress={() => void run(() => api.members.addFriend(id!), tr('member.friendRequestSent'))} testID="member-friend" />
+                  )}
+                </View>
+                {!canOpenChat(r) ? (
+                  <Text variant="caption" tone="muted">
+                    {tr('member.messageRule')}
+                  </Text>
+                ) : null}
+              </View>
+            )}
+            {note ? (
+              <Text weight="semibold" accessibilityLiveRegion="polite">
+                {note}
               </Text>
             ) : null}
-          </View>
-          {c.bio ? <Text style={{ lineHeight: 22 }}>{c.bio}</Text> : null}
-          {c.interests.length ? (
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: t.space[2],
-              }}
-            >
-              {c.interests.map((tag) => (
-                <View
-                  key={tag}
-                  style={{
-                    borderRadius: 999,
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderWidth: 1,
-                    borderColor: t.colors.border,
-                    backgroundColor: t.colors.surface,
-                  }}
-                >
-                  <Text variant="caption">{tag}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          <Text variant="caption" tone="faint">
-            {tr('member.since', {
-              date: new Date(c.memberSince).toLocaleDateString(locale, {
-                month: 'long',
-                year: 'numeric',
-              }),
-            })}
-          </Text>
-
-          {note ? (
-            <Text weight="semibold" style={{ color: t.colors.primary }} accessibilityLiveRegion="polite">
-              {note}
-            </Text>
-          ) : null}
-
-          {isMe ? (
-            <Button label={tr('member.editProfile')} variant="secondary" onPress={() => router.push('/account/profile')} />
-          ) : !r ? (
-            rel.isPending && id ? (
-              <ActivityIndicator color={t.colors.primary} />
-            ) : null
-          ) : r.blocked ? (
-            <Card>
-              <Text tone="muted">{tr('member.youBlocked')}</Text>
-              <Button label={tr('member.unblock')} variant="secondary" onPress={() => void run(() => api.settings.unblock(id!), tr('member.unblocked'))} loading={busy} />
-            </Card>
-          ) : (
-            <View style={{ gap: t.space[2] }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: t.space[2],
-                }}
-              >
-                <Button
-                  label={tr(`member.${followLabelKey(r)}`)}
-                  variant={r.following ? 'secondary' : 'primary'}
-                  full={false}
-                  disabled={busy}
-                  onPress={() => void run(() => (r.following ? api.members.unfollow(id!) : api.members.follow(id!)))}
-                  testID="member-follow"
-                />
-                {friendState(r) === 'friends' ? (
-                  <Button label={tr('member.friends')} variant="secondary" full={false} disabled />
-                ) : friendState(r) === 'accept' ? (
-                  <Button label={tr('member.acceptFriend')} full={false} disabled={busy} onPress={() => void run(() => api.members.acceptFriend(r.friendRequest!.id), tr('member.nowFriends'))} />
-                ) : friendState(r) === 'sent' ? (
-                  <Button label={tr('member.requestSent')} variant="secondary" full={false} disabled />
-                ) : (
-                  <Button label={tr('member.addFriend')} variant="secondary" full={false} disabled={busy} onPress={() => void run(() => api.members.addFriend(id!), tr('member.friendRequestSent'))} />
-                )}
-                {canOpenChat(r) ? <Button label={tr('member.message')} full={false} disabled={busy} onPress={() => void openChat()} testID="member-message" /> : null}
-              </View>
-              {!canOpenChat(r) ? (
-                <Text variant="caption" tone="muted">
-                  {tr('member.messageRule')}
-                </Text>
-              ) : null}
-              <View style={{ flexDirection: 'row', gap: t.space[4] }}>
-                <Pressable onPress={block} accessibilityRole="button" hitSlop={8}>
-                  <Text
-                    style={{
-                      color: t.colors.danger,
-                      textDecorationLine: 'underline',
-                    }}
-                  >
-                    {tr('report.block')}
-                  </Text>
-                </Pressable>
-                <Pressable onPress={() => setReporting(true)} accessibilityRole="button" hitSlop={8}>
-                  <Text
-                    style={{
-                      color: t.colors.danger,
-                      textDecorationLine: 'underline',
-                    }}
-                  >
-                    {tr('happening.report')}
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
+          </Card>
           {c.username && !r?.blocked ? (
             <View style={{ marginTop: t.space[4] }}>
               <RecapsSection filter={{ user: c.username }} title={tr('recaps.title')} />
@@ -270,6 +219,16 @@ export function MemberScreen({ username }: { username: string }) {
           ) : null}
         </View>
       </ScrollView>
+      <ActionSheet
+        visible={menu}
+        title={handle}
+        onClose={() => setMenu(false)}
+        testID="member-menu-sheet"
+        actions={[
+          { key: 'report', label: tr('report.reportName', { name: handle }), icon: 'flag', danger: true, onPress: () => setReporting(true) },
+          { key: 'block', label: tr('report.blockName', { name: handle }), icon: 'circle-x', danger: true, onPress: () => void block() },
+        ]}
+      />
       <ReportSheet
         visible={reporting}
         title={tr('report.reportName', { name: handle })}

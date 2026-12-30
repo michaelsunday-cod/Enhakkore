@@ -13,7 +13,7 @@ import { errorMessage } from '@/core/errors';
 import { sized } from '@/core/images';
 import { openLink } from '@/core/links';
 import { uploadFile } from '@/core/upload';
-import { Button, OfflineBanner, ReportSheet, Text, useTheme } from '@/ui';
+import { ActionSheet, Button, OfflineBanner, ReportSheet, Text, useConfirm, useTheme, type SheetAction } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { Avatar } from './Avatar';
 import { type ChatMessage, photoCaption, photoOf } from './engine';
@@ -42,6 +42,8 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   const qc = useQueryClient();
   const chat = useThread(kind, id);
   const [draft, setDraft] = useState('');
+  const [menu, setMenu] = useState<{ title: string; actions: SheetAction[] } | null>(null);
+  const confirm = useConfirm();
   const [answering, setAnswering] = useState(false);
   /** What is being reported: one message, or (private chats) the whole conversation. */
   const [reporting, setReporting] = useState<{ message: ChatMessage | null } | null>(null);
@@ -89,43 +91,42 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
 
   const reasons = useMemo(() => CHAT_REPORT_REASONS.map((key) => ({ key, label: tr(`report.reason.${key}`), sendAs: tr(`report.reason.${key}`, { lng: 'en' }) })), [tr]);
 
-  const blockMember = (userId: string, name: string) =>
-    Alert.alert(tr('report.blockTitle', { name }), tr('report.blockBody'), [
-      { text: tr('common.cancel'), style: 'cancel' },
-      {
-        text: tr('report.block'),
-        style: 'destructive',
-        onPress: () =>
-          void api.chats
-            .block(userId)
-            .then(async () => {
-              await qc.invalidateQueries({ queryKey: infoKey(kind, id) });
-              await qc.invalidateQueries({ queryKey: ['settings', 'blocked'] });
-              Alert.alert(tr('report.blockedTitle', { name }), tr('report.blockedBody'));
-            })
-            .catch((error) => Alert.alert(tr('report.block'), errorMessage(error))),
-      },
-    ]);
+  const blockMember = async (userId: string, name: string) => {
+    const yes = await confirm({ title: tr('report.blockTitle', { name }), body: tr('report.blockBody'), confirmLabel: tr('report.block'), destructive: true });
+    if (!yes) return;
+    try {
+      await api.chats.block(userId);
+      await qc.invalidateQueries({ queryKey: infoKey(kind, id) });
+      await qc.invalidateQueries({ queryKey: ['settings', 'blocked'] });
+      Alert.alert(tr('report.blockedTitle', { name }), tr('report.blockedBody'));
+    } catch (error) {
+      Alert.alert(tr('report.block'), errorMessage(error));
+    }
+  };
 
   // Long-press on someone else's message: report it, or (group chats) block its author.
   const onMessageActions = (m: ChatMessage) => {
     const name = m.authorName ?? direct?.member.name ?? '';
-    Alert.alert(name || tr('report.message'), undefined, [
-      { text: tr('report.reportMessage'), onPress: () => setReporting({ message: m }) },
-      ...(kind === 'group' && name && canBlockAuthor(m) ? [{ text: tr('report.blockName', { name }), style: 'destructive' as const, onPress: () => blockMember(m.authorId, name) }] : []),
-      { text: tr('common.cancel'), style: 'cancel' as const },
-    ]);
+    setMenu({
+      title: name || tr('report.message'),
+      actions: [
+        { key: 'report', label: tr('report.reportMessage'), icon: 'flag', danger: true, onPress: () => setReporting({ message: m }) },
+        ...(kind === 'group' && name && canBlockAuthor(m) ? [{ key: 'block', label: tr('report.blockName', { name }), icon: 'circle-x' as const, danger: true, onPress: () => void blockMember(m.authorId, name) }] : []),
+      ],
+    });
   };
 
   // Header menu in a private chat: report or block the other member.
   const onThreadMenu = () => {
     if (!direct) return;
     const name = direct.member.name;
-    Alert.alert(name, undefined, [
-      { text: tr('report.reportName', { name }), onPress: () => setReporting({ message: null }) },
-      ...(direct.blocked ? [] : [{ text: tr('report.blockName', { name }), style: 'destructive' as const, onPress: () => blockMember(direct.member.id, name) }]),
-      { text: tr('common.cancel'), style: 'cancel' as const },
-    ]);
+    setMenu({
+      title: name,
+      actions: [
+        { key: 'report', label: tr('report.reportName', { name }), icon: 'flag', danger: true, onPress: () => setReporting({ message: null }) },
+        ...(direct.blocked ? [] : [{ key: 'block', label: tr('report.blockName', { name }), icon: 'circle-x' as const, danger: true, onPress: () => void blockMember(direct.member.id, name) }]),
+      ],
+    });
   };
 
   const sendReport = async (reason: string, alsoBlock: boolean) => {
@@ -308,6 +309,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
 
       <PhotoViewer uri={viewing} onClose={() => setViewing(null)} />
 
+      <ActionSheet visible={!!menu} title={menu?.title} actions={menu?.actions ?? []} onClose={() => setMenu(null)} testID="chat-menu" />
       <ReportSheet
         visible={!!reporting}
         title={reporting?.message ? tr('report.reportMessage') : tr('report.reportName', { name: title })}

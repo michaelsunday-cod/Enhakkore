@@ -1,5 +1,6 @@
 import en from '@/core/i18n/locales/en.json';
 import sw from '@/core/i18n/locales/sw.json';
+import pending from '@/core/i18n/sw-pending.json';
 
 const keys = (obj: object, prefix = ''): string[] =>
   Object.entries(obj).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
@@ -7,12 +8,18 @@ const keys = (obj: object, prefix = ''): string[] =>
 const placeholders = (s: string) => (s.match(/{{\w+}}/g) ?? []).sort();
 
 describe('translations', () => {
-  it('Swahili has exactly the English keys', () => {
-    expect(keys(sw).sort()).toEqual(keys(en).sort());
+  it('Swahili has exactly the English keys, except those waiting for approved Swahili', () => {
+    expect(keys(sw).sort()).toEqual(keys(en).filter((k) => !pending.keys.includes(k)).sort());
+  });
+  it('every key waiting for Swahili is real English text and is not yet in Swahili', () => {
+    for (const key of pending.keys) {
+      expect(keys(en)).toContain(key);
+      expect(keys(sw)).not.toContain(key);
+    }
   });
   it('keeps the same placeholders and no empty strings', () => {
     const get = (o: any, path: string) => path.split('.').reduce((a, k) => a[k], o);
-    for (const key of keys(en)) {
+    for (const key of keys(en).filter((k) => !pending.keys.includes(k))) {
       expect(String(get(sw, key)).trim()).not.toBe('');
       expect(placeholders(get(sw, key))).toEqual(placeholders(get(en, key)));
     }

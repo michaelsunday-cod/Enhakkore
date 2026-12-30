@@ -14,6 +14,7 @@ import {
   publishBody,
   sessionPreview,
   sheetForError,
+  whereLayout,
   type ConfigOption,
   type Form,
 } from '../src/features/host/form';
@@ -80,7 +81,10 @@ describe('hosting builder in the app', () => {
     expect(firstGap(f, trip)).toMatchObject({ sheet: 'media', key: 'gapCover' });
     const g = { ...f, coverImage: 'https://example.com/a.jpg' };
     expect(firstGap(g, trip)).toMatchObject({ sheet: 'trip', key: 'gapDepartures' });
-    const h = { ...g, departures: [{ startDate: '2027-01-10', endDate: '2027-01-13', capacity: '12' }] };
+    const h0 = { ...g, departures: [{ startDate: '2027-01-10', endDate: '2027-01-13', capacity: '12' }] };
+    // The server refuses a free trip, so the builder asks for the price before Publish.
+    expect(firstGap(h0, trip)).toMatchObject({ sheet: 'join', key: 'gapPrice' });
+    const h = { ...h0, paid: true, price: '450000' };
     expect(firstGap(h, trip)).toMatchObject({ sheet: 'trip', key: 'gapTrip' });
     const done = { ...h, tripDestinationId: 'dest1' };
     expect(firstGap(done, trip)).toBeNull();
@@ -153,4 +157,41 @@ describe('hosting builder in the app', () => {
     const days = nextDays(3, new Date(2026, 11, 31));
     expect(days).toEqual(['2026-12-31', '2027-01-01', '2027-01-02']);
   });
+
+  test('a city alone is not a place: the builder asks for a venue or meeting point before Publish, as the server does', () => {
+    const o = opt('running');
+    const cityOnly: Form = { ...jog, meetingPoint: '', venue: '', privateLocation: '', cityId: 'arusha' };
+    expect(completion(cityOnly, o).where).toBe(false);
+    expect(firstGap(cityOnly, o)).toMatchObject({ sheet: 'where', key: 'gapWhere' });
+    expect(completion({ ...cityOnly, venue: 'Sheikh Amri Abeid Stadium' }, o).where).toBe(true);
+  });
+
+  test('what to bring, cancellation terms, age and who it is for never stop a listing from publishing', () => {
+    for (const key of ['running', 'conference', 'group-trip']) {
+      const o = opt(key);
+      const f: Form = key === 'group-trip'
+        ? { ...jog, optionKey: key, destination: 'TRAVEL', description: 'x'.repeat(90), coverImage: 'https://example.com/a.jpg', departures: [{ startDate: '2027-01-10', endDate: '2027-01-13', capacity: '12' }], paid: true, price: '450000', tripDestinationId: 'd1' }
+        : { ...jog, optionKey: key, destination: o.destination, venue: 'Hall' };
+      const empty = { ...f, requirements: '', cancellationTerms: '', ageRestriction: '', eligibility: '' };
+      expect(firstGap(empty, o)).toBeNull();
+      expect(publishBody(empty, o, 'Africa/Dar_es_Salaam', null).participation.requirements ?? '').toBe('');
+    }
+  });
+
+  test('each kind shows the place fields it needs first; events have no pick-up points up front', () => {
+    expect(whereLayout('EVENT').first).toEqual(['venue']);
+    expect(whereLayout('EVENT').later).toContain('points');
+    expect(whereLayout('TRAVEL').first).toEqual(['meeting', 'points', 'directions']);
+    expect(whereLayout('ACTIVITY').first).toEqual(['venue', 'meeting']);
+    // Nothing is taken away: every field is either shown or one tap away.
+    for (const kind of ['EVENT', 'TRAVEL', 'ACTIVITY'] as const) {
+      const { first, later } = whereLayout(kind);
+      expect([...first, ...later].sort()).toEqual(['directions', 'meeting', 'points', 'private', 'region', 'venue']);
+    }
+    // An event draft that already has pick-up points still shows them.
+    const old = whereLayout('EVENT', { ...jog, venue: 'Hall', extraPoints: ['Mall'] });
+    expect(old.first).toContain('points');
+    expect(old.later).not.toContain('points');
+  });
 });
+

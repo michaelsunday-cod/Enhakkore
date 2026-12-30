@@ -209,6 +209,38 @@ export function endIso(f: Form, zone: string): string {
   return '';
 }
 
+export type HostDestination = Destination;
+export type WhereField = 'venue' | 'meeting' | 'points' | 'region' | 'directions' | 'private';
+
+/**
+ * Which place fields a kind shows at once and which wait behind "More options".
+ * Events: a venue (date, time and venue are what matter); no pick-up points as standard.
+ * Trips: where people meet and the pick-up points come first.
+ * Activities: venue and meeting point first.
+ * Nothing is removed: every field stays reachable, and one that already has text shows.
+ */
+export function whereLayout(kind: HostDestination, f?: Pick<Form, 'venue' | 'meetingPoint' | 'extraPoints' | 'region' | 'directions' | 'privateLocation'>): { first: WhereField[]; later: WhereField[] } {
+  const order: Record<HostDestination, { first: WhereField[]; later: WhereField[] }> = {
+    EVENT: { first: ['venue'], later: ['directions', 'region', 'meeting', 'private', 'points'] },
+    TRAVEL: { first: ['meeting', 'points', 'directions'], later: ['venue', 'region', 'private'] },
+    ACTIVITY: { first: ['venue', 'meeting'], later: ['directions', 'region', 'points', 'private'] },
+  };
+  const { first, later } = order[kind];
+  if (!f) return { first, later };
+  // A field with something in it is never hidden (an old draft keeps showing what it has).
+  const filled = later.filter((k) => whereFilled(k, f));
+  return { first: [...first, ...filled], later: later.filter((k) => !filled.includes(k)) };
+}
+
+export function whereFilled(k: WhereField, f: Pick<Form, 'venue' | 'meetingPoint' | 'extraPoints' | 'region' | 'directions' | 'privateLocation'>): boolean {
+  if (k === 'venue') return !!f.venue.trim();
+  if (k === 'meeting') return !!f.meetingPoint.trim();
+  if (k === 'points') return f.extraPoints.length > 0;
+  if (k === 'region') return !!f.region.trim();
+  if (k === 'directions') return !!f.directions.trim();
+  return !!f.privateLocation.trim();
+}
+
 export type Part = 'basics' | 'cover' | 'when' | 'where' | 'join' | 'details' | 'trip';
 
 /** Which parts are complete (the progress ring and the Publish button use this). */
@@ -222,8 +254,10 @@ export function completion(f: Form, option: ConfigOption | null): Record<Part, b
     when: isTrip
       ? f.departures.length > 0
       : !!f.startDate && (f.scheduleType !== 'MULTI_DAY' || (!!f.endDate && f.endDate >= f.startDate)) && (f.scheduleType !== 'RECURRING' || f.repeatEvery !== 'CUSTOM' || f.customDates.length > 0),
-    where: !!f.countryId && (f.mode === 'ONLINE' ? !!f.onlineDetails.trim() : !!(f.venue.trim() || f.meetingPoint.trim() || f.privateLocation.trim() || f.cityId)),
-    join: !f.paid || (Number(f.price) > 0 && (isTrip || !!f.paymentInstructions.trim())),
+    // The server needs a venue, meeting point or private location for anything in person; a city alone is not enough.
+    where: !!f.countryId && (f.mode === 'ONLINE' && !isTrip ? !!f.onlineDetails.trim() : !!(f.venue.trim() || f.meetingPoint.trim() || f.privateLocation.trim())),
+    // Trips always have a price (the server refuses a free trip).
+    join: isTrip ? f.paid && Number(f.price) > 0 : !f.paid || (Number(f.price) > 0 && !!f.paymentInstructions.trim()),
     details: missing.length === 0,
     trip: !isTrip || !!f.tripDestinationId,
   };

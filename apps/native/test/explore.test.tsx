@@ -129,4 +129,77 @@ describe('Explore', () => {
     expect(formatWhen('2026-12-12T04:00:00.000Z')).toMatch(/07:00/);
     expect(formatWhen('not a date')).toBe('');
   });
+
+  test('Discover, Upcoming and Recaps are not on the screen: they are in Filters, with removable chips', async () => {
+    mockList.mockResolvedValue(page([card('a1')]));
+    await show();
+    await screen.findByLabelText(/^Morning run a1\./);
+    expect(screen.queryByRole('tab', { name: 'Upcoming' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Discover' })).toBeNull();
+    await fireEvent.press(screen.getByTestId('explore-filters'));
+    expect(screen.getByTestId('filters-show')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Upcoming' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Arusha 1' }));
+    await fireEvent.press(screen.getByTestId('filters-apply'));
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'activities', country: 'TZ', city: 'Arusha', view: 'upcoming', page: 1 }));
+    expect(screen.getByTestId('explore-active-show')).toHaveTextContent(/Upcoming/);
+    expect(screen.getByLabelText('Filters, 2 on')).toBeTruthy();
+    // One tap removes one filter; "Clear filters" removes the rest.
+    await fireEvent.press(screen.getByTestId('explore-active-city'));
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'activities', country: 'TZ', view: 'upcoming', page: 1 }));
+    expect(screen.queryByTestId('explore-active-city')).toBeNull();
+    await fireEvent.press(screen.getByTestId('explore-active-show'));
+    expect(screen.queryByTestId('explore-active-filters')).toBeNull();
+  });
+
+  test('a filter that does not fit the new tab is dropped (Voting is for events only)', async () => {
+    mockList.mockResolvedValue(page([card('a1')]));
+    await show();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events' }));
+    await fireEvent.press(screen.getByTestId('explore-filters'));
+    expect(screen.getByRole('tab', { name: 'All events' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Voting' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Recaps' })).toBeNull();
+    await fireEvent.press(screen.getByTestId('filters-clear'));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Communities' }));
+    await fireEvent.press(screen.getByTestId('explore-filters'));
+    // Communities have no "Show" group and no date.
+    expect(screen.queryByTestId('filters-show')).toBeNull();
+    expect(screen.queryByTestId('filters-date')).toBeNull();
+  });
+
+  test('search has its own filter button and offers recent searches and categories before any results', async () => {
+    mockList.mockResolvedValue(page([card('a1')]));
+    await show();
+    await screen.findByLabelText(/^Morning run a1\./);
+    await fireEvent.press(screen.getByTestId('explore-search-button'));
+    // Inside search: filters are reachable without going back to Explore.
+    expect(screen.getByTestId('explore-search-bar')).toBeTruthy();
+    expect(screen.getByTestId('explore-filters')).toBeTruthy();
+    expect(screen.getByTestId('explore-suggestions')).toBeTruthy();
+    expect(screen.queryAllByTestId('explore-card')).toHaveLength(0);
+    expect(screen.queryByTestId('explore-recent')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('explore-search'), 'yoga');
+    await fireEvent(screen.getByTestId('explore-search'), 'submitEditing');
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'activities', country: 'TZ', q: 'yoga', page: 1 }));
+    await fireEvent.press(screen.getByTestId('explore-search-close'));
+    // Next time, the search is offered again, kept only on this phone.
+    await fireEvent.press(screen.getByTestId('explore-search-button'));
+    expect(screen.getByTestId('explore-recent')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('yoga'));
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'activities', country: 'TZ', q: 'yoga', page: 1 }));
+    await fireEvent.press(screen.getByTestId('explore-search-close'));
+    await fireEvent.press(screen.getByTestId('explore-search-button'));
+    await fireEvent.press(screen.getByTestId('explore-recent-clear'));
+    expect(screen.queryByTestId('explore-recent')).toBeNull();
+  });
+
+  test('results follow the typing after a short pause', async () => {
+    mockList.mockResolvedValue(page([card('a1')]));
+    await show();
+    await fireEvent.press(screen.getByTestId('explore-search-button'));
+    await fireEvent.changeText(screen.getByTestId('explore-search'), 'sal');
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'activities', country: 'TZ', q: 'sal', page: 1 }), { timeout: 2000 });
+  });
 });
+

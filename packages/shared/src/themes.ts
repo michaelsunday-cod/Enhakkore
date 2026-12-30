@@ -21,7 +21,7 @@ export interface ThemeInfo {
 }
 
 export const THEMES = [
-  { id: 'monochrome', name: 'Monochrome', description: 'White pages in light mode, charcoal in dark mode, with warm amber accents.', modes: ['light', 'dark'] },
+  { id: 'monochrome', name: 'Monochrome', description: 'White pages in light mode, charcoal in dark mode, in black, white and grey only.', modes: ['light', 'dark'] },
   { id: 'raspberry', name: 'Raspberry Pink', description: 'White or charcoal pages with raspberry pink buttons.', modes: ['light', 'dark'] },
   { id: 'midnight-horizon', name: 'Midnight Horizon', description: 'Navy blue with champagne gold. Always dark.', modes: ['dark'] },
   { id: 'champagne-night', name: 'Champagne Night', description: 'Ivory and ink with champagne gold.', modes: ['light', 'dark'] },

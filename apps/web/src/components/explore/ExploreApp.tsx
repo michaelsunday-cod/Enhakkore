@@ -10,6 +10,7 @@ import { Select } from '@/components/ui/Select';
 import { RecapFeed } from '@/components/recaps/Recaps';
 import { VotingDiscovery } from '@/components/voting/VotingDiscovery';
 import { HeroTop, pagePhoto } from '@/components/layout/HeroTop';
+import { activeChips, addRecent, filtersFor, RECENT_KEY, showOptions, type ExploreFilters } from '@/lib/exploreFilters';
 
 /**
  * Explore: the first screen. Three tabs (Activities, Communities, Events),
@@ -107,7 +108,17 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   };
 
   const countryName = effectiveCountry ? countries.find((c) => c.code === effectiveCountry)?.name ?? effectiveCountry : 'All countries';
-  const filterCount = [city, from, whenAll ? 'x' : ''].filter(Boolean).length;
+  const current: ExploreFilters = { show: voting ? 'voting' : tab === 'activities' && view !== 'discover' ? view : '', city, from, past: whenAll };
+  const chips = activeChips(tab, current);
+  const filterCount = chips.length;
+  const applyFilters = (v: ExploreFilters) => { const n = filtersFor(tab, v); set({ view: n.show || null, city: n.city || null, from: n.from || null, when: n.past ? 'all' : null, ...(n.show === 'voting' ? { cat: null } : {}) }); };
+  const removeChip = (key: keyof ExploreFilters) => applyFilters({ ...current, [key]: key === 'past' ? false : '' });
+  const [recent, setRecent] = useState<string[]>([]);
+  const [searchFocus, setSearchFocus] = useState(false);
+  useEffect(() => { try { setRecent(JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')); } catch { /* private mode */ } }, []);
+  const remember = (text: string) => setRecent((cur) => { const next = addRecent(cur, text); try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* private mode */ } return next; });
+  const clearRecent = () => { setRecent([]); try { localStorage.removeItem(RECENT_KEY); } catch { /* private mode */ } };
+  const runSearch = (text: string) => { const t = text.trim(); setSearch(t); if (t) remember(t); set({ q: t || null }); setSearchFocus(false); };
   const noun = voting ? 'campaigns or candidates' : tab === 'activities' ? 'activities' : tab === 'communities' ? 'communities' : 'events';
 
   return (
@@ -121,16 +132,22 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
         </div>
       </HeroTop>
       <div className="relative z-10 mx-auto -mt-7 max-w-5xl px-4">
-      <form className="flex items-center gap-2" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
+      <form className="relative flex items-center gap-2" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(search); }}>
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search {noun}</span>
           <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#232838]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder={`Search ${noun}...`} data-testid="explore-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => setSearchFocus(true)} onBlur={() => window.setTimeout(() => setSearchFocus(false), 150)} enterKeyHint="search" placeholder={`Search ${noun}...`} data-testid="explore-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
         </label>
-        {!voting && <button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] ${filters || filterCount ? 'border-[#d4b07a] bg-[#d4b07a] text-[#0b0d14]' : 'border-[#f7f4ee] bg-white text-[#111521]'}`}>
+        {<button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] ${filters || filterCount ? 'border-[#d4b07a] bg-[#d4b07a] text-[#0b0d14]' : 'border-[#f7f4ee] bg-white text-[#111521]'}`}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 6h16M7 12h10M10 18h4" /></svg>
           {filterCount ? <span className="absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-[#111521] text-[0.65rem] font-bold text-white">{filterCount}</span> : null}
         </button>}
+        {searchFocus && !search.trim() && recent.length > 0 && (
+          <div className="absolute inset-x-0 top-[3.75rem] z-20 rounded-2xl border border-[#e9e4da] bg-white p-2 shadow-[0_18px_40px_-20px_rgba(7,9,15,0.45)]" data-testid="explore-recent">
+            <div className="flex items-center justify-between px-2 py-1"><p className="text-[0.72rem] font-semibold text-[#5d6474]">Recent searches</p><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={clearRecent} className="text-[0.75rem] font-semibold text-[#232838] underline" data-testid="explore-recent-clear">Clear</button></div>
+            <ul>{recent.map((r) => <li key={r}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => runSearch(r)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left text-[0.9rem] text-[#111521] hover:bg-[#f7f4ee]"><span aria-hidden className="text-[#5d6474]">↺</span>{r}</button></li>)}</ul>
+          </div>
+        )}
       </form>
       </div>
       <div className="mx-auto max-w-5xl px-4">
@@ -146,25 +163,38 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
         <svg className="shrink-0 text-[#8a6630] transition group-hover:translate-x-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </Link>
 
-      {filters && !voting && (
-        <div className="mt-2 grid gap-2 rounded-2xl border border-[#e9e4da] bg-white p-3 sm:grid-cols-3" data-testid="explore-filter-panel">
-          <label className="text-[0.72rem] font-semibold text-[#5d6474]">City
-            <Select value={city} onChange={(e) => set({ city: e.target.value || null })} disabled={!effectiveCountry} className="mt-0.5 h-10 w-full rounded-xl border border-[#e9e4da] px-3 text-sm text-[#111521]">
-              <option value="">{effectiveCountry ? `All of ${countryName}` : 'Pick a country first'}</option>
-              {(data?.cities ?? []).map((c) => <option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}
-            </Select>
-          </label>
-          {tab !== 'communities' && (
-            <label className="text-[0.72rem] font-semibold text-[#5d6474]">From date
-              <input type="date" value={from} onChange={(e) => set({ from: e.target.value || null })} className="mt-0.5 h-10 w-full rounded-xl border border-[#e9e4da] px-3 text-sm text-[#111521]" />
-            </label>
+      {filters && (
+        <div className="mt-2 grid gap-4 rounded-2xl border border-[#e9e4da] bg-white p-4" data-testid="explore-filter-panel">
+          {showOptions(tab, !!q).length > 0 && (
+            <fieldset data-testid="explore-filter-show">
+              <legend className="mb-1.5 text-[0.72rem] font-semibold text-[#5d6474]">Show</legend>
+              <div className="flex flex-wrap gap-1.5">{showOptions(tab, !!q).map((o) => <Chip key={o.key || 'all'} on={current.show === o.key} onClick={() => applyFilters({ ...current, show: o.key })} label={o.label} testId={`explore-show-${o.key || 'default'}`} />)}</div>
+            </fieldset>
           )}
-          {tab === 'events' && (
-            <label className="flex items-center gap-2 self-end pb-2 text-[0.82rem] font-semibold text-[#111521]">
-              <input type="checkbox" checked={whenAll} onChange={(e) => set({ when: e.target.checked ? 'all' : null })} className="h-4 w-4" /> Include past events
-            </label>
+          {!voting && current.show !== 'recaps' && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-[0.72rem] font-semibold text-[#5d6474]">City
+                <Select value={city} onChange={(e) => applyFilters({ ...current, city: e.target.value })} disabled={!effectiveCountry} className="mt-0.5 h-10 w-full rounded-xl border border-[#e9e4da] px-3 text-sm text-[#111521]">
+                  <option value="">{effectiveCountry ? `All of ${countryName}` : 'Pick a country first'}</option>
+                  {(data?.cities ?? []).map((c) => <option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}
+                </Select>
+              </label>
+              {tab !== 'communities' && (
+                <label className="text-[0.72rem] font-semibold text-[#5d6474]">From date
+                  <input type="date" value={from} onChange={(e) => applyFilters({ ...current, from: e.target.value })} className="mt-0.5 h-10 w-full rounded-xl border border-[#e9e4da] px-3 text-sm text-[#111521]" />
+                </label>
+              )}
+              {tab === 'events' && (
+                <label className="flex min-h-11 items-center gap-2 text-[0.85rem] font-semibold text-[#111521]">
+                  <input type="checkbox" checked={whenAll} onChange={(e) => applyFilters({ ...current, past: e.target.checked })} className="h-5 w-5" /> Include past events
+                </label>
+              )}
+            </div>
           )}
-          {filterCount > 0 && <button type="button" onClick={() => set({ city: null, from: null, when: null })} className="text-left text-[0.8rem] font-bold text-[#a87d45] underline sm:col-span-3">Clear filters</button>}
+          <div className="flex items-center justify-between gap-2 border-t border-[#f4efe6] pt-3">
+            <button type="button" onClick={() => applyFilters({ show: '', city: '', from: '', past: false })} disabled={!filterCount} className="h-11 px-2 text-[0.85rem] font-semibold text-[#232838] underline disabled:opacity-40" data-testid="explore-filters-clear">Clear filters</button>
+            <button type="button" onClick={() => setFilters(false)} className="h-11 rounded-full bg-[#111521] px-5 text-[0.88rem] font-semibold text-white" data-testid="explore-filters-done">Show results</button>
+          </div>
         </div>
       )}
 
@@ -174,19 +204,10 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
         ))}
       </div>
 
-      {tab === 'activities' && (
-        <div className="mt-2 flex gap-5 border-b border-[#e9e4da] px-1" role="tablist" aria-label="Activities">
-          {([['discover', 'Discover'], ['upcoming', 'Upcoming'], ['recaps', 'Recaps']] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k} data-testid={`activities-view-${k}`} onClick={() => set({ view: k === 'discover' ? null : k })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${view === k ? 'border-[#d4b07a] text-[#111521]' : 'border-transparent text-[#5d6474]'}`}>{label}</button>
-          ))}
-        </div>
-      )}
-
-      {tab === 'events' && (
-        <div className="mt-2 flex gap-5 border-b border-[#e9e4da] px-1" role="tablist" aria-label="Events">
-          {([['all', 'All Events'], ['voting', 'Voting']] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={(k === 'voting') === voting} data-testid={`events-view-${k}`} onClick={() => set({ view: k === 'voting' ? 'voting' : null, cat: null })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${(k === 'voting') === voting ? 'border-[#d4b07a] text-[#111521]' : 'border-transparent text-[#5d6474]'}`}>{label}</button>
-          ))}
+      {chips.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="explore-active-filters" aria-label="Filters on">
+          {chips.map((c) => <button key={c.key} type="button" onClick={() => removeChip(c.key)} aria-label={`Remove ${c.label}`} data-testid={`explore-active-${c.key}`} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#111521] pl-3 pr-2 text-[0.78rem] font-semibold text-white">{c.label}<span aria-hidden className="text-[0.9rem] leading-none">×</span></button>)}
+          {chips.length > 1 && <button type="button" onClick={() => applyFilters({ show: '', city: '', from: '', past: false })} className="h-8 px-2 text-[0.78rem] font-semibold text-[#232838] underline" data-testid="explore-clear-filters">Clear all</button>}
         </div>
       )}
 
