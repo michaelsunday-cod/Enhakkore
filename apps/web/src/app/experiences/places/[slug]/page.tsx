@@ -103,7 +103,7 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
             {tab === 'overview' && (
               <div className="space-y-8" data-testid="place-overview">
                 {place.summary && <p className="text-lg leading-snug text-[#111521]">{String(place.summary)}</p>}
-                <Prose text={place.description} />
+                <Prose text={place.description} skipLead={place.summary as string | null} />
                 {place.infoSource !== 'VERIFIED' && (
                   <p className="rounded-xl bg-[#f7f4ee] p-4 text-sm leading-relaxed text-[#232838]">
                     {place.infoSource === 'BUSINESS_SUBMITTED'

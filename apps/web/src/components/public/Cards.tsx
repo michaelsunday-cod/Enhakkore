@@ -223,14 +223,25 @@ export function VideoBlock({ url }: { url?: string | null }) {
 }
 
 /** Text with paragraphs kept, no HTML interpreted. */
-export function Prose({ text, className }: { text?: string | null; className?: string }) {
+/** Drops a leading paragraph that only repeats the summary shown above it (S4-2 F11). */
+function withoutLead(paragraphs: string[], lead?: string | null) {
+  const norm = (value: string) => value.replace(/\s+/g, ' ').trim().toLowerCase();
+  return lead && paragraphs.length && norm(paragraphs[0]) === norm(lead) ? paragraphs.slice(1) : paragraphs;
+}
+
+export function Prose({ text, className, skipLead }: { text?: string | null; className?: string; skipLead?: string | null }) {
   if (!text) return null;
+  const paragraphs = withoutLead(
+    text
+      .split(/\n{2,}/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean),
+    skipLead,
+  );
+  if (!paragraphs.length) return null;
   return (
     <div className={cx('space-y-4 text-[1rem] leading-[1.75] text-ink-soft', className)}>
-      {text
-        .split(/\n{2,}/)
-        .map((paragraph) => paragraph.trim())
-        .filter(Boolean)
+      {paragraphs
         .map((paragraph, index) => (
           <p key={index} className="whitespace-pre-line">
             {paragraph}

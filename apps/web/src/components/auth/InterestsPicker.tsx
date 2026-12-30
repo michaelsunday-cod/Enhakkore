@@ -97,7 +97,7 @@ export function InterestsPicker() {
           <span className="flex items-center justify-center gap-2"><EnhakkoreMark size={28} light /><span className="text-[1.05rem] font-bold tracking-tight">Enhakkore</span></span>
           <button type="button" onClick={() => { markWelcomeSkipped(); router.push(goTo); }} className="min-h-10 rounded-full text-sm font-semibold text-white/65 hover:text-white">Skip</button>
         </div>
-        <div className="mt-1 flex items-center justify-end gap-2 text-xs text-white/60" aria-label="Step 2 of 2">Step 2 of 2 <span className="flex gap-1"><span className="h-1 w-4 rounded-full bg-white/70" /><span className="h-1 w-4 rounded-full bg-white/70" /></span></div>
+        <div className="mt-1 flex items-center justify-end gap-2 text-xs text-white/60">Step 2 of 2 <span className="flex gap-1" aria-hidden><span className="h-1 w-4 rounded-full bg-white/70" /><span className="h-1 w-4 rounded-full bg-white/70" /></span></div>
 
         <h1 className="mt-3 text-center text-[clamp(1.5rem,6vw,1.9rem)] font-extrabold leading-tight tracking-tight">Choose your interests</h1>
         <p className="mx-auto mt-1 max-w-xs text-center text-sm text-white/60">Tap a category to pick what you like. You can change it any time.</p>

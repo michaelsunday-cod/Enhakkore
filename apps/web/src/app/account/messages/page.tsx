@@ -115,7 +115,7 @@ export default function MessagesPage() {
               }}
               onKeyDown={(event) => event.key === 'Enter' && void searchMessages()}
               placeholder="Search people or press Enter to search messages…"
-              className="h-11 w-full rounded-full border border-line bg-white pl-4 pr-10 text-[0.9375rem] outline-none focus:border-acacia-600"
+              className="h-11 w-full rounded-full border border-line bg-white pl-4 pr-10 text-[0.9375rem] focus:border-acacia-600"
             />
             <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-ink-faint" aria-hidden>⌕</span>
           </label>

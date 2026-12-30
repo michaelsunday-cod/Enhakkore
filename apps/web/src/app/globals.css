@@ -984,3 +984,16 @@ html[data-intro='off'] .enh-intro { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .enh-sky .glow, .enh-sky .star, .enh-sky .orbit { animation: none !important; }
 }
+
+/* The original logo has dark lettering and is made for a light ground (BrandLogo.tsx).
+   In the dark theme it sits on a light plate, so the wordmark stays readable (S4-2 F5). */
+.logo-plate { display: inline-flex; }
+:root[data-theme='dark'] .logo-plate {
+  /* "white" as a word: the theme step (postcss/theme-roles.cjs) leaves it alone, so the plate stays light. */
+  background: white; border-radius: var(--plate-radius, 1rem); padding: var(--plate-pad, 0.75rem 1rem);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light'], [data-theme='dark']) .logo-plate {
+    background: white; border-radius: var(--plate-radius, 1rem); padding: var(--plate-pad, 0.75rem 1rem);
+  }
+}

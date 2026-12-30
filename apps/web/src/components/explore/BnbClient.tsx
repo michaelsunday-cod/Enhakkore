@@ -372,6 +372,12 @@ export function PhotoCarousel({ photos, title, placeId, backHref = '/experiences
   return (
     <div className="relative bg-[#f7f4ee]">
       <div ref={strip} onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))} className="no-scrollbar flex h-[42svh] min-h-[16rem] snap-x snap-mandatory overflow-x-auto md:h-[60vh] md:rounded-2xl">
+        {photos.length === 0 && (
+          <div className="flex h-full w-full shrink-0 flex-col items-center justify-center gap-2 text-[#8d93a1]" data-testid="photo-placeholder">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m21 16-5-5-8 8" /></svg>
+            <span className="text-sm font-semibold">No photos yet</span>
+          </div>
+        )}
         {photos.map((src, i) => (
           <div key={src + i} className="relative h-full w-full shrink-0 snap-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}

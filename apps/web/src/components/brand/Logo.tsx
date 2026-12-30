@@ -100,6 +100,11 @@ export function Logo({ size = 'md', className = '', inverted = false }: LogoProp
   return inverted ? (
     <span className={`inline-flex rounded-lg bg-[#f7f4ee] p-1 ${className}`}>{image}</span>
   ) : (
-    <span className={`inline-flex ${className}`}>{image}</span>
+    <span
+      className={`logo-plate ${className}`}
+      style={{ '--plate-pad': '0.25rem', '--plate-radius': '0.5rem' } as CSSProperties}
+    >
+      {image}
+    </span>
   );
 }

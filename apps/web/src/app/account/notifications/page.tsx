@@ -131,7 +131,7 @@ export default function NotificationsPage() {
               ))}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search notifications…" aria-label="Search notifications" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-white px-4 text-[0.9375rem] outline-none focus:border-acacia-600" />
+              <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search notifications…" aria-label="Search notifications" className="h-11 min-w-0 flex-1 basis-full rounded-full border border-line bg-white px-4 text-[0.9375rem] focus:border-acacia-600 sm:basis-auto" />
               <button type="button" onClick={() => mark(undefined)} className="h-11 rounded-full border border-line bg-white px-4 text-sm font-semibold">Mark all read</button>
               {tab !== 'archived' && <button type="button" onClick={() => archive(undefined, true, true)} className="h-11 rounded-full border border-line bg-white px-4 text-sm font-semibold">Clear read</button>}
               {tab === 'archived' && items && items.length > 0 && <button type="button" onClick={() => remove(undefined)} className="h-11 rounded-full border border-danger/40 bg-white px-4 text-sm font-semibold text-danger">Delete all archived</button>}
@@ -151,7 +151,7 @@ export default function NotificationsPage() {
                     <span className="mt-0.5 block text-sm text-ink-muted [overflow-wrap:anywhere]">{note.body}</span>
                   </button>
                   <span className="flex shrink-0 flex-col items-end gap-1 text-xs">
-                    {!note.read && <span className="h-2.5 w-2.5 rounded-full bg-clay-400" aria-label="Unread" />}
+                    {!note.read && <span className="h-2.5 w-2.5 rounded-full bg-clay-400" role="img" aria-label="Unread" />}
                     <button type="button" onClick={() => mark([note.id], !note.read)} className="inline-flex min-h-10 items-center px-1 text-ink-faint underline">{note.read ? 'Unread' : 'Read'}</button>
                     <button type="button" onClick={() => archive([note.id], !note.archived)} className="inline-flex min-h-10 items-center px-1 text-ink-faint underline">{note.archived ? 'Restore' : 'Archive'}</button>
                     {note.archived && <button type="button" onClick={() => remove([note.id])} className="inline-flex min-h-10 items-center px-1 text-danger underline">Delete</button>}

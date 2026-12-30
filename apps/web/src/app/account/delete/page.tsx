@@ -90,15 +90,15 @@ export default function DeleteAccountPage() {
             )}
 
             <label className="mt-5 block text-sm font-bold" htmlFor="del-password">Your password</label>
-            <input id="del-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base outline-none focus:border-[#d4b07a]" />
+            <input id="del-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base focus:border-[#d4b07a]" />
             {needsCode && (
               <>
                 <label className="mt-4 block text-sm font-bold" htmlFor="del-code">Code from your authenticator app</label>
-                <input id="del-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base tracking-[0.3em] outline-none focus:border-[#d4b07a]" data-testid="delete-account-code" />
+                <input id="del-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base tracking-[0.3em] focus:border-[#d4b07a]" data-testid="delete-account-code" />
               </>
             )}
             <label className="mt-4 block text-sm font-bold" htmlFor="del-confirm">Type DELETE to confirm</label>
-            <input id="del-confirm" autoCapitalize="characters" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base uppercase outline-none focus:border-[#d4b07a]" />
+            <input id="del-confirm" autoCapitalize="characters" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base uppercase focus:border-[#d4b07a]" />
             {error && <p className="mt-3 text-sm font-semibold text-danger" role="alert" data-testid="delete-account-error">{error}</p>}
             <button type="button" disabled={!ready || busy} onClick={remove} className="mt-5 h-12 w-full rounded-full bg-[#b42318] text-sm font-bold text-white disabled:opacity-40" data-testid="delete-account-submit">
               {busy ? 'Deleting…' : 'Delete my account for good'}
