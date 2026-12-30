@@ -172,7 +172,9 @@ describe('the books after a second person checked them', () => {
   });
 
   test('a line from a booking or ticket payment follows the same rule, and every edit of it is in the audit log', async () => {
-    const row = await line({ type: 'INCOME', registrationId: `reg-${uniq()}`, status: 'PENDING', verifiedById: null, verifiedAt: null });
+    // A real ticket: Repair 1 locks the ticket while it checks a line written by its payment.
+    const ticket = await d.buy(await d.event({ price: 50_000 }), 1);
+    const row = await line({ type: 'INCOME', registrationId: ticket.id, status: 'PENDING', verifiedById: null, verifiedAt: null });
     assert.equal((await patch(row.id, { receiptUrl: 'https://example.com/better.jpg' })).status, 200, 'still open before the check');
     const entry = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'transactions', entityId: row.id } });
     assert.match(JSON.stringify(entry), /better\.jpg/);
