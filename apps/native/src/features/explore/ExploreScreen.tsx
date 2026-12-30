@@ -9,13 +9,13 @@ import { openAppPath } from './appPath';
 import { useSession } from '@/core/session/SessionProvider';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
-import { Chips, Segmented } from './Chips';
+import { BrandMark } from '@/ui/Logo';
+import { Chips, UnderlineTabs } from './Chips';
 import { ExploreCardView } from './ExploreCardView';
 import { CountrySheet, FiltersSheet, type FilterValues } from './Sheets';
 import { SAVE_TYPE, flag, rememberCountry, savedCountry, useCountries, useExplore, usePrefetchTabs, useSavedIds, useToggleSaved, type ExploreFilters } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { RecapFeed } from '../recaps/RecapFeed';
-import { HostBanner } from '../host/HostBanner';
 import { VotingList } from '../voting/VotingList';
 
 /**
@@ -36,6 +36,7 @@ export function ExploreScreen() {
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<FilterValues>({ city: '', from: '', past: false });
   const [sheet, setSheet] = useState<'country' | 'filters' | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const query: ExploreFilters = useMemo(
     () => ({
@@ -89,39 +90,51 @@ export function ExploreScreen() {
     return () => toggle.mutate({ type, id: card.id });
   };
 
+  const searchLabel = tr('explore.searchPlaceholder', { what: tr(`explore.noun.${tab}`, { count: 2 }) });
+  const filterButton = (
+    <Pressable
+      onPress={() => setSheet('filters')}
+      accessibilityRole="button"
+      accessibilityLabel={filterCount ? tr('explore.filtersOn', { count: filterCount }) : tr('explore.filters')}
+      testID="explore-filters"
+      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.pill, borderWidth: 1, borderColor: filterCount ? t.colors.highlight : t.colors.border, backgroundColor: filterCount ? t.colors.highlight : t.colors.surface }}
+    >
+      <Ionicons name="options-outline" size={20} color={filterCount ? t.colors.onHighlight : t.colors.text} />
+    </Pressable>
+  );
+
   const header = (
     <View style={{ gap: t.space[3], paddingBottom: t.space[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3] }}>
-        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
-          {tr('tabs.explore')}
-        </Text>
-        <Pressable
-          onPress={() => setSheet('country')}
-          accessibilityRole="button"
-          accessibilityLabel={tr('explore.countryButton', { country: countryName })}
-          testID="explore-country"
-          style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.highlight, backgroundColor: t.colors.surface, maxWidth: '55%' }}
-        >
-          <Text>{country ? flag(country) : '🌍'}</Text>
-          <Text variant="label" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {countryName}
+      {/* The agreed top row: the Enhakkore logo, then Create, Search and the account. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} testID="explore-top-bar">
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <BrandMark size={32} id="explore-top-mark" />
+          </View>
+          <Text variant="heading" weight="bold" accessibilityRole="header" accessibilityLabel={tr('tabs.explore')} numberOfLines={1} style={{ flexShrink: 1 }} testID="explore-brand">
+            Enhakkore
           </Text>
-          <Ionicons name="chevron-down" size={14} color={t.colors.text} />
-        </Pressable>
+        </View>
+        <TopIcon icon="add" label={tr('host.banner.title')} testID="explore-create" onPress={() => router.push('/host' as never)} />
+        <TopIcon icon={searchOpen ? 'close' : 'search'} label={searchOpen ? tr('common.close') : searchLabel} testID="explore-search-button" selected={searchOpen} onPress={() => {
+          if (searchOpen) { setSearch(''); setQ(''); }
+          setSearchOpen(!searchOpen);
+        }} />
         <AccountButton />
       </View>
 
-      <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4] }}>
+      {searchOpen ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4] }}>
           <Ionicons name="search" size={18} color={t.colors.textMuted} />
           <TextInput
             value={search}
             onChangeText={setSearch}
             onSubmitEditing={() => setQ(search.trim())}
             returnKeyType="search"
-            placeholder={tr('explore.searchPlaceholder', { what: tr(`explore.noun.${tab}`, { count: 2 }) })}
+            autoFocus
+            placeholder={searchLabel}
             placeholderTextColor={t.colors.textFaint}
-            accessibilityLabel={tr('explore.searchPlaceholder', { what: tr(`explore.noun.${tab}`, { count: 2 }) })}
+            accessibilityLabel={searchLabel}
             testID="explore-search"
             style={{ flex: 1, minHeight: 48, marginLeft: t.space[2], color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 }}
           />
@@ -131,18 +144,9 @@ export function ExploreScreen() {
             </Pressable>
           ) : null}
         </View>
-        <Pressable
-          onPress={() => setSheet('filters')}
-          accessibilityRole="button"
-          accessibilityLabel={filterCount ? tr('explore.filtersOn', { count: filterCount }) : tr('explore.filters')}
-          testID="explore-filters"
-          style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.pill, borderWidth: 1, borderColor: filterCount ? t.colors.highlight : t.colors.border, backgroundColor: filterCount ? t.colors.highlight : t.colors.surface }}
-        >
-          <Ionicons name="options-outline" size={20} color={filterCount ? t.colors.onHighlight : t.colors.text} />
-        </Pressable>
-      </View>
+      ) : null}
 
-      <Segmented
+      <UnderlineTabs
         label={tr('tabs.explore')}
         selected={tab}
         onSelect={chooseTab}
@@ -153,13 +157,19 @@ export function ExploreScreen() {
         ]}
       />
 
-      {tab === 'activities' ? (
-        <Chips label={tr('explore.tabs.activities')} selected={view} onSelect={(v) => setView(v as 'discover' | 'upcoming' | 'recaps')} items={[{ key: 'discover', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }, { key: 'recaps', label: tr('recaps.title') }]} />
-      ) : null}
-      {tab === 'events' ? (
-        <Chips label={tr('explore.tabs.events')} selected={eventsView} onSelect={(v) => setEventsView(v as 'all' | 'voting')} items={[{ key: 'all', label: tr('voting.allEvents') }, { key: 'voting', label: tr('voting.tab') }]} />
-      ) : null}
-      {tab !== 'communities' && !showVoting && !showRecaps ? <HostBanner kind={tab === 'events' ? 'event' : 'activity'} /> : null}
+      {/* The view chips, with the filters (country, city, date) at the end of the same row. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {tab === 'activities' ? (
+            <Chips label={tr('explore.tabs.activities')} selected={view} onSelect={(v) => setView(v as 'discover' | 'upcoming' | 'recaps')} items={[{ key: 'discover', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }, { key: 'recaps', label: tr('recaps.title') }]} />
+          ) : null}
+          {tab === 'events' ? (
+            <Chips label={tr('explore.tabs.events')} selected={eventsView} onSelect={(v) => setEventsView(v as 'all' | 'voting')} items={[{ key: 'all', label: tr('voting.allEvents') }, { key: 'voting', label: tr('voting.tab') }]} />
+          ) : null}
+          {tab === 'communities' ? <Text variant="label" tone="muted" numberOfLines={1}>{country ? `${flag(country)} ${countryName}` : `🌍 ${countryName}`}</Text> : null}
+        </View>
+        {filterButton}
+      </View>
 
       {showRecaps || showVoting ? null : (
       <Chips
@@ -231,6 +241,8 @@ export function ExploreScreen() {
         tab={tab}
         cities={first?.cities ?? []}
         countryChosen={!!country}
+        country={{ label: countryName, flag: country ? flag(country) : '🌍' }}
+        onCountry={() => setSheet('country')}
         values={filters}
         onApply={(next) => {
           setFilters(next);
@@ -239,5 +251,23 @@ export function ExploreScreen() {
         onClose={() => setSheet(null)}
       />
     </SafeAreaView>
+  );
+}
+
+/** A round 44-point button in the top row (Create, Search), its outline in the theme's border colour. */
+function TopIcon({ icon, label, onPress, testID, selected = false }: { icon: 'add' | 'search' | 'close'; label: string; onPress: () => void; testID: string; selected?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      testID={testID}
+      hitSlop={4}
+      style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: t.colors.border, backgroundColor: selected ? t.colors.surfaceRaised : t.colors.surface, opacity: pressed ? 0.8 : 1 })}
+    >
+      <Ionicons name={icon} size={22} color={t.colors.text} />
+    </Pressable>
   );
 }

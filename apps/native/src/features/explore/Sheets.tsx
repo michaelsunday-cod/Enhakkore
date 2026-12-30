@@ -94,6 +94,8 @@ export function FiltersSheet({
   tab,
   cities,
   countryChosen,
+  country,
+  onCountry,
   values,
   onApply,
   onClose,
@@ -102,6 +104,9 @@ export function FiltersSheet({
   tab: 'activities' | 'communities' | 'events';
   cities: { name: string; count: number }[];
   countryChosen: boolean;
+  /** The country in use, shown first; pressing it opens the country list. */
+  country?: { label: string; flag: string };
+  onCountry?: () => void;
   values: FilterValues;
   onApply: (values: FilterValues) => void;
   onClose: () => void;
@@ -129,6 +134,26 @@ export function FiltersSheet({
   return (
     <Sheet visible={visible} title={tr('explore.filters')} onClose={onClose}>
       <View style={{ paddingHorizontal: t.space[4], gap: t.space[5], flex: 1 }}>
+        {country && onCountry ? (
+          <View style={{ gap: t.space[2] }}>
+            <Text variant="label" tone="muted">
+              {tr('explore.country')}
+            </Text>
+            <Pressable
+              onPress={onCountry}
+              accessibilityRole="button"
+              accessibilityLabel={tr('explore.countryButton', { country: country.label })}
+              testID="explore-country"
+              style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[3], borderRadius: t.radius.field, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface }}
+            >
+              <Text style={{ fontSize: 20 }}>{country.flag}</Text>
+              <Text weight="semibold" numberOfLines={1} style={{ flex: 1 }}>
+                {country.label}
+              </Text>
+              <Ionicons name="chevron-forward" size={18} color={t.colors.textFaint} />
+            </Pressable>
+          </View>
+        ) : null}
         <View style={{ gap: t.space[2] }}>
           <Text variant="label" tone="muted">
             {tr('explore.city')}

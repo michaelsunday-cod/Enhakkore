@@ -80,3 +80,36 @@ export function Segmented<K extends string>({ items, selected, onSelect, label }
     </ScrollView>
   );
 }
+
+/**
+ * Two or three equal choices as words with a line under the chosen one
+ * (Activities | Communities | Events), as in the agreed Explore design.
+ */
+export function UnderlineTabs<K extends string>({ items, selected, onSelect, label }: { items: [K, string][]; selected: K; onSelect: (key: K) => void; label: string }) {
+  const t = useTheme();
+  const narrow = useWindowDimensions().width < 360;
+  return (
+    <ScrollView horizontal={false} scrollEnabled={false} contentContainerStyle={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: t.colors.border }} accessibilityRole="tablist" accessibilityLabel={label}>
+      {items.map(([key, text]) => {
+        const on = key === selected;
+        return (
+          <Pressable
+            key={key}
+            onPress={() => {
+              if (!on) lightTap();
+              onSelect(key);
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            testID={`explore-tab-${key}`}
+            style={{ flex: 1, minHeight: 44, paddingHorizontal: narrow ? 4 : 8, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, marginBottom: -1, borderColor: on ? t.colors.text : 'transparent' }}
+          >
+            <Text variant="label" weight={on ? 'bold' : 'semibold'} style={[{ color: on ? t.colors.text : t.colors.textMuted }, narrow ? { fontSize: 13, letterSpacing: -0.2 } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              {text}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}

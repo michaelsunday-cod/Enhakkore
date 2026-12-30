@@ -3,10 +3,13 @@ import { themeFor, type ThemeChoice } from '@enhakkore/design-tokens/redesign';
 import { categoryColours, colourThemes } from '@enhakkore/design-tokens/themes';
 import { DEFAULT_THEME, modeFor, themeInfo, type ThemeId } from '@enhakkore/shared';
 import * as SystemUI from 'expo-system-ui';
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import { Appearance, useColorScheme } from 'react-native';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Appearance, StyleSheet, useColorScheme } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useColourTheme } from '@/core/settings/colourTheme';
 import { useThemeChoice } from '@/redesign/themeChoice';
+import { timing, useReducedMotion } from './motion';
 
 export interface Theme {
   /** Which colour theme. */
@@ -82,7 +85,42 @@ export function ThemeProvider({ children, fixed }: { children: ReactNode; fixed?
     if (live) void SystemUI.setBackgroundColorAsync(ground).catch(() => undefined);
   }, [live, ground]);
 
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={theme}>
+      {children}
+      {live ? <ThemeFade theme={theme} /> : null}
+    </ThemeContext.Provider>
+  );
+}
+
+/** How long the old theme takes to fade away when the theme changes: a page-length 280 ms, as on the website. */
+export const THEME_FADE_MS = timing.page.duration;
+
+/**
+ * When the member switches theme or light and dark, the screen does not jump:
+ * a veil in the old background colour lies over the new theme for a moment and
+ * fades away (280 ms), like the website's theme fade. Touches pass through it.
+ * With reduced motion the new theme simply shows at once.
+ */
+function ThemeFade({ theme }: { theme: Theme }) {
+  const reduce = useReducedMotion();
+  const key = `${theme.id}/${theme.name}`;
+  const last = useRef({ key, ground: theme.colors.background });
+  const [veil, setVeil] = useState<string | null>(null);
+  const opacity = useSharedValue(0);
+  useEffect(() => {
+    const before = last.current;
+    last.current = { key, ground: theme.colors.background };
+    if (before.key === key || reduce) return;
+    setVeil(before.ground);
+    opacity.value = 1;
+    opacity.value = withTiming(0, timing.page, (done) => {
+      if (done) scheduleOnRN(setVeil, null);
+    });
+  }, [key, theme.colors.background, reduce, opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  if (!veil) return null;
+  return <Animated.View testID="theme-fade" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: veil }, style]} />;
 }
 
 export function useTheme(): Theme {

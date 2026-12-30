@@ -74,6 +74,7 @@ describe('Explore', () => {
     await waitFor(() => expect(screen.getAllByTestId('explore-card')).toHaveLength(1));
     await fireEvent.press(screen.getByRole('tab', { name: 'Events' }));
     await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'events', country: 'TZ', page: 1 }));
+    await fireEvent.press(screen.getByTestId('explore-search-button'));
     await fireEvent.changeText(screen.getByTestId('explore-search'), ' jazz ');
     await fireEvent(screen.getByTestId('explore-search'), 'submitEditing');
     await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'events', country: 'TZ', q: 'jazz', page: 1 }));
@@ -82,6 +83,8 @@ describe('Explore', () => {
   test('a chosen country is remembered on this phone', async () => {
     mockList.mockResolvedValue(page([card('a1')]));
     await show();
+    // The country lives inside Filters now (owner decision, 30 Dec).
+    await fireEvent.press(screen.getByTestId('explore-filters'));
     await fireEvent.press(screen.getByTestId('explore-country'));
     await fireEvent.press(await screen.findByText('Kenya'));
     await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'activities', country: 'KE', page: 1 }));
