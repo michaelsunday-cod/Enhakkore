@@ -252,6 +252,12 @@ export async function assertTwoStepOn(req: Request, message: string, fields?: Re
   if (!me.totpEnabled) throw new ApiError(403, message, TWO_FACTOR_SETUP_REQUIRED, fields);
 }
 export const RECORD_PAYMENT_NEEDS_TWO_STEP = 'Set up two-step sign-in to record a payment (menu → My two-factor sign-in). Nothing has been saved.';
+export const CONFIRM_UNPAID_NEEDS_TWO_STEP = 'Set up two-step sign-in to confirm without payment (menu → My two-factor sign-in). Nothing has been saved.';
+export const REOPEN_NEEDS_TWO_STEP = 'Set up two-step sign-in to open a ticket again (menu → My two-factor sign-in). Nothing has been saved.';
+/** Read live, like assertTwoStepOn, for a check that has to run later inside a transaction. */
+export async function twoStepIsOn(req: Request): Promise<boolean> {
+  return (await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { totpEnabled: true } })).totpEnabled;
+}
 
 /** Whether this permission sits in an area on hold until two-step sign-in is on. `*` means owner-only work. */
 export function isHeldForTwoFactor(auth: Partial<Pick<AuthUser, 'twoFactorHeld'>> | undefined, permission: string): boolean {

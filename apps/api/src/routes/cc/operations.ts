@@ -13,7 +13,7 @@ import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { RECORD_PAYMENT_NEEDS_TWO_STEP, assertNotOwnMoney, assertPermission, assertRightTo, assertTwoStepOn, can } from '../../middleware/auth';
+import { CONFIRM_UNPAID_NEEDS_TWO_STEP, RECORD_PAYMENT_NEEDS_TWO_STEP, TWO_FACTOR_SETUP_REQUIRED, assertNotOwnMoney, assertPermission, assertRightTo, assertTwoStepOn, can, twoStepIsOn } from '../../middleware/auth';
 import { activityAgeLimit, assertOldEnough, eventAgeLimit, oldEnoughForEvent } from '../../services/ageSafety';
 import { eventsSeenBy, isPartner, ownPlaceIds, registrationsSeenBy } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
@@ -364,9 +364,10 @@ const UNPAID_REASON_MIN = 10;
  * covering what is due lets someone in for free. It needs the special
  * permission bookings.confirm_unpaid (the Owner and the Super Administrator by
  * default; never through a bookings.* wildcard) and a written reason. Checked
- * in that order, so someone without the permission learns that first.
+ * in that order, so someone without the permission learns that first. Like recording a payment, it also
+ * needs two-step sign-in on the account doing it: `twoStepOn`, read live before any transaction.
  */
-export function assertMayConfirmUnpaid(req: Parameters<typeof assertPermission>[0], reason: string | undefined): string {
+export function assertMayConfirmUnpaid(req: Parameters<typeof assertPermission>[0], reason: string | undefined, twoStepOn: boolean): string {
   if (!can(req, 'bookings.confirm_unpaid')) {
     throw new ApiError(
       403,
@@ -374,6 +375,7 @@ export function assertMayConfirmUnpaid(req: Parameters<typeof assertPermission>[
       'confirm_unpaid_forbidden',
     );
   }
+  if (!twoStepOn) throw new ApiError(403, CONFIRM_UNPAID_NEEDS_TWO_STEP, TWO_FACTOR_SETUP_REQUIRED);
   const text = reason?.trim() ?? '';
   if (text.length < UNPAID_REASON_MIN) {
     throw new ApiError(400, `Say why this is confirmed without payment (at least ${UNPAID_REASON_MIN} characters). It is kept in the audit log and Finance is told.`, 'reason_required');
@@ -462,7 +464,7 @@ operationsRouter.post(
     } else if (action === 'confirm') {
       const due = depositDue(booking);
       if (freeMoney(booking) < due) {
-        const why = assertMayConfirmUnpaid(req, reason);
+        const why = assertMayConfirmUnpaid(req, reason, await twoStepIsOn(req));
         unpaid = { reason: why, amountPaid: booking.amountPaid, due };
       }
       const stamp = unpaid

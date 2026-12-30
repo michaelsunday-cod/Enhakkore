@@ -20,7 +20,7 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { RECORD_PAYMENT_NEEDS_TWO_STEP, assertNotOwnMoney, assertPermission, assertRightTo, assertTwoStepOn, can } from '../../middleware/auth';
+import { RECORD_PAYMENT_NEEDS_TWO_STEP, REOPEN_NEEDS_TWO_STEP, assertNotOwnMoney, assertPermission, assertRightTo, assertTwoStepOn, can, twoStepIsOn } from '../../middleware/auth';
 import { eventAgeLimit, oldEnoughForEvent } from '../../services/ageSafety';
 import { audit, auditRow } from '../../services/audit';
 import { deletedAmong, linesWithoutNames, withoutContacts } from '../../services/deletedAccounts';
@@ -410,6 +410,7 @@ registrationsRouter.post(
     if (row.status === 'REFUNDED') throw ApiError.unprocessable('This registration was refunded. Ask the person to register again.', 'invalid_transition');
     if (row.status === 'CANCELLED') throw ApiError.unprocessable('This ticket is closed. Use “Open again”, which records that the ticket holder agreed and what happens to their money.', 'reopen_required');
     if (eventIsCancelled(row.event)) throw ApiError.unprocessable('The whole event was cancelled, so its tickets cannot be confirmed.', 'event_cancelled');
+    const twoStepOn = await twoStepIsOn(req);
     const unpaid = await retryOnConflict(() =>
       prisma.$transaction(async (tx) => {
         const ticket = await lockTicket(tx, row.id, asShown);
@@ -418,7 +419,7 @@ registrationsRouter.post(
         // P-3: with nothing recorded covering what is due, it needs bookings.confirm_unpaid and a reason,
         // kept in the same write as the confirmation.
         const toPay = ticket.totalAmount - freeMoney(ticket);
-        const reason = toPay > 0 ? assertMayConfirmUnpaid(req, input.reason) : null;
+        const reason = toPay > 0 ? assertMayConfirmUnpaid(req, input.reason, twoStepOn) : null;
         await tx.eventRegistration.update({ where: { id: row.id }, data: { status: 'CONFIRMED', ...(reason ? { unpaidConfirmReason: reason, unpaidConfirmedById: req.auth!.id, unpaidConfirmedAt: new Date() } : {}) } });
         return { reason, due: ticket.totalAmount, amountPaid: ticket.amountPaid };
       }, WAIT),
@@ -527,6 +528,8 @@ registrationsRouter.post(
   '/registrations/:id/reopen',
   route(async (req, res) => {
     const row = await mayChange(req, ['events.edit'], TEAM_ONLY);
+    // Opening a closed ticket again decides what happens to the money held on it.
+    await assertTwoStepOn(req, REOPEN_NEEDS_TWO_STEP);
     const input = reopenSchema.parse(req.body);
     const agreedOn = new Date(`${input.agreedOn}T12:00:00Z`);
     if (Number.isNaN(agreedOn.getTime()) || agreedOn.getTime() > Date.now() + 86_400_000) throw new ApiError(422, 'That day has not come yet.', 'validation_error', { agreedOn: 'That day has not come yet.' });

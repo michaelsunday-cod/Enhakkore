@@ -313,4 +313,85 @@ describe('D. recording a payment and two-step sign-in', () => {
     await twoStep(staff, true);
     assert.equal((await edit()).status, 200);
   });
+
+  test('confirming a ticket without payment: refused without it (bookings.edit does not help), done with it', async () => {
+    const staff = await d.staffWith('dunpaidt', ['events.view', 'events.edit', 'bookings.view', 'bookings.edit', 'bookings.confirm_unpaid']);
+    const bought = await d.buy(await d.event({ price: 10_000 }), 1);
+    const send = () => d.post(staff, bought.id, 'status', { status: 'CONFIRMED', reason: 'Guest of the organiser, agreed in writing' });
+    await twoStep(staff, false);
+    const refused = await send();
+    assert.deepEqual([refused.status, refused.body.error?.code], NEEDED, JSON.stringify(refused.body));
+    const after = await reg(bought.id);
+    assert.deepEqual([after.status, after.unpaidConfirmReason], ['PENDING_PAYMENT', null]);
+    await twoStep(staff, true);
+    assert.equal((await send()).status, 200);
+    assert.equal((await reg(bought.id)).status, 'CONFIRMED');
+  });
+
+  test('confirming a trip application without payment: the same; approving it (no money) stays open', async () => {
+    const staff = await d.staffWith('dunpaidb', ['bookings.view', 'bookings.edit', 'bookings.confirm_unpaid']);
+    const { booking } = await d.apply((await d.departure({ price: 100_000 })).id, 1);
+    const decide = (action: string) => call('POST', `/cc/applications/${booking.id}/decision`, staff, { action, reason: 'Sponsored place, agreed with the owner' });
+    await twoStep(staff, false);
+    assert.equal((await decide('approve')).status, 200, 'not a money decision');
+    const refused = await decide('confirm');
+    assert.deepEqual([refused.status, refused.body.error?.code], NEEDED, JSON.stringify(refused.body));
+    assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status, 'PENDING_PAYMENT');
+    await twoStep(staff, true);
+    assert.equal((await decide('confirm')).status, 200);
+    assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status, 'CONFIRMED');
+  });
+
+  test('without the permission to confirm without payment, two-step sign-in does not help', async () => {
+    const staff = await d.staffWith('dnounpaid', ['events.view', 'events.edit', 'bookings.view', 'bookings.edit']);
+    await twoStep(staff, true);
+    const bought = await d.buy(await d.event({ price: 10_000 }), 1);
+    const r = await d.post(staff, bought.id, 'status', { status: 'CONFIRMED', reason: 'Guest of the organiser, agreed in writing' });
+    assert.deepEqual([r.status, r.body.error?.code], [403, 'confirm_unpaid_forbidden'], JSON.stringify(r.body));
+    assert.equal((await reg(bought.id)).status, 'PENDING_PAYMENT');
+  });
+
+  test('opening a closed ticket again: refused without it and nothing changes, done with it', async () => {
+    const staff = await d.staffWith('dreopen', ['events.view', 'events.edit', 'bookings.view', 'bookings.edit']);
+    const t = await d.buy(await d.event({ price: 10_000 }), 1);
+    await d.ok(d.pay(t.id, 10_000));
+    await d.ok(d.close(t.id));
+    const before = await reg(t.id);
+    await twoStep(staff, false);
+    const refused = await d.reopen(t.id, 10_000, {}, staff);
+    assert.deepEqual([refused.status, refused.body.error?.code], NEEDED, JSON.stringify(refused.body));
+    const after = await reg(t.id);
+    assert.deepEqual([after.status, after.updatedAt.toISOString()], [before.status, before.updatedAt.toISOString()]);
+    await twoStep(staff, true);
+    assert.equal((await d.reopen(t.id, 10_000, {}, staff)).status, 200);
+    assert.equal((await reg(t.id)).status, 'CONFIRMED');
+  });
+
+  test('two-step sign-in turned off after signing in: the same session is refused at once (read live)', async () => {
+    const staff = await d.staffWith('dlapsed', ['events.view', 'events.edit', 'bookings.view', 'bookings.edit', 'bookings.confirm_unpaid']);
+    await twoStep(staff, true);
+    const [a, b] = [await d.buy(await d.event({ price: 10_000 }), 1), await d.buy(await d.event({ price: 10_000 }), 1)];
+    assert.equal((await call('POST', `/cc/registrations/${a.id}/payments`, staff, pay(10_000))).status, 200);
+    await twoStep(staff, false);
+    const r = await call('POST', `/cc/registrations/${b.id}/payments`, staff, pay(10_000));
+    assert.deepEqual([r.status, r.body.error?.code], NEEDED, JSON.stringify(r.body));
+    const u = await d.post(staff, b.id, 'status', { status: 'CONFIRMED', reason: 'Guest of the organiser, agreed in writing' });
+    assert.deepEqual([u.status, u.body.error?.code], NEEDED, JSON.stringify(u.body));
+    assert.deepEqual([(await reg(b.id)).amountPaid, (await reg(b.id)).status], [0, 'PENDING_PAYMENT']);
+  });
+
+  test('direct requests: no sign-in is refused; a member is refused; ordinary work (check-in of a paid ticket) stays open', async () => {
+    const t = await d.buy(await d.event({ price: 10_000 }), 1);
+    for (const path of ['payments', 'reopen', 'status']) {
+      assert.equal((await call('POST', `/cc/registrations/${t.id}/${path}`, null, { status: 'CONFIRMED' })).status, 401, path);
+      const asMember = await call('POST', `/cc/registrations/${t.id}/${path}`, t.member, { status: 'CONFIRMED', reason: 'I would like to be let in' });
+      assert.equal(asMember.status, 403, `${path} ${JSON.stringify(asMember.body)}`);
+    }
+    assert.deepEqual([(await reg(t.id)).status, (await reg(t.id)).amountPaid], ['PENDING_PAYMENT', 0]);
+    const staff = await d.staffWith('dcheckin', ['events.view', 'events.edit']);
+    await twoStep(staff, false);
+    await d.ok(d.pay(t.id, 10_000));
+    const checkIn = await call('POST', '/cc/registrations/check-in', staff, { reference: t.reference, count: 1 });
+    assert.equal(checkIn.status, 200, JSON.stringify(checkIn.body));
+  });
 });
