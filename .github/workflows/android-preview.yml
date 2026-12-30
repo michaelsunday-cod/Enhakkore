@@ -7,6 +7,10 @@
 #
 # Runs when the app or the shared packages change on main, or by hand from
 # Actions → Android preview → Run workflow.
+#
+# From main it builds the real app (com.enhakkore.app). From any other branch it
+# builds "Enhakkore Preview" (com.enhakkore.app.preview, see app.config.ts), which
+# installs beside the real app instead of replacing it, and has no push.
 
 name: Android preview
 
@@ -25,6 +29,9 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  ENHAKKORE_PREVIEW_APP: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
 
 jobs:
   apk:
@@ -66,6 +73,7 @@ jobs:
       # saved as the repository secret GOOGLE_SERVICES_JSON. Without it the app
       # is built exactly the same, just without push.
       - name: Add the Firebase settings for notifications (if provided)
+        if: env.ENHAKKORE_PREVIEW_APP != '1'
         working-directory: apps/native
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -97,10 +105,10 @@ jobs:
           GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
 
       - name: Name the file
-        run: cp apps/native/android/app/build/outputs/apk/release/app-release.apk enhakkore-preview-${{ github.run_number }}.apk
+        run: cp apps/native/android/app/build/outputs/apk/release/app-release.apk enhakkore-${{ env.ENHAKKORE_PREVIEW_APP == '1' && 'preview-app' || 'preview' }}-${{ github.run_number }}.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: enhakkore-android
-          path: enhakkore-preview-${{ github.run_number }}.apk
+          path: enhakkore-*-${{ github.run_number }}.apk
           retention-days: 14

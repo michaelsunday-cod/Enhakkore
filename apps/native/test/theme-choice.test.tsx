@@ -80,9 +80,21 @@ describe('the test app', () => {
     expect(app.android.blockedPermissions).toEqual(expect.arrayContaining(['android.permission.INTERNET', 'android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION']));
     expect(JSON.stringify(app)).not.toMatch(/onrender|theenhakkore|PlayUploadSigning/);
   });
-  it('the real app is unchanged: light or dark as chosen, same package, and only "1" turns the test app on', () => {
+  it('the preview app is the real app under another name and package, with no links, push or store signing', () => {
+    const real = load({});
+    const app = load({ ENHAKKORE_PREVIEW_APP: '1', GOOGLE_SERVICES_FILE: './x.json', ANDROID_VERSION_CODE: '9' });
+    expect([app.name, app.android.package, app.scheme]).toEqual(['Enhakkore Preview', 'com.enhakkore.app.preview', 'enhakkorepreview']);
+    expect(app.android.intentFilters).toBeUndefined();
+    expect(app.android.googleServicesFile).toBeUndefined();
+    expect(app.android.versionCode).toBeUndefined();
+    expect(app.plugins).not.toContain('./plugins/withPlayUploadSigning');
+    expect(app.extra.apiUrl).toBe(real.extra.apiUrl);
+    expect(app.android.permissions).toEqual(real.android.permissions);
+    expect(app.version).toBe(real.version);
+  });
+  it('the real app is unchanged: light or dark as chosen, same package, and only "1" turns the test or preview app on', () => {
     for (const value of [undefined, '', '0']) {
-      const env: Record<string, string> = value === undefined ? {} : { ENHAKKORE_TEST_APP: value };
+      const env: Record<string, string> = value === undefined ? {} : { ENHAKKORE_TEST_APP: value, ENHAKKORE_PREVIEW_APP: value };
       const c = load(env);
       expect([c.name, c.android.package, c.scheme, c.userInterfaceStyle]).toEqual(['Enhakkore', 'com.enhakkore.app', 'enhakkore', 'automatic']);
       expect(c.android.intentFilters[0].autoVerify).toBe(true);

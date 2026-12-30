@@ -183,4 +183,22 @@ const testApp: ExpoConfig = {
   extra: { ...(process.env.APP_BUILD ? { build: process.env.APP_BUILD } : {}) },
 };
 
-export default process.env.ENHAKKORE_TEST_APP === '1' ? testApp : config;
+/**
+ * "Enhakkore Preview": the real app built from a development branch, for the owner to try on a phone.
+ * Built with ENHAKKORE_PREVIEW_APP=1 (the Android preview workflow sets it for every branch except main).
+ * It is the full app and talks to the same API, but it is another app to Android: its own name, package
+ * and link scheme, so it installs beside the real Enhakkore and never replaces it. It claims no website
+ * links (those keep opening the real app) and has no push: the Firebase file is for the real package only.
+ */
+const { intentFilters: _links, googleServicesFile: _push, versionCode: _store, ...previewAndroid } = config.android ?? {};
+const previewApp: ExpoConfig = {
+  ...config,
+  name: 'Enhakkore Preview',
+  slug: 'enhakkore-preview',
+  scheme: 'enhakkorepreview',
+  android: { ...previewAndroid, package: 'com.enhakkore.app.preview' },
+  // Store uploads use the real app only.
+  plugins: (config.plugins ?? []).filter((plugin) => plugin !== './plugins/withPlayUploadSigning'),
+};
+
+export default process.env.ENHAKKORE_TEST_APP === '1' ? testApp : process.env.ENHAKKORE_PREVIEW_APP === '1' ? previewApp : config;
