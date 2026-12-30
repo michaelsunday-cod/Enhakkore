@@ -66,6 +66,9 @@ describe('the choice', () => {
 describe('the test app', () => {
   const load = (env: Record<string, string>) => {
     const before = { ...process.env };
+    // Start from no variant, whatever the shell running the tests has set.
+    delete process.env.ENHAKKORE_TEST_APP;
+    delete process.env.ENHAKKORE_PREVIEW_APP;
     Object.assign(process.env, env);
     try { let c: any; jest.isolateModules(() => { c = require('../app.config').default; }); return c; } finally { process.env = before; }
   };
