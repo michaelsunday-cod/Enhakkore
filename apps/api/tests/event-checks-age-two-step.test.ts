@@ -181,7 +181,7 @@ describe('C. registering for an event for adults', () => {
       const r = await call('POST', `/cc/registrations/${id}/status`, owner, { status: 'CONFIRMED', reason: 'Asked to be let in' });
       assert.deepEqual([r.status, r.body.error?.code], [409, 'age_restricted'], JSON.stringify(r.body));
     }
-    const paid = await call('POST', `/cc/registrations/${bought.id}/payments`, owner, { amount: 10_000, currency: 'TZS', method: 'CASH', confirmWhenPaid: true });
+    const paid = await call('POST', `/cc/registrations/${bought.id}/payments`, owner, { amount: 10_000, currency: 'TZS', method: 'CASH', note: 'Paid in cash by the member to the desk at the venue', confirmWhenPaid: true });
     assert.equal(paid.status, 200, JSON.stringify(paid.body));
     const row = await reg(bought.id);
     assert.deepEqual([row.status, row.amountPaid], ['PENDING_PAYMENT', 10_000], 'the money is on the books, the place is not confirmed');

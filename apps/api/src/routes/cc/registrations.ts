@@ -402,13 +402,14 @@ registrationsRouter.post(
       return;
     }
 
-    if (row.status === 'REFUNDED') throw ApiError.unprocessable('This registration was refunded. Ask the person to register again.', 'invalid_transition');
-    if (row.status === 'CANCELLED') throw ApiError.unprocessable('This ticket is closed. Use “Open again”, which records that the ticket holder agreed and what happens to their money.', 'reopen_required');
-    if (eventIsCancelled(row.event)) throw ApiError.unprocessable('The whole event was cancelled, so its tickets cannot be confirmed.', 'event_cancelled');
     // An 18+ event: a member who is too young (or has no date of birth) is not let in by hand either.
+    // Checked first, so staff are told the real reason: opening a closed ticket again would not let them in.
     if (row.status !== 'CONFIRMED' && !(await oldEnoughForEvent(row.eventId, row.userId))) {
       throw ApiError.conflict(`This person cannot be confirmed: the event is for ages ${await eventAgeLimit(row.eventId)}+ only, and their account does not show that age.`, 'age_restricted');
     }
+    if (row.status === 'REFUNDED') throw ApiError.unprocessable('This registration was refunded. Ask the person to register again.', 'invalid_transition');
+    if (row.status === 'CANCELLED') throw ApiError.unprocessable('This ticket is closed. Use “Open again”, which records that the ticket holder agreed and what happens to their money.', 'reopen_required');
+    if (eventIsCancelled(row.event)) throw ApiError.unprocessable('The whole event was cancelled, so its tickets cannot be confirmed.', 'event_cancelled');
     const unpaid = await retryOnConflict(() =>
       prisma.$transaction(async (tx) => {
         const ticket = await lockTicket(tx, row.id, asShown);
