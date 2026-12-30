@@ -184,7 +184,7 @@ export function PickSheet({ visible, title, items, value, onPick, onClose, searc
               onPress={() => { tap(); onPick(i.key); onClose(); }}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 52, paddingHorizontal: t.space[3], borderRadius: 14, borderWidth: 1.5, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 52, paddingHorizontal: t.space[3], borderRadius: 12, borderWidth: 1.5, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface }}
             >
               <View style={{ flex: 1 }}>
                 <Text weight="semibold">{i.label}</Text>
@@ -204,7 +204,7 @@ export function Notice({ text, tone = 'info' }: { text: string | null; tone?: 'i
   const t = useTheme();
   if (!text) return null;
   return (
-    <View accessibilityLiveRegion="polite" style={{ borderRadius: 14, padding: t.space[3], backgroundColor: tone === 'error' ? t.colors.dangerSurface : t.colors.surfaceRaised, borderWidth: 1, borderColor: tone === 'error' ? t.colors.danger : t.colors.border }}>
+    <View accessibilityLiveRegion="polite" style={{ borderRadius: 12, padding: t.space[3], backgroundColor: tone === 'error' ? t.colors.dangerSurface : t.colors.surfaceRaised, borderWidth: 1, borderColor: tone === 'error' ? t.colors.danger : t.colors.border }}>
       <Text variant="label" style={{ color: tone === 'error' ? t.colors.danger : t.colors.text }}>{text}</Text>
     </View>
   );

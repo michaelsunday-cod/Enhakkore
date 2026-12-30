@@ -9,7 +9,7 @@ import { Button, Card, Text, useTheme, statusColours, type StatusTone } from '@/
 import { Chips } from '../explore/Chips';
 import { FILTERS, sectionsFor, shortDate, useVotingList, type CampaignCard, type FilterKey, type Phase } from './data';
 
-const PHASE_TONE: Partial<Record<Phase, StatusTone>> = { OPEN: 'success', PAUSED: 'warning', UPCOMING: 'info' };
+const PHASE_TONE: Partial<Record<Phase, StatusTone>> = { OPEN: 'info', PAUSED: 'muted', UPCOMING: 'muted' };
 
 export function usePhaseColors() {
   const t = useTheme();
@@ -72,7 +72,7 @@ function CampaignRow({ c }: { c: CampaignCard }) {
   const colors = usePhaseColors()(c.phase);
   const when = c.phase === 'UPCOMING' ? tr('voting.opens', { when: shortDate(c.opensAt) }) : c.phase === 'CLOSED' ? tr('voting.closed', { when: shortDate(c.closesAt) }) : tr('voting.closes', { when: shortDate(c.closesAt) });
   return (
-    <Pressable onPress={() => router.push(`/voting/${c.slug}` as never)} accessibilityRole="link" accessibilityLabel={c.title} testID={`voting-card-${c.slug}`} style={({ pressed }) => ({ borderRadius: 20, overflow: 'hidden', backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.9 : 1 })}>
+    <Pressable onPress={() => router.push(`/voting/${c.slug}` as never)} accessibilityRole="link" accessibilityLabel={c.title} testID={`voting-card-${c.slug}`} style={({ pressed }) => ({ borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.9 : 1 })}>
       <View style={{ aspectRatio: 2.2, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
         {c.coverImage ? <Image source={{ uri: sized(c.coverImage, 430) }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={150} recyclingKey={c.id} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 40 }}>🗳️</Text>}
         <View style={{ position: 'absolute', left: 10, top: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.bg }}>

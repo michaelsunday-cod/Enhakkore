@@ -36,6 +36,6 @@ export const AUTH_SECONDARY = 'inline-flex h-12 w-full items-center justify-cent
 export const AUTH_LINK = 'inline-flex min-h-10 items-center font-semibold text-[#8a6630] hover:underline';
 
 /* The night sign-in: champagne action on the glass card. */
-export const NIGHT_PRIMARY = 'inline-flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#f6ecd6,#d4b07a_55%,#b38a52)] px-6 text-[0.9375rem] font-bold text-[#0b0d14] shadow-[0_10px_30px_rgba(212,176,122,.25)] transition hover:brightness-105 active:scale-[.98] disabled:opacity-60';
+export const NIGHT_PRIMARY = 'inline-flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#f6ecd6,#d4b07a_55%,#b38a52)] px-6 text-[0.9375rem] font-bold text-[#0b0d14] transition hover:brightness-105 active:scale-[.98] disabled:opacity-60';
 export const NIGHT_SECONDARY = 'inline-flex h-12 w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.03] px-6 text-[0.9375rem] font-semibold text-[#f4efe6] transition hover:bg-white/[0.08]';
 export const NIGHT_LINK = 'inline-flex min-h-10 items-center font-semibold text-[#e3c891] hover:underline';

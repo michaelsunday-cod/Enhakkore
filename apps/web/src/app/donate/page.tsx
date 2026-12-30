@@ -78,7 +78,7 @@ export default async function DonatePage({ searchParams }: { searchParams: Promi
             </p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               {numbers.map((number, index) => (
-                <a key={number.digits} href={waHref(settings, 'donation', null, index)} target="_blank" rel="noreferrer noopener" className={index === 0 ? 'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#217a4d] px-6 font-bold text-white' : 'inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-5 font-semibold text-acacia-700'}>
+                <a key={number.digits} href={waHref(settings, 'donation', null, index)} target="_blank" rel="noreferrer noopener" className={index === 0 ? 'inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-6 font-bold text-acacia-700' : 'inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-5 font-semibold text-acacia-700'}>
                   <SocialIcon platform="whatsapp" size={18} /> {index === 0 ? 'Send confirmation' : number.display}
                 </a>
               ))}

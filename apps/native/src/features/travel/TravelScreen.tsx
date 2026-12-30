@@ -44,7 +44,7 @@ export function TravelScreen() {
   );
 
   const footer = (
-    <HeaderPanel style={{ marginTop: t.space[4], borderRadius: 22, padding: t.space[5], gap: t.space[3] }}>
+    <HeaderPanel style={{ marginTop: t.space[4], borderRadius: 16, padding: t.space[5], gap: t.space[3] }}>
       <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
       <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr('travel.privateTitle')}</Text>
       <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('travel.privateBody')}</Text>
@@ -102,7 +102,7 @@ function TripCard({ trip, locale }: { trip: TripListing; locale: string }) {
       accessibilityRole="link"
       accessibilityLabel={[trip.title, dates, trip.destinationLabel].filter(Boolean).join('. ')}
       testID="trip-card"
-      style={({ pressed }) => ({ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
+      style={({ pressed }) => ({ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
     >
       <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: t.colors.surfaceRaised }}>
         <TripCover uri={sized(trip.heroImage, 430)} slug={trip.slug} label={trip.destinationLabel} />
@@ -119,7 +119,7 @@ function TripCard({ trip, locale }: { trip: TripListing; locale: string }) {
             <Text variant="caption" tone="muted">{` ${tr('travel.perPerson')}`}</Text>
           </Text>
         ) : null}
-        <View style={{ marginTop: t.space[2], height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: trip.isPast ? 'transparent' : t.colors.highlight, borderWidth: trip.isPast ? 1 : 0, borderColor: t.colors.border }}>
+        <View style={{ marginTop: t.space[2], height: t.touchTarget, borderRadius: t.radius.button, alignItems: 'center', justifyContent: 'center', backgroundColor: trip.isPast ? 'transparent' : t.colors.highlight, borderWidth: trip.isPast ? 1 : 0, borderColor: t.colors.border }}>
           <Text weight="bold" style={{ color: trip.isPast ? t.colors.text : t.colors.onHighlight }}>{trip.isPast ? tr('travel.seeTrip') : tr('travel.viewPackage')}</Text>
         </View>
       </View>

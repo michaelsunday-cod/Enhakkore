@@ -9,11 +9,7 @@ import { markWelcomeSkipped } from '@/lib/welcome';
 import { SmartImage } from '@/components/public/SmartImage';
 import { Select } from '@/components/ui/Select';
 import { COUNTRIES } from '@enhakkore/shared';
-import { preload } from 'react-dom';
-import fredoka from './fredoka.module.css';
 
-/** Fredoka for the heading, served from this site (see fredoka.module.css). */
-const FREDOKA_LATIN = '/fonts/fredoka/fredoka-v17-latin.woff2';
 
 /** Real photos from Enhakkore's own outreach day in Mkuranga: one big picture and a ring of faces. */
 const MAIN_PHOTO = '/impact/mkuranga/together.webp';
@@ -22,8 +18,8 @@ const FACES = ['/impact/mkuranga/waving.webp', '/impact/mkuranga/welcome.webp', 
 /** Calm dark ground with faint warm and cool light, shared by both Get Started steps. */
 export const WELCOME_BG = 'bg-[radial-gradient(80%_50%_at_0%_70%,rgba(176,98,98,.22),transparent_70%),radial-gradient(80%_50%_at_100%_20%,rgba(118,150,178,.28),transparent_70%),linear-gradient(180deg,#5d6474,#232838)]';
 /** A soft glass surface: grey with a slight light-to-dark fade. */
-/** The wide Continue button: muted slate glass, label centred, arrow at the end. */
-export const CONTINUE = 'relative mt-3 inline-flex min-h-[3.25rem] w-full items-center justify-center rounded-full bg-gradient-to-r from-[#5d6474] via-[#232838] to-[#6b4f24] text-[1.02rem] font-bold text-white ring-1 ring-white/15 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] disabled:opacity-60';
+/** The wide Continue button: the site's main button, label centred, arrow at the end. */
+export const CONTINUE = 'relative mt-3 inline-flex min-h-[3.25rem] w-full items-center justify-center rounded-xl bg-acacia-600 text-[1.02rem] font-bold text-white disabled:opacity-60';
 export const GLASS = 'bg-gradient-to-b from-white/[0.11] to-white/[0.04] ring-1 ring-white/[0.08] backdrop-blur';
 
 
@@ -33,7 +29,6 @@ export const GLASS = 'bg-gradient-to-b from-white/[0.11] to-white/[0.04] ring-1 
  * upcoming event when one is published — never an invented one.
  */
 export function GetStarted() {
-  preload(FREDOKA_LATIN, { as: 'font', type: 'font/woff2', crossOrigin: '' });
   const router = useRouter();
   const params = useSearchParams();
   const { status, user, refresh } = useSession();
@@ -108,7 +103,7 @@ export function GetStarted() {
               <SmartImage src={FACES[0]!} alt="" fill sizes="140px" className="object-cover" />
             </span>
           </div>
-          <h1 className={`${fredoka.rounded} mt-7 text-center text-[clamp(2rem,9vw,2.6rem)] font-bold leading-[1.08] drop-shadow-sm`}>Come meet,<br />play &amp; belong</h1>
+          <h1 className={`mt-7 text-center text-[clamp(2rem,8.4vw,2.6rem)] font-bold leading-[1.08] drop-shadow-sm`}>Come meet,<br />play &amp; belong</h1>
         </div>
 
         <div className="text-center">

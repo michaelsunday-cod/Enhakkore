@@ -51,7 +51,7 @@ const CATEGORIES: { key: string; label: string; icon: string; href?: string }[] 
 ];
 const TYPE_TO_TAB: Record<string, string> = { activity: 'activities', event: 'events', trip: 'trips', community: 'communities', group: 'groups', study: 'study', tournament: 'gaming', gaming_session: 'gaming', place: 'places' };
 const SAVE_TYPE: Partial<Record<Card['type'], string>> = { activity: 'ACTIVITY', event: 'EVENT', trip: 'TRIP', place: 'PLACE' };
-const BADGE: Record<Card['type'], string> = { activity: 'bg-[#217a4d]', event: 'bg-[#b42318]', trip: 'bg-[#d4b07a]', community: 'bg-[#d4b07a]', group: 'bg-[#d4b07a]', study: 'bg-[#6b4f24]', tournament: 'bg-[#d4b07a]', gaming_session: 'bg-[#d4b07a]', place: 'bg-[#6b4f24]' };
+const BADGE: Record<Card['type'], string> = { activity: 'bg-[#6b4f24]', event: 'bg-[#6b4f24]', trip: 'bg-[#d4b07a]', community: 'bg-[#d4b07a]', group: 'bg-[#d4b07a]', study: 'bg-[#6b4f24]', tournament: 'bg-[#d4b07a]', gaming_session: 'bg-[#d4b07a]', place: 'bg-[#6b4f24]' };
 
 function Icon({ d, size = 24 }: { d: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
@@ -79,7 +79,7 @@ export function OpportunityCard({ card, saved, onSave, onJoin, wide = false }: {
   const price = card.price ? `${formatMoney({ amount: card.price.amount, currency: card.price.currency })}${card.type === 'trip' ? ' per person' : ''}` : card.free ? 'Free' : null;
   const label = card.action === 'Join' ? 'Join' : card.action === 'Register' ? 'Register' : card.action === 'Book' ? 'View details' : 'View';
   return (
-    <article className={`group relative flex h-full flex-col overflow-hidden rounded-2xl bg-[#111521] text-white shadow-[0_10px_28px_rgba(7,9,15,0.35)] ring-1 ring-white/10 ${wide ? '' : ''}`}>
+    <article className={`group relative flex h-full flex-col overflow-hidden rounded-2xl bg-[#111521] text-white ring-1 ring-white/10 ${wide ? '' : ''}`}>
       <Link href={card.href} className={`relative block ${wide ? 'aspect-[16/8]' : 'aspect-[4/3]'} bg-[radial-gradient(circle_at_30%_20%,#b38a52,#07090f)]`} aria-label={`${card.title} (${card.typeLabel})`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {card.image && <img src={card.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />}
@@ -246,7 +246,7 @@ export function Discover() {
           <p className="mt-2 max-w-xl text-base text-white/85 md:text-lg">Activities, events, trips, communities and more {location?.city ? `around ${location.city}` : location?.country ? `in ${location.country}` : 'around you'}.</p>
           <form
             role="search"
-            className="mt-5 flex max-w-2xl items-center gap-2 rounded-full bg-white/95 p-1.5 pl-4 text-ink shadow-xl"
+            className="mt-5 flex max-w-2xl items-center gap-2 rounded-full bg-white/95 p-1.5 pl-4 text-ink"
             onSubmit={(event) => {
               event.preventDefault();
               set({ q: text.trim() || null });

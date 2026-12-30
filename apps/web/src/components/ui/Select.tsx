@@ -193,7 +193,7 @@ export function Select({ children, value, defaultValue, onChange, name, id, clas
           onKeyDown={keys}
           data-keyboard-managed
           style={{ position: 'fixed', zIndex: 1000, ...pos, ...pinned }}
-          className={`flex flex-col overflow-hidden rounded-2xl p-1.5 text-[0.9375rem] shadow-[0_18px_48px_-12px_rgba(17,17,17,.35)] ring-1 ${dark ? 'bg-[#111521] text-white ring-white/10' : 'bg-white text-[#0b0e16] ring-black/5'}`}
+          className={`flex flex-col overflow-hidden rounded-2xl p-1.5 text-[0.9375rem] ring-1 ${dark ? 'bg-[#111521] text-white ring-white/10' : 'bg-white text-[#0b0e16] ring-black/5'}`}
         >
           {options.length >= searchAt && (
             <label className={`mb-1 flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 ${dark ? 'bg-white/10' : 'bg-[#f7f4ee]'}`}>

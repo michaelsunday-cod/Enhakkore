@@ -81,12 +81,12 @@ function RecruitPanel({ slug, name, isGuild, code, invited, recruiting, isLeader
         </div>
         {isLeader && verified && (
           <button type="button" disabled={busy} onClick={() => act(() => api.post(`/gaming/groups/${slug}/settings`, { recruiting: !recruiting }), recruiting ? 'The directory now shows “Not recruiting”.' : 'The directory now shows “Recruiting”.')} className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-xs font-bold ${recruiting ? 'border-zone-lime/60 text-zone-lime' : 'border-white/25 text-white/70'}`} aria-pressed={recruiting}>
-            <span className={`h-2.5 w-2.5 rounded-full ${recruiting ? 'bg-zone-lime shadow-[0_0_8px_#b38a52]' : 'bg-white/30'}`} />{recruiting ? 'Recruiting' : 'Not recruiting'}
+            <span className={`h-2.5 w-2.5 rounded-full ${recruiting ? 'bg-zone-lime' : 'bg-white/30'}`} />{recruiting ? 'Recruiting' : 'Not recruiting'}
           </button>
         )}
       </div>
       <div role="tablist" aria-label="Ways to recruit" className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto">
-        {tabs.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 text-sm font-semibold ${tab === t.key ? 'bg-zone-cyan text-zone-bg shadow-[0_0_14px_rgba(212,176,122,.45)]' : 'bg-white/5 text-white/80 hover:bg-white/10'}`}>{t.label}</button>)}
+        {tabs.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 text-sm font-semibold ${tab === t.key ? 'bg-zone-cyan text-zone-bg' : 'bg-white/5 text-white/80 hover:bg-white/10'}`}>{t.label}</button>)}
       </div>
       {tab === 'link' && (
         <div className="mt-3 grid gap-2">

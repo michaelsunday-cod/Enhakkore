@@ -64,11 +64,11 @@ export function ActivityJoin({ slug, open, joinMode, initialCount, capacity, cha
             <button type="button" disabled={busy} onClick={() => void leave()} className="inline-flex min-h-12 items-center rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white">✓ You’re going</button>
           </span>
         ) : s === 'REQUESTED' ? (
-          <span className="inline-flex min-h-12 items-center rounded-full bg-[#fbf6ec] px-5 text-sm font-bold text-[#8a6630]">Request sent</span>
+          <span className="inline-flex min-h-12 items-center rounded-full bg-sand px-5 text-sm font-bold text-ink-soft">Request sent</span>
         ) : s === 'WAITLIST' ? (
-          <span className="inline-flex min-h-12 items-center rounded-full bg-[#fbf6ec] px-5 text-sm font-bold text-[#8a6630]">On waiting list</span>
+          <span className="inline-flex min-h-12 items-center rounded-full bg-sand px-5 text-sm font-bold text-ink-soft">On waiting list</span>
         ) : (
-          <button type="button" disabled={busy} onClick={() => void join()} className="inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 text-[0.95rem] font-bold text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)]">
+          <button type="button" disabled={busy} onClick={() => void join()} className="inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 text-[0.95rem] font-bold text-[#0b0d14]">
             {busy ? 'Joining…' : full ? 'Join waiting list' : joinMode === 'APPROVAL' ? 'Request to join' : 'Join Activity'}
           </button>
         )}

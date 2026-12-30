@@ -17,6 +17,7 @@ import {
 } from '@enhakkore/shared';
 import { ImageUpload } from '@/components/uploads/ImageUpload';
 import { SearchSelect, searchWorldCities, type SearchOption } from '@/components/ui/SearchSelect';
+import { Finish, FINISH_MAIN, FINISH_OTHER } from '@/components/ui/Finish';
 import { ApiError, api } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 import { useSession } from '@/lib/session';
@@ -50,7 +51,7 @@ interface ManagedGroup { id: string; name: string; role: string }
 
 const DAYS = [['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]] as const;
 /** How long the green "Published" button shows before the success page. */
-const PUBLISHED_PAUSE_MS = 900;
+const PUBLISHED_PAUSE_MS = 350;
 const LOCAL_KEY = 'enh.host.local.v1';
 const PLACES_KEY = 'enh.host.places';
 
@@ -530,7 +531,13 @@ export function HostBuilder() {
   if (loadError) return <Page><p className="m-4 rounded-2xl bg-[#fdf0ee] p-4 text-sm text-[#b42318]">{loadError}</p></Page>;
   if (!config) return <Page><PickerSkeleton /></Page>;
   if (published) {
-    return <Page><Done result={published} title={f.title} onAnother={() => { setF(EMPTY); setDraftId(null); setPublished(null); dirty.current = false; router.replace('/host'); }} /></Page>;
+    const trip = f.departures[0];
+    const doneFacts = [
+      { label: option?.label ?? 'Listing', value: f.title },
+      { label: 'When', value: isTrip ? (trip ? `${nice(trip.startDate)} → ${nice(trip.endDate)}` : '') : startIso ? when(startIso, zone) : '' },
+      { label: 'Where', value: f.mode === 'ONLINE' ? 'Online' : [f.venue || f.meetingPoint, f.cityName || city?.name].filter(Boolean).join(', ') },
+    ];
+    return <Page><Done result={published} title={f.title} facts={doneFacts} onAnother={() => { setF(EMPTY); setDraftId(null); setPublished(null); dirty.current = false; router.replace('/host'); }} /></Page>;
   }
 
   /* --------------------------- Step 1: what kind --------------------------- */
@@ -881,7 +888,7 @@ export function HostBuilder() {
 
       {toast && (
         <div className="pointer-events-none fixed inset-x-0 top-16 z-[60] flex justify-center px-4" role="status" aria-live="polite">
-          <p className={`max-w-sm rounded-full px-4 py-2.5 text-center text-[0.85rem] font-semibold shadow-lg ${toast.tone === 'bad' ? 'bg-[#b42318] text-white' : 'bg-[#0b0e16] text-white'}`} data-testid="host-toast">{toast.text}</p>
+          <p className={`max-w-sm rounded-full px-4 py-2.5 text-center text-[0.85rem] font-semibold ${toast.tone === 'bad' ? 'bg-[#b42318] text-white' : 'bg-[#0b0e16] text-white'}`} data-testid="host-toast">{toast.text}</p>
         </div>
       )}
     </Page>
@@ -1417,7 +1424,7 @@ function ListingView({ f, option, destination, city, country, startIso, zone, pr
   );
 }
 
-function Done({ result, title, onAnother }: { result: Published; title: string; onAnother: () => void }) {
+function Done({ result, title, facts, onAnother }: { result: Published; title: string; facts: { label: string; value: string }[]; onAnother: () => void }) {
   const [copied, setCopied] = useState(false);
   const link = typeof window !== 'undefined' ? `${window.location.origin}${result.url}` : result.url;
   const live = result.status === 'PUBLISHED';
@@ -1428,17 +1435,22 @@ function Done({ result, title, onAnother }: { result: Published; title: string; 
     } catch { /* cancelled */ }
   };
   return (
-    <div className="mx-auto max-w-md px-4 pt-14 text-center" data-testid="host-done">
-      <div className={`mx-auto grid h-20 w-20 place-items-center rounded-full text-4xl ${live ? 'bg-[#eaf5ef]' : 'bg-[#fbf6ec]'}`} aria-hidden>{live ? '🎉' : '⏳'}</div>
-      <h1 className={`mt-4 text-2xl font-bold ${INK}`}>{live ? (result.visibility === 'PRIVATE' ? 'Live — privately' : 'You’re live!') : 'Submitted for review'}</h1>
-      <p className="mt-1 text-[0.95rem] text-[#5d6474]">{result.message}</p>
-      {result.why && <p className="mt-3 rounded-xl bg-[#fbf6ec] p-3 text-[0.85rem] text-[#6b4f24]">{result.why}</p>}
-      <div className="mt-6 grid gap-2">
-        {live && <Link href={result.url} className="inline-flex h-12 items-center justify-center rounded-full bg-[#111521] text-sm font-semibold text-white">View listing</Link>}
-        {live && <button type="button" onClick={() => void share()} className="h-12 rounded-full border border-[#d8d0c2] text-sm font-semibold text-[#0b0e16]">{copied ? 'Link copied ✓' : result.visibility === 'PRIVATE' ? 'Share the invite link' : 'Share'}</button>}
-        <Link href="/account/host" className="inline-flex h-12 items-center justify-center rounded-full border border-[#d8d0c2] text-sm font-semibold text-[#0b0e16]">Manage what I host</Link>
-        <button type="button" onClick={onAnother} className="h-11 text-sm font-semibold text-[#5d6474] underline">Host something else</button>
-      </div>
+    <div className="mx-auto grid min-h-[80dvh] max-w-md content-center px-4 py-10" data-testid="host-done">
+      <Finish
+        size="page"
+        testId="host-finish"
+        heading="h1"
+        outcome={live ? 'done' : 'waiting'}
+        title={live ? (result.visibility === 'PRIVATE' ? 'Live — privately' : 'You’re live!') : 'Submitted for review'}
+        body={<>{result.message}{result.why ? <> {result.why}</> : null}</>}
+        facts={facts}
+        actions={<>
+          {live && <Link href={result.url} className={FINISH_MAIN}>View listing</Link>}
+          {live && <button type="button" onClick={() => void share()} className={FINISH_OTHER}>{copied ? 'Link copied ✓' : result.visibility === 'PRIVATE' ? 'Share the invite link' : 'Share'}</button>}
+          <Link href="/account/host" className={live ? FINISH_OTHER : FINISH_MAIN}>Manage what I host</Link>
+          <button type="button" onClick={onAnother} className="h-11 text-sm font-semibold text-[#5d6474] underline">Host something else</button>
+        </>}
+      />
     </div>
   );
 }

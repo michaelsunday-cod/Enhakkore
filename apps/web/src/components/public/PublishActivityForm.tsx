@@ -8,6 +8,7 @@ import { uploadFile } from '@/lib/upload';
 import { MoneyInput } from '@/components/ui/MoneyInput';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 import { useSession } from '@/lib/session';
+import { Finish, FinishLink } from '@/components/ui/Finish';
 import { Select } from '@/components/ui/Select';
 
 interface Country {
@@ -73,14 +74,16 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
   }
   if (result) {
     return (
-      <div className="rounded-[1.2rem] border border-safari-100 bg-safari-50 p-6">
-        <p className="font-display text-2xl text-acacia-700">Your activity is live</p>
-        <p className="mt-2 text-ink-soft">{result.message}</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link href={`/activities/${result.slug}`} className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">See the page</Link>
-          <Link href="/account/host" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-bold text-ink">Manage my activities</Link>
-        </div>
-      </div>
+      <Finish
+        outcome="done"
+        testId="activity-published"
+        title="Your activity is live"
+        body={result.message}
+        actions={<>
+          <FinishLink main href={`/activities/${result.slug}`}>See the page</FinishLink>
+          <FinishLink href="/account/host">Manage my activities</FinishLink>
+        </>}
+      />
     );
   }
 

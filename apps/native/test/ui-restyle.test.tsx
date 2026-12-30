@@ -96,7 +96,7 @@ function spyGlyph(name: string): GlyphSeen[] {
 }
 
 describe('Button', () => {
-  test('primary: champagne gold with an obsidian label, 16-point corners, 48 tall and as wide as its container', async () => {
+  test('primary: champagne gold with an obsidian label, 12-point corners, 48 tall and as wide as its container', async () => {
     const onPress = jest.fn();
     await render(<Button label="Donate" onPress={onPress} testID="donate" />);
     const button = screen.getByRole('button', { name: 'Donate' });
@@ -107,11 +107,11 @@ describe('Button', () => {
       backgroundColor: horizon.gold,
       borderColor: horizon.gold,
       borderWidth: 1,
-      borderRadius: 16,
+      borderRadius: radius.button,
       minHeight: 48,
       paddingHorizontal: 24,
     });
-    expect(screen.getByText('Donate')).toHaveStyle({ color: horizon.obsidian, fontSize: 15, lineHeight: 22, fontFamily: fonts.bodySemibold });
+    expect(screen.getByText('Donate')).toHaveStyle({ color: horizon.obsidian, fontSize: 16, lineHeight: 24, fontFamily: fonts.bodySemibold });
 
     await fireEvent.press(button);
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -217,7 +217,7 @@ describe('Button', () => {
 
   test.each([
     ['lg', 52, undefined, 16],
-    ['md', 48, undefined, 15],
+    ['md', 48, undefined, 16],
     ['sm', 40, 4, 14],
   ] as const)('size %s is %i tall and its touch area still reaches 48', async (size, height, slop, fontSize) => {
     await render(<Button label="Go" size={size} onPress={jest.fn()} testID="go" />);
@@ -275,7 +275,7 @@ describe('Button', () => {
 });
 
 describe('Card', () => {
-  test('default: midnight with a hairline, 20-point corners, 16 padding and 12 between children', async () => {
+  test('default: midnight with a hairline, 16-point corners, 16 padding and 12 between children', async () => {
     await render(
       <Card testID="card">
         <RNText>Inside</RNText>
@@ -285,7 +285,7 @@ describe('Card', () => {
       backgroundColor: horizon.midnight,
       borderColor: horizon.border,
       borderWidth: 1,
-      borderRadius: 20,
+      borderRadius: radius.card,
       padding: 16,
       gap: 12,
     });
@@ -313,7 +313,7 @@ describe('Card', () => {
   test("the caller's style and props win (screens set their own gap, padding and layout)", async () => {
     await render(<Card style={{ padding: 0, gap: 4, flexDirection: 'row', marginTop: 8 }} accessibilityRole="summary" testID="card" />);
     const card = screen.getByTestId('card');
-    expect(card).toHaveStyle({ padding: 0, gap: 4, flexDirection: 'row', marginTop: 8, borderRadius: 20 });
+    expect(card).toHaveStyle({ padding: 0, gap: 4, flexDirection: 'row', marginTop: 8, borderRadius: radius.card });
     expect(card.props.accessibilityRole).toBe('summary');
   });
 
@@ -329,7 +329,7 @@ describe('Card', () => {
     expect(button).toBe(screen.getByTestId('trip'));
     expect(button).toHaveStyle({ marginBottom: 12, flex: 1 });
     const box = boxOf('trip');
-    expect(box).toHaveStyle({ backgroundColor: c.surfaceRaised, borderColor: c.border, borderRadius: 20, padding: 16, gap: 12, flexGrow: 1 });
+    expect(box).toHaveStyle({ backgroundColor: c.surfaceRaised, borderColor: c.border, borderRadius: radius.card, padding: 16, gap: 12, flexGrow: 1 });
     expect(flat(box.props.style).marginBottom).toBeUndefined();
 
     await fireEvent(button, 'pressIn');
@@ -364,7 +364,7 @@ describe('Card', () => {
 });
 
 describe('TextField', () => {
-  test('a labelled field: a midnight box with a control outline, 16-point corners and 16-point text', async () => {
+  test('a labelled field: a midnight box with a control outline, 12-point corners and 16-point text', async () => {
     await render(<TextField label="Email" placeholder="you@example.com" testID="email" />);
     const input = screen.getByLabelText('Email');
     expect(input).toBe(screen.getByTestId('email'));
@@ -376,7 +376,7 @@ describe('TextField', () => {
       backgroundColor: horizon.midnight,
       borderColor: horizon.borderControl,
       borderWidth: 1,
-      borderRadius: 16,
+      borderRadius: radius.field,
       minHeight: 48,
     });
   });
@@ -385,7 +385,7 @@ describe('TextField', () => {
     jest.useFakeTimers();
     await render(<TextField label="Email" testID="email" />);
     const ring = screen.getByTestId('email-focus', hidden);
-    expect(ring).toHaveStyle({ borderWidth: 1.5, borderColor: c.gold, position: 'absolute', top: -1, left: -1, right: -1, bottom: -1, borderRadius: 17 });
+    expect(ring).toHaveStyle({ borderWidth: 1.5, borderColor: c.gold, position: 'absolute', top: -1, left: -1, right: -1, bottom: -1, borderRadius: radius.field + 1 });
     expect(animated(ring).opacity).toBe(0);
 
     await fireEvent(screen.getByTestId('email'), 'focus');
@@ -472,7 +472,7 @@ describe('Banner', () => {
     await render(<Banner message="Check the dates" tone="warning" testID="b" />);
     const banner = screen.getByTestId('b');
     expect(banner.props.accessibilityRole).toBe('alert');
-    expect(banner).toHaveStyle({ backgroundColor: c.warningSurface, borderRadius: 12, paddingHorizontal: 16 });
+    expect(banner).toHaveStyle({ backgroundColor: c.warningSurface, borderRadius: radius.small, paddingHorizontal: 16 });
     expect(screen.getByText('Check the dates')).toHaveStyle({ color: c.warning, fontSize: 13, fontFamily: fonts.bodyMedium });
     expect(triangle[0]).toEqual(expect.objectContaining({ size: 16, color: c.warning }));
   });
@@ -485,7 +485,7 @@ describe('Banner', () => {
         <Banner message="Not available" tone="danger" icon={null} variant="strip" testID="s" />
       </>,
     );
-    expect(screen.getByTestId('a')).toHaveStyle({ backgroundColor: c.infoSurface, borderRadius: 12 });
+    expect(screen.getByTestId('a')).toHaveStyle({ backgroundColor: c.infoSurface, borderRadius: radius.small });
     expect(info).toHaveLength(1);
     const strip = screen.getByTestId('s');
     expect(strip).toHaveStyle({ backgroundColor: c.dangerSurface, borderRadius: 0, paddingHorizontal: layout.gutter });
@@ -630,7 +630,7 @@ describe('CrashScreen', () => {
     expect(hostsOf('RCTScrollView')[0]).toHaveStyle({ backgroundColor: light.background });
 
     const tryAgain = screen.getByRole('button', { name: 'Try again' });
-    expect(tryAgain).toHaveStyle({ backgroundColor: light.gold, borderRadius: 16, minHeight: 52 });
+    expect(tryAgain).toHaveStyle({ backgroundColor: light.gold, borderRadius: radius.button, minHeight: 52 });
     expect(screen.getByText('Try again')).toHaveStyle({ color: light.onGold });
     await fireEvent.press(tryAgain);
     expect(retry).toHaveBeenCalledTimes(1);
@@ -641,7 +641,7 @@ describe('CrashScreen', () => {
     const retry = jest.fn(async () => undefined);
     await render(<CrashScreen error={new Error('x')} retry={retry} />);
     const reset = screen.getByRole('button', { name: 'Sign out and start again' });
-    expect(reset).toHaveStyle({ borderColor: light.danger, borderRadius: 16 });
+    expect(reset).toHaveStyle({ borderColor: light.danger, borderRadius: radius.button });
     expect(screen.getByText('Sign out and start again')).toHaveStyle({ color: light.danger });
     await fireEvent.press(reset);
     expect(signOutOnThisPhone).toHaveBeenCalledTimes(1);

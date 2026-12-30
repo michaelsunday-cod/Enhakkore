@@ -91,8 +91,8 @@ export function ImpactScreen() {
         </View>
 
         {/* WSC */}
-        <HeaderPanel style={{ borderRadius: 22, padding: t.space[5], gap: t.space[3] }}>
-          <View style={{ alignSelf: 'flex-start', borderRadius: 14, padding: 8, backgroundColor: 'white' }}>
+        <HeaderPanel style={{ borderRadius: 16, padding: t.space[5], gap: t.space[3] }}>
+          <View style={{ alignSelf: 'flex-start', borderRadius: 12, padding: 8, backgroundColor: 'white' }}>
             <Image source={{ uri: logo }} style={{ width: 120, height: 48 }} contentFit="contain" accessibilityLabel="WSC — We Save Children" />
           </View>
           <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('impact.kicker').toUpperCase()}</Text>
@@ -137,7 +137,7 @@ function ProjectCard({ project }: { project: ImpactProject }) {
       accessibilityRole="link"
       accessibilityLabel={[project.title, project.location].join('. ')}
       testID="impact-card"
-      style={({ pressed }) => ({ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
+      style={({ pressed }) => ({ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
     >
       <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: t.colors.surfaceRaised }}>
         {image ? <Image source={{ uri: sized(image, 430) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}

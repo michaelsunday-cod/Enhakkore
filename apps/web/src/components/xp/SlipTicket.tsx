@@ -45,7 +45,7 @@ export function SlipTicket({ post, compact = false }: { post: PPost; compact?: b
   const waiting = awaitingResult(post);
   const result = slipBadge(post);
   return (
-    <div className="overflow-hidden rounded-2xl bg-[#111521] text-white shadow-[0_10px_30px_-12px_rgba(0,0,0,0.55)] ring-1 ring-white/5" data-testid="slip-ticket">
+    <div className="overflow-hidden rounded-2xl bg-[#111521] text-white ring-1 ring-white/5" data-testid="slip-ticket">
       <div className="flex items-center gap-2 bg-[#07090f] px-3 py-2.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl th-paper bg-white p-1 shadow-sm"><img src="/partners/enhakkore-mark.webp" alt="Enhakkore" className="h-full w-full object-contain" /></span>
         <span className="min-w-0 flex-1">

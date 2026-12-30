@@ -18,7 +18,7 @@ export function AppBar({ title, back, actions, transparent = false, brand = fals
     void api.get<{ unread: number }>('/me/notifications?tab=unread').then((r) => setUnread(r.unread ?? 0)).catch(() => undefined);
   }, [status]);
   // hero: drawn over the page's top photo (white icons, title with a pink underline stroke).
-  const icon = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${hero ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]' : transparent ? 'bg-black/35 text-white backdrop-blur' : 'text-[#0b0e16] hover:bg-[#f4efe6]'}`;
+  const icon = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${hero ? 'text-white drop-' : transparent ? 'bg-black/35 text-white backdrop-blur' : 'text-[#0b0e16] hover:bg-[#f4efe6]'}`;
   return (
     <header className={`${hero ? 'absolute inset-x-0 top-0' : transparent ? 'fixed inset-x-0 top-0' : 'sticky top-0 border-b border-[#f4efe6] bg-white/95 backdrop-blur'} z-40 pt-[env(safe-area-inset-top)]`}>
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:px-4">
@@ -28,14 +28,14 @@ export function AppBar({ title, back, actions, transparent = false, brand = fals
         {brand ? (
           // The brand as plain text, so it sits on the photo or the bar with no box behind it.
           <Link href="/" aria-label="Enhakkore | WSC — Explore" className="flex min-w-0 flex-1 items-center pl-1" data-testid="app-brand">
-            <span className={`truncate text-[1.45rem] font-black italic leading-none tracking-tight ${hero || transparent ? 'text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]' : 'text-[#0b0e16]'}`}>
+            <span className={`truncate text-[1.45rem] font-black italic leading-none tracking-tight ${hero || transparent ? 'text-white drop-' : 'text-[#0b0e16]'}`}>
               Enhakkore <span className={hero || transparent ? 'text-white/70' : 'text-[#8a6630]'} aria-hidden>|</span> WSC
             </span>
             {title && <span className="sr-only">{title}</span>}
           </Link>
         ) : hero ? (
           <h1 className="relative min-w-0 flex-1 pl-1" data-testid="app-title">
-            <span className="relative inline-block text-[1.7rem] font-black italic leading-none tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]">
+            <span className="relative inline-block text-[1.7rem] font-extrabold leading-none tracking-tight text-white drop-">
               {title}
               <svg className="absolute -bottom-2.5 left-[12%] h-3 w-[78%]" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden><defs><linearGradient id="appbar-swoosh" x1="0" x2="1"><stop offset="0" stopColor="#b38a52" /><stop offset="1" stopColor="#b38a52" /></linearGradient></defs><path d="M4 10C60 3 130 2 196 5c-60 1-118 4-170 9-9 1-27 0-22-4Z" fill="url(#appbar-swoosh)" /></svg>
             </span>

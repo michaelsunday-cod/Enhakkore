@@ -183,12 +183,12 @@ export function Composer({
           />
         </div>
         {onMic && (!value.trim() || recording) ? (
-          <button type="button" onClick={onMic} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'} className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)] ${recording ? 'animate-pulse bg-[#d4b07a]' : 'bg-[#d4b07a]'}`}>
+          <button type="button" onClick={onMic} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'} className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[#0b0d14] ${recording ? 'animate-pulse bg-[#d4b07a]' : 'bg-[#d4b07a]'}`}>
             {recording ? <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
           </button>
         ) : (
           // Pressing Send keeps the keyboard open (no blur), so several messages can go one after another.
-          <button disabled={disabled || !value.trim()} aria-label="Send" data-testid="send" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)] disabled:opacity-40">
+          <button disabled={disabled || !value.trim()} aria-label="Send" data-testid="send" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[#0b0d14] disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
           </button>
         )}
@@ -217,7 +217,7 @@ export function Bubble({ mine, author, authorName, avatar, time, children, onTap
         onKeyDown={(event) => onTap && (event.key === 'Enter' || event.key === ' ') && onTap()}
         // Press and hold (or right-click) opens the message's options too.
         onContextMenu={onTap ? (event) => { event.preventDefault(); onTap(); } : undefined}
-        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:max-w-[62%] ${selected ? 'ring-2 ring-[#d4b07a] ring-offset-2 ring-offset-transparent ' : ''}select-none ${tone === 'announcement' ? 'bg-[#f6ecd6] text-[#0b0e16]' : mine ? 'rounded-br-md bg-[#fbf6ec] text-[#111521]' : 'rounded-bl-md bg-white text-[#111521]'}`}
+        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug md:max-w-[62%] ${selected ? 'ring-2 ring-[#d4b07a] ring-offset-2 ring-offset-transparent ' : ''}select-none ${tone === 'announcement' ? 'bg-[#f6ecd6] text-[#0b0e16]' : mine ? 'rounded-br-md bg-[#fbf6ec] text-[#111521]' : 'rounded-bl-md bg-white text-[#111521]'}`}
       >
         {author && !mine && (onAuthorTap ? (
           <button type="button" onClick={(event) => { event.stopPropagation(); onAuthorTap(); }} className="mb-0.5 block text-left text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#b38a52' }}>{author}</button>

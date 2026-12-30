@@ -266,7 +266,7 @@ function Icon({ d }: { d: string }) {
 }
 function TabButton({ on, onClick, label, icon, short }: { on: boolean; onClick: () => void; label: string; icon: string; short?: string }) {
   return (
-    <button type="button" role="tab" aria-selected={on} aria-label={label} onClick={onClick} className={`flex min-h-[3rem] min-w-0 items-center justify-center gap-1.5 rounded-2xl px-2 text-[0.875rem] font-bold whitespace-nowrap transition ${on ? 'bg-[#d4b07a] text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.8)]' : 'bg-white text-[#333] hover:bg-[#fbf6ec]'}`}>
+    <button type="button" role="tab" aria-selected={on} aria-label={label} onClick={onClick} className={`flex min-h-[3rem] min-w-0 items-center justify-center gap-1.5 rounded-2xl px-2 text-[0.875rem] font-bold whitespace-nowrap transition ${on ? 'bg-[#d4b07a] text-[#0b0d14]' : 'bg-white text-[#333] hover:bg-[#fbf6ec]'}`}>
       <Icon d={icon} /><span className={short ? 'hidden min-[400px]:inline' : ''}>{label}</span>{short && <span className="min-[400px]:hidden">{short}</span>}
     </button>
   );

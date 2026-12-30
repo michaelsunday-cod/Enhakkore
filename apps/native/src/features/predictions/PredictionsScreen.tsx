@@ -131,7 +131,7 @@ function MatchCard({ match, picks, locale }: { match: PredictionMatch; picks: Pr
       accessibilityRole="link"
       accessibilityLabel={`${match.home.name} – ${match.away.name}`}
       testID="prediction-card"
-      style={({ pressed }) => ({ borderRadius: 16, padding: t.space[4], gap: t.space[3], borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
+      style={({ pressed }) => ({ borderRadius: 12, padding: t.space[4], gap: t.space[3], borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
     >
       <Text variant="caption" tone="muted" numberOfLines={1}>{[match.league.name, kickoff(match.kickoffAt, locale)].filter(Boolean).join(' · ')}</Text>
       <Teams match={match} />

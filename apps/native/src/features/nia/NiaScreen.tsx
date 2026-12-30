@@ -162,7 +162,7 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
               </Card>
               <Text tone="muted" variant="label">{tr('nia.tryAsking')}</Text>
               {NIA_SUGGESTIONS.map((key) => (
-                <Pressable key={key} onPress={() => void ask(tr(`nia.${key}`))} accessibilityRole="button" style={{ padding: t.space[3], borderRadius: 14, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+                <Pressable key={key} onPress={() => void ask(tr(`nia.${key}`))} accessibilityRole="button" style={{ padding: t.space[3], borderRadius: 12, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
                   <Text>{tr(`nia.${key}`)}</Text>
                 </Pressable>
               ))}
@@ -170,7 +170,7 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
           ) : (
             bubbles.map((b) => (
               <View key={b.key} style={{ gap: t.space[2], alignItems: b.role === 'USER' ? 'flex-end' : 'flex-start' }}>
-                <View style={{ maxWidth: '88%', padding: t.space[3], borderRadius: 16, backgroundColor: b.role === 'USER' ? t.colors.primary : t.colors.surface, borderWidth: b.role === 'USER' ? 0 : 1, borderColor: t.colors.border }}>
+                <View style={{ maxWidth: '88%', padding: t.space[3], borderRadius: 12, backgroundColor: b.role === 'USER' ? t.colors.primary : t.colors.surface, borderWidth: b.role === 'USER' ? 0 : 1, borderColor: t.colors.border }}>
                   <Text tone={b.role === 'USER' ? 'onPrimary' : 'default'} selectable>{b.content}</Text>
                 </View>
                 {b.failed ? (
@@ -193,7 +193,7 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
                       const img = absolute(r.image);
                       const typeKey = resultTypeKey(r.type);
                       return (
-                        <View key={`${r.type}:${r.id}`} style={{ width: 200, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+                        <View key={`${r.type}:${r.id}`} style={{ width: 200, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
                           <Pressable onPress={() => open(r.link)} accessibilityRole="link" accessibilityLabel={r.title}>
                             {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 100 }} contentFit="cover" accessibilityIgnoresInvertColors /> : <View style={{ height: 8 }} />}
                             <View style={{ padding: t.space[2], gap: 2 }}>

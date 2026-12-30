@@ -25,16 +25,8 @@ import './fonts.css';
 import './globals.css';
 import './themes.css';
 
-/**
- * Champagne Night type: Manrope for the interface, Instrument Serif for titles.
- * Served from this site (see fonts.css); these are the files the old Google
- * loader preloaded: Latin Manrope, and Latin Instrument Serif upright and italic.
- */
-const PRELOADED_FONTS = [
-  '/fonts/instrument-serif/instrument-serif-v5-italic-latin.woff2',
-  '/fonts/instrument-serif/instrument-serif-v5-latin.woff2',
-  '/fonts/manrope/manrope-v23-latin.woff2',
-];
+/** The site's typeface, Latin letters, asked for with the page itself so text appears in it at once (see fonts.css). */
+const PRELOADED_FONTS = ['/fonts/schibsted-grotesk/schibsted-grotesk-latin.woff2'];
 
 /** Title, description and icon come from the control centre (Settings → Brand and SEO). */
 export async function generateMetadata(): Promise<Metadata> {
@@ -58,8 +50,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
   // The default theme's pages. ThemeSync changes it with the person's theme.
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+    { media: '(prefers-color-scheme: light)', color: '#f6f6f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#141414' },
   ],
   width: 'device-width',
   initialScale: 1,

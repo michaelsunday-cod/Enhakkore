@@ -100,11 +100,11 @@
   --color-danger-soft: #fdf0ee;
 
   /* --- Type -------------------------------------------------------------- */
-  /* Display: an elegant serif for headings, the "established brand" voice. */
-  --font-serif: var(--font-instrument), 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  /* The logo's wordmark only. Titles and text share one sans (--font-sans). */
+  --font-wordmark: var(--font-instrument), 'Instrument Serif', Georgia, 'Times New Roman', serif;
   --color-cream: #f7f4ee;
   --color-cream-deep: #ebe5da;
-  --font-sans: var(--font-manrope), 'Manrope', -apple-system,
+  --font-sans: var(--font-schibsted), 'Schibsted Grotesk', -apple-system,
     BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   /* Display sizes carry negative tracking; body stays at normal for reading. */
@@ -136,12 +136,18 @@
 
   /* --- Form -------------------------------------------------------------- */
   --radius-card: 1rem;
-  --radius-field: 0.625rem;
+  --radius-field: 0.75rem;
   --radius-pill: 999px;
 
-  --shadow-card: 0 1px 2px rgb(14 17 19 / 0.04), 0 8px 24px -12px rgb(14 17 19 / 0.12);
-  --shadow-raised: 0 2px 4px rgb(14 17 19 / 0.05), 0 18px 40px -16px rgb(14 17 19 / 0.22);
-  --shadow-float: 0 24px 60px -20px rgb(14 17 19 / 0.28);
+  /* Cards sit flat on the grey page: an edge instead of a shadow. Only what floats
+     above the page (menus, sheets) keeps one. */
+  --shadow-xs: 0 0 0 1px rgb(10 10 10 / 0.05);
+  --shadow-sm: 0 0 0 1px rgb(10 10 10 / 0.06);
+  --shadow-md: 0 0 0 1px rgb(10 10 10 / 0.06);
+  --shadow-card: 0 0 0 1px rgb(10 10 10 / 0.06);
+  --shadow-raised: 0 0 0 1px rgb(10 10 10 / 0.08);
+  --shadow-lg: 0 8px 24px -12px rgb(10 10 10 / 0.22);
+  --shadow-float: 0 16px 40px -16px rgb(10 10 10 / 0.28);
 
   --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
@@ -171,7 +177,7 @@ body {
     background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    /* Instrument Serif has one weight: never fake a bold version of it. */
+    /* The font file holds every weight used: never fake one. */
     font-synthesis-weight: none;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -399,6 +405,21 @@ body {
     }
   }
 
+  /* The end of an action (components/ui/Finish.tsx): the circle grows, the tick draws
+     itself, then the words and the details. The same timing as the app (design tokens,
+     motion.finish). With Reduce Motion nothing moves: everything is simply there. */
+  @media (prefers-reduced-motion: no-preference) {
+    .enh-finish-mark { animation: enh-finish-grow 420ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards; }
+    .enh-finish-tick { stroke-dasharray: 1; animation: enh-finish-draw 380ms ease-out 260ms backwards; }
+    .enh-finish-words { animation: enh-finish-rise 280ms ease-out 320ms backwards; }
+    .enh-finish-facts { animation: enh-finish-rise 280ms ease-out 440ms backwards; }
+  }
+  @keyframes enh-finish-grow { from { opacity: 0; transform: scale(0.4); } }
+  @keyframes enh-finish-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes enh-finish-rise { from { opacity: 0; transform: translateY(12px); } }
+  .enh-finish-dialog { background-color: var(--page, #f6f6f6) !important; }
+  .enh-finish-dialog::backdrop { background: rgb(10 10 10 / 0.45); }
+
   /* The publish tick: grows in once. Only used under motion-safe. */
   @keyframes enh-tick {
     from {
@@ -427,34 +448,31 @@ body {
 
 /* ==========================================================================
    Editorial layer — the international, premium voice.
-   Serif display headings over a clean sans body; cream grounds; gold hairlines.
+   Bold sans titles over the same sans body; hierarchy from size, weight and space.
    ========================================================================== */
 
 @layer components {
   .font-display {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    letter-spacing: -0.01em;
-  }
-  .display-xl {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: clamp(2.6rem, 7vw, 5.25rem);
-    line-height: 0.98;
+    font-weight: 700;
     letter-spacing: -0.02em;
   }
+  .display-xl {
+    font-weight: 700;
+    font-size: clamp(2.25rem, 5.6vw, 4.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+  }
   .display-lg {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: clamp(2.1rem, 4.6vw, 3.5rem);
-    line-height: 1.04;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    font-size: clamp(1.85rem, 3.8vw, 2.9rem);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
   }
   .display-md {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: clamp(1.7rem, 3vw, 2.4rem);
-    line-height: 1.1;
+    font-weight: 700;
+    font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
   .kicker {
     display: inline-flex;
@@ -550,8 +568,8 @@ body {
 
 /* Admin User Manual (/admin/help) */
 .manual { font-size: 0.9375rem; line-height: 1.6; color: #232838; }
-.manual h1 { font-family: var(--font-display, serif); font-size: 1.8rem; color: #111521; margin: 0 0 0.75rem; }
-.manual h2 { font-family: var(--font-display, serif); font-size: 1.35rem; color: #111521; margin: 2rem 0 0.5rem; scroll-margin-top: 5rem; border-top: 1px solid #e9e4da; padding-top: 1.25rem; }
+.manual h1 { font-family: var(--font-sans); font-size: 1.8rem; color: #111521; margin: 0 0 0.75rem; }
+.manual h2 { font-family: var(--font-sans); font-size: 1.35rem; color: #111521; margin: 2rem 0 0.5rem; scroll-margin-top: 5rem; border-top: 1px solid #e9e4da; padding-top: 1.25rem; }
 .manual h3 { font-weight: 700; margin: 1.25rem 0 0.4rem; }
 .manual p, .manual ul, .manual ol, .manual table { margin: 0.6rem 0; }
 .manual ul { list-style: disc; padding-left: 1.25rem; }
@@ -960,7 +978,7 @@ html[data-intro='off'] .enh-intro { display: none; }
 .enh-intro .bar:nth-of-type(3) { animation-delay: .88s; }
 .enh-intro .dot { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: enh-intro-pop .5s cubic-bezier(.34,1.8,.5,1) 1.12s forwards; }
 .enh-intro .glint { opacity: 0; animation: enh-intro-glint .7s ease 1.3s; }
-.enh-intro-word { display: flex; margin-top: 18px; padding-left: .22em; font-family: var(--font-serif); font-size: 26px; letter-spacing: .22em; color: #f4efe6; }
+.enh-intro-word { display: flex; margin-top: 18px; padding-left: .22em; font-family: var(--font-wordmark); font-size: 26px; letter-spacing: .22em; color: #f4efe6; }
 .enh-intro-word span { opacity: 0; transform: translateY(8px); animation: enh-intro-letter .5s cubic-bezier(.2,.8,.2,1) forwards; }
 .enh-intro-skip { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(244,239,230,.72); }
 @keyframes enh-intro-draw { to { stroke-dashoffset: 0; } }
@@ -1009,3 +1027,13 @@ html[data-intro='off'] .enh-intro { display: none; }
     background: white; border-radius: var(--plate-radius, 1rem); padding: var(--plate-pad, 0.75rem 1rem);
   }
 }
+
+/* Buttons have the design's 12px corners, as in the app; chips, tabs, circles and search pills stay round.
+   One rule instead of hundreds of class names: the round class also tells the colour themes (postcss/theme-roles.cjs)
+   which dark shapes are controls, so it stays on them. Unlayered, so it wins over the utility. */
+:is(a, button, span):is(.h-11, .h-12, .h-14, .min-h-11, .min-h-12, .min-h-14).rounded-full:not(.w-11, .w-12, .w-14, .min-w-11.justify-center.p-0, [aria-pressed], [role='tab'], [role='switch'], [role='radio']) {
+  border-radius: var(--radius-field);
+}
+
+/* Ticks, radios and sliders the browser draws: the theme's ink, not the browser's blue. */
+:where(input[type='radio'], input[type='checkbox'], input[type='range'], progress) { accent-color: var(--t-ink, #07090f); }

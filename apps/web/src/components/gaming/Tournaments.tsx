@@ -97,7 +97,7 @@ export function TournamentDiscover() {
                     {t.startsAt ? new Date(t.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'Date to be announced'}
                     {' · '}{t.entries}{t.slots ? `/${t.slots}` : ''} entries{t.prizeStated ? ' · prize stated by organiser' : ''}
                   </span>
-                  <span className={`mt-2 inline-block w-fit rounded-full px-2.5 py-0.5 text-xs font-bold ${t.registrationOpen ? 'bg-safari-500 text-white' : 'bg-sand text-ink-soft'}`}>{t.registrationOpen ? 'Free · registration open' : t.status.replace(/_/g, ' ').toLowerCase()}</span>
+                  <span className={`mt-2 inline-block w-fit rounded-full px-2.5 py-0.5 text-xs font-bold ${t.registrationOpen ? 'bg-acacia-600 text-white' : 'bg-sand text-ink-soft'}`}>{t.registrationOpen ? 'Free · registration open' : t.status.replace(/_/g, ' ').toLowerCase()}</span>
                 </span>
               </Link>
             </li>
@@ -404,7 +404,7 @@ export function TournamentChat({ tournamentId, slug }: { tournamentId: string; s
       <p className="text-xl font-bold uppercase tracking-wide text-white">Players&apos; chat</p>
       <p className="mt-1 text-sm text-white/70">Meet the other players and the organiser: agree match times, share room IDs and get updates.</p>
       {status === 'authenticated' ? (
-        <button type="button" disabled={busy} onClick={() => void open()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg shadow-[0_0_20px_rgba(212,176,122,.45)] disabled:opacity-60">💬 {busy ? 'Opening…' : 'Open players’ chat'}</button>
+        <button type="button" disabled={busy} onClick={() => void open()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg disabled:opacity-60">💬 {busy ? 'Opening…' : 'Open players’ chat'}</button>
       ) : (
         <Link href={`/signin?next=/experiences/gaming/${slug}`} className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-zone-cyan/60 px-5 text-sm font-semibold text-white">Sign in to chat</Link>
       )}

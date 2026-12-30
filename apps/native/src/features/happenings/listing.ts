@@ -205,6 +205,8 @@ export interface RegisterResult {
   /** Repair 5 (P-5): when an unpaid hold ends, from the server, in the event's time zone. */
   holdExpiresAt?: string | null;
   timezone?: string;
+  /** The account was already registered: this is that registration, not a new one. */
+  alreadyRegistered?: boolean;
 }
 
 /** POST /community/events/:slug/register, exactly as the website's form sends it. */

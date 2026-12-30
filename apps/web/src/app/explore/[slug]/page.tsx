@@ -161,7 +161,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
                       </div>
                       {(r.amenities?.length ?? 0) > 0 && <p className="mt-2 text-sm text-[#232838]">{r.amenities!.join(' · ')}</p>}
                       {reserveHref(r.name) && !place.isDemo && (
-                        <a href={reserveHref(r.name || undefined)!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-[#217a4d] px-4 text-sm font-semibold text-white"><SocialIcon platform="whatsapp" size={18} /> Reserve this room</a>
+                        <a href={reserveHref(r.name || undefined)!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong bg-white px-4 text-sm font-semibold text-acacia-700"><SocialIcon platform="whatsapp" size={18} /> Reserve this room</a>
                       )}
                     </div>
                   </li>
@@ -293,7 +293,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-clay-600">{kind === 'STAY' ? 'Reserve a room' : kind === 'FOOD' || kind === 'NIGHTLIFE' ? 'Reserve' : 'Book or ask'}</p>
             {placeWa && !place.isDemo ? (
               <>
-                <a href={reserveHref()!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#217a4d] text-[0.9375rem] font-bold text-white"><SocialIcon platform="whatsapp" size={20} /> Reserve on WhatsApp</a>
+                <a href={reserveHref()!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#d4b07a] text-[0.9375rem] font-bold text-[#0b0d14]"><SocialIcon platform="whatsapp" size={20} /> Reserve on WhatsApp</a>
                 <p className="mt-2 text-xs leading-relaxed text-ink-muted">Your message goes straight to {String(place.name)}, saying you found them on Enhakkore Travel &amp; Impact. They confirm availability and price with you.</p>
               </>
             ) : null}
@@ -320,7 +320,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
               </a>
             ) : null}
             {!placeWa && (
-              <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+              <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line-strong bg-white text-sm font-bold text-acacia-700">
                 <SocialIcon platform="whatsapp" size={18} /> Ask Enhakkore on WhatsApp
               </a>
             )}
@@ -366,7 +366,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
             <SocialIcon platform="whatsapp" size={20} />WhatsApp
           </a>
         )}
-        <a href={placeWa ? reserveHref()! : place.bookingMode === 'EXTERNAL' && place.bookingUrl ? String(place.bookingUrl) : rooms.length ? '#rooms' : '#book'} target={placeWa || place.bookingMode === 'EXTERNAL' ? '_blank' : undefined} rel="noreferrer noopener" className={`inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[0.9375rem] font-semibold text-[#0b0d14] ${placeWa ? 'bg-[#217a4d]' : 'bg-[#d4b07a]'}`}>
+        <a href={placeWa ? reserveHref()! : place.bookingMode === 'EXTERNAL' && place.bookingUrl ? String(place.bookingUrl) : rooms.length ? '#rooms' : '#book'} target={placeWa || place.bookingMode === 'EXTERNAL' ? '_blank' : undefined} rel="noreferrer noopener" className={`inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[0.9375rem] font-semibold text-[#0b0d14] bg-[#d4b07a]`}>
           {placeWa ? <SocialIcon platform="whatsapp" size={20} /> : null}{kind === 'STAY' ? 'Reserve a room' : kind === 'FOOD' || kind === 'NIGHTLIFE' ? 'Reserve a table' : placeWa ? 'Reserve on WhatsApp' : 'Enquire'}
         </a>
       </div>

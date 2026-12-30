@@ -115,6 +115,23 @@ describe('reporting a payment', () => {
     expect(screen.queryByTestId('receipt-amount-read')).toBeNull();
   });
 
+  it('a receipt that was sent waits to be checked: a grey clock, never a green tick', async () => {
+    await openReceipt('USD', 25_000, null);
+    await send();
+    expect(await screen.findByTestId('receipt-done-waiting', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('receipt-done-done', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('receipt-done-amount')).toHaveTextContent('$250.00');
+  });
+
+  it('a receipt that could not be sent shows the reason and no finish screen', async () => {
+    mockSend.mockRejectedValue(new TypeError('Network request failed'));
+    await openReceipt('USD', 25_000, null);
+    await send();
+    expect(await screen.findByTestId('receipt-problem')).toBeTruthy();
+    expect(screen.queryByTestId('receipt-done')).toBeNull();
+    expect(screen.getByTestId('receipt-ref').props.value).toBe('SAMPLE123');
+  });
+
   it('says the amount in Swahili exactly as approved', async () => {
     await initI18n('sw');
     try {

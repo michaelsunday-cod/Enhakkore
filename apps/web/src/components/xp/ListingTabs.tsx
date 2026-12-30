@@ -60,10 +60,10 @@ export function ListingTabs({ kind, subjectId, overview, extra, bleed = true }: 
 
   return (
     <div>
-      <div role="tablist" aria-label="Sections" className={`sticky top-0 z-20 mb-4 flex gap-1.5 overflow-x-auto border-b border-[#ece6da] bg-white/95 py-2 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${bleed ? '-mx-5 px-5 sm:-mx-8 sm:px-8' : ''}`}>
+      <div role="tablist" aria-label="Sections" className={`sticky top-0 z-20 mb-4 flex gap-1.5 overflow-x-auto border-b border-[#ece6da] bg-[color:var(--page,#fff)] py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${bleed ? '-mx-5 px-5 sm:-mx-8 sm:px-8' : ''}`}>
         {tabs.map((t) => (
           <button key={t.key} type="button" role="tab" aria-selected={current === t.key} data-tab={t.key} onClick={() => setTab(t.key)}
-            className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-bold transition ${current === t.key ? 'bg-[#0b1a33] text-[#e3c891]' : 'bg-[#f7f4ee] text-[#0b0e16] hover:bg-[#efe9dd]'}`}>
+            className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-bold transition ${current === t.key ? 'bg-[#111521] text-white' : 'bg-[#f7f4ee] text-[#0b0e16] hover:bg-[#efe9dd]'}`}>
             {t.label}
           </button>
         ))}
@@ -228,7 +228,7 @@ function Choice({ label, value, options, onPick }: { label: string; value: strin
       <legend className="text-sm font-bold">{label}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map(([v, text]) => (
-          <button key={v} type="button" aria-pressed={value === v} onClick={() => value !== v && onPick(v)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${value === v ? 'bg-[#0b1a33] text-[#e3c891]' : 'bg-[#f7f4ee] text-[#0b0e16]'}`}>{text}</button>
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => value !== v && onPick(v)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${value === v ? 'bg-[#111521] text-white' : 'bg-[#f7f4ee] text-[#0b0e16]'}`}>{text}</button>
         ))}
       </div>
     </fieldset>

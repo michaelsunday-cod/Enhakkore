@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { formatMoney, payByLine } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { FinishDialog, FinishLink } from '@/components/ui/Finish';
 import { CopyButton } from './Actions';
 import { PaymentSafety } from './PaymentSafety';
 import { useEventViewer } from './TicketNote';
@@ -36,7 +37,7 @@ interface Result {
 /** Repair 5 (P-5): the pay-by time of a held ticket, in the event's time zone. */
 function PayBy({ at, zone }: { at?: string | null; zone: string }) {
   if (!at) return null;
-  return <p className="rounded-xl bg-[#fdf3e2] p-3 text-sm font-semibold text-acacia-700" data-testid="pay-by">{payByLine(at, zone)}</p>;
+  return <p className="rounded-xl bg-sand p-3 text-sm font-semibold text-acacia-700" data-testid="pay-by">{payByLine(at, zone)}</p>;
 }
 
 /** How to pay: the event's own instructions and the payment methods Enhakkore gives (never numbers from a description). */
@@ -63,7 +64,7 @@ function PaymentDetails({ instructions, methods }: { instructions: string | null
 }
 
 /** Registration for an Enhakkore-hosted event. Places are held; payment is verified by the team. */
-export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Africa/Dar_es_Salaam', minAge = null }: { slug: string; tickets: Ticket[]; whatsappHref: string; zone?: string; minAge?: number | null }) {
+export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Africa/Dar_es_Salaam', minAge = null, title }: { slug: string; title?: string; tickets: Ticket[]; whatsappHref: string; zone?: string; minAge?: number | null }) {
   const { user, status } = useSession();
   // Prices the API reported as changed since the page loaded (B5): shown here, and sent back once agreed.
   const [changed, setChanged] = useState<Record<string, { price: number; currency: string }>>({});
@@ -72,6 +73,8 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
   const [ticketId, setTicketId] = useState(available[0]?.id ?? '');
   const [quantity, setQuantity] = useState(1);
   const [result, setResult] = useState<Result | null>(null);
+  // The finish screen for the answer just received; closing it leaves the same facts in the panel.
+  const [finish, setFinish] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ticket = tickets.find((item) => item.id === ticketId);
@@ -87,7 +90,7 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
     const paidEvent = tickets.some((item) => item.price > 0);
     return (
       <div className="grid gap-3" data-testid="event-registered">
-        <div className={`rounded-xl p-4 ${confirmed ? 'bg-safari-50' : 'bg-[#fdf3e2]'}`}>
+        <div className={`rounded-xl p-4 ${confirmed ? 'bg-safari-50' : 'bg-sand'}`}>
           <p className="font-display text-xl text-acacia-700">{confirmed ? '✓ You’re registered' : mine.amountDue > 0 ? 'Your places are held' : 'Awaiting confirmation'}</p>
           <p className="mt-1 text-sm text-ink-soft">
             Reference <strong>{mine.reference}</strong> — show it at the door.
@@ -98,7 +101,7 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
         {/* Repair 5 (P-5): the payment details stay on the page after the registration reply. */}
         {!confirmed && mine.amountDue > 0 && mine.paymentMethods && <PaymentDetails instructions={mine.paymentInstructions ?? null} methods={mine.paymentMethods} />}
         {!confirmed && mine.amountDue > 0 && (
-          <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${mine.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-[#217a4d] text-sm font-bold text-white">
+          <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${mine.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full border border-line-strong bg-white text-sm font-bold text-acacia-700">
             Send payment confirmation on WhatsApp
           </a>
         )}
@@ -112,10 +115,37 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
 
   if (available.length === 0) return <p className="rounded-xl bg-sand p-4 text-sm font-semibold text-ink-muted">Sold out.</p>;
 
+  if (result && finish) {
+    const confirmed = result.status === 'CONFIRMED';
+    return (
+      <FinishDialog
+        testId="event-register-done"
+        outcome={confirmed ? 'done' : 'waiting'}
+        title={result.alreadyRegistered ? 'You’re already registered' : confirmed ? 'You are registered' : result.amountDue > 0 ? 'Your places are held' : 'Awaiting confirmation'}
+        body={confirmed ? 'Show the reference at the door.' : result.amountDue > 0 ? 'Your registration is confirmed once the payment is verified.' : null}
+        facts={[
+          { label: 'Event', value: title },
+          { label: 'Tickets', value: ticket && !result.alreadyRegistered ? `${quantity} × ${ticket.name}` : null },
+          { label: 'To pay', value: !confirmed && result.amountDue > 0 ? formatMoney({ amount: result.amountDue, currency: result.currency }) : null },
+          { label: 'Reference', value: result.reference },
+        ]}
+        onClose={() => setFinish(false)}
+        actions={!confirmed && result.amountDue > 0 ? <FinishLink main href={`${whatsappHref}${encodeURIComponent(` My reference is ${result.reference}.`)}`}>Send payment confirmation on WhatsApp</FinishLink> : null}
+      >
+        {!confirmed && (
+          <div className="grid gap-3">
+            <PayBy at={result.holdExpiresAt} zone={result.timezone ?? zone} />
+            <PaymentDetails instructions={result.paymentInstructions} methods={result.paymentMethods} />
+          </div>
+        )}
+      </FinishDialog>
+    );
+  }
+
   if (result) {
     return (
       <div className="grid gap-3">
-        <div className="rounded-xl bg-safari-50 p-4">
+        <div className={`rounded-xl p-4 ${result.status === 'CONFIRMED' ? 'bg-safari-50' : 'bg-sand'}`}>
           <p className="font-display text-xl text-acacia-700">{result.alreadyRegistered ? 'You’re already registered' : result.status === 'CONFIRMED' ? 'You are registered' : 'Your places are held'}</p>
           <p className="mt-1 text-sm text-ink-soft">
             Reference <strong>{result.reference}</strong> — show it at the door.
@@ -126,7 +156,7 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
           <>
             <PayBy at={result.holdExpiresAt} zone={result.timezone ?? zone} />
             <PaymentDetails instructions={result.paymentInstructions} methods={result.paymentMethods} />
-            <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-[#217a4d] text-sm font-bold text-white">
+            <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full border border-line-strong bg-white text-sm font-bold text-acacia-700">
               Send payment confirmation on WhatsApp
             </a>
           </>
@@ -144,8 +174,7 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
         setBusy(true);
         setError(null);
         try {
-          setResult(
-            await api.post<Result>(`/community/events/${slug}/register`, {
+          const answer = await api.post<Result>(`/community/events/${slug}/register`, {
               ticketId,
               quantity,
               // The price the buyer saw and agreed to: the API refuses if it is no longer the ticket's price.
@@ -155,8 +184,9 @@ export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Afric
               phone: String(form.get('phone')),
               email: String(form.get('email') ?? ''),
               website: String(form.get('website') ?? ''),
-            }),
-          );
+            });
+          setResult(answer);
+          setFinish(true);
           // A confirmed (free) registration opens the event chat: the section bar picks it up.
           window.dispatchEvent(new Event('enh:listing-joined'));
         } catch (caught) {

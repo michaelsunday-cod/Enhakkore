@@ -146,7 +146,7 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
               <li key={r.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2">
                 <span className="flex min-w-0 items-center gap-2"><Avatar name={r.member.name} src={r.member.avatarUrl} size="xs" /><span className="min-w-0"><span className="block truncate font-semibold">{r.member.name}</span>{r.message && <span className="block truncate text-xs text-ink-muted">“{r.message}”</span>}</span></span>
                 <span className="flex gap-1">
-                  <button type="button" className="h-10 rounded-full bg-[#217a4d] px-3 text-xs font-bold text-white" onClick={async () => { await api.post(`/community/groups/${slug}/requests/${r.userId}`, { accept: true }).catch(() => undefined); await Promise.all([loadRequests(), load()]); }}>Accept</button>
+                  <button type="button" className="h-10 rounded-full bg-acacia-600 px-3 text-xs font-bold text-white" onClick={async () => { await api.post(`/community/groups/${slug}/requests/${r.userId}`, { accept: true }).catch(() => undefined); await Promise.all([loadRequests(), load()]); }}>Accept</button>
                   <button type="button" className="h-10 rounded-full border border-line px-3 text-xs font-semibold" onClick={async () => { await api.post(`/community/groups/${slug}/requests/${r.userId}`, { accept: false }).catch(() => undefined); await loadRequests(); }}>Decline</button>
                 </span>
               </li>
@@ -189,7 +189,7 @@ export function CommunityApplyForm({ categories, countries }: { categories: { id
       </p>
     );
   }
-  if (message) return <p className="rounded-xl bg-safari-50 p-4 text-sm text-safari-700">{message}</p>;
+  if (message) return <p className="rounded-xl bg-sand p-4 text-sm text-ink-soft" role="status">{message}</p>;
   return (
     <form
       className="grid gap-3"

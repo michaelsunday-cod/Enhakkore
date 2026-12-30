@@ -15,7 +15,7 @@ export function CommunityTile({ community }: { community: CommunityCard & { offi
       badges={[
         ...(community.isDemo ? [{ label: 'Demo', tone: 'demo' as const }] : []),
         ...(community.official ? [{ label: 'Official', tone: 'green' as const }] : []),
-        ...(community.accessType === 'PRIVATE' ? [{ label: 'Private', tone: 'green' as const }] : []),
+        ...(community.accessType === 'PRIVATE' ? [{ label: 'Private', tone: 'muted' as const }] : []),
       ]}
       meta={[community.summary, `${community.memberCount} member${community.memberCount === 1 ? '' : 's'}`, [community.city?.name, community.country?.name].filter(Boolean).join(', ')]}
     />

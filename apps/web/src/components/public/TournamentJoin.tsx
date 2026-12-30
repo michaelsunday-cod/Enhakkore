@@ -46,7 +46,7 @@ export function TournamentJoin({ slug, format, teamSize, open, minAge }: { slug:
 
   if (viewer?.reference) {
     return (
-      <div className="rounded-[1.1rem] border border-safari-100 bg-safari-50 p-5">
+      <div className={`rounded-[1.1rem] border p-5 ${viewer.status === 'CONFIRMED' ? 'border-safari-100 bg-safari-50' : 'border-line bg-[color:var(--color-cream)]'}`}>
         <p className="font-display text-xl text-acacia-700">You are registered</p>
         <p className="mt-1 text-sm text-ink-soft">Reference <strong>{viewer.reference}</strong> · {viewer.status?.toLowerCase()}</p>
         {viewer.teamName && <p className="mt-1 text-sm text-ink-soft">Team <strong>{viewer.teamName}</strong>{viewer.members?.length ? ` · ${viewer.members.map((member) => member.playerName).join(', ')}` : ''}</p>}

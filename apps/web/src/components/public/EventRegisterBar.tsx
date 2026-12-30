@@ -14,7 +14,7 @@ export function EventRegisterBar({ slug, href, paid }: { slug: string; href: str
   if (reg?.status === 'CONFIRMED') return <span className={`${base} bg-[#e6f4ec] text-[#1d6b43]`} data-testid="event-bar-state">✓ You’re registered</span>;
   if (reg) {
     return (
-      <a href="#register" className={`${base} bg-[#fdf3e2] text-[#8a6630]`} data-testid="event-bar-state">
+      <a href="#register" className={`${base} bg-sand text-ink-soft`} data-testid="event-bar-state">
         {reg.amountDue > 0 ? 'Payment pending' : 'Awaiting confirmation'}
       </a>
     );

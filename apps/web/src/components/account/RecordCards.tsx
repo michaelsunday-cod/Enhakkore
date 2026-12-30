@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-/** Status colours: green confirmed/paid, amber pending, red declined/cancelled, navy used/completed. */
+/** Status colours: green confirmed/paid, grey pending, red declined/cancelled, navy used/completed. */
 const TONES: Record<string, string> = {
   green: 'bg-[#217a4d] text-white',
-  amber: 'bg-[#d4b07a] text-[#07090f]',
+  amber: 'bg-white/90 text-[#5d6474]',
   red: 'bg-[#b42318] text-white',
   navy: 'bg-[#d4b07a] text-[#0b0d14]',
   grey: 'bg-white/85 text-[#07090f]',
@@ -73,7 +73,7 @@ export function RecordCard({
   footer?: ReactNode;
 }) {
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_6px_18px_rgba(7,9,15,0.08)]">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white">
       <Link href={href} className="relative block aspect-[16/8] bg-[#111521]" aria-label={`${title} — ${action}`}>
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element

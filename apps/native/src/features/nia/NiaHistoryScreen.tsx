@@ -97,7 +97,7 @@ export function NiaHistoryScreen() {
           <Card><Text tone="muted">{tr('nia.noHistory')}</Text></Card>
         ) : (
           items.map((c) => (
-            <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderRadius: 14, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+            <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3], borderRadius: 12, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
               <Pressable onPress={() => router.push(`/nia?c=${encodeURIComponent(c.id)}`)} accessibilityRole="button" accessibilityLabel={c.title} style={{ flex: 1, gap: 2 }}>
                 <Text weight="semibold" numberOfLines={1}>{c.title}</Text>
                 <Text variant="caption" tone="muted">{new Date(c.updatedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>

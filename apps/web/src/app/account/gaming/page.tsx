@@ -68,7 +68,7 @@ export default function GamingHubPage() {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist" aria-label="Gaming Hub">
             {TABS.map((t) => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => choose(t.key)} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === t.key ? 'bg-zone-cyan text-zone-bg shadow-[0_0_16px_rgba(212,176,122,.45)]' : 'bg-white/5 text-white ring-1 ring-white/10 hover:ring-zone-cyan/50'}`}>{t.label}</button>
+              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => choose(t.key)} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === t.key ? 'bg-zone-cyan text-zone-bg' : 'bg-white/5 text-white ring-1 ring-white/10 hover:ring-zone-cyan/50'}`}>{t.label}</button>
             ))}
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">

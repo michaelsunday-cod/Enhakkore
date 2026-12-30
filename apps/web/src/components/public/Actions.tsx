@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Finish, FinishLink } from '@/components/ui/Finish';
 import { cx } from '@/components/ui';
 import { Select } from '@/components/ui/Select';
 
@@ -77,15 +78,14 @@ export function EnquiryForm({ type, subjectType, subjectId, subjectTitle, headin
 
   if (state === 'sent') {
     return (
-      <div className="rounded-[1.1rem] border border-safari-100 bg-safari-50 p-5">
-        <p className="font-display text-xl text-acacia-700">Enquiry received</p>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Reference <strong>{reference}</strong>. This is not a confirmed booking — the team will reply to confirm availability and details. For a faster answer, message us on WhatsApp.
-        </p>
-        <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 items-center rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white">
-          Continue on WhatsApp
-        </a>
-      </div>
+      <Finish
+        outcome="waiting"
+        testId="enquiry-done"
+        title="Enquiry received"
+        body="This is not a confirmed booking — the team will reply to confirm availability and details. For a faster answer, message us on WhatsApp."
+        facts={[{ label: 'About', value: subjectTitle }, { label: 'Reference', value: reference }]}
+        actions={<FinishLink href={whatsappHref}>Continue on WhatsApp</FinishLink>}
+      />
     );
   }
 

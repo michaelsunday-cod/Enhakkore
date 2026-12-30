@@ -517,7 +517,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
   const categoryLabel = activeLevel ? (activeLevel.subs.find((item) => item.key === level2)?.label ?? `All ${activeLevel.label}`) : 'Everything';
 
   const Card = current ? (
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-white text-ink shadow-2xl">
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-white text-ink">
       <div className="relative aspect-[16/9] bg-acacia-700">
         {current.image && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -645,7 +645,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
 
   return (
     <section ref={wrapper} className={card
-      ? `relative isolate flex overflow-hidden text-white bg-[radial-gradient(70%_60%_at_85%_20%,rgba(212,176,122,.30),transparent_65%),linear-gradient(135deg,#111521,#1a2030_55%,#6b4f24)] shadow-[0_18px_40px_-24px_rgba(60,10,90,0.8)] bleed !px-0 ${mode === 'locate' ? 'min-h-[max(34rem,calc(100svh-8rem))]' : 'min-h-[25rem] md:min-h-[28rem]'}`
+      ? `relative isolate flex overflow-hidden text-white bg-[radial-gradient(70%_60%_at_85%_20%,rgba(212,176,122,.30),transparent_65%),linear-gradient(135deg,#111521,#1a2030_55%,#6b4f24)] bleed !px-0 ${mode === 'locate' ? 'min-h-[max(34rem,calc(100svh-8rem))]' : 'min-h-[25rem] md:min-h-[28rem]'}`
       : 'band-hero relative isolate flex min-h-[max(36rem,calc(100svh-7.25rem))] overflow-hidden text-white md:min-h-[max(38rem,calc(100svh-4.5rem))] lg:min-h-[max(36rem,min(calc(100svh-4.5rem),58rem))]'} aria-label="Enhakkore around the world">
       {/* Atmosphere glow behind the globe */}
       <div aria-hidden className={`enh-atmosphere ${card ? 'enh-atmosphere-card' : ''} ${mode === 'locate' ? 'enh-atmosphere-locate' : ''}`} />
@@ -693,7 +693,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           </h1>
           <p className="mt-3 max-w-md text-[0.9375rem] leading-snug text-white/85 md:text-lg md:leading-relaxed">{hero.subtitle}</p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <Link href={hero.primaryHref} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700 shadow-lg transition hover:bg-clay-500 hover:text-white">{hero.primaryLabel} →</Link>
+            <Link href={hero.primaryHref} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700 transition hover:bg-clay-500 hover:text-white">{hero.primaryLabel} →</Link>
             <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center gap-2 rounded-full border border-clay-400/80 bg-[#07090f]/40 px-5 text-sm font-semibold text-white backdrop-blur hover:bg-white/10">
               <Svg d="M12 3v3M12 18v3M3 12h3M18 12h3 M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" size={18} /> Locate
             </button>

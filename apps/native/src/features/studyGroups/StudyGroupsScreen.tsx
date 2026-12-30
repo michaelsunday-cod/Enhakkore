@@ -56,7 +56,7 @@ export function StudyGroupsScreen() {
           );
         })}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], margin: t.space[3], paddingHorizontal: t.space[3], borderRadius: 24, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], margin: t.space[3], paddingHorizontal: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
         <Ionicons name="search" size={18} color={t.colors.textMuted} />
         <TextInput
           value={text}
@@ -106,7 +106,7 @@ function MineRow({ g, onPress }: { g: StudyGroupInboxItem; onPress: () => void }
   const t = useTheme();
   const { t: tr } = useTranslation();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={g.name} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <Avatar name={g.name} uri={absolute(g.coverImage)} size={48} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -133,7 +133,7 @@ function DiscoverRow({ g }: { g: StudyGroupCard }) {
   const { t: tr } = useTranslation();
   const place = [g.institution, g.city?.name, g.country?.name].filter(Boolean).join(', ');
   return (
-    <Pressable onPress={() => router.push(`/study-groups/${g.slug}`)} accessibilityRole="button" accessibilityLabel={g.name} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
+    <Pressable onPress={() => router.push(`/study-groups/${g.slug}`)} accessibilityRole="button" accessibilityLabel={g.name} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
       <Avatar name={g.name} uri={absolute(g.coverImage ?? null)} size={48} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text weight="semibold" numberOfLines={1}>{g.accessType === 'PRIVATE' ? '🔒 ' : ''}{g.name}</Text>

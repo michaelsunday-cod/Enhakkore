@@ -140,7 +140,7 @@ function CardEditor({ games, gamesLoading, initial, onClose }: { games: HubGame[
             {shown.map((g) => {
               const on = gameId === g.id;
               return (
-                <Pressable key={g.id} onPress={() => setGameId(g.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={{ width: '48%', flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: 56, padding: t.space[2], borderRadius: 14, borderWidth: 1.5, borderColor: on ? t.colors.highlight : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface }} testID={`gaming-card-game-${g.slug}`}>
+                <Pressable key={g.id} onPress={() => setGameId(g.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={{ width: '48%', flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: 56, padding: t.space[2], borderRadius: 12, borderWidth: 1.5, borderColor: on ? t.colors.highlight : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface }} testID={`gaming-card-game-${g.slug}`}>
                   <Avatar uri={g.coverImage} name={g.name} size={36} />
                   <Text weight="semibold" numberOfLines={2} style={{ flex: 1 }}>{g.name}</Text>
                 </Pressable>

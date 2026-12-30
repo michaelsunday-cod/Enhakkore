@@ -87,7 +87,7 @@ export function PeoplePanel({ kind, subjectId, access }: { kind: ListingKind; su
       ) : data.items.length === 0 ? (
         <Note>{tr(`listing.people.none.${noun}`)}</Note>
       ) : (
-        <View style={{ borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
+        <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
           {data.items.map((p, i) => {
             const options = personActions(p, access, data);
             const tags = [p.isOrganizer ? tr('listing.people.organiser') : null, p.moderator ? tr('listing.people.moderator') : null, p.removed ? tr('listing.people.removed') : null, p.silencedUntil ? tr('listing.people.muted') : null].filter(Boolean).join(' · ');
@@ -156,7 +156,7 @@ export function ChatPanel({ kind, subjectId, access }: { kind: ListingKind; subj
 
   return (
     <View style={{ gap: t.space[4] }} testID="chat-panel">
-      <HeaderPanel style={{ borderRadius: 24, padding: t.space[5], gap: t.space[3] }}>
+      <HeaderPanel style={{ borderRadius: 16, padding: t.space[5], gap: t.space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space[3] }}>
           <View style={{ flex: 1, gap: 4 }}>
             <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr(kind === 'EVENT' ? 'listing.chat.eventChat' : 'listing.chat.activityChat').toUpperCase()}</Text>
@@ -171,7 +171,7 @@ export function ChatPanel({ kind, subjectId, access }: { kind: ListingKind; subj
           ) : null}
         </View>
         {messages.map((m) => (
-          <View key={m.id} style={{ borderRadius: 16, paddingHorizontal: t.space[3], paddingVertical: t.space[2], backgroundColor: 'rgba(255,255,255,0.07)' }}>
+          <View key={m.id} style={{ borderRadius: 12, paddingHorizontal: t.space[3], paddingVertical: t.space[2], backgroundColor: 'rgba(255,255,255,0.07)' }}>
             <Text numberOfLines={2} style={{ color: 'white' }}>
               <Text weight="bold" style={{ color: t.colors.headerAccent }}>{m.author.name} </Text>
               {m.kind === 'ANNOUNCEMENT' ? '📣 ' : ''}
@@ -185,7 +185,7 @@ export function ChatPanel({ kind, subjectId, access }: { kind: ListingKind; subj
       </HeaderPanel>
 
       {runs ? (
-        <View style={{ borderRadius: 24, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: t.space[4] }} testID="chat-settings">
+        <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: t.space[4] }} testID="chat-settings">
           <View style={{ gap: 2 }}>
             <Text variant="heading" weight="bold">{tr('listing.chat.settings')}</Text>
             <Text variant="caption" tone="muted">{tr('listing.chat.settingsHelp')}</Text>
@@ -226,7 +226,7 @@ export function UpdatesPanel({ subjectId, access, locale }: { subjectId: string;
       <Text variant="heading" weight="bold">{tr('listing.updates.title')}</Text>
       {updates.data.items.length ? (
         updates.data.items.map((m) => (
-          <View key={m.id} style={{ borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: 4 }}>
+          <View key={m.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: 4 }}>
             <Text variant="caption" tone="muted">{`📣 ${new Date(m.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</Text>
             <Text style={{ lineHeight: 22 }}>{m.body}</Text>
           </View>

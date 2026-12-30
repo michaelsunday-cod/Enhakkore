@@ -329,7 +329,7 @@ export function GamingCardView({ card, footer }: { card: GamingCard; footer?: Re
   const t = useTheme();
   const { t: tr } = useTranslation();
   return (
-    <HeaderPanel style={{ borderRadius: 24, padding: t.space[4], gap: t.space[3], borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }} accessibilityLabel={tr('gaming.card.a11y', { game: card.game.name, name: card.owner?.name ?? '' })}>
+    <HeaderPanel style={{ borderRadius: 16, padding: t.space[4], gap: t.space[3], borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }} accessibilityLabel={tr('gaming.card.a11y', { game: card.game.name, name: card.owner?.name ?? '' })}>
       <Kicker>{card.game.name}</Kicker>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <Avatar uri={card.photoUrl} name={card.gameUsername} size={72} />

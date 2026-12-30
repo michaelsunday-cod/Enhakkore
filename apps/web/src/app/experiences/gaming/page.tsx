@@ -55,7 +55,7 @@ function Feature({ item }: { item: TournamentCard }) {
         </div>
         <div className="absolute inset-x-3 bottom-2 flex items-end justify-between gap-2">
           <p className="line-clamp-2 text-lg font-bold leading-tight">{item.title}</p>
-          <span className="shrink-0 rounded-full bg-[#217a4d] px-2.5 py-0.5 text-[0.6875rem] font-bold">FREE</span>
+          <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-0.5 text-[0.6875rem] font-bold">FREE</span>
         </div>
       </div>
       <div className="p-3">

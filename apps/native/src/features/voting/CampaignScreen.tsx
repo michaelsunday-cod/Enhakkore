@@ -109,7 +109,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
           <Text tone="muted">{tr('voting.by', { name: c.organiserName })}</Text>
           {c.summary ? <Text>{c.summary}</Text> : null}
 
-          <View style={{ gap: t.space[2], padding: t.space[3], borderRadius: 18, backgroundColor: t.colors.surfaceRaised }}>
+          <View style={{ gap: t.space[2], padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
             <Fact label={tr('voting.opensLabel')} value={longDate(c.opensAt)} />
             <Fact label={tr('voting.closesLabel')} value={longDate(c.closesAt)} />
             <Fact label={tr('voting.howItWorks')} value={c.ruleText} testID="voting-rule" />
@@ -117,7 +117,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
           </View>
 
           {viewer && c.phase === 'OPEN' ? (
-            <View testID="voting-viewer" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: viewer.eligible ? t.colors.successSurface : t.colors.dangerSurface }}>
+            <View testID="voting-viewer" style={{ padding: t.space[3], borderRadius: 12, backgroundColor: viewer.eligible ? t.colors.successSurface : t.colors.dangerSurface }}>
               <Text weight="semibold" style={{ color: viewer.eligible ? t.colors.success : t.colors.danger }}>{say(viewerLine(c, viewer))}</Text>
             </View>
           ) : null}
@@ -139,7 +139,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
           </View>
 
           {label ? (
-            <View testID="voting-results-label" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.surfaceInverse }}>
+            <View testID="voting-results-label" style={{ padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.surfaceInverse }}>
               <Text variant="caption" style={{ color: t.colors.background }}>{say(label)}</Text>
             </View>
           ) : null}
@@ -178,7 +178,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
           <Text tone="muted">{c.rules}</Text>
           <Text variant="heading">{tr('voting.howTo')}</Text>
           {[1, 2, 3, 4].map((n) => <Text key={n} tone="muted">{`${n}. ${tr(`voting.step${n}`)}`}</Text>)}
-          <View style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.surfaceRaised }}>
+          <View style={{ padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
             <Text variant="caption" tone="muted" testID="voting-disclaimer">{c.disclaimer}</Text>
           </View>
         </View>
@@ -209,7 +209,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
               const block = voteBlock(c, viewer, open.id);
               if (block) {
                 return (
-                  <View testID="voting-blocked" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.surfaceRaised }}>
+                  <View testID="voting-blocked" style={{ padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
                     <Text weight="semibold" style={{ textAlign: 'center' }}>{say(block)}</Text>
                   </View>
                 );

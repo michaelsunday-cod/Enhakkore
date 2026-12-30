@@ -146,7 +146,7 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
 
           {shown === 'overview' ? (
             <View style={{ gap: t.space[4] }}>
-              <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
+              <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
                 {a.startsAt ? (
                   <>
                     <Fact icon="📅">
@@ -178,7 +178,7 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
 
             {host && (host.group || host.organiser) ? (
               <Section title={tr('happening.organiser')}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 12, borderWidth: 1, borderColor: t.colors.border }}>
                   {host.organiser?.avatarUrl ? <Image source={{ uri: absolute(host.organiser.avatarUrl)! }} style={{ width: 48, height: 48, borderRadius: 24 }} /> : <Avatar name={host.organiser?.name ?? host.group?.name ?? 'E'} uri={null} size={48} />}
                   <View style={{ flex: 1, minWidth: 0 }}>
                     {host.organiser?.username ? (
@@ -243,10 +243,10 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
           ) : state === 'going' ? (
             <View style={{ flexDirection: 'row', gap: t.space[2] }}>
               {a.chatEnabled ? <Button label={tr('happening.chat')} variant="secondary" full={false} onPress={() => void openChat()} disabled={busy} /> : null}
-              <Button label={tr('happening.going')} full={false} onPress={leave} loading={busy} accessibilityHint={tr('happening.leaveHint')} />
+              <Button label={tr('happening.going')} variant="success" full={false} onPress={leave} loading={busy} accessibilityHint={tr('happening.leaveHint')} />
             </View>
           ) : state === 'requested' || state === 'waitlist' ? (
-            <Button label={tr(state === 'requested' ? 'happening.requested' : 'happening.onWaitlistShort')} variant="secondary" full={false} disabled />
+            <Button label={tr(state === 'requested' ? 'happening.requested' : 'happening.onWaitlistShort')} variant="waiting" full={false} disabled />
           ) : (
             <Button label={tr(state === 'waitlistJoin' ? 'happening.joinWaitlist' : state === 'request' ? 'happening.request' : 'happening.join')} full={false} onPress={() => void join()} loading={busy} testID="activity-join" />
           )}

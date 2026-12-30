@@ -104,7 +104,7 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
 
           {shown === 'overview' ? (
             <View style={{ gap: t.space[4] }}>
-              <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
+              <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
                 <Fact icon="📅">
                   <Text weight="bold">{inZone(e.startsAt, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }, locale)}</Text>
                 </Fact>
@@ -162,9 +162,9 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
               <Button label={tr('happening.manage')} icon="settings" onPress={() => router.push(`/account/hosting/event/${e.id}` as never)} testID="event-manage" />
             </View>
           ) : bar === 'registered' || bar === 'paymentPending' || bar === 'awaiting' ? (
-            <Pressable onPress={() => setSheet(true)} accessibilityRole="button" accessibilityHint={tr('listing.bar.detailsHint')} testID="event-bar-state" style={{ flex: 1, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: bar === 'registered' ? t.colors.successSurface : t.colors.accent }}>
-              <Text weight="bold" style={{ color: bar === 'registered' ? t.colors.success : t.colors.highlightText }}>{tr(`listing.bar.${bar}`)}</Text>
-            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Button label={tr(`listing.bar.${bar}`)} variant={bar === 'registered' ? 'success' : 'waiting'} onPress={() => setSheet(true)} accessibilityHint={tr('listing.bar.detailsHint')} testID="event-bar-state" />
+            </View>
           ) : bar === 'register' || bar === 'external' ? (
             <View style={{ flex: 1 }}>
               <Button label={bar === 'external' ? tr('happening.organiserTickets') : paid ? tr('happening.getTickets') : tr('happening.registerFree')} onPress={() => (bar === 'external' ? external() : setSheet(true))} testID="event-register" />

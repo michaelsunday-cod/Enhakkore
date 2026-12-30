@@ -210,7 +210,7 @@ export function VotingCampaign({ slug, initial }: { slug: string; initial: Campa
           {(() => {
             const block = voteBlock(open);
             return block ? <p className="mt-4 rounded-xl bg-[#f4efe6] px-3.5 py-3 text-center text-[0.86rem] font-semibold text-[#232838]" data-testid="voting-blocked">{block}</p>
-              : <button type="button" onClick={() => startVote(open)} data-testid="voting-vote" className="mt-4 h-12 w-full rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[1rem] font-extrabold text-white shadow-[0_10px_24px_-12px_rgba(212,176,122,0.9)]">{status === 'authenticated' ? `Vote for ${open.name}` : 'Sign in to vote'}</button>;
+              : <button type="button" onClick={() => startVote(open)} data-testid="voting-vote" className="mt-4 h-12 w-full rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[1rem] font-extrabold text-white">{status === 'authenticated' ? `Vote for ${open.name}` : 'Sign in to vote'}</button>;
           })()}
         </Sheet>
       )}

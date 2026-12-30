@@ -29,7 +29,7 @@ export default async function PublishPage() {
               <li>Once it is live, you manage it and the people joining from My account → Hosting.</li>
             </ol>
           </div>
-          <a href={waHref(settings, 'activityHost')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] font-bold text-white">
+          <a href={waHref(settings, 'activityHost')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-line-strong bg-white font-bold text-acacia-700">
             <SocialIcon platform="whatsapp" size={18} /> Prefer WhatsApp? Host an activity
           </a>
           <p className="text-sm text-ink-soft">Planning an event? <Link href="/host?group=EVENT" className="font-semibold text-acacia-700 underline">Use the event form</Link>.</p>

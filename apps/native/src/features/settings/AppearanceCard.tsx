@@ -21,7 +21,7 @@ function Half({ colors: c, testID }: { colors: ThemeColors; testID?: string }) {
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: c.background, padding: 9, gap: 7 }}>
       {bar('60%', 8, c.text)}
-      <View style={{ flex: 1, justifyContent: 'flex-end', borderRadius: 9, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceRaised, padding: 8, gap: 6 }}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', borderRadius: 8, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceRaised, padding: 8, gap: 6 }}>
         {bar('100%', 6, c.textMuted, { opacity: 0.6 })}
         {bar('66%', 6, c.textMuted, { opacity: 0.6 })}
         {bar('80%', 13, c.gold)}
@@ -58,7 +58,7 @@ function ThemeTile({ id, on, label, note, onPress }: { id: ThemeId; on: boolean;
       haptic={on ? false : 'selection'}
       onPress={() => { if (!on) onPress(); }}
       containerStyle={COLUMN}
-      style={{ padding: 6, borderRadius: 16, borderWidth: on ? 2 : 1, borderColor: on ? t.colors.text : t.colors.borderStrong }}
+      style={{ padding: 6, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? t.colors.text : t.colors.borderStrong }}
     >
       <Preview id={id} modes={themeInfo(id).modes as readonly Mode[]} />
       <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[2], paddingHorizontal: 6 }}>
@@ -121,7 +121,7 @@ export function AppearanceCard() {
           <Text tone="muted" style={{ flex: 1 }}>{tr('settings.theme.onlyDark', { theme: nameOf(chosen) })}</Text>
         </View>
       ) : (
-        <View accessibilityRole="radiogroup" accessibilityLabel={tr('settings.theme.mode')} style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={tr('settings.theme.mode')} style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
           {themeChoices.map((key: ThemeChoice) => {
             const on = key === mode;
             return (

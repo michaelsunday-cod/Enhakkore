@@ -317,7 +317,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
       {active && dest && (
         <>
           <div className="absolute inset-x-3 top-3 z-20 mx-auto max-w-xl md:top-5">
-            <div className="flex items-center gap-3 rounded-2xl bg-[#07090f]/95 p-3 shadow-2xl ring-1 ring-white/10 backdrop-blur" role="status" aria-live="polite">
+            <div className="flex items-center gap-3 rounded-2xl bg-[#07090f]/95 p-3 ring-1 ring-white/10 backdrop-blur" role="status" aria-live="polite">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#d4b07a] text-2xl" aria-hidden>{arrived ? '🏁' : arrow(next)}</span>
               <span className="min-w-0 flex-1">
                 {arrived ? <span className="block text-lg font-bold">You have arrived at {dest.name}</span> : next ? (
@@ -331,7 +331,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
             {status && route && <p className="mt-2 rounded-xl bg-white/90 px-3 py-2 text-xs text-ink shadow">{status}</p>}
           </div>
           <div className="absolute inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-20 mx-auto max-w-xl md:bottom-6">
-            <div className="grid gap-2 rounded-2xl bg-white/95 p-3 text-ink shadow-2xl backdrop-blur">
+            <div className="grid gap-2 rounded-2xl bg-white/95 p-3 text-ink backdrop-blur">
               <div className="flex items-start justify-between gap-2">
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{dest.name}</span>

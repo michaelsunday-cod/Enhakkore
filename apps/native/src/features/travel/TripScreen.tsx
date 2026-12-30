@@ -81,7 +81,7 @@ export function TripScreen({ slug }: { slug: string }) {
 
   const heading = (text: string) => <Text variant="heading" weight="bold">{text}</Text>;
   const box = (children: ReactNode, tone: 'plain' | 'cream' | 'warn' = 'plain') => (
-    <View style={{ borderRadius: 14, padding: t.space[4], gap: t.space[2], borderWidth: tone === 'plain' ? 1 : 0, borderColor: t.colors.border, backgroundColor: tone === 'cream' ? t.colors.surfaceRaised : tone === 'warn' ? t.colors.goldSoft : 'transparent' }}>{children}</View>
+    <View style={{ borderRadius: 12, padding: t.space[4], gap: t.space[2], borderWidth: tone === 'plain' ? 1 : 0, borderColor: t.colors.border, backgroundColor: tone === 'cream' ? t.colors.surfaceRaised : tone === 'warn' ? t.colors.goldSoft : 'transparent' }}>{children}</View>
   );
 
   return (
@@ -150,7 +150,7 @@ export function TripScreen({ slug }: { slug: string }) {
               <Text variant="heading" weight="regular">{trip.summary}</Text>
               {extra ? <Text>{extra}</Text> : null}
               {facts.length ? (
-                <View style={{ borderRadius: 14, borderWidth: 1, borderColor: t.colors.border }}>
+                <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.colors.border }}>
                   {facts.map(([label, value], i) => (
                     <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.space[3], paddingHorizontal: t.space[4], paddingVertical: t.space[3], borderTopWidth: i ? 1 : 0, borderTopColor: t.colors.border }}>
                       <Text tone="muted">{label}</Text>
@@ -263,9 +263,9 @@ export function TripScreen({ slug }: { slug: string }) {
         ) : null}
         {wa ? (
           <View style={{ flex: trip.isPast ? 1 : undefined }}>
-            <Pressable onPress={() => void openLink(wa, router)} accessibilityRole="link" accessibilityLabel={tr('travel.whatsapp')} style={{ height: 48, paddingHorizontal: t.space[5], borderRadius: 999, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1f9d55' }}>
-              <Ionicons name="logo-whatsapp" size={18} color="white" />
-              <Text weight="bold" style={{ color: 'white' }}>{trip.isPast ? tr('travel.askWhatsApp') : tr('travel.whatsapp')}</Text>
+            <Pressable onPress={() => void openLink(wa, router)} accessibilityRole="link" accessibilityLabel={tr('travel.whatsapp')} style={{ height: 48, paddingHorizontal: t.space[5], borderRadius: t.radius.button, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.borderControl, backgroundColor: t.panel }}>
+              <Ionicons name="logo-whatsapp" size={18} color={t.colors.text} />
+              <Text weight="bold">{trip.isPast ? tr('travel.askWhatsApp') : tr('travel.whatsapp')}</Text>
             </Pressable>
           </View>
         ) : null}

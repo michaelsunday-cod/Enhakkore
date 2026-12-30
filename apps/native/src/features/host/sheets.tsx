@@ -104,7 +104,7 @@ export function WhenSheet({ visible, f, set, patch, errors, onClose, isEvent, zo
       ) : null}
 
       {f.scheduleType === 'RECURRING' ? (
-        <View style={{ gap: 12, padding: t.space[4], borderRadius: 18, backgroundColor: t.colors.surfaceRaised }}>
+        <View style={{ gap: 12, padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
           <Label>{tr('host.when.repeats')}</Label>
           <Pills
             items={[['WEEKLY', tr('host.when.weekly')], ['FORTNIGHTLY', tr('host.when.fortnightly')], ['MONTHLY', tr('host.when.monthly')], ['CUSTOM', tr('host.when.pickDates')]]}
@@ -199,7 +199,7 @@ export function WhereSheet({ visible, f, set, patch, errors, onClose, isTrip, ki
     <Sheet visible={visible} title={tr('host.rows.where')} onClose={onClose} footer={<Done onPress={onClose} />} testID="host-where-sheet">
       {!isTrip ? <Segment items={[['IN_PERSON', tr('host.where.inPerson')], ['ONLINE', tr('host.where.online')]]} value={f.mode} onChange={(v) => set('mode', v)} label={tr('host.rows.where')} /> : null}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.surfaceRaised }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
         <Text style={{ flex: 1 }} numberOfLines={1}>{tr('host.where.country')}: <Text weight="bold">{country?.name ?? tr('host.where.notChosen')}</Text></Text>
         <Pressable onPress={() => setPickCountry((v) => !v)} accessibilityRole="button" testID="host-country-change" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 8 }}>
           <Text weight="semibold" style={{ textDecorationLine: 'underline' }}>{pickCountry ? tr('common.close') : tr('host.where.change')}</Text>
@@ -285,7 +285,7 @@ export function WhereSheet({ visible, f, set, patch, errors, onClose, isTrip, ki
               </Field>
             );
             const privateBox = (
-              <View key="private" style={{ gap: 8, padding: t.space[4], borderRadius: 18, borderWidth: 1, borderColor: t.colors.border }}>
+              <View key="private" style={{ gap: 8, padding: t.space[4], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border }}>
                 <Field label={`🔒 ${tr('host.where.private')}`} hint={tr('host.where.privateHint')}>
                   <Input value={f.privateLocation} onChangeText={(v) => set('privateLocation', v)} maxLength={300} placeholder={tr('host.where.privatePlaceholder')} testID="host-private-location" />
                 </Field>
@@ -328,13 +328,13 @@ export function JoinSheet({ visible, f, set, errors, onClose, isTrip, option, pa
   return (
     <Sheet visible={visible} title={tr('host.rows.join')} onClose={onClose} footer={<Done onPress={onClose} />} testID="host-join-sheet">
       <Segment items={[['FREE', tr('host.join.free')], ['PAID', tr('host.join.paid')]]} value={f.paid ? 'PAID' : 'FREE'} onChange={(v) => set('paid', v === 'PAID')} label={tr('host.join.price')} />
-      {f.paid && paidRefusal ? <View style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.dangerSurface }}><Text tone="danger">{paidRefusal}</Text></View> : null}
+      {f.paid && paidRefusal ? <View style={{ padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.dangerSurface }}><Text tone="danger">{paidRefusal}</Text></View> : null}
       {f.paid && !paidRefusal ? (
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
             <View style={{ gap: 8 }}>
               <Label>{tr('host.join.currency')}</Label>
-              <Pressable onPress={() => setCurOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={tr('host.join.currency')} style={{ minHeight: 48, minWidth: 88, borderRadius: 14, borderWidth: 1, borderColor: t.colors.borderStrong, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4, backgroundColor: t.colors.surface }}>
+              <Pressable onPress={() => setCurOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={tr('host.join.currency')} style={{ minHeight: 48, minWidth: 88, borderRadius: 12, borderWidth: 1, borderColor: t.colors.borderStrong, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4, backgroundColor: t.colors.surface }}>
                 <Text weight="bold">{f.currency}</Text>
                 <Ionicons name="chevron-down" size={14} color={t.colors.text} />
               </Pressable>
@@ -372,7 +372,7 @@ export function JoinSheet({ visible, f, set, errors, onClose, isTrip, option, pa
         </>
       ) : null}
 
-      {option.adultsOnly ? <View style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.surfaceRaised }}><Text weight="semibold">{tr('host.join.adults')}</Text></View> : null}
+      {option.adultsOnly ? <View style={{ padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}><Text weight="semibold">{tr('host.join.adults')}</Text></View> : null}
       {option.minAge && !option.adultsOnly ? <Text variant="caption" tone="muted">{tr('host.join.minAge', { age: option.minAge })}</Text> : null}
       {more ? (
         <View style={{ gap: 12 }}>
@@ -477,7 +477,7 @@ export function HostSheet({ visible, f, set, errors, onClose, isTrip }: Common &
         </View>
       ) : null}
 
-      <View style={{ gap: 8, padding: t.space[4], borderRadius: 18, backgroundColor: t.colors.surfaceRaised }}>
+      <View style={{ gap: 8, padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
         <Text weight="semibold">{tr('host.hostBy.contact')}</Text>
         <Text variant="caption" tone="muted">{tr('host.hostBy.contactBody')}</Text>
         {showPhone ? (
@@ -587,7 +587,7 @@ export function TripSheet({ visible, f, set, errors, onClose, config }: Common &
       </View>
       <View style={{ gap: 10 }}>
         <Label hint={tr('host.trip.departuresHint')} error={errors['trip.departures']}>{tr('host.trip.departures')}</Label>
-        <View style={{ gap: 10, padding: t.space[3], borderRadius: 18, backgroundColor: t.colors.surfaceRaised }}>
+        <View style={{ gap: 10, padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
           <Text variant="caption" tone="muted">{tr('host.trip.leaves')}{d.startDate ? ` · ${niceDate(d.startDate)}` : ''}</Text>
           <DayStrip value={d.startDate} onPick={(x) => setD({ ...d, startDate: x, endDate: d.endDate && d.endDate < x ? '' : d.endDate })} />
           <Text variant="caption" tone="muted">{tr('host.trip.returns')}{d.endDate ? ` · ${niceDate(d.endDate)}` : ''}</Text>
@@ -677,7 +677,7 @@ export function KindGrid({ options, current, onPick }: { options: ConfigOption[]
             accessibilityRole="button"
             accessibilityLabel={o.label}
             testID={`host-kind-${o.key}`}
-            style={({ pressed }) => ({ width: '47.5%', minHeight: 104, padding: t.space[3], borderRadius: 20, justifyContent: 'space-between', borderWidth: 1.5, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+            style={({ pressed }) => ({ width: '47.5%', minHeight: 104, padding: t.space[3], borderRadius: 16, justifyContent: 'space-between', borderWidth: 1.5, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface, transform: [{ scale: pressed ? 0.98 : 1 }] })}
           >
             <Text style={{ fontSize: 26 }}>{o.icon}</Text>
             <View>
@@ -699,7 +699,7 @@ export function GalleryStrip({ urls, onRemove, onAdd, busy }: { urls: string[]; 
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {urls.map((u) => (
-        <View key={u} style={{ width: 76, height: 76, borderRadius: 14, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
+        <View key={u} style={{ width: 76, height: 76, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
           <Image source={{ uri: u }} style={{ width: '100%', height: '100%' }} contentFit="cover" accessibilityIgnoresInvertColors />
           <Pressable onPress={() => onRemove(u)} accessibilityRole="button" accessibilityLabel={tr('host.removePhoto')} hitSlop={6} style={{ position: 'absolute', right: 4, top: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="close" size={13} color="#fff" />
@@ -707,7 +707,7 @@ export function GalleryStrip({ urls, onRemove, onAdd, busy }: { urls: string[]; 
         </View>
       ))}
       {urls.length < 12 ? (
-        <Pressable onPress={onAdd} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('host.addPhotos')} testID="host-gallery-add" style={{ width: 76, height: 76, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: t.colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={onAdd} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('host.addPhotos')} testID="host-gallery-add" style={{ width: 76, height: 76, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: t.colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
           {busy ? <ActivityIndicator color={t.colors.primary} /> : <Ionicons name="images-outline" size={22} color={t.colors.textMuted} />}
         </Pressable>
       ) : null}

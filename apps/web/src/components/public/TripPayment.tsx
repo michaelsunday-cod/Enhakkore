@@ -65,7 +65,7 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
     <section className="rounded-2xl border border-line bg-white p-5" aria-labelledby="pay-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="pay-heading" className="text-lg font-bold text-ink">Payment</h2>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${data.paymentStatus === 'APPROVED' ? 'bg-safari-50 text-safari-700' : data.paymentStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>{data.paymentStatusLabel}</span>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${data.paymentStatus === 'APPROVED' ? 'bg-safari-50 text-safari-700' : data.paymentStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-sand text-ink-soft'}`}>{data.paymentStatusLabel}</span>
       </div>
 
       <dl className="mt-3 grid gap-1 rounded-xl bg-[color:var(--color-cream)] p-4 text-sm">
@@ -203,7 +203,7 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
         </div>
       )}
 
-      {message && <p role="status" className={`mt-4 rounded-xl p-3 text-sm ${message.tone === 'ok' ? 'bg-safari-50 text-safari-700' : 'bg-danger-soft text-danger'}`}>{message.text}</p>}
+      {message && <p role="status" className={`mt-4 rounded-xl p-3 text-sm ${message.tone === 'ok' ? 'bg-sand text-ink-soft' : 'bg-danger-soft text-danger'}`}>{message.text}</p>}
 
       {data.receipts.length > 0 && (
         <div className="mt-5">

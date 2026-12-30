@@ -12,8 +12,8 @@ import { palettes, raspberry } from './redesign/tokens';
  *  - champagne-night   the website's look until now; the app's own light and dark
  *                      versions are the ones it had before Midnight Horizon
  *  - raspberry         the redesign's palette (redesign/tokens.ts)
- *  - monochrome        the default: white pages, or charcoal in dark mode, black,
- *                      white and grey only (no accent colour)
+ *  - monochrome        the default: very light grey pages with white cards, or
+ *                      charcoal in dark mode; black, white and grey only
  *
  * Red and green are not theme colours. Each theme only sets how light or dark
  * they are, so that they read on its own surfaces: `danger` is always a red
@@ -32,40 +32,41 @@ export const meaning = {
  * on white pages and white on charcoal. Red (danger) and green (success) keep their meaning.
  */
 export const mono = {
-  light: { fill: '#0A0A0A', pressed: '#333333', tint: '#EFEFEF', on: '#FFFFFF', words: '#0A0A0A' },
-  dark: { fill: '#FFFFFF', pressed: '#D6D6D6', tint: '#2E2E2E', on: '#161616', words: '#FFFFFF' },
+  light: { fill: '#0A0A0A', pressed: '#333333', tint: '#EDEDED', on: '#FFFFFF', words: '#0A0A0A' },
+  dark: { fill: '#FFFFFF', pressed: '#D6D6D6', tint: '#2B2B2B', on: '#0A0A0A', words: '#FFFFFF' },
 } as const;
 
+/** Approved 30 December 2026: a very light grey page with white cards; dark mode is charcoal with lifted cards. */
 const monochromeLight: ThemeColors = {
-  background: '#FFFFFF', surface: '#FFFFFF', surfaceRaised: '#F4F4F4', surfaceInverse: '#0A0A0A', surfaceField: '#FFFFFF',
-  text: '#0A0A0A', textMuted: '#525252', textFaint: '#666666', textInverse: '#FFFFFF',
-  border: '#E4E4E4', borderStrong: '#767676', borderControl: '#767676',
-  primary: '#0A0A0A', onPrimary: '#FFFFFF', accent: '#F4F4F4', onAccent: '#0A0A0A',
+  background: '#F6F6F6', surface: '#FFFFFF', surfaceRaised: '#EDEDED', surfaceInverse: '#0A0A0A', surfaceField: '#FFFFFF',
+  text: '#0A0A0A', textMuted: '#525252', textFaint: '#616161', textInverse: '#FFFFFF',
+  border: '#E2E2E2', borderStrong: '#767676', borderControl: '#767676',
+  primary: '#0A0A0A', onPrimary: '#FFFFFF', accent: '#EDEDED', onAccent: '#0A0A0A',
   header: '#0A0A0A', onHeader: '#FFFFFF', headerAccent: '#FFFFFF',
-  tabBar: '#FFFFFF', tabActive: mono.light.words, tabInactive: '#666666',
+  tabBar: '#FFFFFF', tabActive: mono.light.words, tabInactive: '#616161',
   gold: mono.light.fill, goldPressed: mono.light.pressed, goldSoft: mono.light.tint, onGold: mono.light.on,
   highlight: mono.light.fill, onHighlight: mono.light.on, highlightText: mono.light.words, focus: '#0A0A0A',
   gradientStart: '#3D3D3D', gradientEnd: '#0A0A0A',
   ...meaning.light, onStatus: '#FFFFFF',
-  warning: '#8A4B00', warningSurface: '#FBF0DD', info: '#3D3D3D', infoSurface: '#EFEFEF',
+  warning: '#8A4B00', warningSurface: '#FBF0DD', info: '#3D3D3D', infoSurface: '#EDEDED',
   scrim: 'rgba(0,0,0,0.72)', scrimSoft: 'rgba(0,0,0,0.45)', onImage: '#FFFFFF',
-  skeleton: '#EDEDED', skeletonHighlight: '#F7F7F7',
+  skeleton: '#E6E6E6', skeletonHighlight: '#F2F2F2',
 };
 
 const monochromeDark: ThemeColors = {
-  background: '#161616', surface: '#1F1F1F', surfaceRaised: '#2A2A2A', surfaceInverse: '#FFFFFF', surfaceField: '#1F1F1F',
-  text: '#FFFFFF', textMuted: '#BDBDBD', textFaint: '#A3A3A3', textInverse: '#161616',
-  border: '#383838', borderStrong: '#858585', borderControl: '#858585',
-  primary: '#FFFFFF', onPrimary: '#161616', accent: '#2A2A2A', onAccent: '#FFFFFF',
+  background: '#141414', surface: '#1F1F1F', surfaceRaised: '#2B2B2B', surfaceInverse: '#FFFFFF', surfaceField: '#1F1F1F',
+  text: '#FFFFFF', textMuted: '#BDBDBD', textFaint: '#A3A3A3', textInverse: '#0A0A0A',
+  border: '#363636', borderStrong: '#8C8C8C', borderControl: '#8C8C8C',
+  primary: '#FFFFFF', onPrimary: '#0A0A0A', accent: '#2B2B2B', onAccent: '#FFFFFF',
   header: '#1F1F1F', onHeader: '#FFFFFF', headerAccent: '#FFFFFF',
-  tabBar: '#1B1B1B', tabActive: mono.dark.words, tabInactive: '#A3A3A3',
+  tabBar: '#1A1A1A', tabActive: mono.dark.words, tabInactive: '#A3A3A3',
   gold: mono.dark.fill, goldPressed: mono.dark.pressed, goldSoft: mono.dark.tint, onGold: mono.dark.on,
   highlight: mono.dark.fill, onHighlight: mono.dark.on, highlightText: mono.dark.words, focus: '#FFFFFF',
   gradientStart: '#FFFFFF', gradientEnd: '#A3A3A3',
-  ...meaning.dark, onStatus: '#161616',
-  warning: '#F0B454', warningSurface: '#382B17', info: '#D6D6D6', infoSurface: '#2E2E2E',
+  ...meaning.dark, onStatus: '#0A0A0A',
+  warning: '#F0B454', warningSurface: '#382B17', info: '#D6D6D6', infoSurface: '#2B2B2B',
   scrim: 'rgba(0,0,0,0.72)', scrimSoft: 'rgba(0,0,0,0.5)', onImage: '#FFFFFF',
-  skeleton: '#2A2A2A', skeletonHighlight: '#363636',
+  skeleton: '#2B2B2B', skeletonHighlight: '#363636',
 };
 
 /** The redesign's palette by the app's roles. Raspberry fills; as words it needs the darker or lighter step. */

@@ -112,7 +112,7 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
   const profile = memberPath(recap.author.username);
 
   return (
-    <View style={{ borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }} testID="recap-card">
+    <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }} testID="recap-card">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], padding: t.space[3] }}>
         <Pressable disabled={!profile} onPress={() => profile && router.push(profile)} accessibilityRole={profile ? 'link' : undefined} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
           <Avatar name={recap.author.username ?? recap.author.name} uri={absolute(recap.author.avatarUrl)} size={36} />

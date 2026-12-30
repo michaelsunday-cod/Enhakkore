@@ -176,7 +176,7 @@ describe('Skeleton', () => {
     await render(<Skeleton.Media ratio="hero" accessibilityLabel={null} testID="hero" />);
     expect(screen.queryByRole('progressbar')).toBeNull();
     const photo = screen.getByTestId('hero', hidden).children[0];
-    expect(photo).toHaveStyle({ aspectRatio: 16 / 9, borderRadius: 16 });
+    expect(photo).toHaveStyle({ aspectRatio: 16 / 9, borderRadius: 12 });
   });
 
   test('Row leads with an avatar, a photo or nothing', async () => {

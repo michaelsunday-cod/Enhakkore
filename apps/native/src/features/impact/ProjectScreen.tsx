@@ -109,7 +109,7 @@ export function ProjectScreen({ slug }: { slug: string }) {
           {description ? <Text style={{ lineHeight: 22 }}>{description}</Text> : null}
 
           {facts.length ? (
-            <View style={{ borderRadius: 14, borderWidth: 1, borderColor: t.colors.border }}>
+            <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.colors.border }}>
               {facts.map(([label, value], i) => (
                 <View key={label} style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[3], borderTopWidth: i ? 1 : 0, borderTopColor: t.colors.border }}>
                   <Text tone="muted" style={{ width: 110 }}>{label}</Text>

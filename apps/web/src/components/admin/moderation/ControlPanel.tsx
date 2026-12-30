@@ -61,7 +61,7 @@ export function ControlPanel({
       <div className="grid gap-5">
         <SwitchCard settings={settings} canManage={canManage} enabledWords={enabledWords} onAsk={setAsking} onOpenQueue={onOpenQueue} />
 
-        <section className="rounded-[1.25rem] bg-white p-4 shadow-[0_6px_20px_-14px_rgba(0,0,0,0.35)] ring-1 ring-black/5 md:p-6" aria-label="Categories">
+        <section className="rounded-[1.25rem] bg-white p-4 ring-1 ring-black/5 md:p-6" aria-label="Categories">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[1.05rem] font-extrabold tracking-tight text-[#0b0e16]">Categories</h2>
             {settings?.lastCategoryChange && <span className="text-[0.75rem] text-[#5d6474]">Last change {when(settings.lastCategoryChange.at)} by {settings.lastCategoryChange.by?.name ?? 'System'}</span>}
@@ -100,7 +100,7 @@ export function ControlPanel({
 
       <div className="grid content-start gap-5">
         <AccessCard access={{ ...access, canManage }} />
-        <section className="rounded-[1.25rem] bg-white p-4 shadow-[0_6px_20px_-14px_rgba(0,0,0,0.35)] ring-1 ring-black/5 md:p-5" aria-label="Word library">
+        <section className="rounded-[1.25rem] bg-white p-4 ring-1 ring-black/5 md:p-5" aria-label="Word library">
           <h2 className="text-[1rem] font-extrabold text-[#0b0e16]">Word library</h2>
           {terms ? (
             terms.counts.total === 0 ? (
@@ -152,7 +152,7 @@ function SwitchCard({ settings, canManage, enabledWords, onAsk, onOpenQueue }: {
       aria-label="Master switch"
       data-testid="master-switch-card"
       data-state={on ? 'on' : 'off'}
-      className={`relative overflow-hidden rounded-[1.5rem] p-5 text-white shadow-[0_18px_40px_-22px_rgba(0,0,0,0.6)] md:p-7 ${on ? 'bg-[radial-gradient(120%_140%_at_100%_0%,#1f6f4a_0%,#0f3b2a_45%,#0b0e16_100%)]' : 'bg-[radial-gradient(120%_140%_at_100%_0%,#3a3f4d_0%,#1b1f2b_55%,#0b0e16_100%)]'}`}
+      className={`relative overflow-hidden rounded-[1.5rem] p-5 text-white md:p-7 ${on ? 'bg-[radial-gradient(120%_140%_at_100%_0%,#1f6f4a_0%,#0f3b2a_45%,#0b0e16_100%)]' : 'bg-[radial-gradient(120%_140%_at_100%_0%,#3a3f4d_0%,#1b1f2b_55%,#0b0e16_100%)]'}`}
     >
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/5 blur-2xl" aria-hidden />
       <p className="text-[0.72rem] font-extrabold uppercase tracking-[0.16em] text-white/60">Abusive-word moderation</p>
@@ -173,7 +173,7 @@ function SwitchCard({ settings, canManage, enabledWords, onAsk, onOpenQueue }: {
             type="button"
             onClick={() => onAsk(!on)}
             data-testid="switch-toggle"
-            className={`inline-flex h-12 items-center gap-2 rounded-full px-6 text-[0.95rem] font-bold shadow-lg transition active:scale-[0.98] ${on ? 'bg-white text-[#0b0e16] hover:bg-[#f4efe6]' : 'bg-[#d4b07a] text-[#0b0e16] hover:bg-[#e0c08f]'}`}
+            className={`inline-flex h-12 items-center gap-2 rounded-full px-6 text-[0.95rem] font-bold transition active:scale-[0.98] ${on ? 'bg-white text-[#0b0e16] hover:bg-[#f4efe6]' : 'bg-[#d4b07a] text-[#0b0e16] hover:bg-[#e0c08f]'}`}
           >
             <span aria-hidden>{on ? '⏸' : '▶'}</span>
             {on ? 'Turn moderation off' : 'Turn moderation on'}
@@ -274,7 +274,7 @@ function AccessCard({ access }: { access: Access }) {
     [access.canManage, 'Turn moderation on or off, change categories and words', 'Word filter (Owner, Super Administrator or a role that names it)'],
   ];
   return (
-    <section className="rounded-[1.25rem] bg-white p-4 shadow-[0_6px_20px_-14px_rgba(0,0,0,0.35)] ring-1 ring-black/5 md:p-5" aria-label="Your access" data-testid="access-card">
+    <section className="rounded-[1.25rem] bg-white p-4 ring-1 ring-black/5 md:p-5" aria-label="Your access" data-testid="access-card">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[1rem] font-extrabold text-[#0b0e16]">Your access</h2>
         <span className="rounded-full bg-[#fbf6ec] px-2.5 py-1 text-[0.72rem] font-bold text-[#8a6630]">{access.roleName}</span>

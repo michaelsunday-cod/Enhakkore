@@ -130,7 +130,7 @@ function SearchBox({ value, onSubmit, placeholder }: { value: string; onSubmit: 
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   return (
-    <form role="search" onSubmit={(e) => { e.preventDefault(); onSubmit(text.trim()); }} className="flex h-12 items-center gap-2 rounded-full border border-[#e9e4da] bg-white px-4 shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
+    <form role="search" onSubmit={(e) => { e.preventDefault(); onSubmit(text.trim()); }} className="flex h-12 items-center gap-2 rounded-full border border-[#e9e4da] bg-white px-4">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#5d6474]" />
       {text && <button type="button" aria-label="Clear search" onClick={() => { setText(''); onSubmit(''); }} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5d6474] hover:bg-[#f4efe6]">✕</button>}

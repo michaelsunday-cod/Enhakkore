@@ -79,7 +79,7 @@ export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { 
     <div className="grid gap-3">
       {current && <p className="rounded-xl bg-[color:var(--color-cream)] p-3 text-sm font-medium text-acacia-700">{STATUS_TEXT[current]}</p>}
       {viewer?.onlineDetails && (
-        <div className="rounded-xl border border-safari-100 bg-safari-50 p-3 text-sm">
+        <div className="rounded-xl border border-line bg-white p-3 text-sm">
           <p className="font-bold text-acacia-700">How to join online</p>
           <p className="mt-1 whitespace-pre-line text-ink-soft">{viewer.onlineDetails}</p>
         </div>

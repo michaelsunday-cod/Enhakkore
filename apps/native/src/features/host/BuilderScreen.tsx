@@ -13,7 +13,7 @@ import { client } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { uploadFile } from '@/core/upload';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, Finish, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { createDraft, hostKeys, readLocalCopy, updateDraft, useCities, useHostConfig, useHostCountries, useHostDrafts, writeLocalCopy } from './data';
 import {
@@ -63,8 +63,8 @@ async function pickAndUpload(onProgress: (p: number) => void, multiple = false):
  * as the website's. Every change is kept on the phone at once and saved to
  * the account a moment later, so nothing is lost when the app closes.
  */
-/** How long the green "Published" button stays before the done screen: long enough to see and hear. */
-export const PUBLISHED_PAUSE_MS = 900;
+/** How long the green "Published" button stays: it is the first beat of the finish screen, which follows straight on. */
+export const PUBLISHED_PAUSE_MS = 350;
 
 export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind?: string; draftId?: string; resumeLocal?: boolean }) {
   const t = useTheme();
@@ -332,8 +332,6 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
       </Shell>
     );
   }
-  if (published) return <DoneView result={published} title={f.title} />;
-
   if (!option) {
     return (
       <Shell onBack={() => router.back()} title={tr('host.title')}>
@@ -346,6 +344,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   }
 
   const where = f.mode === 'ONLINE' && !isTrip ? tr('host.where.online') : [f.venue || f.meetingPoint, f.cityName || city?.name, country?.name].filter(Boolean).join(', ');
+  if (published) return <DoneView result={published} title={f.title} kind={option.label} when={happensAt(f, option, startIso(f, zone), zone)} where={where} />;
   const whenText = f.startDate
     ? `${niceDate(f.startDate)} · ${f.startTime}${f.scheduleType === 'MULTI_DAY' && f.endDate ? ` → ${niceDate(f.endDate)}` : ''}${f.scheduleType === 'RECURRING' && sessions.length ? ` · ${tr('host.when.sessions', { count: sessions.length })}` : ''}${f.scheduleType === 'ONGOING' ? ` · ${tr('host.when.ongoing')}` : ''}`
     : '';
@@ -372,7 +371,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }}>
           {/* Cover */}
-          <Pressable onPress={() => void pickCover()} accessibilityRole="button" accessibilityLabel={f.coverImage ? tr('host.changeCover') : tr('host.addCover')} testID="host-cover" style={{ marginHorizontal: t.space[4], aspectRatio: 16 / 9, borderRadius: 24, overflow: 'hidden', backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => void pickCover()} accessibilityRole="button" accessibilityLabel={f.coverImage ? tr('host.changeCover') : tr('host.addCover')} testID="host-cover" style={{ marginHorizontal: t.space[4], aspectRatio: 16 / 9, borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
             {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : null}
             {upload?.target === 'cover' ? (
               <View style={{ alignItems: 'center', gap: 6 }}>
@@ -426,7 +425,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
 
           {/* What will happen when they publish */}
           {decision ? (
-            <View testID="host-decision" style={{ marginHorizontal: t.space[4], marginTop: t.space[2], flexDirection: 'row', gap: 10, padding: t.space[3], borderRadius: 16, backgroundColor: !decision.allowed ? t.colors.dangerSurface : t.colors.surfaceRaised }}>
+            <View testID="host-decision" style={{ marginHorizontal: t.space[4], marginTop: t.space[2], flexDirection: 'row', gap: 10, padding: t.space[3], borderRadius: 12, backgroundColor: !decision.allowed ? t.colors.dangerSurface : t.colors.surfaceRaised }}>
               <Ionicons name={!decision.allowed ? 'lock-closed' : decision.review ? 'shield-checkmark-outline' : 'flash-outline'} size={18} color={!decision.allowed ? t.colors.danger : t.colors.text} />
               <Text variant="caption" style={{ flex: 1 }} tone={!decision.allowed ? 'danger' : 'default'}>
                 {!decision.allowed ? decision.reason : decision.review ? decision.why ?? tr('host.reviewed') : tr('host.liveNow', { where: tr(`host.where.dest.${option.destination}`) })}
@@ -435,7 +434,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
           ) : null}
 
           {/* Rows */}
-          <View style={{ marginHorizontal: t.space[4], marginTop: t.space[4], borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
+          <View style={{ marginHorizontal: t.space[4], marginTop: t.space[4], borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
             {isTrip ? (
               <Row icon="airplane-outline" label={tr('host.rows.trip')} value={f.departures.length ? f.departures.map((d) => niceDate(d.startDate)).join(' · ') : ''} done={parts.trip && f.departures.length > 0} required onPress={() => setSheet('trip')} testID="host-row-trip" />
             ) : (
@@ -452,7 +451,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
           {option.fields.length ? (
             <View style={{ marginHorizontal: t.space[4], marginTop: t.space[4], gap: t.space[2] }}>
               <Text variant="caption" weight="bold" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>{tr('host.forThis', { kind: option.label })}</Text>
-              <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
+              <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
                 {option.fields.map((fd, i) => (
                   <View key={fd.key}>
                     {i ? <Divider /> : null}
@@ -466,7 +465,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
           <View style={{ marginHorizontal: t.space[4], marginTop: t.space[4], gap: t.space[3] }}>
             <Text variant="caption" weight="bold" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>{tr('host.photos')}</Text>
             <GalleryStrip urls={f.gallery} busy={upload?.target === 'gallery'} onAdd={() => void pickGallery()} onRemove={(u) => set('gallery', f.gallery.filter((x) => x !== u))} />
-            <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
+            <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
               <Row icon="options-outline" label={tr('host.rows.more')} value={[f.requirements ? tr('host.more.requirements') : '', f.tags.length ? f.tags.map((x) => `#${x}`).join(' ') : '', f.chatEnabled ? tr('host.more.chatOn') : ''].filter(Boolean).join(' · ')} onPress={() => setSheet('more')} testID="host-row-more" />
             </View>
           </View>
@@ -489,7 +488,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
       </View>
 
       {toast ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: t.space[4], right: t.space[4], bottom: 104, padding: t.space[3], borderRadius: 16, backgroundColor: toast.bad ? t.colors.danger : t.colors.surfaceInverse }} testID="host-toast">
+        <View pointerEvents="none" style={{ position: 'absolute', left: t.space[4], right: t.space[4], bottom: 104, padding: t.space[3], borderRadius: 12, backgroundColor: toast.bad ? t.colors.danger : t.colors.surfaceInverse }} testID="host-toast">
           <Text weight="semibold" style={{ color: toast.bad ? t.colors.onStatus : t.colors.background }} accessibilityLiveRegion="polite">{toast.text}</Text>
         </View>
       ) : null}
@@ -531,7 +530,7 @@ export function KindPicker({ options, onPick }: { options: ConfigOption[]; onPic
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
       {options.map((o) => (
-        <Pressable key={o.key} onPress={() => { tap(); onPick(o); }} accessibilityRole="button" accessibilityLabel={o.label} testID={`host-kind-${o.key}`} style={({ pressed }) => ({ width: '47.5%', minHeight: 100, padding: t.space[3], borderRadius: 20, justifyContent: 'space-between', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+        <Pressable key={o.key} onPress={() => { tap(); onPick(o); }} accessibilityRole="button" accessibilityLabel={o.label} testID={`host-kind-${o.key}`} style={({ pressed }) => ({ width: '47.5%', minHeight: 100, padding: t.space[3], borderRadius: 16, justifyContent: 'space-between', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
           <Text style={{ fontSize: 26 }}>{o.icon}</Text>
           <View>
             <Text weight="bold" numberOfLines={1}>{o.label}</Text>
@@ -545,6 +544,16 @@ export function KindPicker({ options, onPick }: { options: ConfigOption[]; onPic
 
 /* --------------------------------- Preview --------------------------------- */
 
+/** When it happens, in words, for the preview and the finish screen. */
+function happensAt(f: Form, option: ConfigOption | null | undefined, whenIso: string, zone: string): string {
+  try {
+    if (option?.destination === 'TRAVEL') return f.departures.map((d) => `${niceDate(d.startDate)} → ${niceDate(d.endDate)}`).join(' · ');
+    return whenIso ? new Date(whenIso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: zone }) : '';
+  } catch {
+    return f.startDate;
+  }
+}
+
 function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host, joinText, decision, busy, done = false, error, onRules, onPublish, onClose }: {
   visible: boolean; f: Form; option: ConfigOption; where: string; whenIso: string; zone: string; sessions: number; host: string; joinText: string;
   decision: ReturnType<typeof decisionFor>; busy: boolean; done?: boolean; error?: string; onRules: (v: boolean) => void; onPublish: () => void; onClose: () => void;
@@ -552,16 +561,7 @@ function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host
   const t = useTheme();
   const { t: tr } = useTranslation();
   const isTrip = option.destination === 'TRAVEL';
-  let when = '';
-  try {
-    when = isTrip
-      ? f.departures.map((d) => `${niceDate(d.startDate)} → ${niceDate(d.endDate)}`).join(' · ')
-      : whenIso
-        ? new Date(whenIso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: zone })
-        : '';
-  } catch {
-    when = f.startDate;
-  }
+  const when = happensAt(f, option, whenIso, zone);
   const review = !!decision?.allowed && decision.review;
   const privateListing = f.joinMode === 'INVITE';
   return (
@@ -572,7 +572,7 @@ function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host
       testID="host-preview-sheet"
       footer={<Button label={done ? tr('host.preview.published') : busy ? tr('host.preview.publishing') : review ? tr('host.preview.submit') : tr('host.preview.publish')} loading={busy && !done} success={done} onPress={onPublish} testID="host-publish" />}
     >
-      <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+      <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
         <View style={{ aspectRatio: 16 / 9, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
           {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 44 }}>{option.icon}</Text>}
         </View>
@@ -589,7 +589,7 @@ function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host
         </View>
       </View>
 
-      <View style={{ gap: 6, padding: t.space[4], borderRadius: 18, backgroundColor: t.colors.surfaceRaised }}>
+      <View style={{ gap: 6, padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
         <Text weight="semibold">{tr('host.preview.whereTitle')}</Text>
         <Text variant="caption" tone="muted" testID="host-preview-where">
           {privateListing ? tr('host.preview.private') : review ? tr('host.preview.review', { where: tr(`host.where.dest.${option.destination}`) }) : tr('host.preview.live', { where: tr(`host.where.dest.${option.destination}`) })}
@@ -615,27 +615,26 @@ function Line({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: stri
 
 /* ---------------------------------- Done ---------------------------------- */
 
-function DoneView({ result, title }: { result: Published; title: string }) {
-  const t = useTheme();
+/** The server has answered: live now (a tick), or with the team for review (a clock, not a success yet). */
+function DoneView({ result, title, kind, when, where }: { result: Published; title: string; kind: string; when: string; where: string }) {
   const { t: tr } = useTranslation();
   const live = !result.review;
   const path = result.type === 'TRAVEL' ? `/travel/${result.slug}` : result.type === 'EVENT' ? `/events/${result.slug}` : `/activities/${result.slug}`;
+  const mine = { label: tr('host.finish.mine'), onPress: () => router.replace('/host' as never), testID: 'host-done-mine' };
+  const explore = { label: tr('host.finish.explore'), onPress: () => router.replace('/' as never), testID: 'host-done-explore' };
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="host-done">
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: t.space[6], gap: t.space[4] }}>
-        <View style={{ alignSelf: 'center', width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: live ? t.colors.success : t.colors.surfaceRaised }}>
-          <Ionicons name={live ? 'checkmark' : 'hourglass-outline'} size={40} color={live ? t.colors.onStatus : t.colors.text} />
-        </View>
-        <Text variant="title" center>{live ? (result.visibility === 'PRIVATE' ? tr('host.finish.private') : tr('host.finish.live')) : tr('host.finish.review')}</Text>
-        <Text center weight="semibold">{title}</Text>
-        <Text center tone="muted">{result.message}</Text>
-        {result.why ? <Text center variant="caption" tone="muted">{result.why}</Text> : null}
-        <View style={{ gap: t.space[2], marginTop: t.space[2] }}>
-          {live ? <Button label={tr('host.finish.open')} onPress={() => router.replace(path as never)} testID="host-done-open" /> : null}
-          <Button label={tr('host.finish.mine')} variant={live ? 'secondary' : 'primary'} onPress={() => router.replace('/host' as never)} testID="host-done-mine" />
-          <Button label={tr('host.finish.explore')} variant="ghost" onPress={() => router.replace('/' as never)} />
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <Finish
+      testID="host-done"
+      outcome={live ? 'done' : 'waiting'}
+      title={live ? (result.visibility === 'PRIVATE' ? tr('host.finish.private') : tr('host.finish.live')) : tr('host.finish.review')}
+      body={[result.message, result.why].filter(Boolean).join(' ')}
+      facts={[
+        { label: kind, value: title },
+        { label: tr('host.rows.when'), value: when },
+        { label: tr('host.rows.where'), value: where },
+      ].filter((x) => x.value)}
+      primary={live ? { label: tr('host.finish.open'), onPress: () => router.replace(path as never), testID: 'host-done-open' } : mine}
+      others={live ? [mine, explore] : [explore]}
+    />
   );
 }

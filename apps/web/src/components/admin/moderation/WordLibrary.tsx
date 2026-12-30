@@ -73,7 +73,7 @@ export function WordLibrary({ canManageHint, toast, onChanged }: { canManageHint
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[0.88rem] text-[#5d6474]">{counts ? <><b className="text-[#0b0e16]">{counts.total}</b> words · {counts.enabled} on · {counts.disabled} off</> : ' '}</p>
         {canManage ? (
-          <button type="button" onClick={() => setEditing('new')} className="inline-flex h-11 items-center gap-2 rounded-full bg-[#111521] px-5 text-[0.9rem] font-bold text-white shadow-lg active:scale-[0.98]" data-testid="word-add">＋ Add a word</button>
+          <button type="button" onClick={() => setEditing('new')} className="inline-flex h-11 items-center gap-2 rounded-full bg-[#111521] px-5 text-[0.9rem] font-bold text-white active:scale-[0.98]" data-testid="word-add">＋ Add a word</button>
         ) : null}
       </div>
       {data && !canManage && <Locked testId="words-locked">You can see the library. {WORD_FILTER_ROLE_NOTE}</Locked>}

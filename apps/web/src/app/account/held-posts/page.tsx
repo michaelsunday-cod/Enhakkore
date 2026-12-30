@@ -28,7 +28,7 @@ const TABS = [
 type Tab = (typeof TABS)[number]['key'];
 
 const TONE: Record<MyHeldPost['tone'], { pill: string; ring: string; icon: string }> = {
-  waiting: { pill: 'bg-[#fff4e0] text-[#92400e]', ring: 'ring-[#f3d9a6]', icon: '⏳' },
+  waiting: { pill: 'bg-sand text-ink-soft', ring: 'ring-line', icon: '⏳' },
   success: { pill: 'bg-[#e7f6ee] text-[#047857]', ring: 'ring-[#bfe8d2]', icon: '✓' },
   declined: { pill: 'bg-[#fdecef] text-[#be123c]', ring: 'ring-[#f6c5cf]', icon: '✕' },
   neutral: { pill: 'bg-[#eef0f4] text-[#4b5563]', ring: 'ring-line', icon: '↩' },
@@ -104,7 +104,7 @@ export default function HeldPostsPage() {
             const head = fields.find((f) => f.key === 'title' || f.key === 'caption');
             const body = fields.find((f) => f.key === 'body');
             return (
-              <li key={post.id} className={`rounded-2xl bg-white p-4 shadow-[0_8px_24px_-18px_rgba(17,21,33,0.5)] ring-1 ${tone.ring} transition hover:-translate-y-0.5`} data-testid={`held-post-${post.id}`}>
+              <li key={post.id} className={`rounded-2xl bg-white p-4 ring-1 ${tone.ring} transition hover:-translate-y-0.5`} data-testid={`held-post-${post.id}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.7rem] font-bold ${tone.pill}`}>
                     <span aria-hidden>{tone.icon}</span>

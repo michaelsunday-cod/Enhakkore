@@ -48,7 +48,9 @@ const GROUNDS = {
 const CONTROL = ':where(button, a, label, span, summary, [role="tab"], [role="button"]):where([class*="rounded-full"], button:not([class*="rounded-2xl"], [class*="rounded-3xl"]))';
 /** The site's main button colour (`acacia-600`) is a panel instead when it is on a plain block. */
 const SOLID = ':where(button, a, label, span, summary, input, [class*="rounded-full"])';
-/** A sand fill is the page itself, not a tint, when it is as tall as the screen. */
+/** Rules that can sit on a control: one class, no descendants. */
+const CONTROL_RULE = /^\.[^ ]*bg-|^\.[^ ]+$/;
+/** A sand or white fill is the page itself, not a tint or a card, when it is as tall as the screen. */
 const PAGE = ':where([class*="min-h-screen"], [class*="min-h-dvh"], [class*="min-h-svh"], [class*="min-h-[100"], main, body)';
 
 const hexRgb = (h) => {
@@ -118,7 +120,7 @@ function roleOf(kind, rgb, token) {
   if (kind === 'glow') return family === 'gold' ? { role: 'glow' } : null;
 
   // Grounds, and the stops of a gradient.
-  if (white) return a >= 0.55 ? { role: 'surface', ground: 'l' } : { role: 't-white' };
+  if (white) return a >= 0.55 ? { role: 'surface', ground: 'l', page: true } : { role: 't-white' };
   if (black) return a <= 0.15 ? { role: 't-ink' } : { role: null, ground: 'd' };
   if (family === 'neutral') {
     if (l > 0.93 || (l > 0.88 && /grad|stop/.test(kind))) return /grad|stop/.test(kind) ? { role: 'page', ground: 'l' } : { role: 'tint', ground: 'l', page: true };
@@ -226,7 +228,11 @@ module.exports = (options = {}) => ({
 
           const rule = decl.parent;
           const set = (target, name) => { for (const [prop, v] of GROUNDS[name]) target.append(new Declaration({ prop, value: v })); };
-          set(rule, ground);
+          // A dark fill that can be a control sets the on-dark roles only when it is a panel. On the
+          // control itself they would replace the very colour it is painted with (`--t-solid`,
+          // `--t-pill`): a white main button on a white card, a selected tab like the others.
+          const panel = control && CONTROL_RULE.test(rule.selector) ? new Rule({ selector: rule.selectors.map((s) => (/::(before|after)/.test(s) ? s : withPart(s, `:not(${control[2]})`))).join(', ') }) : null;
+          set(panel ?? rule, ground);
           // Gold further along a gradient: a shade of the dark start, or the accent of an accent start.
           if (kind === 'grad') rule.append(new Declaration({ prop: '--t-stop', value: `var(--${ground === 'd' ? 'n3' : 't-fill'})` }));
           // Words that only inherit their colour would keep the one of the ground around this one.
@@ -253,8 +259,9 @@ module.exports = (options = {}) => ({
             if (name) set(extra, name);
             rule.after(extra);
           };
-          if (control && /^\.[^ ]*bg-|^\.[^ ]+$/.test(rule.selector)) more(control[2], decl.value.replace(/var\(--n\d/, `var(--${control[0]}`), control[1]);
-          if (page && kind === 'ground' && /bg-/.test(rule.selector)) more(PAGE, decl.value.replace('var(--tint', 'var(--page'));
+          if (panel) rule.after(panel);
+          if (panel) more(control[2], decl.value.replace(/var\(--n\d/, `var(--${control[0]}`), control[1]);
+          if (page && kind === 'ground' && /bg-/.test(rule.selector)) more(PAGE, decl.value.replace(/var\(--(tint|surface)/, 'var(--page'));
         }
       },
     };

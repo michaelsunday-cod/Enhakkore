@@ -5,11 +5,11 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Modal, Pressable, View } from 'react-native';
 import { ApiError } from '@enhakkore/api-client';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Text, TextField, useTheme, HeaderPanel, useDarkSide } from '@/ui';
+import { Button, Finish, Text, TextField, useTheme, HeaderPanel, useDarkSide } from '@/ui';
 import { lightTap } from '@/ui/motion';
 import { priceLabel } from './data';
 import { Note, Sheet, Stepper } from './kit';
@@ -131,51 +131,81 @@ export function EventRegisterSheet({
   const methodsKnown = !!result || !!existing?.paymentMethods;
   const confirmWa = whatsapp && reference ? `${whatsapp}${encodeURIComponent(` ${tr('listing.register.waReference', { reference })}`)}` : null;
 
-  // After registering, or looking at one's own registration.
-  if (result || existing) {
+  /** Still to pay: the amount, the deadline, the safety line, where to pay and how to tell the team. */
+  const howToPay =
+    owes && amount && amount.amount > 0 ? (
+      <>
+        <Note>{tr('listing.register.payNow', { amount: formatMoney(amount as Money) })}</Note>
+        {payBy ? <Text weight="semibold" testID="pay-by">{(deadlineOnly ? payByDeadline : payByLine)(payBy, result?.timezone ?? zone)}</Text> : null}
+        <Text variant="caption" weight="semibold" testID="payment-safety-after">{PAYMENT_SAFETY_LINE}</Text>
+        {instructions ? <Text style={{ lineHeight: 22 }}>{instructions}</Text> : null}
+        {methods.map((m) => (
+          <View key={m.name} style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: 4 }}>
+            <Text weight="bold">{m.name}</Text>
+            {m.accountName ? <Text tone="muted">{tr('listing.register.accountName', { name: m.accountName })}</Text> : null}
+            {m.accountNumber ? (
+              <Pressable onPress={() => void Clipboard.setStringAsync(m.accountNumber!).then(lightTap)} accessibilityRole="button" accessibilityLabel={tr('listing.register.copyNumber', { number: m.accountNumber })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text weight="bold" selectable style={{ fontVariant: ['tabular-nums'], letterSpacing: 1 }}>{m.accountNumber}</Text>
+                <Ionicons name="copy-outline" size={16} color={t.colors.textMuted} />
+              </Pressable>
+            ) : null}
+            {m.instructions ? <Text variant="caption" tone="muted">{m.instructions}</Text> : null}
+          </View>
+        ))}
+        {methodsKnown && !instructions && methods.length === 0 ? <Text tone="muted">{tr('listing.register.askWhatsApp')}</Text> : null}
+        {confirmWa ? (
+          <Pressable onPress={() => void Linking.openURL(confirmWa)} accessibilityRole="link" style={{ minHeight: 48, borderRadius: t.radius.button, flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.borderControl, backgroundColor: t.panel }}>
+            <Ionicons name="logo-whatsapp" size={20} color={t.colors.text} />
+            <Text weight="bold" center style={{ flexShrink: 1 }}>{tr('listing.register.sendConfirmation')}</Text>
+          </Pressable>
+        ) : null}
+      </>
+    ) : owes ? (
+      <Note>{tr('listing.register.awaitingBody')}</Note>
+    ) : null;
+  const copyReference = () => {
+    if (reference) void Clipboard.setStringAsync(reference).then(lightTap);
+  };
+
+  // The server has just answered: confirmed is a tick; places held or waiting for the organiser are a clock.
+  if (result) {
+    const chatId = owes ? null : result.chatId;
+    const bought = tickets.find((x) => x.id === ticketId);
+    return (
+      <Modal visible={visible} animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+        <Finish
+          testID="event-register-done"
+          outcome={owes ? 'waiting' : 'done'}
+          title={tr(!owes ? 'listing.register.youAreIn' : amount && amount.amount > 0 ? 'listing.register.held' : 'listing.register.awaiting')}
+          body={owes ? null : tr('listing.register.showAtDoor')}
+          facts={[
+            { label: tr('happening.event'), value: title },
+            { label: tr('listing.register.quantity'), value: result.alreadyRegistered || !bought ? '' : `${Math.min(quantity, max)} × ${bought.name}` },
+            { label: tr('listing.register.reference'), value: reference ?? '', onPress: copyReference, hint: tr('listing.register.copy'), testID: 'event-register-reference' },
+          ].filter((x) => x.value)}
+          primary={chatId ? { label: tr('listing.chat.open'), onPress: () => { close(); router.push(`/chats/group/${chatId}`); } } : { label: tr('host.done'), onPress: close }}
+          others={chatId ? [{ label: tr('host.done'), onPress: close }] : []}
+        >
+          {howToPay}
+        </Finish>
+      </Modal>
+    );
+  }
+
+  // Looking at one's own registration later: the same facts, in the quiet sheet.
+  if (existing) {
     const confirmed = !owes;
     return (
-      <Sheet visible={visible} title={tr(confirmed ? 'listing.register.youAreIn' : result ? 'listing.register.held' : existing!.amountDue > 0 ? 'listing.register.paymentPending' : 'listing.register.awaiting')} subtitle={title} onClose={close} testID="event-register-done" footer={<Button label={tr('common.close')} variant="secondary" onPress={close} />}>
-        <HeaderPanel style={{ borderRadius: 22, padding: t.space[5], gap: t.space[2], alignItems: 'center' }}>
+      <Sheet visible={visible} title={tr(confirmed ? 'listing.register.youAreIn' : existing.amountDue > 0 ? 'listing.register.paymentPending' : 'listing.register.awaiting')} subtitle={title} onClose={close} testID="event-register-done" footer={<Button label={tr('common.close')} variant="secondary" onPress={close} />}>
+        <HeaderPanel style={{ borderRadius: 16, padding: t.space[5], gap: t.space[2], alignItems: 'center' }}>
           <Ionicons name={confirmed ? 'checkmark-circle' : 'time-outline'} size={44} color={confirmed ? dark.colors.success : t.colors.headerAccent} />
           <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('listing.register.reference').toUpperCase()}</Text>
-          <Pressable onPress={() => reference && void Clipboard.setStringAsync(reference).then(lightTap)} accessibilityRole="button" accessibilityHint={tr('listing.register.copy')}>
+          <Pressable onPress={() => copyReference()} accessibilityRole="button" accessibilityHint={tr('listing.register.copy')}>
             <Text variant="title" weight="bold" selectable style={{ color: 'white', letterSpacing: 2 }}>{reference}</Text>
           </Pressable>
           <Text center style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('listing.register.showAtDoor')}</Text>
         </HeaderPanel>
-        {owes && amount && amount.amount > 0 ? (
-          <>
-            <Note>{tr('listing.register.payNow', { amount: formatMoney(amount as Money) })}</Note>
-            {payBy ? <Text weight="semibold" testID="pay-by">{(deadlineOnly ? payByDeadline : payByLine)(payBy, result?.timezone ?? zone)}</Text> : null}
-            <Text variant="caption" weight="semibold" testID="payment-safety-after">{PAYMENT_SAFETY_LINE}</Text>
-            {instructions ? <Text style={{ lineHeight: 22 }}>{instructions}</Text> : null}
-            {methods.map((m) => (
-              <View key={m.name} style={{ borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: 4 }}>
-                <Text weight="bold">{m.name}</Text>
-                {m.accountName ? <Text tone="muted">{tr('listing.register.accountName', { name: m.accountName })}</Text> : null}
-                {m.accountNumber ? (
-                  <Pressable onPress={() => void Clipboard.setStringAsync(m.accountNumber!).then(lightTap)} accessibilityRole="button" accessibilityLabel={tr('listing.register.copyNumber', { number: m.accountNumber })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text weight="bold" selectable style={{ fontVariant: ['tabular-nums'], letterSpacing: 1 }}>{m.accountNumber}</Text>
-                    <Ionicons name="copy-outline" size={16} color={t.colors.textMuted} />
-                  </Pressable>
-                ) : null}
-                {m.instructions ? <Text variant="caption" tone="muted">{m.instructions}</Text> : null}
-              </View>
-            ))}
-            {methodsKnown && !instructions && methods.length === 0 ? <Text tone="muted">{tr('listing.register.askWhatsApp')}</Text> : null}
-            {confirmWa ? (
-              <Pressable onPress={() => void Linking.openURL(confirmWa)} accessibilityRole="link" style={{ minHeight: 48, borderRadius: 999, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1f9d55' }}>
-                <Ionicons name="logo-whatsapp" size={20} color="white" />
-                <Text weight="bold" style={{ color: 'white' }}>{tr('listing.register.sendConfirmation')}</Text>
-              </Pressable>
-            ) : null}
-          </>
-        ) : owes ? (
-          <Note>{tr('listing.register.awaitingBody')}</Note>
-        ) : result?.chatId ? (
-          <Button label={tr('listing.chat.open')} onPress={() => { close(); router.push(`/chats/group/${result.chatId}`); }} />
-        ) : null}
+        {howToPay}
       </Sheet>
     );
   }
@@ -221,7 +251,7 @@ export function EventRegisterSheet({
                 }}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[4], borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? t.colors.highlight : t.colors.border, backgroundColor: on ? t.colors.accent : t.colors.surface }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[4], borderRadius: 16, borderWidth: on ? 2 : 1, borderColor: on ? t.colors.highlight : t.colors.border, backgroundColor: on ? t.colors.accent : t.colors.surface }}
               >
                 <Text variant="heading">🎟️</Text>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -233,7 +263,7 @@ export function EventRegisterSheet({
               </Pressable>
             );
           })}
-          <View style={{ borderRadius: 18, padding: t.space[4], backgroundColor: t.colors.surfaceRaised }}>
+          <View style={{ borderRadius: 16, padding: t.space[4], backgroundColor: t.colors.surfaceRaised }}>
             <Stepper label={tr('listing.register.quantity')} value={Math.min(quantity, max)} max={max} onChange={setQuantity} />
           </View>
           <TextField label={tr('listing.register.name')} value={name} onChangeText={setName} autoComplete="name" textContentType="name" maxLength={100} />

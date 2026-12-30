@@ -83,7 +83,7 @@ export function Crest({ uri, size = 20 }: { uri: string | null | undefined; size
 export function Panel({ title, logo, onTitlePress, children }: { title?: string; logo?: string | null; onTitlePress?: () => void; children: ReactNode }) {
   const t = useTheme();
   return (
-    <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
+    <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
       {title ? (
         <Pressable
           disabled={!onTitlePress}

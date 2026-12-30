@@ -233,7 +233,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
                   )}
                   {children && dropdown === item.href && (
                     <div className="absolute left-0 top-full z-50 pt-2">
-                      <ul className="enh-fade-in w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#111521] p-1.5 shadow-2xl">
+                      <ul className="enh-fade-in w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#111521] p-1.5">
                         {children.map((child) => (
                           <li key={child.href}>
                             <Link href={child.href} className="flex min-h-10 items-center rounded-xl px-3 text-sm text-white/85 hover:bg-white/10 hover:text-clay-400">{child.label}</Link>

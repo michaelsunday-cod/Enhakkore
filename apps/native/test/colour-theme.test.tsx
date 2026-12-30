@@ -29,7 +29,7 @@ const state = (over: Partial<ThemeState> = {}): ThemeState => ({ enabled: ALL, d
 const without = (id: ThemeId) => ALL.filter((x) => x !== id);
 const offline = new TypeError('Network request failed');
 const switchedOff = new ApiError(409, 'theme_unavailable', 'Not available');
-const CHARCOAL = '#161616';
+const CHARCOAL = '#141414';
 
 let store: KeyValueStore;
 beforeAll(() => initI18n('en'));
@@ -88,7 +88,7 @@ describe('the default', () => {
     expect(colourTheme()).toBe('monochrome');
     await open();
     expect(shown()).toBe('monochrome/light');
-    expect(colourOf(screen.getByTestId('page'), 'backgroundColor')).toBe('#FFFFFF');
+    expect(colourOf(screen.getByTestId('page'), 'backgroundColor')).toBe('#F6F6F6');
     await fireEvent.press(screen.getByTestId('theme-dark'));
     expect(shown()).toBe('monochrome/dark');
     expect(colourOf(screen.getByTestId('page'), 'backgroundColor')).toBe(CHARCOAL);

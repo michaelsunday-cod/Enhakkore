@@ -119,7 +119,7 @@ export function Sheet({ visible, onClose, title, children, snap = 'auto', dismis
           maxWidth: t.layout.maxContent,
           maxHeight: '100%',
           alignSelf: 'center',
-          backgroundColor: t.colors.surfaceRaised,
+          backgroundColor: t.panel,
           borderTopLeftRadius: t.radius.sheet,
           borderTopRightRadius: t.radius.sheet,
           borderWidth: 1,

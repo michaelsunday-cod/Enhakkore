@@ -106,7 +106,7 @@ export function VotingDiscovery({ q, country }: { q: string; country: string }) 
 function CampaignTile({ c }: { c: CampaignCard }) {
   const action = c.phase === 'OPEN' ? 'Vote' : 'View';
   return (
-    <Link href={`/voting/${c.slug}`} data-testid="voting-card" className="group block overflow-hidden rounded-2xl border border-[#f7f4ee] bg-white shadow-[0_10px_26px_-20px_rgba(7,9,15,0.6)] transition active:scale-[0.99]">
+    <Link href={`/voting/${c.slug}`} data-testid="voting-card" className="group block overflow-hidden rounded-2xl border border-[#f7f4ee] bg-white transition active:scale-[0.99]">
       <div className="relative aspect-[16/9] bg-gradient-to-br from-[#111521] to-[#6b4f24]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {c.coverImage ? <img src={c.coverImage} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-5xl">🗳️</span>}

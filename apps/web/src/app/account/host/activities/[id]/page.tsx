@@ -204,7 +204,7 @@ export default function ManageActivityPage() {
                     )}
                     {(p.status === 'REQUESTED' || p.status === 'WAITLIST') && (
                       <span className="flex gap-2">
-                        <button type="button" className="min-h-10 rounded-full bg-[#217a4d] px-4 text-sm font-bold text-white" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'APPROVED' }), `${who(p.user)} approved.`)}>Approve</button>
+                        <button type="button" className="min-h-10 rounded-full bg-acacia-600 px-4 text-sm font-bold text-white" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'APPROVED' }), `${who(p.user)} approved.`)}>Approve</button>
                         {p.status === 'REQUESTED' && <button type="button" className="min-h-10 rounded-full border border-line px-4 text-sm" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'WAITLIST' }), 'Moved to the waitlist.')}>Waitlist</button>}
                         <button type="button" className="min-h-10 rounded-full border border-line px-4 text-sm" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'DECLINED' }), 'Declined.')}>Decline</button>
                       </span>

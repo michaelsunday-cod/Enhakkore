@@ -31,8 +31,8 @@ export function AppSettingsCard() {
   };
 
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-[0_8px_24px_-16px_rgba(212,176,122,0.45)]" data-testid="app-settings">
-      <h2 className="text-lg font-black italic text-[#8a6630]">This phone</h2>
+    <section className="rounded-2xl bg-white p-5" data-testid="app-settings">
+      <h2 className="text-lg font-extrabold text-[#8a6630]">This phone</h2>
       {bio.available ? (
         <label className="mt-3 flex items-center justify-between gap-4">
           <span>

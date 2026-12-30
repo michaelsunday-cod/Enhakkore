@@ -396,7 +396,7 @@ export function ExternalInviteLanding({ token }: { token: string }) {
   if (invite === 'missing') return <div className="shell max-w-md py-12"><h1 className="text-h2">This invitation link is not valid.</h1><p className="mt-2 text-ink-muted">It may have been cancelled or expired.</p><Link href="/experiences/gaming" className="mt-3 inline-block underline">Explore gaming on Enhakkore</Link></div>;
   return (
     <div className="shell max-w-md py-8">
-      <p className="mb-3 inline-flex rounded-full bg-safari-500 px-3 py-1 text-xs font-bold text-white">You’ve been invited to play</p>
+      <p className="mb-3 inline-flex rounded-full bg-acacia-600 px-3 py-1 text-xs font-bold text-white">You’ve been invited to play</p>
       {message && <p role="status" className="mb-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
       <InviteCard invite={invite} busy={busy} onAccept={status === 'authenticated' ? accept : undefined} />
       {status !== 'authenticated' && invite.status === 'OPEN' && (

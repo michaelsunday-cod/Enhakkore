@@ -43,7 +43,7 @@ export function SearchOverlay({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[60] bg-acacia-900/60 backdrop-blur-sm" onClick={onClose}>
-      <div className="mx-auto mt-2 w-[calc(100%-1rem)] max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <div className="mx-auto mt-2 w-[calc(100%-1rem)] max-w-2xl overflow-hidden rounded-2xl bg-white" onClick={(event) => event.stopPropagation()}>
         <form
           className="flex items-center gap-2 border-b border-line px-3"
           onSubmit={(event) => {

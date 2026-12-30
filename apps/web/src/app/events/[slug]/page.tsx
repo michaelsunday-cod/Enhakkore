@@ -36,7 +36,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <section className="bg-acacia-700 text-white">
         <div className="shell grid gap-8 py-10 md:py-14 lg:grid-cols-[1fr_1.2fr] lg:items-center">
           {item.poster ? (
-            <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.2rem] shadow-2xl">
+            <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.2rem]">
               <SmartImage src={String(item.poster)} alt={`${item.title} poster`} fill priority sizes="380px" className="object-cover" />
             </div>
           ) : null}
@@ -81,14 +81,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               {ended || item.status === 'CANCELLED' ? (
                 <p className="text-sm text-ink-muted">Registration is closed.</p>
               ) : item.registrationMode === 'ENHAKKORE' && item.status === 'PUBLISHED' ? (
-                <RegisterForm slug={slug} tickets={tickets} whatsappHref={wa} zone={zone} minAge={typeof item.minAge === 'number' ? item.minAge : null} />
+                <RegisterForm slug={slug} title={String(item.title)} tickets={tickets} whatsappHref={wa} zone={zone} minAge={typeof item.minAge === 'number' ? item.minAge : null} />
               ) : item.registrationMode === 'EXTERNAL' && item.externalUrl ? (
                 <a href={String(item.externalUrl)} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center rounded-full bg-acacia-600 font-bold text-white">Get tickets from the organiser</a>
               ) : (
                 <p className="text-sm text-ink-muted">{item.status === 'SOLD_OUT' ? 'Sold out.' : 'No registration needed — or ask us for details.'}</p>
               )}
             </div>
-            <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+            <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line-strong bg-white text-sm font-bold text-acacia-700">
               <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
             </a>
             <div className="mt-4"><ReportButton targetType="EVENT" targetId={item.id} /></div>
@@ -106,7 +106,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             paid={tickets.some((ticket) => ticket.price > 0)}
           />
         ) : null}
-        <a href={wa} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+        <a href={wa} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-line-strong bg-white text-sm font-bold text-acacia-700">
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp
         </a>
       </div>

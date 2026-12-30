@@ -136,9 +136,9 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search {noun}</span>
           <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#232838]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => setSearchFocus(true)} onBlur={() => window.setTimeout(() => setSearchFocus(false), 150)} enterKeyHint="search" placeholder={`Search ${noun}...`} data-testid="explore-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => setSearchFocus(true)} onBlur={() => window.setTimeout(() => setSearchFocus(false), 150)} enterKeyHint="search" placeholder={`Search ${noun}...`} data-testid="explore-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
         </label>
-        {<button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] ${filters || filterCount ? 'border-[#d4b07a] bg-[#d4b07a] text-[#0b0d14]' : 'border-[#f7f4ee] bg-white text-[#111521]'}`}>
+        {<button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border ${filters || filterCount ? 'border-[#d4b07a] bg-[#d4b07a] text-[#0b0d14]' : 'border-[#f7f4ee] bg-white text-[#111521]'}`}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 6h16M7 12h10M10 18h4" /></svg>
           {filterCount ? <span className="absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-[#111521] text-[0.65rem] font-bold text-white">{filterCount}</span> : null}
         </button>}
@@ -152,7 +152,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
       </div>
       <div className="mx-auto max-w-5xl px-4">
 
-      <Link href="/host" data-testid="explore-host-banner" className="group mt-3 flex items-center gap-3 rounded-2xl bg-[#111521] px-3.5 py-2.5 text-white shadow-[0_14px_30px_-20px_rgba(17,21,33,0.9)] transition active:scale-[0.99]">
+      <Link href="/host" data-testid="explore-host-banner" className="group mt-3 flex items-center gap-3 rounded-2xl bg-[#111521] px-3.5 py-2.5 text-white transition active:scale-[0.99]">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-[#111521]" aria-hidden>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
         </span>
@@ -200,7 +200,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
 
       <div className="mt-5 grid grid-cols-3 rounded-full bg-[#f4efe6] p-1" role="tablist" aria-label="Explore">
         {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null, view: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-white shadow-[0_8px_18px_-10px_rgba(212,176,122,0.9)]' : 'text-[#232838]'}`}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null, view: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-white' : 'text-[#232838]'}`}>{label}</button>
         ))}
       </div>
 

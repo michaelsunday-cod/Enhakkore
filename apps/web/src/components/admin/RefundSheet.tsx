@@ -47,7 +47,7 @@ export function RefundLines({ refunds }: { refunds: RefundLine[] }) {
         <li key={line.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="font-semibold">{formatMoney({ amount: line.amount, currency: line.currency })}</span>
           <span className="text-ink-muted">{new Date(line.date).toLocaleDateString('en-GB')} · {line.method ? PAYMENT_RECORD_METHOD_LABELS[line.method] ?? line.method : 'method not recorded'}{line.reference ? ` · ${line.reference}` : ''}</span>
-          <span className={`rounded-full px-2 py-0.5 font-semibold ${line.status === 'VERIFIED' ? 'bg-safari-50 text-safari-700' : line.status === 'PENDING' ? 'bg-warning/10 text-warning' : 'bg-sand text-ink-muted'}`}>{LINE_STATUS[line.status] ?? line.status}</span>
+          <span className={`rounded-full px-2 py-0.5 font-semibold ${line.status === 'VERIFIED' ? 'bg-safari-50 text-safari-700' : line.status === 'PENDING' ? 'bg-sand text-ink-soft' : 'bg-sand text-ink-muted'}`}>{LINE_STATUS[line.status] ?? line.status}</span>
         </li>
       ))}
     </ul>

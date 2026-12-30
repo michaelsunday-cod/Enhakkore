@@ -38,7 +38,7 @@ export function LegalIndexScreen() {
       {legalGroups().map((g) => (
         <View key={g.group} style={{ gap: t.space[2] }}>
           <Text variant="label" tone="muted" accessibilityRole="header">{g.group}</Text>
-          <View style={{ borderRadius: 14, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
+          <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
             {g.pages.map((p, i) => (
               <Pressable
                 key={p.key}

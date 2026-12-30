@@ -53,12 +53,12 @@ export function Hero({ title, blurb, art = false, children }: { title: string; b
 export function SearchPill({ value, onChange, placeholder, onFilter }: { value: string; onChange: (v: string) => void; placeholder: string; onFilter?: () => void }) {
   return (
     <div className="flex gap-2">
-      <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-[#0b0e16] shadow-lg">
+      <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-[#0b0e16]">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#5d6474]" />
       </label>
       {onFilter && (
-        <button type="button" onClick={onFilter} aria-label="Sort" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0b0e16] shadow-lg">
+        <button type="button" onClick={onFilter} aria-label="Sort" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0b0e16]">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" fill="#fff" /><circle cx="15" cy="12" r="2" fill="#fff" /><circle cx="8" cy="18" r="2" fill="#fff" /></svg>
         </button>
       )}
@@ -119,7 +119,7 @@ export function FixtureCard({ f, reminders, big = false }: { f: Fixture; reminde
   const t = dayTime(f.date);
   const on = reminders.isOn(f);
   return (
-    <li className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5" suppressHydrationWarning>
+    <li className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5" suppressHydrationWarning>
       <Link href={f.localSlug ? `${BASE}/c/${f.localSlug}` : `${BASE}/match/${f.id}`} className="min-w-0 flex-1">
         <Pill local={f.source === 'LOCAL'}>{f.league.name}</Pill>
         <span className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
@@ -155,7 +155,7 @@ export function Initials({ name, size = 30 }: { name: string; size?: number }) {
 
 export function ResultCard({ f }: { f: Fixture }) {
   return (
-    <li className="relative rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5">
+    <li className="relative rounded-2xl bg-white p-3 ring-1 ring-black/5">
       <Link href={f.localSlug ? `${BASE}/c/${f.localSlug}` : `${BASE}/match/${f.id}`} aria-label={`${f.home.name} vs ${f.away.name}: match details`} className="absolute inset-0 rounded-2xl" />
       <Pill local={f.source === 'LOCAL'}>{f.league.name}</Pill>
       <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[0.9rem] font-bold">
@@ -181,7 +181,7 @@ interface Comp { source: 'PROVIDER' | 'LOCAL'; slug: string; name: string; kindL
 
 function CompCard({ c }: { c: Comp }) {
   return (
-    <Link href={c.href} className="flex w-[8.5rem] shrink-0 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-black/5 sm:w-auto">
+    <Link href={c.href} className="flex w-[8.5rem] shrink-0 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-black/5 sm:w-auto">
       <span className="flex h-20 items-center justify-center bg-gradient-to-br from-[#b42318] to-[#b42318]">{c.logo ? <span className="rounded-xl th-paper bg-white p-1.5"><Crest src={c.logo} size={40} /></span> : <span aria-hidden className="text-4xl drop-shadow">🏆</span>}</span>
       <span className="truncate px-2 py-2 text-center text-[0.85rem] font-bold">{c.name}</span>
     </Link>
@@ -341,11 +341,11 @@ export function FixturesResults({ leagues }: { leagues: League[]; connected?: bo
     setData(null);
     void api.get<{ items: Fixture[]; unavailable: string | null }>(`/public/sports/schedule?mode=${mode}&range=${range}${league ? `&league=${encodeURIComponent(league)}` : ''}`).then(setData).catch(() => setData({ items: [], unavailable: 'The fixtures service did not answer.' }));
   }, [mode, range, league]);
-  const select = 'h-12 w-full appearance-none rounded-2xl bg-white px-4 pr-9 text-[0.95rem] font-semibold text-[#0b0e16] shadow-lg outline-none';
+  const select = 'h-12 w-full appearance-none rounded-2xl bg-white px-4 pr-9 text-[0.95rem] font-semibold text-[#0b0e16] outline-none';
   return (
     <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
       <Hero title="Fixtures & Results">
-        <div className="grid grid-cols-2 rounded-full bg-white p-1 shadow-lg" role="tablist">
+        <div className="grid grid-cols-2 rounded-full bg-white p-1" role="tablist">
           {(['fixtures', 'results'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`h-11 rounded-full text-[0.95rem] font-bold ${mode === m ? 'bg-pitch text-white' : 'text-[#0b0e16]'}`}>{m === 'fixtures' ? 'Fixtures' : 'Results'}</button>)}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">

@@ -1,5 +1,5 @@
 /* The content components: avatars, badges, status pills, photos that never leave a blank hole, the heart and the media card. */
-import { category as categoryTokens, layout, motion as motionTokens, soft, themes, type } from '@enhakkore/design-tokens';
+import { category as categoryTokens, layout, motion as motionTokens, radius, soft, themes, type } from '@enhakkore/design-tokens';
 import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { getAnimatedStyle } from 'react-native-reanimated';
@@ -220,12 +220,13 @@ describe('Badge', () => {
 
 describe('StatusPill', () => {
   const expected: Record<PillStatus, BadgeTone> = {
-    open: 'success',
+    // Green is only for what is confirmed; open, full and pending are plain facts.
+    open: 'neutral',
     confirmed: 'success',
     won: 'success',
     completed: 'success',
-    full: 'warning',
-    pending: 'warning',
+    full: 'neutral',
+    pending: 'neutral',
     cancelled: 'danger',
     lost: 'danger',
     live: 'danger',
@@ -249,8 +250,8 @@ describe('StatusPill', () => {
       expect(screen.getByTestId(`pill-${s}`)).toHaveStyle({ backgroundColor: colors.background });
       expect(screen.getByText(`label-${s}`)).toHaveStyle({ color: colors.text });
     }
-    expect(screen.getByTestId('pill-open')).toHaveStyle({ backgroundColor: c.successSurface });
-    expect(screen.getByTestId('pill-full')).toHaveStyle({ backgroundColor: c.warningSurface });
+    expect(screen.getByTestId('pill-confirmed')).toHaveStyle({ backgroundColor: c.successSurface });
+    expect(screen.getByTestId('pill-pending')).toHaveStyle({ backgroundColor: c.surfaceRaised });
     expect(screen.getByTestId('pill-cancelled')).toHaveStyle({ backgroundColor: c.dangerSurface });
     expect(screen.getByTestId('pill-upcoming')).toHaveStyle({ backgroundColor: c.infoSurface });
     // Only "live" carries the still dot.
@@ -281,7 +282,7 @@ describe('ImageWithFallback', () => {
     expect(screen.getByTestId('none-fallback', hidden)).toBeOnTheScreen();
     expect(screen.getByTestId('empty-fallback', hidden)).toBeOnTheScreen();
     expect(screen.queryByTestId('none-photo', hidden)).toBeNull();
-    expect(screen.getByTestId('none')).toHaveStyle({ width: 200, aspectRatio: layout.ratio.card, borderRadius: 16, backgroundColor: c.skeleton });
+    expect(screen.getByTestId('none')).toHaveStyle({ width: 200, aspectRatio: layout.ratio.card, borderRadius: radius.image, backgroundColor: c.skeleton });
     expect(seen.map((d) => d.name).sort()).toEqual(['bed-double', 'image']);
     expect(seen.every((d) => d.color === c.textFaint)).toBe(true);
   });

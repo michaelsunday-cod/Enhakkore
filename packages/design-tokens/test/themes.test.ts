@@ -50,9 +50,9 @@ describe('the themes from before are kept', () => {
 describe('Monochrome', () => {
   const { light, dark } = colourThemes.monochrome;
   test('is the default', () => assert.equal(DEFAULT_THEME, 'monochrome'));
-  test('light is pure white with near-black words; dark is charcoal with white words', () => {
-    assert.deepEqual([light.background, light.text], ['#FFFFFF', '#0A0A0A']);
-    assert.deepEqual([dark.background, dark.text], ['#161616', '#FFFFFF']);
+  test('light is a very light grey page with white cards and near-black words; dark is charcoal with lifted cards and white words', () => {
+    assert.deepEqual([light.background, light.surface, light.text], ['#F6F6F6', '#FFFFFF', '#0A0A0A']);
+    assert.deepEqual([dark.background, dark.surface, dark.text], ['#141414', '#1F1F1F', '#FFFFFF']);
     assert.ok(contrastRatio(dark.surface, dark.background) > 1.05);
   });
   // No accent colour: only red, green and the warning colour carry meaning.

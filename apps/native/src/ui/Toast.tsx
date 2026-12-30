@@ -275,7 +275,7 @@ function ToastCard({ toast, onGone, onLeave }: ToastCardProps) {
           borderRadius: t.radius.button,
           borderWidth: 1,
           borderColor: t.colors.border,
-          backgroundColor: t.colors.surfaceRaised,
+          backgroundColor: t.panel,
           pointerEvents: leaving ? 'none' : 'auto',
           ...t.elevation.overlay,
         },

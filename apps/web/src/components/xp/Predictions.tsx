@@ -355,7 +355,7 @@ function SlipTile({ post, onOpen }: { post: PPost; onOpen: () => void }) {
   const foot = post.verifiedAt ? `Verified ${shortDate(post.verifiedAt)}` : post.validUntil ? `${awaitingResult(post) || post.expired ? 'Expired' : 'Expires'} ${shortDate(post.validUntil, post.expiryTimeZone)}` : `Posted ${when(post.publishedAt)}`;
   return (
     <li ref={ref} className="min-w-0" data-testid="slip-card">
-      <button type="button" onClick={() => { mark(); onOpen(); }} aria-label={`Open bet slip: ${post.title}`} data-testid="slip-tile" className="flex h-full w-full flex-col overflow-hidden rounded-2xl bg-[#111521] text-left text-white shadow-[0_8px_22px_-12px_rgba(0,0,0,0.6)] ring-1 ring-white/5 transition active:scale-[0.98] hover:-translate-y-0.5">
+      <button type="button" onClick={() => { mark(); onOpen(); }} aria-label={`Open bet slip: ${post.title}`} data-testid="slip-tile" className="flex h-full w-full flex-col overflow-hidden rounded-2xl bg-[#111521] text-left text-white ring-1 ring-white/5 transition active:scale-[0.98] hover:-translate-y-0.5">
         <span className="flex items-center gap-1.5 bg-[#07090f] px-2.5 py-2">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg th-paper bg-white p-0.5"><img src="/partners/enhakkore-mark.webp" alt="" className="h-full w-full object-contain" /></span>
           <span className="min-w-0 flex-1">
@@ -403,7 +403,7 @@ function SlipPopup({ post, onClose }: { post: PPost; onClose: () => void }) {
   const ticket = post.selections.length > 0;
   return (
     <div role="dialog" aria-modal="true" aria-label={`Bet slip: ${post.title}`} data-testid="slip-popup" className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 sm:items-center sm:p-4" onClick={onClose}>
-      <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[#f7f4ee] shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[#f7f4ee] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-black/5 bg-white px-4 py-3">
           <span className="min-w-0 flex-1"><span className="block text-[0.66rem] font-bold uppercase tracking-wide text-pitch">Bet slip</span><span className="block truncate font-extrabold">{post.title}</span></span>
           <button type="button" onClick={onClose} aria-label="Close" data-testid="slip-popup-close" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f4efe6] text-lg font-bold">✕</button>

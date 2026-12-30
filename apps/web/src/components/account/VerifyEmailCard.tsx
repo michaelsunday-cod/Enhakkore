@@ -20,7 +20,7 @@ export function VerifyEmailCard({ className = '' }: { className?: string }) {
 
   if (verified) {
     return (
-      <p className={`rounded-2xl bg-white p-4 text-sm font-semibold text-acacia-700 shadow-[0_8px_24px_-16px_rgba(17,21,33,0.35)] ${className}`} role="status" data-testid="verify-email-done">
+      <p className={`rounded-2xl bg-white p-4 text-sm font-semibold text-acacia-700 ${className}`} role="status" data-testid="verify-email-done">
         Email confirmed. Thank you.
       </p>
     );
@@ -56,7 +56,7 @@ export function VerifyEmailCard({ className = '' }: { className?: string }) {
   }
 
   return (
-    <section className={`rounded-2xl bg-white p-4 shadow-[0_8px_24px_-16px_rgba(17,21,33,0.35)] ${className}`} data-testid="verify-email">
+    <section className={`rounded-2xl bg-white p-4 ${className}`} data-testid="verify-email">
       <h2 className="text-[0.9375rem] font-extrabold text-acacia-700">Confirm your email</h2>
       <p className="mt-1 text-sm text-ink-soft">Type the 6-digit code we emailed to <span className="font-semibold break-all">{user.email}</span>.</p>
       <form
@@ -78,7 +78,7 @@ export function VerifyEmailCard({ className = '' }: { className?: string }) {
           className="h-12 min-w-0 flex-1 rounded-xl border border-sand-deep bg-white px-4 text-base tracking-[0.3em] outline-none focus:border-clay-400"
           data-testid="verify-email-input"
         />
-        <button type="submit" disabled={busy || code.length !== 6} className="h-12 shrink-0 rounded-full bg-acacia-700 px-5 text-sm font-bold text-white disabled:opacity-40" data-testid="verify-email-submit">
+        <button type="submit" disabled={busy || code.length !== 6} className="h-12 shrink-0 rounded-full bg-[#111521] px-5 text-sm font-bold text-white disabled:opacity-40" data-testid="verify-email-submit">
           Confirm
         </button>
       </form>

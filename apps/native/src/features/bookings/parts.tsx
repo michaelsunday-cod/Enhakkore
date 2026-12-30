@@ -89,12 +89,12 @@ export function TabbedList<T extends string>({
 /** One booking: picture, title, a few lines of detail, and its state as a coloured label. */
 export function BookingCard({ image, title, lines, state, tone, note, onPress, testID, children }: { image: string | null; title: string; lines: (string | null | undefined)[]; state: string; tone: Tone; note?: string | null; onPress?: () => void; testID?: string; children?: ReactNode }) {
   const t = useTheme();
-  const colours = statusColours(t, tone === 'default' ? 'warning' : tone);
+  const colours = statusColours(t, tone === 'default' ? 'muted' : tone);
   const uri = absolute(image);
   const body = (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[3] }}>
-        {uri ? <Image source={{ uri: sized(uri, 72) }} style={{ width: 72, height: 72, borderRadius: 10, backgroundColor: t.colors.border }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
+        {uri ? <Image source={{ uri: sized(uri, 72) }} style={{ width: 72, height: 72, borderRadius: 8, backgroundColor: t.colors.border }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
         <View style={{ flex: 1, gap: 3 }}>
           <Text weight="semibold" numberOfLines={2}>{title}</Text>
           {lines.filter(Boolean).map((line, i) => (

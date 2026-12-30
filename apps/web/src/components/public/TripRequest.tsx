@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Finish, FinishLink } from '@/components/ui/Finish';
 import { SocialIcon } from '@/components/site/SocialIcon';
 import { Select } from '@/components/ui/Select';
 
@@ -30,16 +31,21 @@ export function TripRequest({ tripId, tripTitle, dates, whatsapp }: Props) {
 
   if (state === 'sent' && result) {
     return (
-      <div className="rounded-xl border border-safari-100 bg-safari-50 p-4">
-        <p className="font-display text-xl text-acacia-700">Request received ✓</p>
-        <p className="mt-1 text-sm text-ink-soft">Reference <strong>{result.reference}</strong>. {result.message}</p>
-        {whatsapp[0] && (
-          <a href={`https://wa.me/${whatsapp[0].digits}?text=${waText(` My request reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-[#217a4d] px-4 text-sm font-bold text-white">
-            <SocialIcon platform="whatsapp" size={16} /> Send the reference on WhatsApp
-          </a>
-        )}
-        {user && <p className="mt-2 text-xs text-ink-muted">You can follow it in <Link href="/account/enquiries" className="underline">My account → Enquiries</Link>.</p>}
-      </div>
+      <Finish
+        outcome="waiting"
+        testId="trip-request-done"
+        title="Request received"
+        body={result.message}
+        facts={[{ label: 'Trip', value: tripTitle }, { label: 'Reference', value: result.reference }]}
+        actions={<>
+          {user && <FinishLink main href="/account/enquiries">Follow it in My account</FinishLink>}
+          {whatsapp[0] && (
+            <FinishLink href={`https://wa.me/${whatsapp[0].digits}?text=${waText(` My request reference is ${result.reference}.`)}`}>
+              <SocialIcon platform="whatsapp" size={16} /> Send the reference on WhatsApp
+            </FinishLink>
+          )}
+        </>}
+      />
     );
   }
 
@@ -106,7 +112,7 @@ export function TripRequest({ tripId, tripTitle, dates, whatsapp }: Props) {
       )}
       <p className="pt-1 text-center text-xs font-semibold uppercase tracking-wider text-ink-muted">or chat with Enhakkore</p>
       {whatsapp.map((number) => (
-        <a key={number.digits} href={`https://wa.me/${number.digits}?text=${waText()}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+        <a key={number.digits} href={`https://wa.me/${number.digits}?text=${waText()}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-line-strong bg-white text-sm font-bold text-acacia-700">
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp {number.display}
         </a>
       ))}

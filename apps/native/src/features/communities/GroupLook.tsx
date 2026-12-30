@@ -64,8 +64,8 @@ export function GroupLook({ slug, cover, logo, onSaved }: { slug: string; cover:
     <View style={{ gap: t.space[2] }} testID="group-look">
       <Text variant="heading" accessibilityRole="header">{tr('listing.look.title')}</Text>
       <View style={{ flexDirection: 'row', gap: t.space[3] }}>
-        {tile('logo', shown.logo, { width: 96, height: 96, borderRadius: 20 })}
-        {tile('cover', shown.cover, { flex: 1, height: 96, borderRadius: 20 })}
+        {tile('logo', shown.logo, { width: 96, height: 96, borderRadius: 16 })}
+        {tile('cover', shown.cover, { flex: 1, height: 96, borderRadius: 16 })}
       </View>
       <Text variant="caption" tone="muted">{note ?? tr('listing.look.help')}</Text>
     </View>

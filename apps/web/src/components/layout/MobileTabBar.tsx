@@ -103,7 +103,7 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
             return (
               <li key={tab.href} className="flex items-center justify-center">
                 <Link href={tab.href} onClick={() => haptic()} aria-current={active ? 'page' : undefined} aria-label={dot ? 'Chats, new messages' : 'Chats'} className={cx('relative flex h-[3.75rem] w-full min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[359px]:text-[0.5625rem] sm:text-[0.6875rem]', active ? 'text-[#8a6630]' : 'text-[#232838] hover:text-[#0b0e16]')}>
-                  <span className={cx('relative inline-flex items-center justify-center rounded-full transition', active && 'bg-[#d4b07a] px-2.5 py-0.5 text-[#0b0d14] shadow-[0_6px_14px_-6px_rgba(212,176,122,0.9)]')}><ChatsIcon size={22} /></span>
+                  <span className={cx('relative inline-flex items-center justify-center rounded-full transition', active && 'bg-[#d4b07a] px-2.5 py-0.5 text-[#0b0d14]')}><ChatsIcon size={22} /></span>
                   <span>Chats</span>
                   {dot && <span className="absolute right-[calc(50%-1.1rem)] top-2 h-2.5 w-2.5 rounded-full bg-[#d4b07a] ring-2 ring-white" aria-hidden />}
                 </Link>

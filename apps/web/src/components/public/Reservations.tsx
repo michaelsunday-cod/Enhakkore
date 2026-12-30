@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Finish, FinishLink } from '@/components/ui/Finish';
 import { Select } from '@/components/ui/Select';
 import { PaymentSafety } from './PaymentSafety';
 
@@ -69,19 +70,18 @@ function withSummary(href: string, kind: Kind, reference: string, summary: strin
 
 function Sent({ reference, kind, whatsappHref, summary, duplicate, message }: { reference: string; kind: Kind; whatsappHref: string; notice: string | null; summary: string; duplicate?: boolean; message?: string }) {
   return (
-    <div className="rounded-[1.1rem] border border-safari-100 bg-safari-50 p-5" role="status">
-      <p className="font-display text-xl text-acacia-700">{KIND_TEXT[kind].sent}</p>
-      <p className="mt-2 text-sm text-ink-soft">Reference <strong className="font-mono">{reference}</strong> · Status: <strong>Request submitted</strong></p>
-      {duplicate && <p className="mt-1 text-sm text-ink-soft">{message}</p>}
-      <p className="mt-2 text-sm leading-relaxed text-ink-soft">{KIND_TEXT[kind].note}</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link href="/account/enquiries" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">View in My Reservations</Link>
-        <a href={withSummary(whatsappHref, kind, reference, summary)} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-[#1a6340]">
-          Optional: follow up on WhatsApp
-        </a>
-      </div>
-      <p className="mt-2 text-xs text-ink-muted">The team has already received your request. WhatsApp is only for follow-up questions; opening it sends nothing until you press send.</p>
-    </div>
+    <Finish
+      outcome="waiting"
+      testId="reservation-done"
+      title={KIND_TEXT[kind].sent}
+      body={<>{duplicate && <p>{message}</p>}<p>{KIND_TEXT[kind].note}</p></>}
+      facts={[{ label: 'Status', value: 'Request submitted' }, { label: 'Reference', value: reference }]}
+      actions={<>
+        <FinishLink main href="/account/enquiries">View in My Reservations</FinishLink>
+        <FinishLink href={withSummary(whatsappHref, kind, reference, summary)}>Optional: follow up on WhatsApp</FinishLink>
+        <p className="text-xs text-ink-muted">The team has already received your request. WhatsApp is only for follow-up questions; opening it sends nothing until you press send.</p>
+      </>}
+    />
   );
 }
 

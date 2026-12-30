@@ -22,7 +22,7 @@ export function Sheet({ visible, title, subtitle, onClose, children, footer, tes
       <View style={{ flex: 1, backgroundColor: 'rgba(7,9,15,0.55)' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('common.close')} />
         <KeyboardAvoidingView behavior="padding" style={{ maxHeight: '92%' }}>
-          <SafeAreaView edges={['bottom']} style={{ backgroundColor: t.colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' }} testID={testID}>
+          <SafeAreaView edges={['bottom']} style={{ backgroundColor: t.colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' }} testID={testID}>
             <View style={{ alignItems: 'center', paddingTop: 10 }}>
               <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: t.colors.borderStrong }} />
             </View>
@@ -113,7 +113,7 @@ export function OptionCard({ title, body, selected, onPress, icon }: { title: st
       }}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[4], borderRadius: 18, borderWidth: selected ? 2 : 1, borderColor: selected ? t.colors.highlight : t.colors.border, backgroundColor: selected ? t.colors.accent : t.colors.surface }}
+      style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[4], borderRadius: 16, borderWidth: selected ? 2 : 1, borderColor: selected ? t.colors.highlight : t.colors.border, backgroundColor: selected ? t.colors.accent : t.colors.surface }}
     >
       {icon ? <Text variant="heading">{icon}</Text> : null}
       <View style={{ flex: 1, gap: 2 }}>
@@ -157,7 +157,7 @@ export function Note({ children, tone = 'muted' }: { children: ReactNode; tone?:
   const t = useTheme();
   const bg = tone === 'success' ? t.colors.successSurface : tone === 'danger' ? t.colors.dangerSurface : t.colors.surfaceRaised;
   return (
-    <View style={{ borderRadius: 16, padding: t.space[4], backgroundColor: bg }}>
+    <View style={{ borderRadius: 12, padding: t.space[4], backgroundColor: bg }}>
       {typeof children === 'string' ? <Text tone={tone === 'muted' ? 'muted' : tone} accessibilityLiveRegion="polite">{children}</Text> : children}
     </View>
   );

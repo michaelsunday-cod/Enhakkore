@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Finish, FinishLink } from '@/components/ui/Finish';
 import { Select } from '@/components/ui/Select';
 
 const SERVICES = ['Catering', 'Decoration', 'Photography / video', 'Entertainment', 'Equipment (sound, lights, tents)', 'Venue booking', 'Transport', 'Other services'];
@@ -18,14 +19,17 @@ export function EventPlanForm({ whatsappHref }: { whatsappHref: string }) {
 
   if (state === 'sent') {
     return (
-      <div className="rounded-[1.2rem] border border-safari-100 bg-safari-50 p-6">
-        <p className="font-display text-2xl text-acacia-700">Request received — {reference}</p>
-        <p className="mt-2 text-ink-soft">The Enhakkore events team will contact you to talk through your event and, if you would like, prepare a quotation. Nothing is booked or charged yet.</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white">Continue on WhatsApp</a>
-          {user && <Link href="/account/experiences" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">My event plans</Link>}
-        </div>
-      </div>
+      <Finish
+        outcome="waiting"
+        testId="event-plan-done"
+        title="Request received"
+        body="The Enhakkore events team will contact you to talk through your event and, if you would like, prepare a quotation. Nothing is booked or charged yet."
+        facts={[{ label: 'Reference', value: reference }]}
+        actions={<>
+          {user && <FinishLink main href="/account/experiences">My event plans</FinishLink>}
+          <FinishLink href={whatsappHref}>Continue on WhatsApp</FinishLink>
+        </>}
+      />
     );
   }
 

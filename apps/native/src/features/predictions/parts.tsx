@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { Text, useTheme, statusColours } from '@/ui';
 import { matchPhase, scoreLine, statusKey, statusTone } from './data';
 
-const TONES = { won: 'success', lost: 'danger', neutral: 'muted', pending: 'warning' } as const;
+const TONES = { won: 'success', lost: 'danger', neutral: 'muted', pending: 'muted' } as const;
 
 /** A pick's result: Pending, Won, Lost, Void… */
 export function StatusPill({ status }: { status: PredictionStatus }) {

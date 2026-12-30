@@ -4,13 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { storeFile } from '@/core/upload';
-import { Button, Card, OfflineBanner, Switch, Text, TextField, useTheme } from '@/ui';
+import { Button, Card, Finish, OfflineBanner, Switch, Text, TextField, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { resizeFor } from '../recaps/compose';
@@ -169,12 +169,20 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
+/** What the server accepted when a receipt was sent. */
+interface SentReceipt {
+  amount: string;
+  method: string;
+}
+
 /** What is paid and owed, the team's payment details, the receipt form, and receipts already sent. */
 function PaymentCard({ info, reference, onSent }: { info: TripPaymentInfo; reference: string; onSent: () => Promise<void> }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const { summary } = info;
   const open = canSendReceipt(info.status, summary);
+  // The team still has to check the money arrived, so the finish screen waits rather than succeeds.
+  const [sent, setSent] = useState<SentReceipt | null>(null);
   return (
     <Card style={{ gap: t.space[3] }} testID="trip-payment">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[2] }}>
@@ -222,7 +230,23 @@ function PaymentCard({ info, reference, onSent }: { info: TripPaymentInfo; refer
         )
       ) : null}
 
-      {open ? <ReceiptForm info={info} reference={reference} onSent={onSent} /> : null}
+      {open ? <ReceiptForm info={info} reference={reference} onAccepted={setSent} onSent={onSent} /> : null}
+      <Modal visible={!!sent} animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setSent(null)}>
+        {sent ? (
+          <Finish
+            testID="receipt-done"
+            outcome="waiting"
+            title={tr('bookings.pay.receipt.SUBMITTED')}
+            body={tr('bookings.pay.sent')}
+            facts={[
+              { label: tr('bookings.pay.title'), value: sent.amount, testID: 'receipt-done-amount' },
+              { label: tr('bookings.pay.paidWith'), value: sent.method },
+              { label: tr('listing.register.reference'), value: reference },
+            ]}
+            primary={{ label: tr('host.done'), onPress: () => setSent(null) }}
+          />
+        ) : null}
+      </Modal>
 
       {info.receipts.length ? (
         <View style={{ gap: t.space[2] }}>
@@ -266,7 +290,7 @@ function CopyButton({ value }: { value: string }) {
 }
 
 /** Reporting a payment: amount, method, transaction ID and/or a photo of the receipt, and the terms. */
-function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; reference: string; onSent: () => Promise<void> }) {
+function ReceiptForm({ info, reference, onAccepted, onSent }: { info: TripPaymentInfo; reference: string; onAccepted: (sent: SentReceipt) => void; onSent: () => Promise<void> }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const { currency } = info.summary;
@@ -278,7 +302,7 @@ function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; refer
   const [uploading, setUploading] = useState<number | null>(null);
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   const pick = async () => {
     setMessage(null);
@@ -295,7 +319,7 @@ function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; refer
       const stored = await storeFile('PAYMENT_RECEIPT', { uri: out.uri, type: 'image/jpeg', name: `receipt-${reference}.jpg`, size: 0 }, setUploading);
       setFile({ assetId: stored.assetId, format: stored.format || 'jpg', uri: out.uri });
     } catch (error) {
-      setMessage({ ok: false, text: errorMessage(error) });
+      setMessage(errorMessage(error));
     } finally {
       setUploading(null);
     }
@@ -303,7 +327,7 @@ function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; refer
 
   const send = async () => {
     const problem = receiptProblem({ amount, methodName, transactionRef, fileAssetId: file?.assetId ?? null, acceptedTerms: terms }, currency);
-    if (problem) return setMessage({ ok: false, text: tr(problem) });
+    if (problem) return setMessage(tr(problem));
     setBusy(true);
     setMessage(null);
     try {
@@ -317,14 +341,14 @@ function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; refer
         fileFormat: file?.format ?? '',
         acceptedTerms: true,
       });
-      setMessage({ ok: true, text: tr('bookings.pay.sent') });
+      onAccepted({ amount: money(parseAmount(amount, currency)!, currency), method: methodName === OTHER ? tr('bookings.pay.other') : methodName });
       setFile(null);
       setTransactionRef('');
       setTerms(false);
       await onSent();
     } catch (error) {
       const field = error instanceof ApiError && error.fields ? Object.values(error.fields)[0] : null;
-      setMessage({ ok: false, text: field ?? errorMessage(error) });
+      setMessage(field ?? errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -374,7 +398,7 @@ function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; refer
       </Pressable>
       {hasPendingReceipt(info.receipts) ? <Text variant="caption" tone="muted">{tr('bookings.pay.pendingNote')}</Text> : null}
       {message ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: message.ok ? t.colors.success : t.colors.danger }}>{message.text}</Text>
+        <Text accessibilityLiveRegion="polite" tone="danger" testID="receipt-problem">{message}</Text>
       ) : null}
       <Button label={tr('bookings.pay.send')} loading={busy} disabled={uploading !== null} onPress={() => void send()} testID="receipt-send" />
     </View>

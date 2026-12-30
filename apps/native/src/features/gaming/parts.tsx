@@ -190,7 +190,7 @@ export function MatchCard({ m }: { m: GamingMatchCard }) {
         <Text variant="caption" weight="bold" center style={{ color: t.colors.headerAccent, textTransform: 'uppercase', letterSpacing: 1 }}>{[m.game?.name, m.modeLabel].filter(Boolean).join(' · ') || ' '}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
           {side(m.home)}
-          <View style={{ borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.3)' }}>
+          <View style={{ borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.3)' }}>
             <Text variant="heading" weight="bold" style={{ color: t.colors.headerAccent }}>{done ? `${m.homeScore}–${m.awayScore}` : 'VS'}</Text>
           </View>
           {side(m.away)}

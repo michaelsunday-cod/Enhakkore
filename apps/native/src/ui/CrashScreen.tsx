@@ -23,11 +23,11 @@ import { buildTheme } from './theme';
 
 /** Monochrome in light, kept local so this screen never depends on what broke. */
 export const FALLBACK = {
-  background: '#FFFFFF',
+  background: '#F6F6F6',
   surface: '#FFFFFF',
   text: '#0A0A0A',
   textMuted: '#525252',
-  border: '#E4E4E4',
+  border: '#E2E2E2',
   gold: '#0A0A0A',
   goldPressed: '#333333',
   onGold: '#FFFFFF',
@@ -112,10 +112,10 @@ const stylesFor = (colors: Colours) => StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: 96, paddingBottom: 48, gap: 16 },
   title: { color: colors.text, fontSize: 28, lineHeight: 34, fontWeight: '700' },
   body: { color: colors.textMuted, fontSize: 16, lineHeight: 23 },
-  primary: { marginTop: 8, minHeight: 52, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  primary: { marginTop: 8, minHeight: 52, borderRadius: 12, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   primaryPressed: { backgroundColor: colors.goldPressed },
   primaryLabel: { color: colors.onGold, fontSize: 16, fontWeight: '700' },
-  secondary: { minHeight: 52, borderRadius: 16, borderWidth: 1, borderColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  secondary: { minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   secondaryLabel: { color: colors.danger, fontSize: 16, fontWeight: '600' },
   pressed: { opacity: 0.75 },
   help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },

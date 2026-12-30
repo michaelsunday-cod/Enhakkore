@@ -130,7 +130,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             <ShareButton subjectType="TRIP" subjectId={trip.id} title={trip.title} />
             <TrackView subjectType="TRIP" subjectId={trip.id} />
             {stageLabel && (
-              <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${trip.stage === 'TRIP_CONFIRMED' || trip.stage === 'DEPARTURE_READY' ? 'bg-safari-50 text-safari-700' : trip.stage === 'CANCELLED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>
+              <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${trip.stage === 'TRIP_CONFIRMED' || trip.stage === 'DEPARTURE_READY' ? 'bg-safari-50 text-safari-700' : trip.stage === 'CANCELLED' ? 'bg-danger-soft text-danger' : 'bg-sand text-ink-soft'}`}>
                 {stageLabel}
               </span>
             )}
@@ -232,7 +232,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             {trip.isPast ? (
               <>
                 <p className="text-sm text-ink-soft">This trip has taken place. Message us to hear about the next one.</p>
-                <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+                <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line-strong bg-white text-sm font-bold text-acacia-700">
                   <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
                 </a>
               </>
@@ -290,7 +290,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
       <div className="h-24 md:hidden" aria-hidden />
       <div data-action-bar className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {canJoin && <a href="#join" className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">Join Trip</a>}
-        <a href={wa} target="_blank" rel="noreferrer noopener" className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white ${canJoin ? '' : 'flex-1'}`}>
+        <a href={wa} target="_blank" rel="noreferrer noopener" className={`inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-5 text-sm font-bold text-acacia-700 ${canJoin ? '' : 'flex-1'}`}>
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp
         </a>
       </div>

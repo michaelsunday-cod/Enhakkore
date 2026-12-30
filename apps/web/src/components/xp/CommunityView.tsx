@@ -391,7 +391,7 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
       {note && <p role="status" className="text-sm font-semibold text-[#1a6340]">{note}</p>}
       <ul className="divide-y divide-[#f4efe6] overflow-hidden rounded-2xl ring-1 ring-black/5">
         {manager && (
-          <li><button type="button" onClick={() => setAdding(true)} className="flex min-h-[3.5rem] w-full items-center gap-3 px-3 text-left font-semibold"><span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366] text-white" aria-hidden>＋</span>Add members</button></li>
+          <li><button type="button" onClick={() => setAdding(true)} className="flex min-h-[3.5rem] w-full items-center gap-3 px-3 text-left font-semibold"><span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#111521] text-white" aria-hidden>＋</span>Add members</button></li>
         )}
         {people === null ? <li className="p-4 text-sm">Loading…</li> : shown.map((p) => (
           <li key={p.id} className="flex items-center gap-2 pr-3">
@@ -458,7 +458,7 @@ function AddMembers({ slug, onClose, onAdded }: { slug: string; onClose: () => v
         <p className="text-center font-bold">Add members</p>
         <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) void add(q.trim()); }} className="mt-3 flex gap-2">
           <input autoFocus={!touchScreen()} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or @username" aria-label="Search name or username" className="h-11 min-w-0 flex-1 rounded-full border border-[#ddd] px-4 text-sm" />
-          <button className="h-11 rounded-full bg-[#25d366] px-4 text-sm font-bold text-white">Add</button>
+          <button className="h-11 rounded-full bg-[#111521] px-4 text-sm font-bold text-white">Add</button>
         </form>
         {error && <p className="mt-2 text-sm text-[#b42318]">{error}</p>}
         <ul className="mt-2 divide-y divide-[#f4efe6]">
@@ -571,7 +571,7 @@ function JoinRequests({ slug, onChange }: { slug: string; onChange: () => Promis
           <li key={r.userId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span><strong>{r.member.name}</strong>{r.message ? ` — “${r.message}”` : ''}</span>
             <span className="flex gap-1">
-              <button type="button" onClick={() => void answer(r.userId, true)} className="min-h-10 rounded-full bg-[#217a4d] px-4 text-xs font-bold text-white">Accept</button>
+              <button type="button" onClick={() => void answer(r.userId, true)} className="min-h-10 rounded-full bg-[#111521] px-4 text-xs font-bold text-white">Accept</button>
               <button type="button" onClick={() => void answer(r.userId, false)} className="min-h-10 rounded-full border px-4 text-xs font-bold">Decline</button>
             </span>
           </li>

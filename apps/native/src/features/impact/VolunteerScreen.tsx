@@ -7,7 +7,7 @@ import { Pressable, View } from 'react-native';
 import { api } from '@/core/api';
 import { openLink } from '@/core/links';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Card, Screen, Text, TextField, useTheme } from '@/ui';
+import { Button, Finish, Screen, Text, TextField, useTheme } from '@/ui';
 import { tripWhatsApp, useSite } from '../travel/data';
 
 /**
@@ -73,18 +73,18 @@ export function VolunteerScreen() {
     </View>
   );
 
+  // Received, not finished: the impact team still has to reply.
   if (sent) {
     return (
-      <Screen>
-        {header}
-        <Card>
-          <Text variant="heading" weight="bold">{tr('volunteer.sentTitle')}</Text>
-          <Text>{sent.message ?? tr('volunteer.sentBody')}</Text>
-          <Text tone="muted">{tr('volunteer.reference', { reference: sent.reference })}</Text>
-          {wa ? <Button label={tr('volunteer.continueWhatsApp')} variant="secondary" onPress={() => void openLink(wa, router)} /> : null}
-          <Button label={tr('volunteer.done')} onPress={back} />
-        </Card>
-      </Screen>
+      <Finish
+        testID="volunteer-done"
+        outcome="waiting"
+        title={tr('volunteer.sentTitle')}
+        body={sent.message ?? tr('volunteer.sentBody')}
+        facts={[{ label: tr('listing.register.reference'), value: sent.reference }]}
+        primary={{ label: tr('volunteer.done'), onPress: back }}
+        others={wa ? [{ label: tr('volunteer.continueWhatsApp'), onPress: () => void openLink(wa, router) }] : []}
+      />
     );
   }
 

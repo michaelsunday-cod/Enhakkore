@@ -22,7 +22,7 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
       : card.registration === 'CLOSED'
         ? { label: card.type === 'EVENT' ? tr('explore.ended') : tr('explore.closed'), bg: t.colors.surfaceRaised, fg: t.colors.textMuted }
         : card.registration === 'OPEN'
-          ? { label: tr('explore.open'), bg: t.colors.surfaceRaised, fg: t.colors.success }
+          ? { label: tr('explore.open'), bg: t.colors.surfaceRaised, fg: t.colors.text }
           : null;
   const count =
     card.count > 0

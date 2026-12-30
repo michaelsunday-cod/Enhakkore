@@ -103,13 +103,13 @@ function Gallery({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
       {error && !data && <p className="mt-4 rounded-2xl bg-[#fdf0ee] p-4 text-sm text-[#b42318]">{error}</p>}
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <button type="button" onClick={onNew} data-testid="voting-admin-new" className="group flex min-h-[15rem] flex-col items-center justify-center rounded-[22px] border-2 border-dashed border-[#d8d0c2] bg-white p-6 text-center transition hover:border-[#d4b07a] active:scale-[0.99]">
-          <span className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b42318] text-3xl text-white shadow-[0_12px_26px_-12px_rgba(212,176,122,0.9)] transition group-hover:scale-105">+</span>
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b42318] text-3xl text-white transition group-hover:scale-105">+</span>
           <span className={`mt-3 text-[1rem] font-bold ${INK}`}>New campaign</span>
           <span className="mt-1 text-[0.8rem] text-[#5d6474]">Awards, talent shows, community choice…</span>
         </button>
         {!data && [0, 1].map((i) => <div key={i} className="min-h-[15rem] animate-pulse rounded-[22px] bg-[#f4efe6]" />)}
         {items.map((r, i) => (
-          <button key={r.id} type="button" onClick={() => onOpen(r.id)} data-testid="voting-admin-row" style={{ animation: `vaRise .3s ${i * 0.04}s both ease-out` }} className="overflow-hidden rounded-[22px] bg-white text-left shadow-[0_12px_30px_-22px_rgba(16,24,40,0.6)] ring-1 ring-black/5 transition hover:-translate-y-0.5 active:scale-[0.99]">
+          <button key={r.id} type="button" onClick={() => onOpen(r.id)} data-testid="voting-admin-row" style={{ animation: `vaRise .3s ${i * 0.04}s both ease-out` }} className="overflow-hidden rounded-[22px] bg-white text-left ring-1 ring-black/5 transition hover:-translate-y-0.5 active:scale-[0.99]">
             <div className="relative aspect-[16/8] bg-gradient-to-br from-[#111521] to-[#6b4f24]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {r.coverImage ? <img src={r.coverImage} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-5xl" aria-hidden>🗳️</span>}
@@ -189,7 +189,7 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
   const days = Math.round((new Date(toIso(d.closeDate, d.closeTime)).getTime() - new Date(toIso(d.openDate, d.openTime)).getTime()) / 86400000);
 
   return (
-    <div className="-mx-4 -mt-4 bg-white pb-28 md:mx-0 md:mt-0 md:overflow-hidden md:rounded-[22px] md:shadow-[0_20px_50px_-30px_rgba(16,24,40,0.5)]" data-testid="voting-admin-canvas">
+    <div className="-mx-4 -mt-4 bg-white pb-28 md:mx-0 md:mt-0 md:overflow-hidden md:rounded-[22px]" data-testid="voting-admin-canvas">
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
       <button type="button" onClick={() => fileRef.current?.click()} data-testid="voting-admin-cover" className="relative block aspect-[16/8] w-full overflow-hidden bg-gradient-to-br from-[#111521] via-[#6b4f24] to-[#b38a52]/70 text-left">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -224,7 +224,7 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#f4efe6] bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:sticky">
         <div className="mx-auto flex max-w-2xl gap-2">
           <button type="button" onClick={onCancel} className="h-12 rounded-full px-5 text-[0.92rem] font-semibold text-[#232838] hover:bg-[#f4efe6]">Cancel</button>
-          <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save" className="h-12 flex-1 rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[0.98rem] font-bold text-white shadow-[0_12px_26px_-12px_rgba(212,176,122,0.9)] transition active:scale-[0.98] disabled:opacity-60">{busy ? 'Saving…' : d.id ? 'Save changes' : 'Create draft'}</button>
+          <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save" className="h-12 flex-1 rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[0.98rem] font-bold text-white transition active:scale-[0.98] disabled:opacity-60">{busy ? 'Saving…' : d.id ? 'Save changes' : 'Create draft'}</button>
         </div>
       </div>
 
@@ -401,10 +401,10 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
         </ol>
 
         {next && (
-          <div className="mt-4 rounded-[22px] bg-white p-4 shadow-[0_12px_30px_-22px_rgba(16,24,40,0.6)] ring-1 ring-black/5" style={{ animation: 'vaRise .3s ease-out' }}>
+          <div className="mt-4 rounded-[22px] bg-white p-4 ring-1 ring-black/5" style={{ animation: 'vaRise .3s ease-out' }}>
             <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#8d93a1]">Next step</p>
             <p className="mt-1 text-[0.85rem] text-[#5d6474]">{next.hint}</p>
-            <button type="button" onClick={next.go} disabled={busy || next.disabled} data-testid={next.testId} className="mt-3 h-12 w-full rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[0.98rem] font-bold text-white shadow-[0_12px_26px_-12px_rgba(212,176,122,0.9)] transition active:scale-[0.98] disabled:opacity-50">{busy ? 'Working…' : next.label}</button>
+            <button type="button" onClick={next.go} disabled={busy || next.disabled} data-testid={next.testId} className="mt-3 h-12 w-full rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[0.98rem] font-bold text-white transition active:scale-[0.98] disabled:opacity-50">{busy ? 'Working…' : next.label}</button>
           </div>
         )}
         <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-1">
@@ -430,7 +430,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
               </button>
             )}
             {data.candidates.map((x, i) => (
-              <button key={x.id} type="button" onClick={() => setCand(x)} data-testid="voting-admin-candidate" style={{ animation: `vaRise .28s ${i * 0.03}s both ease-out` }} className={`relative overflow-hidden rounded-[20px] bg-white p-3 text-left shadow-[0_10px_24px_-20px_rgba(16,24,40,0.7)] ring-1 ring-black/5 transition hover:-translate-y-0.5 active:scale-[0.98] ${x.status === 'WITHDRAWN' ? 'opacity-55' : ''}`}>
+              <button key={x.id} type="button" onClick={() => setCand(x)} data-testid="voting-admin-candidate" style={{ animation: `vaRise .28s ${i * 0.03}s both ease-out` }} className={`relative overflow-hidden rounded-[20px] bg-white p-3 text-left ring-1 ring-black/5 transition hover:-translate-y-0.5 active:scale-[0.98] ${x.status === 'WITHDRAWN' ? 'opacity-55' : ''}`}>
                 <span className="relative mx-auto block aspect-square w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#f4efe6] to-[#e9e4da]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {x.photo ? <img src={x.photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl font-extrabold text-[#8d93a1]">{x.name.slice(0, 1)}</span>}

@@ -298,7 +298,7 @@ export function ChatsInbox() {
               const on = tab === t.key;
               const dot = t.key === 'requests' ? requests.length + friendReqs.length > 0 : t.key === 'personal' ? !on && personalUnread > 0 : t.key === 'activities' ? !on && activityUnread > 0 : !on && groupUnread > 0;
               return (
-                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} data-tab={t.key} className={`relative min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-2xl px-3.5 text-[0.8125rem] font-bold min-[400px]:text-[0.875rem] transition ${on ? 'bg-[#d4b07a] text-[#0b0d14] shadow-[0_6px_16px_-6px_rgba(212,176,122,0.7)]' : 'bg-white text-[#0b0e16] ring-1 ring-black/[0.04] hover:bg-[#fbf9f5]'}`}>
+                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} data-tab={t.key} className={`relative min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-2xl px-3.5 text-[0.8125rem] font-bold min-[400px]:text-[0.875rem] transition ${on ? 'bg-[#d4b07a] text-[#0b0d14]' : 'bg-white text-[#0b0e16] ring-1 ring-black/[0.04] hover:bg-[#fbf9f5]'}`}>
                   {t.label}
                   {dot && <span aria-hidden className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-[#d4b07a] ring-2 ring-white" />}
                   {t.key === 'requests' && requests.length + friendReqs.length > 0 && <span className="sr-only"> ({requests.length + friendReqs.length})</span>}

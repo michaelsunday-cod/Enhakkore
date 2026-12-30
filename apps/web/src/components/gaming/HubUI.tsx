@@ -12,8 +12,8 @@ export { GameEmblem } from './GameEmblem';
 
 export const HUB_BG = 'zone zone-bg';
 export const PANEL = 'zone-card';
-export const GOLD_BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg shadow-[0_0_20px_rgba(212,176,122,.45)] transition hover:bg-zone-cyan-soft hover:shadow-[0_0_28px_rgba(212,176,122,.7)] disabled:opacity-50 disabled:shadow-none';
-export const GHOST_BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-zone-pink/60 px-5 text-sm font-semibold text-white transition hover:bg-zone-pink/10 hover:shadow-[0_0_16px_rgba(212,176,122,.35)] disabled:opacity-50';
+export const GOLD_BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg transition hover:bg-zone-cyan-soft disabled:opacity-50 disabled:shadow-none';
+export const GHOST_BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-zone-pink/60 px-5 text-sm font-semibold text-white transition hover:bg-zone-pink/10 disabled:opacity-50';
 export const FIELD = 'h-11 w-full rounded-xl border border-white/15 bg-zone-field px-3 text-sm text-white placeholder:text-white/40 focus:border-zone-cyan focus:outline-none';
 
 export interface GameTileData { id?: string; name: string; slug: string; coverImage: string | null; supportsGuilds?: boolean; players?: number; guilds?: number; group?: string | null }
@@ -166,7 +166,7 @@ export interface GamingCardData {
 export function GamingCardView({ card, footer }: { card: GamingCardData; footer?: ReactNode }) {
   const hue = gameHue(card.game.slug);
   return (
-    <article className="relative overflow-hidden rounded-3xl border border-white/15 p-4 text-white shadow-[0_10px_40px_rgba(0,0,0,.35)]" style={{ background: `radial-gradient(120% 80% at 100% 0%, hsl(${hue} 85% 50% / .35), transparent 55%), linear-gradient(160deg, #111521, #07090f 70%)` }} aria-label={`${card.game.name} gaming card of ${card.owner?.name ?? 'a player'}`}>
+    <article className="relative overflow-hidden rounded-3xl border border-white/15 p-4 text-white" style={{ background: `radial-gradient(120% 80% at 100% 0%, hsl(${hue} 85% 50% / .35), transparent 55%), linear-gradient(160deg, #111521, #07090f 70%)` }} aria-label={`${card.game.name} gaming card of ${card.owner?.name ?? 'a player'}`}>
       <p className="flex items-center gap-2 font-display text-lg uppercase tracking-wider text-white/90"><GameEmblemInline slug={card.game.slug} name={card.game.name} />{card.game.name}</p>
       <div className="mt-3 flex items-center gap-3">
         <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-zone-cyan/70 bg-zone-bg">
@@ -214,7 +214,7 @@ export interface GameCommunityData { slug: string; name: string; summary: string
 /** A game's community, in the same tile as every community on Experiences: picture, name, genre and real member count. */
 export function GameCommunityCard({ c }: { c: GameCommunityData }) {
   return (
-    <Link href={`/experiences/communities/${c.slug}`} prefetch={false} className="flex items-center gap-3 rounded-2xl bg-[#fff] p-3 text-[#0b0e16] shadow-[0_6px_20px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5 transition hover:-translate-y-0.5">
+    <Link href={`/experiences/communities/${c.slug}`} prefetch={false} className="flex items-center gap-3 rounded-2xl bg-[#fff] p-3 text-[#0b0e16] ring-1 ring-black/5 transition hover:-translate-y-0.5">
       <GameArt name={c.game?.name ?? c.name} slug={c.game?.slug ?? c.slug} coverImage={c.coverImage} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl" />
       <span className="min-w-0">
         <span className="flex items-center gap-1 text-[1rem] font-bold leading-tight">

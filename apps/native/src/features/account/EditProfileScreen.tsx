@@ -159,7 +159,7 @@ export function EditProfileScreen() {
 
       {/* Cover with the profile picture over its edge, as on the public card. */}
       <View style={{ marginBottom: 36 }}>
-        <Pressable onPress={() => void pick('coverImage')} disabled={!!uploading} accessibilityRole="button" accessibilityLabel={t('acct.profile.cover')} testID="profile-cover" style={{ height: 120, borderRadius: 20, overflow: 'hidden', backgroundColor: theme.colors.header, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => void pick('coverImage')} disabled={!!uploading} accessibilityRole="button" accessibilityLabel={t('acct.profile.cover')} testID="profile-cover" style={{ height: 120, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.colors.header, alignItems: 'center', justifyContent: 'center' }}>
           {cover ? <Image source={{ uri: sized(cover, 400) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" /> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(7,9,15,0.55)' }}>
             {uploading?.which === 'coverImage' ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="image-outline" size={16} color="#fff" />}

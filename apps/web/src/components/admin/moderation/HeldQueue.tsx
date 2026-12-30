@@ -16,7 +16,7 @@ const STATUSES: { key: Status; label: string }[] = [
   { key: 'ALL', label: 'All' },
 ];
 const TONE: Record<HeldItem['status'], string> = {
-  PENDING: 'bg-[#fff4e0] text-[#8a5a00]',
+  PENDING: 'bg-sand text-ink-soft',
   APPROVED: 'bg-[#e6f4ec] text-[#1f6f4a]',
   REJECTED: 'bg-[#fde8e4] text-[#9f1d10]',
   WITHDRAWN: 'bg-[#f0eeea] text-[#5d6474]',
@@ -126,7 +126,7 @@ export function HeldQueue({ toast, onDecided }: { toast: (text: string, tone?: '
         <ul className="grid gap-3" data-testid="queue-list">
           {items.map((it) => (
             <li key={it.id}>
-              <button type="button" onClick={() => setOpen(it)} className="block w-full rounded-[1.25rem] bg-white p-4 text-left shadow-[0_6px_20px_-16px_rgba(0,0,0,0.4)] ring-1 ring-black/5 transition hover:ring-[#c9a66b] active:scale-[0.995] md:p-5" data-testid="queue-card">
+              <button type="button" onClick={() => setOpen(it)} className="block w-full rounded-[1.25rem] bg-white p-4 text-left ring-1 ring-black/5 transition hover:ring-[#c9a66b] active:scale-[0.995] md:p-5" data-testid="queue-card">
                 <div className="flex flex-wrap items-center gap-2 text-[0.75rem]">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold ${TONE[it.status]}`}><span aria-hidden>{ICON[it.status]}</span>{it.statusLabel}</span>
                   <span className="font-semibold text-[#5d6474]">{it.surfaceLabel} · {it.context.label}</span>

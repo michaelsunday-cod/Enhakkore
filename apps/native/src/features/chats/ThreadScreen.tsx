@@ -355,7 +355,7 @@ export function Bubble({
         backgroundColor: m.mine ? t.colors.primary : t.colors.surface,
         borderWidth: m.mine ? 0 : 1,
         borderColor: t.colors.border,
-        borderRadius: 18,
+        borderRadius: 16,
         borderBottomRightRadius: m.mine ? 6 : 18,
         borderBottomLeftRadius: m.mine ? 18 : 6,
         paddingHorizontal: 12,

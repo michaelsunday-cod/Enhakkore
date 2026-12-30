@@ -72,7 +72,7 @@ export function MyExperiencesScreen() {
                 onPress={go(team.href)}
               >
                 {team.inviteCode ? (
-                  <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: t.colors.accent }}>
+                  <View style={{ alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: t.colors.accent }}>
                     <Text variant="caption" selectable style={{ color: t.colors.onAccent }}>{tr('acct.experiences.teamCode', { code: team.inviteCode })}</Text>
                   </View>
                 ) : null}

@@ -241,8 +241,8 @@ export const themes: Record<ThemeName, ThemeColors> = {
 /** Spacing in points: an 8-point system with 4-point half steps. */
 export const space = { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64 } as const;
 
-/** Corner radii. Chips and search fields are fully rounded (pill); thumbnails under 96 points use `small`. */
-export const radius = { small: 12, field: 16, button: 16, image: 16, card: 20, sheet: 28, chip: 999, pill: 999 } as const;
+/** Corner radii: 8, 12, 16 and 24. Chips and search fields are fully rounded (pill); thumbnails under 96 points use `small`. */
+export const radius = { small: 8, field: 12, button: 12, image: 12, card: 16, sheet: 24, chip: 999, pill: 999 } as const;
 
 /** Layout: gutters, widths, fixed bars, image ratios and icon sizes. */
 export const layout = {
@@ -286,6 +286,11 @@ export const motion = {
     heart: { duration: 120, dampingRatio: 0.45 },
   },
   scale: { press: 0.97, card: 0.98, tab: 0.94, heartPop: 1.25 },
+  /**
+   * The finish screen, once the server has said yes: the circle grows, the tick draws itself,
+   * then the words and the details arrive. Everything is still well inside a second.
+   */
+  finish: { circle: 420, tick: 380, tickDelay: 260, wordsDelay: 320, factsDelay: 440, arrive: 280 },
   /** Cards entering a list: each starts `step` ms after the one before, for the first `max` cards only. */
   stagger: { step: 30, max: 6 },
 } as const satisfies {
@@ -293,6 +298,7 @@ export const motion = {
   easing: Record<string, readonly [number, number, number, number]>;
   spring: Record<string, { duration: number; dampingRatio: number }>;
   scale: Record<string, number>;
+  finish: Record<string, number>;
   stagger: { step: number; max: number };
 };
 
@@ -304,30 +310,32 @@ export const elevation = {
 
 /**
  * Font families: the names the app loads its font files under (apps/native/src/ui/fonts.ts).
- * Midnight Horizon moves body text to Inter and titles to DM Serif Display; until those
- * packages are installed these keys still name Manrope and Instrument Serif.
+ * Schibsted Grotesk everywhere (approved 30 December 2026); titles are its bold weight.
+ * `wordmark` is only for the name ENHAKKORE in the logo and the opening animation, which has not changed.
  */
 export const fonts = {
-  body: 'Manrope',
-  bodyMedium: 'Manrope-Medium',
-  bodySemibold: 'Manrope-SemiBold',
-  bodyBold: 'Manrope-Bold',
-  display: 'InstrumentSerif',
+  body: 'SchibstedGrotesk',
+  bodyMedium: 'SchibstedGrotesk-Medium',
+  bodySemibold: 'SchibstedGrotesk-SemiBold',
+  bodyBold: 'SchibstedGrotesk-Bold',
+  display: 'SchibstedGrotesk-Bold',
+  wordmark: 'InstrumentSerif',
   gaming: 'Rajdhani-SemiBold',
 } as const;
 
 /**
  * Type scale in points; apps apply the member's text-size setting on top.
- * Serif (display font) only for `display` and `title`. Nothing smaller than 12,
- * except the tab bar label (11, shrinking to 10 on phones narrower than 375 points).
+ * `display` and `title` are bold, `section` and `heading` semibold. Big words sit a little
+ * closer together (`tracking`, in points). Nothing smaller than 12, except the tab bar label
+ * (11, shrinking to 10 on phones narrower than 375 points).
  */
 export const type = {
-  display: { size: 36, lineHeight: 40 },
-  title: { size: 30, lineHeight: 36 },
-  section: { size: 22, lineHeight: 28 },
+  display: { size: 32, lineHeight: 38, tracking: -0.64 },
+  title: { size: 26, lineHeight: 32, tracking: -0.52 },
+  section: { size: 22, lineHeight: 28, tracking: -0.22 },
   heading: { size: 18, lineHeight: 24 },
-  body: { size: 15, lineHeight: 22 },
-  label: { size: 14, lineHeight: 18 },
+  body: { size: 16, lineHeight: 24 },
+  label: { size: 14, lineHeight: 20 },
   caption: { size: 13, lineHeight: 18 },
   micro: { size: 12, lineHeight: 16 },
   stat: { size: 28, lineHeight: 32 },

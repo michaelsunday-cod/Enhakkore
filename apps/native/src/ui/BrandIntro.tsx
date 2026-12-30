@@ -164,7 +164,7 @@ export function BrandIntro({ onDone }: { onDone: () => void }) {
           </Animated.View>
           <View style={styles.word} pointerEvents="none">
             {LETTERS.map((ch, i) => (
-              <Letter key={i} clock={clock} index={i} color={c.text} family={t.fonts.display}>
+              <Letter key={i} clock={clock} index={i} color={c.text} family={t.fonts.wordmark}>
                 {ch}
               </Letter>
             ))}

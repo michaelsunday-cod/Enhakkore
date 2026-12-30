@@ -69,7 +69,7 @@ function Themes() {
         {data.themes.map((t) => {
           const locked = t.isDefault || !data.canManage;
           return (
-            <li key={t.id} className="overflow-hidden rounded-[1.25rem] bg-white shadow-[0_6px_20px_-14px_rgba(0,0,0,0.35)] ring-1 ring-black/5" data-testid={`theme-card-${t.id}`}>
+            <li key={t.id} className="overflow-hidden rounded-[1.25rem] bg-white ring-1 ring-black/5" data-testid={`theme-card-${t.id}`}>
               <ThemePreview theme={t.id} className={`h-36 transition duration-300 ${t.enabled ? '' : 'opacity-40 grayscale'}`} />
               <div className="flex items-start gap-4 border-t border-[#e9e4da] p-4">
                 <div className="min-w-0 flex-1">

@@ -445,7 +445,7 @@ function SportPicker({ picked, available, onSave, onClose }: { picked: string[];
   const toggle = (k: string) => setSel((cur) => (cur.includes(k) ? (cur.length > 1 ? cur.filter((x) => x !== k) : cur) : [...cur, k]));
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label="Choose your sports" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#ddd] sm:hidden" />
         <h3 className="text-lg font-extrabold">Your sports</h3>
         <p className="mt-0.5 text-sm text-[#5d6474]">Pick the sports you want scores for. You can change this any time.</p>

@@ -217,7 +217,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
                             disabled={busy === `rsvp:${s.id}`}
                             accessibilityRole="button"
                             accessibilityState={{ selected: on }}
-                            style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.primary : 'transparent' }}
+                            style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.primary : 'transparent' }}
                           >
                             <Text variant="caption" tone={on ? 'onPrimary' : 'default'}>{tr(`studyGroups.rsvp.${opt}`)}</Text>
                           </Pressable>

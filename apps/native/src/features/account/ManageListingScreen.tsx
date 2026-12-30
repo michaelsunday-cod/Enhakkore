@@ -60,7 +60,7 @@ function Hero({ image, title, status, line, icon }: { image: string | null | und
   const label = useStatus();
   const uri = absolute(image ?? null);
   return (
-    <View style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: t.colors.header, minHeight: 150, justifyContent: 'flex-end' }}>
+    <View style={{ borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.header, minHeight: 150, justifyContent: 'flex-end' }}>
       {uri ? <Image source={{ uri: sized(uri, 400) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" /> : <Ionicons name={icon} size={64} color={t.colors.headerAccent} style={{ position: 'absolute', right: 20, top: 20, opacity: 0.35 }} />}
       <View style={{ padding: t.space[4], gap: 6, backgroundColor: 'rgba(7,9,15,0.6)' }}>
         <StatusPill label={label(status)} tone={statusTone(status)} />
@@ -220,7 +220,7 @@ function ManageActivity({ id }: { id: string }) {
           ) : null}
           {live ? <Button label={tr('acct.manage.viewPage')} variant="secondary" onPress={() => router.push(`/activities/${a.slug}` as never)} /> : null}
           {waiting.length ? (
-            <Pressable onPress={() => setTab('people')} accessibilityRole="button" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.highlight }}>
+            <Pressable onPress={() => setTab('people')} accessibilityRole="button" style={{ padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.highlight }}>
               <Text weight="bold" style={{ color: t.colors.onHighlight }}>{tr('acct.manage.waiting', { count: waiting.length })}</Text>
             </Pressable>
           ) : null}

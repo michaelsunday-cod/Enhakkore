@@ -111,12 +111,12 @@ export function ReauthSheetHost() {
           e.preventDefault();
           void submit();
         }}
-        className="relative w-full max-w-md animate-[enh-fade_.22s_ease-out] rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#0b0e16] shadow-2xl sm:rounded-[1.75rem] sm:px-7 sm:pb-7"
+        className="relative w-full max-w-md animate-[enh-fade_.22s_ease-out] rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#0b0e16] sm:rounded-[1.75rem] sm:px-7 sm:pb-7"
       >
         <span aria-hidden className="mx-auto mb-4 block h-1.5 w-10 rounded-full bg-[#e9e4da] sm:hidden" />
 
         <div className="flex flex-col items-center text-center">
-          <span aria-hidden className="relative grid h-14 w-14 place-items-center rounded-2xl bg-[#111521] shadow-[0_10px_30px_rgba(17,21,33,.25)]">
+          <span aria-hidden className="relative grid h-14 w-14 place-items-center rounded-2xl bg-[#111521]">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e3c891" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
               {needCode ? <path d="M9 12h.01M12 12h.01M15 12h.01" strokeWidth="2.6" /> : <path d="M9 12l2 2 4-4" />}

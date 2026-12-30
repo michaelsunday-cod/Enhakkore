@@ -7,7 +7,7 @@ export default function ExploreLoading() {
       <div className="bnb min-h-[70svh] bg-white" aria-busy="true" aria-label="Loading places">
         <div className="border-b border-[#e9e4da] pb-2 pt-3">
           <div className="mx-auto max-w-[90rem] px-4 sm:px-6 lg:px-10">
-            <div className="mx-auto h-14 max-w-xl rounded-full border border-[#e9e4da] shadow-[0_3px_12px_rgba(0,0,0,0.06)]" />
+            <div className="mx-auto h-14 max-w-xl rounded-full border border-[#e9e4da]" />
             <div className="mt-2 flex gap-2 overflow-hidden py-1.5">
               {[64, 92, 128, 92, 116].map((w, i) => <div key={i} className="h-11 shrink-0 animate-pulse rounded-full bg-[#f4efe6]" style={{ width: w }} />)}
             </div>

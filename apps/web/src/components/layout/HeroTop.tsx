@@ -83,7 +83,7 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
       <AppBar hero brand={brand} title={title} />
 
       <div className="absolute inset-x-0 bottom-16 mx-auto max-w-5xl px-5">
-        <h2 className="max-w-[18ch] text-[2.45rem] font-black italic leading-[1.02] tracking-tight text-white drop-shadow-[0_3px_10px_rgba(0,0,0,0.45)] sm:text-[3rem]" data-testid="hero-headline">
+        <h2 className="max-w-[18ch] text-[2.45rem] font-extrabold leading-[1.02] tracking-tight text-white drop- sm:text-[3rem]" data-testid="hero-headline">
           {lead}
           <span className="block bg-gradient-to-r from-[#e3c891] via-[#d4b07a] to-[#b38a52] bg-clip-text pr-2 text-transparent">in {place}</span>
         </h2>

@@ -16,7 +16,7 @@ const value = (css, prop) => new RegExp(`(?:^|[{;\\s])${prop}:\\s*([^;}]+)`).exe
 test('each colour gets a role and keeps the original as its fallback', async () => {
   for (const [prop, colour] of [['color', '#5d6474'], ['color', '#0b0e16'], ['background-color', '#fff'], ['background-color', '#07090f'], ['background-color', '#d4b07a'], ['border-color', '#e9e4da']]) {
     const css = await run(`.x { ${prop}: ${colour}; }`);
-    const got = css.split('.x')[css.split('.x').length - 1];
+    const got = css.split('.x').filter((part) => value(part, prop)).pop();
     assert.match(value(got, prop), /^var\(--[\w-]+, /, `${prop} ${colour} has a role`);
     assert.equal(value(plain(got), prop), colour);
   }
@@ -51,4 +51,14 @@ test('other colours, and files that are not the site’s stylesheet, are left al
   assert.equal(await run(brand), brand);
   const map = '.map { color: #0b0e16; }';
   assert.equal((await postcss([themeRoles()]).process(map, { from: '/site/node_modules/maplibre.css' })).css, map);
+});
+
+test('a dark button keeps the colour of the page it is on: its own on-dark roles are for panels only', async () => {
+  const css = await run('.bg-acacia-600 { background-color: #1a2030 } .bg-x { background-color: #111521 }');
+  const root = postcss.parse(css);
+  const setsRoles = [];
+  root.walkRules((rule) => { if (rule.nodes.some((n) => n.prop === '--t-solid' || n.prop === '--t-pill')) setsRoles.push(rule.selector); });
+  assert.ok(setsRoles.length > 0, 'a panel still sets them for what is inside it');
+  for (const selector of setsRoles) assert.match(selector, /:not\(:where\(button/, selector);
+  assert.match(css, /:where\(button[^{]*\{[^}]*background-color: var\(--t-pill, #111521\)/);
 });

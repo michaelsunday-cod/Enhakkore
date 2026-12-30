@@ -568,7 +568,7 @@ function CreateTournament() {
           <Input value={f.prizeDetails} onChangeText={(s) => set('prizeDetails', s)} multiline maxLength={2000} />
         </Field>
         <UploadButton kind="CHAT_MEDIA" label={f.coverImage ? tr('gaming.tnew.replaceCover') : tr('gaming.tnew.cover')} onDone={(x) => x.url && set('coverImage', x.url)} />
-        {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ width: '100%', height: 140, borderRadius: 14 }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
+        {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ width: '100%', height: 140, borderRadius: 12 }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
       </Card>
 
       <Card>

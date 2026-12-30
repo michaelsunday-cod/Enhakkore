@@ -156,7 +156,7 @@ export function WishlistHost() {
     <>
       {toast && (
         <div role="status" className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[70] flex justify-center px-4 md:bottom-8">
-          <div className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-white p-2.5 pr-4 text-[#0b0e16] shadow-[0_8px_28px_rgba(0,0,0,0.28)]">
+          <div className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-white p-2.5 pr-4 text-[#0b0e16]">
             {toast.target?.image ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={toast.target.image} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
@@ -204,7 +204,7 @@ export function WishlistHost() {
                       {lists.map((list) => (
                         <li key={list.id}>
                           <button type="button" disabled={busy} onClick={() => void choose(list)} className="group block w-full text-left">
-                            <span className="block aspect-square overflow-hidden rounded-xl bg-[#f4efe6] shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
+                            <span className="block aspect-square overflow-hidden rounded-xl bg-[#f4efe6]">
                               {list.cover ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img src={list.cover} alt="" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />

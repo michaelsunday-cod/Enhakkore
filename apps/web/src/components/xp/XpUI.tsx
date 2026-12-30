@@ -107,7 +107,7 @@ export function CategoryTiles({ active }: { active?: string }) {
     <ul className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0 lg:grid-cols-6">
       {EXPERIENCE_CATEGORIES.map((c) => (
         <li key={c.key} className="w-[7.25rem] shrink-0 sm:w-auto">
-          <Link href={`/experiences/${SECTION_PATH[c.key]}`} aria-current={active === c.key ? 'page' : undefined} className={`flex h-[6.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br ${c.gradient} px-2 text-center text-white shadow-[0_10px_22px_-14px_rgba(0,0,0,0.6)] transition active:scale-95 ${active === c.key ? 'ring-4 ring-offset-2 ring-[#0b0e16]/20' : ''}`}>
+          <Link href={`/experiences/${SECTION_PATH[c.key]}`} aria-current={active === c.key ? 'page' : undefined} className={`flex h-[6.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br ${c.gradient} px-2 text-center text-white transition active:scale-95 ${active === c.key ? 'ring-4 ring-offset-2 ring-[#0b0e16]/20' : ''}`}>
             <span aria-hidden className="text-[1.75rem] leading-none">{({ SPORTS: '🏃', ENTERTAINMENT: '🎬', ARTS: '🎨', LEARNING: '🎓', EVENTS: '📅', NIGHTLIFE: '🍸' } as Record<string, string>)[c.key]}</span>
             <span className="text-[0.8125rem] font-bold leading-tight">{c.label}</span>
           </Link>
@@ -136,7 +136,7 @@ export function XpCard({ card, dark = false }: { card: XpCardData; dark?: boolea
   const accent = CATEGORY[card.section ?? '']?.accent ?? '#b38a52';
   const label = card.count > 0 ? `${card.count.toLocaleString()} ${card.countLabel}` : null;
   return (
-    <Link href={card.href} prefetch={false} className="group block overflow-hidden rounded-2xl bg-white shadow-[0_6px_20px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/5">
+    <Link href={card.href} prefetch={false} className="group block overflow-hidden rounded-2xl bg-white ring-1 ring-black/5">
       <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-[#111521] to-[#b38a52]">
         {card.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -169,7 +169,7 @@ export function XpCard({ card, dark = false }: { card: XpCardData; dark?: boolea
 /** A community (or group) tile: photo, name, real member and group counts. */
 export function CommunityTile({ c, action }: { c: CommunityTileData; action?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_6px_20px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5">
+    <div className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5">
       <Link href={c.href} prefetch={false} className="flex min-w-0 flex-1 items-center gap-3">
         <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#217a4d] to-[#1a6340]">
           {c.logo ? (
@@ -247,5 +247,5 @@ export function XpEmpty({ title, body, children }: { title: string; body: string
   );
 }
 
-export const PRIMARY = 'inline-flex min-h-11 items-center justify-center rounded-full bg-[#d4b07a] px-5 text-sm font-bold text-[#0b0d14] shadow-[0_8px_18px_-10px_rgba(212,176,122,0.9)]';
+export const PRIMARY = 'inline-flex min-h-11 items-center justify-center rounded-full bg-[#d4b07a] px-5 text-sm font-bold text-[#0b0d14]';
 export const SECONDARY = 'inline-flex min-h-11 items-center justify-center rounded-full border border-[#0b0e16] px-5 text-sm font-bold text-[#0b0e16]';

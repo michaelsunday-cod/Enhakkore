@@ -5,12 +5,13 @@ export type PillStatus = 'open' | 'full' | 'closed' | 'pending' | 'confirmed' | 
 
 /** The one colour for each state, so "Open" or "Lost" looks the same on every screen. */
 export const STATUS_TONE: Record<PillStatus, Extract<BadgeTone, 'neutral' | 'success' | 'warning' | 'danger' | 'info'>> = {
-  open: 'success',
+  // Open is an invitation, not something that has happened: green is kept for what is confirmed.
+  open: 'neutral',
   confirmed: 'success',
   won: 'success',
   completed: 'success',
-  full: 'warning',
-  pending: 'warning',
+  full: 'neutral',
+  pending: 'neutral',
   cancelled: 'danger',
   lost: 'danger',
   live: 'danger',

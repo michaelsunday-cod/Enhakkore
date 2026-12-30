@@ -19,7 +19,7 @@ export function HostBanner({ kind }: { kind: 'activity' | 'event' }) {
       accessibilityLabel={tr('host.banner.title')}
       accessibilityHint={tr(`host.banner.${kind}`)}
       testID="explore-host-banner"
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: t.space[3], paddingVertical: t.space[2], borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.85 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: t.space[3], paddingVertical: t.space[2], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.85 : 1 })}
     >
       <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.primary }}>
         <Ionicons name="add" size={22} color={t.colors.onPrimary} />

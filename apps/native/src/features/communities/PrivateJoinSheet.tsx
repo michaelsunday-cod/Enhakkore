@@ -71,7 +71,7 @@ export function PrivateJoinSheet({ visible, slug, name, initialInvite, onClose, 
         placeholderTextColor={t.colors.textFaint}
         accessibilityLabel={tr(mode === 'password' ? 'listing.private.password' : 'listing.private.invite')}
         onSubmitEditing={() => void submit()}
-        style={{ minHeight: 52, borderRadius: 16, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4], color: t.colors.text, fontSize: 16 }}
+        style={{ minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4], color: t.colors.text, fontSize: 16 }}
       />
       {problem ? <Note tone="danger">{problem}</Note> : null}
     </Sheet>

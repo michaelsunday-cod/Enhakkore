@@ -65,7 +65,7 @@ export default async function ExperiencePage({ params }: { params: Promise<{ slu
           <div className="rounded-[1.2rem] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
             <EnquiryForm type="EXPERIENCE" subjectType="EXPERIENCE" subjectId={item.id} subjectTitle={String(item.title)} heading="Ask about this experience" withDates withPeople whatsappHref={waHref(settings, 'experience', String(item.title))} />
             <PaymentSafety className="mt-3" />
-            <a href={waHref(settings, 'experience', String(item.title))} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+            <a href={waHref(settings, 'experience', String(item.title))} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-line-strong bg-white text-sm font-bold text-acacia-700">
               <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
             </a>
           </div>

@@ -142,7 +142,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
               <Note>{tr('studyGroups.noSessions')}</Note>
             ) : (
               sessions.data.items.map((s) => (
-                <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[4], borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+                <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[4], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text weight="bold">{s.title}</Text>
                     <Text variant="caption" tone="muted">{`${sessionWhen(s, locale)} · ${tr(sessionModeKey(s.mode))}`}</Text>
@@ -167,7 +167,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
                 <Note>{tr('manage.noRequests')}</Note>
               ) : (
                 requests.data.items.map((r) => (
-                  <View key={r.userId} style={{ gap: t.space[2], padding: t.space[4], borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+                  <View key={r.userId} style={{ gap: t.space[2], padding: t.space[4], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                       <Avatar name={r.member.name} uri={absolute(r.member.avatarUrl)} size={40} />
                       <View style={{ flex: 1 }}>
@@ -216,7 +216,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
                 <OptionCard key={a} icon={a === 'open' ? '🌍' : a === 'approval' ? '✋' : '🔒'} title={tr(`listing.access.${a}`)} body={tr(`listing.access.${a}Body`)} selected={access === a} onPress={() => changeAccess(a)} />
               ))}
               {access === 'private' ? (
-                <View style={{ gap: t.space[2], padding: t.space[4], borderRadius: 18, backgroundColor: t.colors.surfaceRaised }}>
+                <View style={{ gap: t.space[2], padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
                   <Text weight="semibold">{tr(invites.data?.hasPassword ? 'listing.manageGroup.hasPassword' : 'listing.manageGroup.noPassword')}</Text>
                   <TextField label={tr('listing.manageGroup.newPassword')} value={password} onChangeText={setPassword} secret maxLength={100} autoComplete="new-password" showLabel={tr('listing.show')} hideLabel={tr('listing.hide')} hint={tr('listing.newGroup.passwordHint')} />
                   <View style={{ flexDirection: 'row', gap: t.space[2] }}>
@@ -292,7 +292,7 @@ function PlanSessionSheet({ visible, slug, onClose, onPlanned }: { visible: bool
         {days.map((d, i) => {
           const on = i === day;
           return (
-            <Pressable key={d.toISOString()} onPress={() => setDay(i)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ width: 60, paddingVertical: 8, alignItems: 'center', borderRadius: 16, backgroundColor: on ? t.picked.fill : t.colors.surface, borderWidth: 1, borderColor: on ? t.picked.line : t.colors.border }}>
+            <Pressable key={d.toISOString()} onPress={() => setDay(i)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ width: 60, paddingVertical: 8, alignItems: 'center', borderRadius: 12, backgroundColor: on ? t.picked.fill : t.colors.surface, borderWidth: 1, borderColor: on ? t.picked.line : t.colors.border }}>
               <Text variant="caption" weight="bold" style={{ color: on ? t.picked.ink : t.colors.textMuted }}>{i === 0 ? tr('listing.plan.today') : d.toLocaleDateString(locale, { weekday: 'short' })}</Text>
               <Text variant="heading" weight="bold" style={{ color: on ? t.picked.strong : t.colors.text }}>{d.getDate()}</Text>
             </Pressable>

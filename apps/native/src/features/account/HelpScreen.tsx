@@ -66,7 +66,7 @@ export function HelpScreen() {
 
   return (
     <AccountPage title={tr('me.items.help.label')} testID="help-screen" refresh={site.refetch}>
-      <InversePanel style={{ borderRadius: 24, padding: t.space[4], gap: t.space[3] }}>
+      <InversePanel style={{ borderRadius: 16, padding: t.space[4], gap: t.space[3] }}>
         <Text variant="heading" style={{ color: t.colors.textInverse }}>{tr('acct.help.hero')}</Text>
         <Text variant="caption" style={{ color: t.colors.textInverse, opacity: 0.8 }}>{tr('acct.help.heroBody')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

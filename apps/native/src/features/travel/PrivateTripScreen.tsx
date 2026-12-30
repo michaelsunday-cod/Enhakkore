@@ -9,7 +9,7 @@ import { ApiError } from '@enhakkore/api-client';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, OfflineBanner, Text, TextField, useTheme, HeaderPanel, useDarkSide } from '@/ui';
+import { Button, Finish, OfflineBanner, Text, TextField, useTheme, HeaderPanel } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { lightTap } from '@/ui/motion';
 import { ChoiceChips, Note, OptionCard, Stepper } from '../happenings/kit';
@@ -24,7 +24,6 @@ import { tripWhatsApp, useSite } from './data';
  */
 export function PrivateTripScreen({ destination }: { destination?: string }) {
   const t = useTheme();
-  const dark = useDarkSide();
   const { t: tr, i18n } = useTranslation();
   const { user } = useSession();
   const site = useSite();
@@ -73,27 +72,29 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
     </View>
   );
 
+  // A request, not a booking: operators still have to answer, so it waits rather than succeeds.
   if (done) {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="private-trip-done">
-        {header}
-        <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}>
-          <HeaderPanel style={{ borderRadius: 28, padding: t.space[6], gap: t.space[3], alignItems: 'center' }}>
-            <Ionicons name="checkmark-circle" size={56} color={dark.colors.success} />
-            <Text variant="title" weight="bold" center style={{ color: 'white' }}>{tr('listing.privateTrip.doneTitle')}</Text>
-            <Text center style={{ color: 'rgba(255,255,255,0.8)' }}>{done.message ?? tr('listing.privateTrip.doneBody')}</Text>
-            <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{`${tr('listing.register.reference').toUpperCase()} · ${done.reference}`}</Text>
-          </HeaderPanel>
-          {(['1', '2', '3', '4'] as const).map((n) => (
-            <View key={n} style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'flex-start' }}>
-              <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.accent }}><Text variant="caption" weight="bold">{n}</Text></View>
-              <Text style={{ flex: 1 }} tone="muted">{tr(`listing.privateTrip.next${n}`)}</Text>
-            </View>
-          ))}
-          <Button label={tr('listing.privateTrip.another')} variant="secondary" onPress={() => setDone(null)} />
-          <Button label={tr('listing.privateTrip.backToTravel')} variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/travel' as never))} />
-        </ScrollView>
-      </SafeAreaView>
+      <Finish
+        testID="private-trip-done"
+        outcome="waiting"
+        title={tr('listing.privateTrip.doneTitle')}
+        body={done.message ?? tr('listing.privateTrip.doneBody')}
+        facts={[
+          { label: tr('listing.privateTrip.where'), value: f.destination.trim() },
+          { label: tr('listing.privateTrip.travellers'), value: String(f.travellers) },
+          { label: tr('listing.register.reference'), value: done.reference },
+        ].filter((x) => x.value)}
+        primary={{ label: tr('listing.privateTrip.backToTravel'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/travel' as never)) }}
+        others={[{ label: tr('listing.privateTrip.another'), onPress: () => setDone(null) }]}
+      >
+        {(['1', '2', '3', '4'] as const).map((n) => (
+          <View key={n} style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'flex-start' }}>
+            <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.accent }}><Text variant="caption" weight="bold">{n}</Text></View>
+            <Text style={{ flex: 1 }} tone="muted">{tr(`listing.privateTrip.next${n}`)}</Text>
+          </View>
+        ))}
+      </Finish>
     );
   }
 
@@ -104,7 +105,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
       {header}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
-          <HeaderPanel style={{ borderRadius: 24, padding: t.space[5], gap: t.space[2] }}>
+          <HeaderPanel style={{ borderRadius: 16, padding: t.space[5], gap: t.space[2] }}>
             <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
             <Text variant="title" weight="bold" style={{ color: 'white' }}>{tr('listing.privateTrip.hero')}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('listing.privateTrip.heroBody')}</Text>
@@ -126,7 +127,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
                 {daysLeftIn(chosenMonth).map((d) => {
                   const on = f.startDate === isoDate(d);
                   return (
-                    <Pressable key={d.toISOString()} onPress={() => { lightTap(); set('startDate', on ? '' : isoDate(d)); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ width: 54, paddingVertical: 8, alignItems: 'center', borderRadius: 16, backgroundColor: on ? t.picked.fill : t.colors.surface, borderWidth: 1, borderColor: on ? t.picked.line : t.colors.border }}>
+                    <Pressable key={d.toISOString()} onPress={() => { lightTap(); set('startDate', on ? '' : isoDate(d)); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ width: 54, paddingVertical: 8, alignItems: 'center', borderRadius: 12, backgroundColor: on ? t.picked.fill : t.colors.surface, borderWidth: 1, borderColor: on ? t.picked.line : t.colors.border }}>
                       <Text variant="caption" weight="bold" style={{ color: on ? t.picked.ink : t.colors.textMuted }}>{d.toLocaleDateString(locale, { weekday: 'short' })}</Text>
                       <Text variant="heading" weight="bold" style={{ color: on ? t.picked.strong : t.colors.text }}>{d.getDate()}</Text>
                     </Pressable>
@@ -138,7 +139,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
           </Block>
 
           <Block title={tr('listing.privateTrip.who')}>
-            <View style={{ borderRadius: 18, padding: t.space[4], backgroundColor: t.colors.surfaceRaised }}>
+            <View style={{ borderRadius: 16, padding: t.space[4], backgroundColor: t.colors.surfaceRaised }}>
               <Stepper label={tr('listing.privateTrip.travellers')} value={f.travellers} min={1} max={60} onChange={(n) => set('travellers', n)} />
             </View>
             <TextField label={tr('listing.privateTrip.budget')} value={f.budget} onChangeText={(v) => set('budget', v)} keyboardType="numbers-and-punctuation" maxLength={60} placeholder="1,500,000" hint={tr('listing.privateTrip.budgetHint')} />
@@ -178,7 +179,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
 function Block({ title, children }: { title: string; children: ReactNode }) {
   const t = useTheme();
   return (
-    <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 24, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+    <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
       <Text variant="heading" weight="bold" accessibilityRole="header">{title}</Text>
       {children}
     </View>

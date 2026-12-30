@@ -40,7 +40,7 @@ export function Wordmark({ size = 18 }: { size?: number }) {
     <Text
       accessible={false}
       allowFontScaling={false}
-      style={{ fontFamily: t.fonts.display, fontSize: size, lineHeight: Math.round(size * 1.25), letterSpacing: size * 0.18, color: t.colors.text, paddingLeft: size * 0.18 }}
+      style={{ fontFamily: t.fonts.wordmark, fontSize: size, lineHeight: Math.round(size * 1.25), letterSpacing: size * 0.18, color: t.colors.text, paddingLeft: size * 0.18 }}
     >
       ENHAKKORE
     </Text>

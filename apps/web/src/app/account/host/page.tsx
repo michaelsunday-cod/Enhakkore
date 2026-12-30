@@ -15,7 +15,7 @@ interface Overview {
   groups: { id: string; slug: string; name: string; kind: string; status: string; role: string; members: number }[];
 }
 
-const TONE: Record<string, string> = { PUBLISHED: 'bg-[#217a4d] text-white', FULL: 'bg-[#217a4d] text-white', DRAFT: 'bg-sand text-ink-soft', PAUSED: 'bg-[#d4b07a] text-[#07090f]', PENDING_REVIEW: 'bg-[#d4b07a] text-[#07090f]', CANCELLED: 'bg-[#b42318] text-white', COMPLETED: 'bg-[#d4b07a] text-[#0b0d14]', REJECTED: 'bg-[#b42318] text-white' };
+const TONE: Record<string, string> = { PUBLISHED: 'bg-[#217a4d] text-white', FULL: 'bg-sand text-ink-soft', DRAFT: 'bg-sand text-ink-soft', PAUSED: 'bg-sand text-ink-soft', PENDING_REVIEW: 'bg-sand text-ink-soft', CANCELLED: 'bg-[#b42318] text-white', COMPLETED: 'bg-[#d4b07a] text-[#0b0d14]', REJECTED: 'bg-[#b42318] text-white' };
 const day = (value: string | null) => (value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'No date');
 
 function Section({ title, count, children, empty }: { title: string; count: number; children: React.ReactNode; empty: string }) {

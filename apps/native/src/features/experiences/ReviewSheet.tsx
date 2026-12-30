@@ -92,7 +92,7 @@ export function ReviewSheet({ visible, slug, name, onClose }: { visible: boolean
             placeholder={tr('listing.review.placeholder', { count: REVIEW_MIN })}
             placeholderTextColor={t.colors.textFaint}
             accessibilityLabel={tr('listing.review.placeholder', { count: REVIEW_MIN })}
-            style={{ minHeight: 120, borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], color: t.colors.text, textAlignVertical: 'top', fontSize: 16 }}
+            style={{ minHeight: 120, borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], color: t.colors.text, textAlignVertical: 'top', fontSize: 16 }}
           />
           <Text variant="caption" tone="muted">{`${body.trim().length}/${REVIEW_MIN}+ · ${tr('listing.review.moderated')}`}</Text>
           {problem ? <Note tone="danger">{problem}</Note> : null}

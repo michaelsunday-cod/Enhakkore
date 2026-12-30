@@ -101,7 +101,7 @@ export function HostHomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={tr(`host.groups.${g.key}`)}
                 testID={`host-group-${g.key}`}
-                style={({ pressed }) => ({ width: '31%', flexGrow: 1, minHeight: 104, padding: t.space[3], borderRadius: 20, justifyContent: 'space-between', backgroundColor: t.colors.surfaceRaised, transform: [{ scale: pressed ? 0.97 : 1 }] })}
+                style={({ pressed }) => ({ width: '31%', flexGrow: 1, minHeight: 104, padding: t.space[3], borderRadius: 16, justifyContent: 'space-between', backgroundColor: t.colors.surfaceRaised, transform: [{ scale: pressed ? 0.97 : 1 }] })}
               >
                 <Text style={{ fontSize: 28 }}>{g.icon}</Text>
                 <View>
@@ -114,7 +114,7 @@ export function HostHomeScreen() {
         )}
 
         {local ? (
-          <Pressable onPress={() => router.push('/host/new?resume=local' as never)} accessibilityRole="button" testID="host-local" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 18, borderWidth: 1, borderColor: t.colors.borderStrong }}>
+          <Pressable onPress={() => router.push('/host/new?resume=local' as never)} accessibilityRole="button" testID="host-local" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.borderStrong }}>
             <Ionicons name="phone-portrait-outline" size={20} color={t.colors.text} />
             <View style={{ flex: 1 }}>
               <Text weight="semibold" numberOfLines={1}>{local.f.title || tr('host.untitled')}</Text>
@@ -132,7 +132,7 @@ export function HostHomeScreen() {
             {drafts.data.map((d) => {
               const opt = labelFor(d.optionKey);
               return (
-                <Pressable key={d.id} onPress={() => router.push({ pathname: '/host/new', params: { draft: d.id } } as never)} onLongPress={() => remove(d)} accessibilityRole="button" accessibilityHint={tr('host.home.draftHint')} testID={`host-draft-${d.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 18, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
+                <Pressable key={d.id} onPress={() => router.push({ pathname: '/host/new', params: { draft: d.id } } as never)} onLongPress={() => remove(d)} accessibilityRole="button" accessibilityHint={tr('host.home.draftHint')} testID={`host-draft-${d.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
                   <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
                     {d.data.coverImage ? <Image source={{ uri: sized(d.data.coverImage, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : <Text style={{ fontSize: 20 }}>{opt?.icon ?? '📝'}</Text>}
                   </View>
@@ -155,7 +155,7 @@ export function HostHomeScreen() {
             <ActivityIndicator color={t.colors.primary} />
           ) : mine.data?.length ? (
             mine.data.map((m) => (
-              <Pressable key={`${m.type}-${m.id}`} onPress={() => router.push(m.url as never)} accessibilityRole="link" testID={`host-mine-${m.slug}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 18, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
+              <Pressable key={`${m.type}-${m.id}`} onPress={() => router.push(m.url as never)} accessibilityRole="link" testID={`host-mine-${m.slug}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
                 <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
                   {m.image ? <Image source={{ uri: sized(m.image, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : null}
                 </View>

@@ -31,7 +31,7 @@ export function PaymentsScreen() {
       refresh={query.refetch}
       top={<ChipTabs testID="payments-tab" value={tab} onChange={setTab} items={PAYMENT_TABS.filter((key) => key !== 'returns' || !!data?.returns?.length).map((key) => ({ key, label: tr(`acct.payments.tab.${key}`), count: data ? (data[key] ?? []).length : null }))} />}
     >
-      <View style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.accent }}>
+      <View style={{ padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.accent }}>
         <Text variant="caption" style={{ color: t.colors.onAccent }}>{tr('acct.payments.note')}</Text>
       </View>
       {!data ? (

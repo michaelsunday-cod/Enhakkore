@@ -105,7 +105,7 @@ export function ChipTabs<K extends string>({ items, value, onChange, testID }: {
 type PillTone = 'success' | 'default' | 'muted' | 'danger';
 
 export function StatusPill({ label, tone }: { label: string; tone: PillTone }) {
-  const c = statusColours(useTheme(), tone === 'default' ? 'warning' : tone);
+  const c = statusColours(useTheme(), tone === 'default' ? 'muted' : tone);
   return (
     <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: c.bg }}>
       <Text variant="caption" weight="bold" style={{ color: c.fg }}>
@@ -158,7 +158,7 @@ export function RowCard({ image, icon, title, lines, right, onPress, testID, chi
 export function StatTile({ value, label, accent }: { value: number | string; label: string; accent?: boolean }) {
   const t = useTheme();
   return (
-    <View style={{ flexGrow: 1, flexBasis: '45%', padding: t.space[3], borderRadius: 18, backgroundColor: accent ? t.colors.highlight : t.colors.surface, borderWidth: accent ? 0 : 1, borderColor: t.colors.border }}>
+    <View style={{ flexGrow: 1, flexBasis: '45%', padding: t.space[3], borderRadius: 16, backgroundColor: accent ? t.colors.highlight : t.colors.surface, borderWidth: accent ? 0 : 1, borderColor: t.colors.border }}>
       <Text variant="title" style={{ color: accent ? t.colors.onHighlight : t.colors.text }}>
         {value}
       </Text>
@@ -181,7 +181,7 @@ export function ActionTile({ icon, label, onPress, testID, badge }: { icon: keyo
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      style={({ pressed }) => ({ width: '31%', flexGrow: 1, minHeight: 80, alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 18, backgroundColor: t.colors.surfaceRaised, borderWidth: 1, borderColor: t.colors.border, transform: [{ scale: pressed ? 0.97 : 1 }] })}
+      style={({ pressed }) => ({ width: '31%', flexGrow: 1, minHeight: 80, alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 16, backgroundColor: t.colors.surfaceRaised, borderWidth: 1, borderColor: t.colors.border, transform: [{ scale: pressed ? 0.97 : 1 }] })}
     >
       <Ionicons name={icon} size={22} color={t.colors.text} />
       <Text variant="caption" weight="semibold" numberOfLines={1}>

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PARTNER_CATEGORIES } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Finish, FinishLink } from '@/components/ui/Finish';
 import { Select } from '@/components/ui/Select';
 
 /** A business applies to be listed, promoted or to partner. Nothing is published by the business itself. */
@@ -16,11 +17,14 @@ export function PartnerForm({ whatsappHref }: { whatsappHref: string }) {
 
   if (state === 'sent') {
     return (
-      <div className="rounded-[1.2rem] border border-safari-100 bg-safari-50 p-6">
-        <p className="font-display text-2xl text-acacia-700">Application received — {reference}</p>
-        <p className="mt-2 text-ink-soft">Thank you. The Enhakkore team reviews every business before anything is published, and will contact you about verification and the next steps.</p>
-        <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 items-center rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white">Continue on WhatsApp</a>
-      </div>
+      <Finish
+        outcome="waiting"
+        testId="partner-done"
+        title="Application received"
+        body="Thank you. The Enhakkore team reviews every business before anything is published, and will contact you about verification and the next steps."
+        facts={[{ label: 'Reference', value: reference }]}
+        actions={<FinishLink href={whatsappHref}>Continue on WhatsApp</FinishLink>}
+      />
     );
   }
 

@@ -87,7 +87,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
                 { href: '/experiences/sports/clubs', title: 'Teams & Clubs', body: 'Verified clubs and supporters', icon: '🛡️' },
               ].map((e) => (
                 <li key={e.href}>
-                  <Link href={e.href} className="flex h-full min-h-[7.5rem] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#1a6340] to-[#1a6340] p-2.5 text-white shadow-[0_10px_24px_-14px_rgba(0,0,0,0.6)] min-[380px]:p-3 sm:p-4">
+                  <Link href={e.href} className="flex h-full min-h-[7.5rem] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#1a6340] to-[#1a6340] p-2.5 text-white min-[380px]:p-3 sm:p-4">
                     <span aria-hidden className="text-2xl">{e.icon}</span>
                     <span><span className="block text-[0.875rem] font-extrabold leading-tight min-[380px]:text-[0.98rem]">{e.title}</span><span className="mt-0.5 block text-[0.72rem] leading-snug text-white/80">{e.body}</span></span>
                   </Link>
@@ -97,7 +97,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
           )}
 
           {section === 'ENTERTAINMENT' && (
-            <Link href="/experiences/gaming" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#07090f] via-[#6b4f24] to-[#b38a52] p-4 text-white shadow-[0_12px_28px_-16px_rgba(60,10,90,0.9)]">
+            <Link href="/experiences/gaming" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#07090f] via-[#6b4f24] to-[#b38a52] p-4 text-white">
               <span aria-hidden className="text-3xl">🎮</span>
               <span className="min-w-0 flex-1"><span className="block font-extrabold">Gaming Hub</span><span className="block text-sm text-white/85">Esports tournaments, guilds, match finder and leaderboards</span></span>
               <span aria-hidden className="text-xl">›</span>
@@ -105,7 +105,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
           )}
 
           {section === 'LEARNING' && (
-            <Link href="/experiences/study-groups" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#111521] via-[#d4b07a] to-[#b38a52] p-4 text-white shadow-[0_12px_28px_-16px_rgba(10,40,90,0.9)]">
+            <Link href="/experiences/study-groups" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#111521] via-[#d4b07a] to-[#b38a52] p-4 text-white">
               <span aria-hidden className="text-3xl">🎓</span>
               <span className="min-w-0 flex-1"><span className="block font-extrabold">Study Groups & Course Communities</span><span className="block text-sm text-white/85">A community for every college course in Tanzania, with a group for your college</span></span>
               <span aria-hidden className="text-xl">›</span>

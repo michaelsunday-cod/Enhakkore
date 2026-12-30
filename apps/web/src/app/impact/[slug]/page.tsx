@@ -88,7 +88,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
               {project.partnerNote && <p className="mt-1 text-sm text-ink-soft">{project.partnerNote}</p>}
             </div>
           )}
-          <Link href={`/donate?project=${project.slug}`} className="inline-flex h-12 w-full items-center justify-center rounded-full bg-safari-500 font-bold text-white">Donate</Link>
+          <Link href={`/donate?project=${project.slug}`} className="inline-flex h-12 w-full items-center justify-center rounded-full bg-acacia-600 font-bold text-white">Donate</Link>
         </aside>
       </section>
     </PublicShell>

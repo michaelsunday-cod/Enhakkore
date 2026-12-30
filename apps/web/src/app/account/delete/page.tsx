@@ -52,12 +52,12 @@ export default function DeleteAccountPage() {
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <div className="mx-auto max-w-lg" data-testid="delete-account">
-        <h1 className="text-2xl font-black italic text-[#8a6630]">Delete my account</h1>
+        <h1 className="text-2xl font-extrabold text-[#8a6630]">Delete my account</h1>
         {done ? (
           <p className="mt-4 rounded-2xl bg-[#f6ecd6] p-4 text-sm font-semibold text-[#6b4f24]" role="status" data-testid="delete-account-done">Your account has been deleted. Thank you for being part of Enhakkore.</p>
         ) : (
           <>
-            <div className="mt-4 space-y-3 rounded-2xl bg-white p-4 text-sm text-[#333] shadow-[0_8px_24px_-16px_rgba(212,176,122,0.45)]">
+            <div className="mt-4 space-y-3 rounded-2xl bg-white p-4 text-sm text-[#333]">
               <p className="font-bold">This cannot be undone. Straight away we remove from your account:</p>
               <ul className="list-disc space-y-1 pl-5">
                 <li>your name, username, email, photo, cover, phone, bio and birthday</li>

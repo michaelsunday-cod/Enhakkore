@@ -66,7 +66,7 @@ export function Input(props: TextInputProps & { multiline?: boolean }) {
       placeholderTextColor={t.colors.textFaint}
       {...props}
       style={[
-        { minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, paddingHorizontal: t.space[3], paddingVertical: props.multiline ? t.space[3] : 0, color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 },
+        { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, paddingHorizontal: t.space[3], paddingVertical: props.multiline ? t.space[3] : 0, color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 },
         props.multiline ? { minHeight: 96, textAlignVertical: 'top' } : null,
         props.style,
       ]}
@@ -227,7 +227,7 @@ export function DayStrip({ value, onPick, from, testID }: { value: string; onPic
             accessibilityState={{ selected: on }}
             accessibilityLabel={niceDate(d)}
             testID={`host-day-${i}`}
-            style={{ width: 58, height: 72, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.primary : t.colors.surface }}
+            style={{ width: 58, height: 72, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 2, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.primary : t.colors.surface }}
           >
             <Text variant="caption" style={{ color: on ? t.colors.onPrimary : t.colors.textMuted }}>
               {DOW[date.getDay()]}
@@ -288,7 +288,7 @@ export function RadioCard({ title, body, on, onPress, testID }: { title: string;
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
       testID={testID}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 60, padding: t.space[3], borderRadius: 16, borderWidth: 1.5, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 60, padding: t.space[3], borderRadius: 12, borderWidth: 1.5, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface }}
     >
       <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? t.colors.primary : t.colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
         {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.colors.primary }} /> : null}

@@ -118,7 +118,7 @@ export function ChangePasswordScreen() {
         <Text variant="title" accessibilityRole="header">{tr('settings.changePassword')}</Text>
       </View>
 
-      <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center', padding: t.space[4], borderRadius: 20, backgroundColor: t.colors.surfaceInverse }}>
+      <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center', padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceInverse }}>
         <Ionicons name="shield-checkmark" size={28} color={t.colors.textInverse} />
         <Text variant="caption" style={{ flex: 1, color: t.colors.textInverse }}>{tr('acct.password.intro')}</Text>
       </View>

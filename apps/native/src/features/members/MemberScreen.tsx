@@ -121,7 +121,7 @@ export function MemberScreen({ username }: { username: string }) {
           <SafeAreaView edges={['top']} style={{ position: 'absolute', left: t.space[3], top: 0 }}>
             <View
               style={{
-                borderRadius: 22,
+                borderRadius: 16,
                 backgroundColor: 'rgba(255,255,255,0.92)',
               }}
             >

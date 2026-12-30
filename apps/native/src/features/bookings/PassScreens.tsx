@@ -81,7 +81,7 @@ export function PassScreen({ reference }: { reference: string }) {
               {passWhen(p.startsAt, i18n.language) ? <Text tone="muted" center>{passWhen(p.startsAt, i18n.language)}</Text> : null}
               {p.location ? <Text tone="muted" center>{p.location}</Text> : null}
               {p.qrValue ? (
-                <View style={{ padding: t.space[3], backgroundColor: '#ffffff', borderRadius: 16 }}>
+                <View style={{ padding: t.space[3], backgroundColor: '#ffffff', borderRadius: 12 }}>
                   <QrCode value={p.qrValue} size={size} label={tr('bookings.passes.qrLabel', { title: p.title })} />
                 </View>
               ) : (

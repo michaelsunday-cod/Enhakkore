@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Finish } from '@/components/ui/Finish';
 
 export function StoryForm() {
   const { status } = useSession();
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (status !== 'authenticated') return <Link href="/signin?next=/stories/new" className="inline-flex h-12 items-center rounded-full bg-acacia-600 px-6 font-bold text-white">Sign in to share a story</Link>;
-  if (done) return <p className="rounded-xl bg-safari-50 p-5 text-acacia-700">{done}</p>;
+  if (done) return <Finish outcome="waiting" testId="story-done" title="Thank you" body={done} />;
   return (
     <form
       className="grid gap-4"

@@ -68,7 +68,7 @@ export function AskSheetHost() {
       <button type="button" aria-label="Cancel" onClick={() => close(current.kind === 'confirm' ? false : null)} className="absolute inset-0 bg-black/35 backdrop-blur-[2px]" />
       <form
         onSubmit={(e) => { e.preventDefault(); close(current.kind === 'text' ? text.trim() || null : true); }}
-        className="relative w-full max-w-md rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#0b0e16] shadow-2xl sm:rounded-[1.75rem]"
+        className="relative w-full max-w-md rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#0b0e16] sm:rounded-[1.75rem]"
       >
         <span aria-hidden className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-[#e9e4da]" />
         <h2 className="text-center text-[1.0625rem] font-extrabold">{title}</h2>
@@ -78,7 +78,7 @@ export function AskSheetHost() {
         )}
         {current.kind === 'notice' ? <button type="submit" className="mt-4 h-12 w-full rounded-full bg-[#d4b07a] font-bold text-[#0b0d14]">OK</button> : <div className="mt-4 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => close(current.kind === 'confirm' ? false : null)} className="h-12 rounded-full bg-[#f7f4ee] font-bold text-[#333]">Cancel</button>
-          <button type="submit" disabled={current.kind === 'text' && !text.trim()} className={`h-12 rounded-full font-bold text-[#0b0d14] disabled:opacity-40 ${danger ? 'bg-[#d4b07a]' : 'bg-[#d4b07a]'}`}>{current.kind === 'text' ? 'Send' : danger ? (current.message.match(DANGER)?.[0] ?? 'OK').replace(/^./, (c) => c.toUpperCase()) : 'Yes'}</button>
+          <button type="submit" disabled={current.kind === 'text' && !text.trim()} className={`h-12 rounded-full font-bold disabled:opacity-40 ${danger ? 'bg-[#b42318] text-white' : 'bg-[#d4b07a] text-[#0b0d14]'}`}>{current.kind === 'text' ? 'Send' : danger ? (current.message.match(DANGER)?.[0] ?? 'OK').replace(/^./, (c) => c.toUpperCase()) : 'Yes'}</button>
         </div>}
       </form>
     </div>

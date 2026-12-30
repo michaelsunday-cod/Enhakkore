@@ -74,7 +74,7 @@ function ControlCentre() {
             aria-selected={tab === t.key}
             onClick={() => go(t.key)}
             data-testid={`tab-${t.key}`}
-            className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[0.88rem] font-bold transition active:scale-[0.97] ${tab === t.key ? 'bg-[#111521] text-white shadow-[0_8px_20px_-10px_rgba(17,21,33,0.8)]' : 'bg-white text-[#232838] ring-1 ring-[#e9e4da] hover:ring-[#8d93a1]'}`}
+            className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[0.88rem] font-bold transition active:scale-[0.97] ${tab === t.key ? 'bg-[#111521] text-white' : 'bg-white text-[#232838] ring-1 ring-[#e9e4da] hover:ring-[#8d93a1]'}`}
           >
             <span aria-hidden>{t.icon}</span>
             {t.label}

@@ -21,7 +21,7 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : 'Options')}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/35 backdrop-blur-[2px]" />
-      <div className="relative max-h-[85svh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#0b0e16] shadow-2xl sm:rounded-[1.75rem]">
+      <div className="relative max-h-[85svh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#0b0e16] sm:rounded-[1.75rem]">
         <span aria-hidden className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-[#e9e4da]" />
         {title && <h2 className="mb-3 text-center text-[1.0625rem] font-extrabold">{title}</h2>}
         {children}

@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { TRAVEL_STYLES, TRAVEL_STYLE_LABELS } from '@enhakkore/shared';
 import { Alert, Button, Card, Eyebrow, Icon, cx } from '@/components/ui';
 import { ChoiceGroup, Input, Select, Textarea } from '@/components/ui/form';
+import { Finish } from '@/components/ui/Finish';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -129,23 +130,21 @@ function RequestForm() {
 
   if (done) {
     return (
-      <Card className="p-8 text-center md:p-12">
-        <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-acacia-600 text-white">
-          <Icon.check size={28} />
-        </span>
-        <h2 className="mt-6 text-h2 text-balance">Your request is in</h2>
-        <p className="mx-auto mt-4 max-w-lg text-[0.9375rem] leading-relaxed text-ink-muted">
-          The Enhakkore team reviews every request and passes it to verified operators who run that route.
-          You should hear back within two working days, at {contactEmail}.
-        </p>
-        <Alert tone="neutral" className="mx-auto mt-8 max-w-lg text-left">
-          Operator matching is handled manually while the platform is pre-launch. The architecture already
-          supports routing one request to several operators and collecting competing quotes — that is a
-          later milestone, not something happening behind the scenes today.
-        </Alert>
-        <Button variant="secondary" className="mt-8" onClick={() => setDone(false)}>
-          Send another request
-        </Button>
+      <Card className="mx-auto max-w-xl p-6 md:p-10">
+        <Finish
+          size="page"
+          outcome="waiting"
+          testId="private-trip-done"
+          title="Your request is in"
+          body={`The Enhakkore team reviews every request and passes it to verified operators who run that route. You should hear back within two working days, at ${contactEmail}.`}
+          actions={<Button variant="secondary" full onClick={() => setDone(false)}>Send another request</Button>}
+        >
+          <Alert tone="neutral">
+            Operator matching is handled manually while the platform is pre-launch. The architecture already
+            supports routing one request to several operators and collecting competing quotes — that is a
+            later milestone, not something happening behind the scenes today.
+          </Alert>
+        </Finish>
       </Card>
     );
   }

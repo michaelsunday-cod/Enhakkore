@@ -297,7 +297,7 @@ export function GatheringView({ slug, code, initial }: { slug: string; code?: st
 function NotifyToggle({ slug, code, initial }: { slug: string; code?: string; initial: boolean }) {
   const [on, setOn] = useState(initial);
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label="Get event updates" onClick={async () => { const next = !on; setOn(next); await api.post(`/community/xp/gatherings/${slug}/rsvp`, { status: 'GOING', notify: next, code }).catch(() => setOn(!next)); }} className={`relative h-7 w-12 rounded-full transition ${on ? 'bg-[#217a4d]' : 'bg-[#d8d0c2]'}`}>
+    <button type="button" role="switch" aria-checked={on} aria-label="Get event updates" onClick={async () => { const next = !on; setOn(next); await api.post(`/community/xp/gatherings/${slug}/rsvp`, { status: 'GOING', notify: next, code }).catch(() => setOn(!next)); }} className={`relative h-7 w-12 rounded-full transition ${on ? 'bg-[#111521]' : 'bg-[#d8d0c2]'}`}>
       <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${on ? 'left-[1.4rem]' : 'left-0.5'}`} />
     </button>
   );
@@ -341,7 +341,7 @@ function HostGuests({ slug, onChange }: { slug: string; onChange: () => Promise<
           <li key={r.userId} className="flex items-center justify-between gap-2 text-sm">
             <span>{r.username ? `@${r.username}` : r.name} <span className="text-xs text-[#5d6474]">{r.status === 'WAITLIST' ? 'waiting list' : 'asked to come'}</span></span>
             <span className="flex gap-1">
-              <button type="button" onClick={async () => { await api.post(`/community/xp/gatherings/${slug}/guests/${r.userId}`, { approve: true }).catch(() => undefined); await load(); await onChange(); }} className="min-h-9 rounded-full bg-[#217a4d] px-3 text-xs font-bold text-white">Approve</button>
+              <button type="button" onClick={async () => { await api.post(`/community/xp/gatherings/${slug}/guests/${r.userId}`, { approve: true }).catch(() => undefined); await load(); await onChange(); }} className="min-h-9 rounded-full bg-[#111521] px-3 text-xs font-bold text-white">Approve</button>
               <button type="button" onClick={async () => { await api.post(`/community/xp/gatherings/${slug}/guests/${r.userId}`, { approve: false }).catch(() => undefined); await load(); }} className="min-h-9 rounded-full border px-3 text-xs font-bold">Decline</button>
             </span>
           </li>

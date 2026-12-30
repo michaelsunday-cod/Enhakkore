@@ -201,7 +201,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
 
         <View style={{ marginTop: -16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: t.colors.background, padding: t.space[4], paddingTop: t.space[5], gap: t.space[3] }}>
           <OfflineBanner />
-          {logo ? <Image source={{ uri: sized(logo, 72) }} style={{ width: 72, height: 72, borderRadius: 16, marginTop: -52, borderWidth: 3, borderColor: t.colors.background, backgroundColor: t.colors.surface }} contentFit="cover" /> : null}
+          {logo ? <Image source={{ uri: sized(logo, 72) }} style={{ width: 72, height: 72, borderRadius: 12, marginTop: -52, borderWidth: 3, borderColor: t.colors.background, backgroundColor: t.colors.surface }} contentFit="cover" /> : null}
           {data.parent ? (
             <Pressable onPress={() => openTile(data.parent!.href)} accessibilityRole="link">
               <Text tone="muted" weight="semibold">{tr('community.partOf', { name: data.parent.name })}</Text>
@@ -219,13 +219,13 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
             {v?.isMember ? (
               <>
                 <Button label={tr('community.openChat')} full={false} onPress={() => void openChat()} loading={busy} testID="community-chat" />
-                {v.role !== 'OWNER' ? <Button label={tr('community.joined')} variant="secondary" full={false} onPress={leave} disabled={busy} /> : null}
+                {v.role !== 'OWNER' ? <Button label={tr('community.joined')} variant="success" full={false} onPress={leave} disabled={busy} /> : null}
                 {notify.data ? (
                   <Button label={notify.data.on ? tr('community.notifyOn') : tr('community.notifyOff')} variant="secondary" full={false} onPress={() => void toggleNotify()} accessibilityState={{ selected: notify.data.on }} />
                 ) : null}
               </>
             ) : v?.status === 'PENDING' ? (
-              <Button label={tr('community.requestSent')} variant="secondary" full={false} disabled />
+              <Button label={tr('community.requestSent')} variant="waiting" full={false} disabled />
             ) : c.accessType === 'PRIVATE' ? (
               <Button label={`🔒 ${tr('listing.private.join')}`} full={false} onPress={() => setPrivateJoin(true)} testID="community-private-join" />
             ) : (
@@ -292,7 +292,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
             data.activities.length ? (
               <View style={{ gap: t.space[3] }}>
                 {data.activities.map((a) => (
-                  <Pressable key={a.id} onPress={() => openTile(a.href)} disabled={!appPathFor(a.href)} accessibilityRole="link" style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border }}>
+                  <Pressable key={a.id} onPress={() => openTile(a.href)} disabled={!appPathFor(a.href)} accessibilityRole="link" style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[3], borderRadius: 12, borderWidth: 1, borderColor: t.colors.border }}>
                     <View style={{ width: 88, height: 72, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
                       {a.image ? <Image source={{ uri: sized(absolute(a.image)!, 88) }} style={{ width: 88, height: 72 }} contentFit="cover" /> : null}
                     </View>
@@ -352,9 +352,9 @@ function GroupRow({ g, joining, onJoin, onOpen }: { g: Group; joining: boolean; 
   const { t: tr } = useTranslation();
   const logo = absolute(g.logo ?? g.image);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 12, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
       <Pressable onPress={onOpen} accessibilityRole="link" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-        <View style={{ width: 52, height: 52, borderRadius: 14, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
           {logo ? <Image source={{ uri: sized(logo, 52) }} style={{ width: 52, height: 52 }} contentFit="cover" /> : <Ionicons name="people-outline" size={24} color={t.colors.textMuted} />}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -365,7 +365,7 @@ function GroupRow({ g, joining, onJoin, onOpen }: { g: Group; joining: boolean; 
         </View>
       </Pressable>
       {g.mine ? (
-        <Text variant="caption" weight="bold" style={{ color: t.colors.primary }}>{tr('community.joined')}</Text>
+        <Text variant="caption" weight="bold" tone="success">{tr('community.joined')}</Text>
       ) : g.accessType === 'PRIVATE' ? null : (
         <Button label={g.accessType === 'APPROVAL' ? tr('community.request') : tr('community.join')} full={false} onPress={onJoin} loading={joining} />
       )}

@@ -150,7 +150,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
           <label className="relative block">
             <span className="sr-only">Search places</span>
             <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#232838]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions..." data-testid="xp-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions..." data-testid="xp-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
           </label>
         </form>
       </div>
@@ -212,7 +212,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
               <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" data-testid="xp-list">
                 {items.map((p) => <li key={p.id}><Tile place={p} /></li>)}
               </ul>
-              {items.length < total && <button type="button" onClick={more} data-testid="xp-more" className="mx-auto mt-4 block h-11 rounded-full bg-[#d4b07a] px-6 text-sm font-bold text-[#0b0d14] shadow-[0_10px_20px_-10px_rgba(212,176,122,0.9)]">Show more</button>}
+              {items.length < total && <button type="button" onClick={more} data-testid="xp-more" className="mx-auto mt-4 block h-11 rounded-full bg-[#d4b07a] px-6 text-sm font-bold text-[#0b0d14]">Show more</button>}
             </>
           )}
         </section>
@@ -233,7 +233,7 @@ function SectionHead({ title, mark, onAll }: { title: string; mark: React.ReactN
 /** A wide card for a place the team featured. The tick means Enhakkore really visited it. */
 function FeaturedCard({ place }: { place: PlaceCard }) {
   return (
-    <Link href={place.href} className="group relative block aspect-[16/8.4] w-[86%] max-w-[27rem] shrink-0 snap-start overflow-hidden rounded-[1.4rem] bg-[#111521] shadow-[0_12px_26px_-14px_rgba(0,0,0,0.5)]" data-testid="xp-card">
+    <Link href={place.href} className="group relative block aspect-[16/8.4] w-[86%] max-w-[27rem] shrink-0 snap-start overflow-hidden rounded-[1.4rem] bg-[#111521]" data-testid="xp-card">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {place.image ? <img src={place.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : <span className="absolute inset-0 grid place-items-center text-4xl" aria-hidden>📍</span>}
       <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" aria-hidden />

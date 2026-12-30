@@ -142,7 +142,7 @@ export function DialogFrame({ visible, onClose, dismissible = true, children, te
               borderRadius: DIALOG_RADIUS,
               borderWidth: 1,
               borderColor: t.colors.border,
-              backgroundColor: t.colors.surfaceRaised,
+              backgroundColor: t.panel,
               pointerEvents: visible ? 'auto' : 'none',
               ...t.elevation.overlay,
             },

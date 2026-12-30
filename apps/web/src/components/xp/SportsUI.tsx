@@ -17,7 +17,7 @@ export function SportsRow({ sports, active }: { sports: { slug: string; name: st
       <ul className={all ? 'grid grid-cols-4 gap-2 sm:grid-cols-7' : 'no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1'}>
         {shown.map((s) => (
           <li key={s.slug} className={all ? '' : 'shrink-0'}>
-            <Link href={active === s.slug ? '/experiences/sports' : `/experiences/sports?sport=${s.slug}`} aria-current={active === s.slug ? 'page' : undefined} className={`flex h-[5.25rem] flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center text-[0.72rem] font-semibold leading-tight ${all ? '' : 'w-[5.25rem]'} ${active === s.slug ? 'bg-[#0b0e16] text-white' : 'border border-[#e9e4da] bg-white text-[#0b0e16] shadow-[0_2px_8px_rgba(0,0,0,0.05)]'}`}>
+            <Link href={active === s.slug ? '/experiences/sports' : `/experiences/sports?sport=${s.slug}`} aria-current={active === s.slug ? 'page' : undefined} className={`flex h-[5.25rem] flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center text-[0.72rem] font-semibold leading-tight ${all ? '' : 'w-[5.25rem]'} ${active === s.slug ? 'bg-[#0b0e16] text-white' : 'border border-[#e9e4da] bg-white text-[#0b0e16]'}`}>
               <span aria-hidden className="text-[1.6rem] leading-none">{SUB_ICON[s.name] ?? '🏅'}</span>
               <span className="line-clamp-2">{label(s.name)}</span>
             </Link>
@@ -25,7 +25,7 @@ export function SportsRow({ sports, active }: { sports: { slug: string; name: st
         ))}
         {sports.length > 6 && (
           <li className={all ? '' : 'shrink-0'}>
-            <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className={`flex h-[5.25rem] flex-col items-center justify-center gap-1 rounded-2xl border border-[#e9e4da] bg-white text-[0.72rem] font-semibold text-[#0b0e16] shadow-[0_2px_8px_rgba(0,0,0,0.05)] ${all ? 'w-full' : 'w-[5.25rem]'}`}>
+            <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className={`flex h-[5.25rem] flex-col items-center justify-center gap-1 rounded-2xl border border-[#e9e4da] bg-white text-[0.72rem] font-semibold text-[#0b0e16] ${all ? 'w-full' : 'w-[5.25rem]'}`}>
               <span aria-hidden className="text-[1.4rem] leading-none">{all ? '−' : '•••'}</span>{all ? 'Less' : 'More'}
             </button>
           </li>
@@ -39,7 +39,7 @@ export function SportsRow({ sports, active }: { sports: { slug: string; name: st
 export function MiniCard({ card }: { card: XpCardData }) {
   return (
     <Link href={card.href} prefetch={false} className="group block w-[42vw] max-w-[11.5rem] shrink-0 snap-start sm:w-[11.5rem]">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-gradient-to-br from-[#217a4d] to-[#1a6340] shadow-[0_4px_14px_-6px_rgba(0,0,0,0.3)]">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-gradient-to-br from-[#217a4d] to-[#1a6340]">
         {card.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={card.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" />

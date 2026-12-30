@@ -55,7 +55,7 @@ export function HeldPostSheetHost() {
         <span aria-hidden className="mx-auto mb-4 block h-1.5 w-10 rounded-full bg-[#e9e4da]" />
         <span aria-hidden className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-[#f6e7c8] blur-2xl" />
         <div className="relative flex flex-col items-center text-center">
-          <span aria-hidden className="relative grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-[#f8e3b5] to-[#d4b07a] text-3xl shadow-[0_12px_28px_-12px_rgba(180,130,40,0.8)]">
+          <span aria-hidden className="relative grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-[#f8e3b5] to-[#d4b07a] text-3xl">
             <span className="absolute inset-0 rounded-full ring-4 ring-[#d4b07a]/30 motion-safe:animate-ping" />
             <span className="motion-safe:animate-[tilt_2.4s_ease-in-out_infinite]">⏳</span>
           </span>

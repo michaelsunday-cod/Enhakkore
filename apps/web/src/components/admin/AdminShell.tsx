@@ -120,7 +120,7 @@ export function AdminShell({ title, actions, children, permission, team = false 
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Find a section or setting — e.g. “WhatsApp”, “prices”, “expenses”"
-                className="h-11 w-full max-w-xl text-ellipsis rounded-full border border-[#ddd] bg-white px-4 text-sm text-[#0b0e16] shadow-[0_2px_10px_-6px_rgba(0,0,0,.25)] placeholder:text-[#5d6474] focus:border-[#0b0e16] focus:outline-none"
+                className="h-11 w-full max-w-xl text-ellipsis rounded-full border border-[#ddd] bg-white px-4 text-sm text-[#0b0e16] placeholder:text-[#5d6474] focus:border-[#0b0e16] focus:outline-none"
                 aria-label="Search the control centre"
               />
               {matches.length > 0 && (
@@ -183,7 +183,7 @@ const heldAreaNames = (areas: string[]) => {
 /** Shown in place of an area that waits for two-step sign-in. The API refuses it too. */
 function TwoFactorNotice() {
   return (
-    <section className="mx-auto max-w-lg rounded-[1.25rem] bg-white p-6 text-center shadow-[0_6px_20px_-14px_rgba(0,0,0,0.35)] ring-1 ring-black/5 md:p-8" data-testid="two-factor-notice">
+    <section className="mx-auto max-w-lg rounded-[1.25rem] bg-white p-6 text-center ring-1 ring-black/5 md:p-8" data-testid="two-factor-notice">
       <span aria-hidden className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#fbf6ec] text-2xl">🔒</span>
       <h2 className="mt-4 text-xl font-extrabold tracking-tight text-[#0b0e16]">Set up two-step sign-in to open this area</h2>
       <p className="mt-2 text-sm text-[#5d6474]">Money, payment details, settings, the team and security need a 6-digit code from an authenticator app on your phone when you sign in. It takes about two minutes. Everything else in the control centre keeps working.</p>
@@ -205,7 +205,7 @@ function SiteLink({ onClick }: { onClick?: () => void }) {
 
 export function Panel({ title, children, className, actions }: { title?: string; children: ReactNode; className?: string; actions?: ReactNode }) {
   return (
-    <section className={cx('rounded-[1.25rem] bg-white p-4 shadow-[0_6px_20px_-14px_rgba(0,0,0,0.35)] ring-1 ring-black/5 md:p-6', className)}>
+    <section className={cx('rounded-[1.25rem] bg-white p-4 ring-1 ring-black/5 md:p-6', className)}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="text-[1.05rem] font-extrabold tracking-tight text-[#0b0e16]">{title}</h2>}
@@ -233,11 +233,11 @@ export const btn = {
   /** Small buttons for actions inside a card or list row. */
   small: 'inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16] disabled:opacity-50',
   smallDanger: 'inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-danger/30 bg-white px-3 text-xs font-semibold text-danger hover:bg-danger-soft disabled:opacity-50',
-  primary: 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#d4b07a] px-4 text-sm font-bold text-[#0b0d14] shadow-[0_8px_18px_-10px_rgba(212,176,122,0.9)] hover:bg-[#d4b07a] disabled:opacity-50',
+  primary: 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#d4b07a] px-4 text-sm font-bold text-[#0b0d14] hover:bg-[#d4b07a] disabled:opacity-50',
   gold: 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0b0e16] px-4 text-sm font-bold text-white hover:bg-black disabled:opacity-50',
   secondary: 'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#ddd] bg-white px-4 text-sm font-semibold text-[#0b0e16] hover:border-[#0b0e16] disabled:opacity-50',
   danger: 'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-danger/30 bg-white px-4 text-sm font-semibold text-danger hover:bg-danger-soft disabled:opacity-50',
-  green: 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-safari-500 px-4 text-sm font-bold text-white hover:bg-safari-600 disabled:opacity-50',
+  green: 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0b0e16] px-4 text-sm font-bold text-white hover:bg-black disabled:opacity-50',
 };
 
 export { MENU };

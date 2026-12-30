@@ -7,7 +7,7 @@ import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 import { useTheme, type Theme } from './theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dangerOutline';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dangerOutline' | 'success' | 'waiting';
 export type ButtonSize = 'lg' | 'md' | 'sm';
 export type ButtonShape = 'rounded' | 'pill';
 
@@ -17,6 +17,8 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
    * 'primary' (default): gold, the screen's main action. 'secondary': slate with an outline.
    * 'outline': a gold outline with gold words ("Get involved"). 'ghost': words only. 'danger': red, for
    * deleting and signing out. 'dangerOutline': the same, quieter, where it repeats in a list.
+   * 'success': green, for a state the server has confirmed that can still be pressed ("Joined"), never for an
+   * action still to take. 'waiting': grey with a clock, while someone else has yet to answer.
    */
   variant?: ButtonVariant;
   /** Height: lg 52, md 48 (default), sm 40. A small button's touch area still reaches 48. */
@@ -25,7 +27,7 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
   icon?: IconName;
   /** Which side of the label the icon sits on. Default 'start'. */
   iconPosition?: 'start' | 'end';
-  /** 'rounded' (default, 16-point corners) or 'pill' (fully rounded). */
+  /** 'rounded' (default, 12-point corners) or 'pill' (fully rounded). */
   shape?: ButtonShape;
   /** Shows a spinner, takes no presses and is announced as busy. */
   loading?: boolean;
@@ -72,6 +74,8 @@ const OUTLINE_WIDTH = 1.5;
 /** The fill, label and outline of a variant, pressed or not, available or not (all theme roles). */
 export function buttonLook(t: Theme, variant: ButtonVariant, state: { pressed?: boolean; disabled?: boolean } = {}): ButtonLook {
   const c = t.colors;
+  // Waiting is a state, not an unavailable button: the words stay readable either way.
+  if (variant === 'waiting') return { fill: c.surfaceRaised, ink: c.textMuted, border: c.surfaceRaised, borderWidth: 1 };
   if (state.disabled) {
     // Every variant rests quietly on slate with faint words; a ghost keeps no fill.
     return variant === 'ghost'
@@ -80,10 +84,12 @@ export function buttonLook(t: Theme, variant: ButtonVariant, state: { pressed?: 
   }
   const pressed = !!state.pressed;
   switch (variant) {
+    case 'success':
+      return { fill: c.success, ink: c.onStatus, border: c.success, borderWidth: 1 };
     case 'primary':
       return { fill: pressed ? c.goldPressed : c.gold, ink: c.onGold, border: pressed ? c.goldPressed : c.gold, borderWidth: 1 };
     case 'secondary':
-      return { fill: c.surfaceRaised, ink: c.text, border: c.borderControl, borderWidth: 1 };
+      return { fill: pressed ? c.surfaceRaised : t.panel, ink: c.text, border: c.borderControl, borderWidth: 1 };
     case 'outline':
       return { fill: pressed ? c.goldSoft : 'transparent', ink: c.highlightText, border: c.highlightText, borderWidth: OUTLINE_WIDTH };
     case 'ghost':
@@ -138,12 +144,13 @@ export function Button({
     ? { fill: t.colors.success, ink: t.colors.onStatus, border: t.colors.success, borderWidth: 1 }
     : buttonLook(t, variant, { pressed: pressed && !inactive, disabled: !!disabled && !loading });
   const box = sizeOf(t, size);
+  const mark = icon ?? (variant === 'waiting' ? 'clock' : undefined);
   const glyph = success ? (
     <SuccessTick size={box.icon} color={look.ink} />
   ) : loading ? (
     <ActivityIndicator size="small" color={look.ink} />
-  ) : icon ? (
-    <Icon name={icon} size={box.icon} color={look.ink} strokeWidth={t.layout.icon.strokeActive} />
+  ) : mark ? (
+    <Icon name={mark} size={box.icon} color={look.ink} strokeWidth={t.layout.icon.strokeActive} />
   ) : null;
   const glyphAtEnd = !success && !!icon && iconPosition === 'end';
 

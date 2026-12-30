@@ -4,7 +4,7 @@ import { categoryColours, colourThemes } from '@enhakkore/design-tokens/themes';
 import { DEFAULT_THEME, modeFor, themeInfo, type ThemeId } from '@enhakkore/shared';
 import * as SystemUI from 'expo-system-ui';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Appearance, StyleSheet, useColorScheme } from 'react-native';
+import { Appearance, StyleSheet, useColorScheme, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useColourTheme } from '@/core/settings/colourTheme';
@@ -27,7 +27,9 @@ export interface Theme {
   type: typeof type;
   layout: typeof layout;
   motion: typeof motion;
-  elevation: typeof elevation;
+  elevation: Record<keyof typeof elevation, ViewStyle>;
+  /** The ground of what stands in front of the page: sheets, dialogs, messages and quiet buttons. */
+  panel: string;
   category: Record<CategoryKey, { color: string; on: string; soft: string }>;
   touchTarget: number;
 }
@@ -45,7 +47,9 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME, wanted: ThemeName = 'lig
     const picked = id === 'midnight-horizon' ? { fill: c.header, ink: c.headerAccent, strong: c.onImage, line: c.header } : { fill: c.gold, ink: c.onGold, strong: c.onGold, line: c.gold };
     // Midnight's gold is too pale on white.
     const onWhite = id === 'midnight-horizon' ? c.onGold : (colourThemes[id] as { light: ThemeColors }).light.highlightText;
-    theme = { id, name: mode, colors: c, picked, onWhite, space, radius, fonts, type, layout, motion, elevation, category: categoryColours(id, mode), touchTarget };
+    // Monochrome is flat: white cards and hairlines, no shadows (approved 30 December 2026).
+    const flat = id === 'monochrome';
+    theme = { id, name: mode, colors: c, picked, onWhite, panel: flat ? c.surface : c.surfaceRaised, space, radius, fonts, type, layout, motion, elevation: flat ? { raised: {}, overlay: {} } : elevation, category: categoryColours(id, mode), touchTarget };
     built.set(key, theme);
   }
   return theme;

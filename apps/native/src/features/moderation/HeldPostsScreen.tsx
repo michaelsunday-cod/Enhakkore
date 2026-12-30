@@ -48,7 +48,7 @@ export function HeldPostsScreen() {
       refresh={query.refetch}
       top={<ChipTabs testID="held-tab" value={tab} onChange={setTab} items={HELD_TABS.map((key) => ({ key, label: tr(`heldPosts.tab.${key}`), count: query.data ? counts[key] : null }))} />}
     >
-      <View style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.accent }}>
+      <View style={{ padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.accent }}>
         <Text variant="caption" style={{ color: t.colors.onAccent }}>{tr('heldPosts.note')}</Text>
       </View>
       {!query.data ? (

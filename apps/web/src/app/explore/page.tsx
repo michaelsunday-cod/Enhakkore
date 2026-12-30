@@ -108,7 +108,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         {/* Search and categories, kept at the top while scrolling. */}
         <div className="sticky top-0 z-30 border-b border-[#e9e4da] bg-white/95 pb-2 pt-3 backdrop-blur">
           <div className="mx-auto max-w-[90rem] px-4 sm:px-6 lg:px-10">
-            <form action="/explore" className="mx-auto flex h-14 max-w-xl items-center gap-3 rounded-full border border-[#d8d0c2] bg-white px-5 shadow-[0_3px_12px_rgba(0,0,0,0.1)]">
+            <form action="/explore" className="mx-auto flex h-14 max-w-xl items-center gap-3 rounded-full border border-[#d8d0c2] bg-white px-5">
               {active && <input type="hidden" name="section" value={active.key} />}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="2.6" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input name="q" defaultValue={params.q ?? ''} placeholder="Start your search" aria-label="Search places" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] font-semibold text-[#0b0e16] outline-none placeholder:text-[#0b0e16]" />

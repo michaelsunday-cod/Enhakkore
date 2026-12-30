@@ -28,7 +28,7 @@ export function cardLook(t: Theme, variant: CardVariant): ViewStyle {
   const c = t.colors;
   switch (variant) {
     case 'raised':
-      return { backgroundColor: c.surfaceRaised, borderColor: c.border, ...t.elevation.raised };
+      return { backgroundColor: t.panel, borderColor: c.border, ...t.elevation.raised };
     case 'outline':
       return { backgroundColor: 'transparent', borderColor: c.border };
     case 'ghost':

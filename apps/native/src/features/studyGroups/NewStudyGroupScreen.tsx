@@ -113,7 +113,7 @@ export function NewStudyGroupScreen() {
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
-          <HeaderPanel style={{ borderRadius: 24, padding: t.space[5], gap: t.space[2] }}>
+          <HeaderPanel style={{ borderRadius: 16, padding: t.space[5], gap: t.space[2] }}>
             <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr(`listing.newGroup.kicker.${step}`).toUpperCase()}</Text>
             <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr(`listing.newGroup.title.${step}`)}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr(`listing.newGroup.body.${step}`)}</Text>
@@ -135,7 +135,7 @@ export function NewStudyGroupScreen() {
               <TextField label={tr('listing.newGroup.summary')} value={f.summary} onChangeText={(v) => set('summary', v)} maxLength={300} />
               <TextField label={tr('listing.newGroup.objectives')} value={f.objectives} onChangeText={(v) => set('objectives', v)} maxLength={2000} {...multiline} />
               <TextField label={tr('listing.newGroup.tags')} value={f.tags} onChangeText={(v) => set('tags', v)} maxLength={500} autoCapitalize="none" placeholder={tr('listing.newGroup.tagsPlaceholder')} />
-              <Pressable onPress={() => void cover()} disabled={uploading} accessibilityRole="button" accessibilityLabel={tr('listing.newGroup.cover')} style={{ height: 140, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderColor: t.colors.highlight, backgroundColor: t.colors.surfaceRaised }}>
+              <Pressable onPress={() => void cover()} disabled={uploading} accessibilityRole="button" accessibilityLabel={tr('listing.newGroup.cover')} style={{ height: 140, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderColor: t.colors.highlight, backgroundColor: t.colors.surfaceRaised }}>
                 {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" /> : null}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(7,9,15,0.6)' }}>
                   {uploading ? <ActivityIndicator color="white" size="small" /> : <Ionicons name="image-outline" size={18} color="white" />}
