@@ -158,10 +158,11 @@ describe('trips that have ended', () => {
   });
 
   test('a departure is shown as open exactly as long as the server takes applications', () => {
-    const d = { startDate: new Date('2026-05-10T00:00:00Z'), endDate: new Date('2026-05-12T00:00:00Z'), bookingDeadline: new Date('2026-05-01T12:00:00Z') };
-    at('2026-05-01T23:59:00Z');
+    // A picked day is stored as midnight UTC, and applications close at the end of that day in East Africa (23:59 EAT = 20:59 UTC).
+    const d = { startDate: new Date('2026-05-10T00:00:00Z'), endDate: new Date('2026-05-12T00:00:00Z'), bookingDeadline: new Date('2026-05-01T00:00:00Z') };
+    at('2026-05-01T20:59:00Z');
     assert.equal(trip('REGISTRATION_OPEN', [d]).departures[0].bookable, true);
-    at('2026-05-02T00:01:00Z');
+    at('2026-05-01T21:01:00Z');
     assert.equal(trip('REGISTRATION_OPEN', [d]).departures[0].bookable, false);
   });
 });
