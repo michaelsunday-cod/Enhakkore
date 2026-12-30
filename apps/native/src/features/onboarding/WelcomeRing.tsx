@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Text, useTheme } from '@/ui';
 import { useReducedMotion } from '@/ui/motion';
 
@@ -24,6 +24,8 @@ const FULL = WELCOME_SEATS[0].size;
 const SPIN_IN = -300;
 const MOVE_MS = 800;
 const FADE_MS = 900;
+/** One slow rise and fall of the bubbles, once for each picture. */
+const FLOAT_MS = WELCOME_SCENE_MS;
 
 export interface WelcomeStep {
   step: number;
@@ -78,7 +80,7 @@ export function WelcomeGround({ step }: { step: number }) {
 }
 
 /** One picture. It travels from place to place and grows in the middle, and always stays upright. */
-function Seat({ source, place, box, spin }: { source: number; place: number; box: number; spin: SharedValue<number> }) {
+function Seat({ source, index, place, box, spin, float }: { source: number; index: number; place: number; box: number; spin: SharedValue<number>; float: SharedValue<number> }) {
   const reduce = useReducedMotion();
   const seat = WELCOME_SEATS[place]!;
   const full = box * FULL;
@@ -92,10 +94,11 @@ function Seat({ source, place, box, spin }: { source: number; place: number; box
     scale.value = go(seat.size / FULL);
   }, [seat, reduce, x, y, scale]);
   const moved = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * box - full / 2 }, { translateY: y.value * box - full / 2 }, { scale: scale.value }] }));
-  const upright = useAnimatedStyle(() => ({ transform: [{ rotate: `${-spin.value}deg` }] }));
+  const upright = useAnimatedStyle(() => ({ transform: [{ rotate: `${-spin.value}deg` }, { translateY: Math.sin((float.value + index / COUNT) * 2 * Math.PI) * full * 0.02 }] }));
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: full, height: full, zIndex: place === 0 ? 2 : 1 }, moved]}>
-      <Animated.View style={[{ flex: 1, borderRadius: full / 2, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }, upright]}>
+      <Animated.View style={[{ flex: 1 }, upright]}>
+        {/* The glass, the light on it and the softened faces are in the picture itself. */}
         <Image source={source} style={{ flex: 1 }} contentFit="cover" />
       </Animated.View>
     </Animated.View>
@@ -103,7 +106,7 @@ function Seat({ source, place, box, spin }: { source: number; place: number; box
 }
 
 /**
- * The stack: six round pictures of real days out, a big one in the middle. It spins open once, then
+ * The stack: six soft glass bubbles with real days out in them, a big one in the middle. It spins open once, then
  * each picture takes its turn in the middle, and the words under it say what it shows.
  */
 export function WelcomeRing({ size, step, next }: WelcomeStep & { size: number }) {
@@ -112,12 +115,18 @@ export function WelcomeRing({ size, step, next }: WelcomeStep & { size: number }
   const reduce = useReducedMotion();
   const spin = useSharedValue(reduce ? 0 : SPIN_IN);
   const open = useSharedValue(reduce ? 1 : 0);
+  const float = useSharedValue(0);
   const scene = WELCOME_SCENES[step % COUNT]!;
 
   useEffect(() => {
     open.value = reduce ? 1 : withTiming(1, { duration: WELCOME_SPIN_MS, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
     spin.value = reduce ? 0 : withTiming(0, { duration: WELCOME_SPIN_MS, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
   }, [reduce, open, spin]);
+  useEffect(() => {
+    float.value = 0;
+    if (!reduce) float.value = withTiming(1, { duration: FLOAT_MS, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.System });
+    return () => cancelAnimation(float);
+  }, [step, reduce, float]);
   const cluster = useAnimatedStyle(() => ({ opacity: Math.min(1, open.value * 2), transform: [{ rotate: `${spin.value}deg` }, { scale: 0.3 + 0.7 * open.value }] }));
 
   const all = WELCOME_SCENES.map((s) => t(`onboarding.scene.${s.id}`)).join(', ');
@@ -126,7 +135,7 @@ export function WelcomeRing({ size, step, next }: WelcomeStep & { size: number }
       <Pressable testID="welcome-ring" accessible accessibilityRole="button" accessibilityLabel={`${t('onboarding.ring')}: ${all}`} onPress={next} style={{ width: size, height: size }}>
         <Animated.View style={[{ width: size, height: size }, cluster]}>
           {WELCOME_SCENES.map((s, i) => (
-            <Seat key={s.id} source={PICTURES[s.id].round} place={(((i - step) % COUNT) + COUNT) % COUNT} box={size} spin={spin} />
+            <Seat key={s.id} index={i} float={float} source={PICTURES[s.id].round} place={(((i - step) % COUNT) + COUNT) % COUNT} box={size} spin={spin} />
           ))}
         </Animated.View>
       </Pressable>

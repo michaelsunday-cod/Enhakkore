@@ -49,7 +49,7 @@ export function WelcomeGround({ step }: { step: number }) {
 }
 
 /**
- * The stack: six round pictures of real days out, a big one in the middle. It spins open once, then
+ * The stack: six soft glass bubbles with real days out in them, a big one in the middle. It spins open once, then
  * each picture takes its turn in the middle, and the words under it say what it shows.
  */
 export function WelcomeRing({ step, opening, next }: WelcomeStep) {
@@ -72,8 +72,9 @@ export function WelcomeRing({ step, opening, next }: WelcomeStep) {
                 className="welcome-seat absolute left-0 top-0"
                 style={{ width: `${FULL * 100}cqw`, height: `${FULL * 100}cqw`, zIndex: place === 0 ? 2 : 1, transform: `translate(${(seat.x - FULL / 2) * 100}cqw, ${(seat.y - FULL / 2) * 100}cqw) scale(${seat.size / FULL})` }}
               >
-                <span className="welcome-upright block h-full w-full overflow-hidden rounded-full ring-1 ring-white/25">
-                  <Image src={`/welcome/${s.id}.webp`} alt="" width={240} height={240} loading="eager" sizes="(max-width: 430px) 42vw, 184px" className="h-full w-full object-cover" />
+                <span className="welcome-upright block h-full w-full">
+                  {/* The glass, the light on it and the softened faces are in the picture itself. */}
+                  <Image src={`/welcome/${s.id}.webp`} alt="" width={240} height={240} loading="eager" sizes="(max-width: 430px) 42vw, 184px" className="welcome-bubble h-full w-full object-cover" style={{ animationDelay: `${i * -0.9}s` }} />
                 </span>
               </span>
             );

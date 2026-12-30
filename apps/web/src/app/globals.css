@@ -990,9 +990,11 @@ html[data-intro='off'] .enh-intro { display: none; }
 .welcome-cluster.is-closed .welcome-upright { transform: rotate(300deg); }
 .welcome-seat { transition: transform .8s cubic-bezier(.65,0,.35,1); }
 .welcome-wash { transition: opacity .9s ease; }
+.welcome-bubble { animation: welcome-bubble 5.4s ease-in-out infinite; }
+@keyframes welcome-bubble { 50% { transform: translateY(-4%) scale(1.02, .985); } }
 .welcome-words { animation: welcome-words .45s ease-out both; }
 @keyframes welcome-words { from { transform: translateY(8px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .welcome-cluster, .welcome-upright, .welcome-seat, .welcome-wash { transition: none; } .welcome-words { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .welcome-cluster, .welcome-upright, .welcome-seat, .welcome-wash { transition: none; } .welcome-words, .welcome-bubble { animation: none; } }
 
 /* An invitation (Invitation.tsx): the cover melts into its own blur, dark enough for white words on any picture. */
 .invite-sharp { mask-image: linear-gradient(#000 45%, transparent); -webkit-mask-image: linear-gradient(#000 45%, transparent); }
