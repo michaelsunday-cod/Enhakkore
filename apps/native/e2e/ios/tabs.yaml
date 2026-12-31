@@ -17,7 +17,7 @@ appId: com.enhakkore.app
     id: "tab-impact"
 - evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 05-impact
-# Football is in the top bar of Explore. Swiping from the left edge goes back one step.
+# Football is in the top bar of Explore. The swipe back has its own flow, swipe-back.yaml.
 - tapOn:
     id: "tab-index"
 - extendedWaitUntil:
@@ -32,10 +32,8 @@ appId: com.enhakkore.app
     timeout: 20000
 - evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 06-football
-- swipe:
-    start: "0%, 50%"
-    end: "90%, 50%"
-    duration: 400
+- tapOn:
+    id: "back-button"
 - extendedWaitUntil:
     visible:
       id: "explore-football"

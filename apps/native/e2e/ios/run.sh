@@ -36,11 +36,13 @@ results=""
 step() { local name=$1; shift; if "$@"; then results+="ok   $name"$'\n'; else results+="FAIL $name"$'\n'; return 1; fi; }
 status=0
 if step "sign in" flow sign-in; then
-  step "main tabs, football, swipe back" flow tabs || status=1
+  step "main tabs, football" flow tabs || status=1
+  step "swipe from the edge goes back" flow swipe-back || status=1
   xcrun simctl io "$PHONE" recordVideo --codec h264 --force "$OUT/journey.mp4" > /dev/null 2>&1 &
   VIDEO=$!
   step "member journey" flow journey || status=1
   kill -INT "$VIDEO" 2> /dev/null; wait "$VIDEO" 2> /dev/null
+  step "a picture of every other screen" flow screens || status=1
   # What the app said it did must be what the server has.
   data check | tee "$OUT/server.txt"
   step "every change reached the server" test "${PIPESTATUS[0]}" -eq 0 || status=1

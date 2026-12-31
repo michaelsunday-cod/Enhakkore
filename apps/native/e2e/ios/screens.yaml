@@ -1,0 +1,145 @@
+# iPhone check: a picture of every other screen that opens by its own link, to look at by eye.
+# Nothing is pressed on them. What the main journey already shows is not repeated.
+appId: com.enhakkore.app
+---
+- openLink: "enhakkore://me"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 50-me
+- openLink: "enhakkore://account/profile"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 51-account-profile
+- openLink: "enhakkore://account/settings"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 52-account-settings
+- openLink: "enhakkore://account/privacy"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 53-account-privacy
+- openLink: "enhakkore://account/password"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 54-account-password
+- openLink: "enhakkore://account/notifications"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 55-account-notifications
+- openLink: "enhakkore://account/passes"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 56-account-passes
+- openLink: "enhakkore://account/payments"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 57-account-payments
+- openLink: "enhakkore://account/requests"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 58-account-requests
+- openLink: "enhakkore://account/reservations"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 59-account-reservations
+- openLink: "enhakkore://account/saved"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 60-account-saved
+- openLink: "enhakkore://account/trips"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 61-account-trips
+- openLink: "enhakkore://account/friends"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 62-account-friends
+- openLink: "enhakkore://account/experiences"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 63-account-experiences
+- openLink: "enhakkore://account/held-posts"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 64-account-held-posts
+- openLink: "enhakkore://account/hosting"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 65-account-hosting
+- openLink: "enhakkore://account/scanner"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 66-account-scanner
+- openLink: "enhakkore://account/help"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 67-account-help
+- openLink: "enhakkore://account/delete"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 68-account-delete
+- openLink: "enhakkore://legal"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 69-legal
+- openLink: "enhakkore://nearby"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 70-nearby
+- openLink: "enhakkore://nia"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 71-nia
+- openLink: "enhakkore://host"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 72-host
+- openLink: "enhakkore://host/new"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 73-host-new
+- openLink: "enhakkore://private-trips"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 74-private-trips
+- openLink: "enhakkore://suggest"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 75-suggest
+- openLink: "enhakkore://predictions"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 76-predictions
+- openLink: "enhakkore://gaming"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 77-gaming
+- openLink: "enhakkore://gaming/me"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 78-gaming-me
+- openLink: "enhakkore://gaming/games"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 79-gaming-games
+- openLink: "enhakkore://gaming/communities"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 80-gaming-communities
+- openLink: "enhakkore://gaming/groups"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 81-gaming-groups
+- openLink: "enhakkore://gaming/guilds"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 82-gaming-guilds
+- openLink: "enhakkore://gaming/guilds/register"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 83-gaming-guilds-register
+- openLink: "enhakkore://gaming/competitions"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 84-gaming-competitions
+- openLink: "enhakkore://gaming/tournaments"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 85-gaming-tournaments
+- openLink: "enhakkore://gaming/sessions"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 86-gaming-sessions
+- openLink: "enhakkore://gaming/match-finder"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 87-gaming-match-finder
+- openLink: "enhakkore://gaming/leaderboards"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 88-gaming-leaderboards
+- openLink: "enhakkore://study-groups"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 89-study-groups
+- openLink: "enhakkore://study-groups/new"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 90-study-groups-new
+- openLink: "enhakkore://impact/donate"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 91-impact-donate
+- openLink: "enhakkore://impact/volunteer"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 92-impact-volunteer
+- openLink: "enhakkore://recaps/new"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 93-recaps-new
+- openLink: "enhakkore://onboarding"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 94-onboarding
+- openLink: "enhakkore://travel/arusha-escape"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 95-travel-arusha-escape
+- openLink: "enhakkore://communities/sample-readers"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 96-communities-sample-readers

@@ -13,6 +13,17 @@ appId: com.enhakkore.app
 - tapOn:
     id: "sign-in-email"
 - inputText: "photo.check@example.com"
+# A busy simulator can lose letters while typing: read the box back and type again if so.
+- repeat:
+    times: 4
+    while:
+      notVisible: "photo.check@example.com"
+    commands:
+      - tapOn:
+          id: "sign-in-email"
+      - eraseText: 40
+      - inputText: "photo.check@example.com"
+- assertVisible: "photo.check@example.com"
 # The keyboard's Next key, because on a small iPhone a tap on the password box can land on the keyboard.
 - pressKey: Enter
 - evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"

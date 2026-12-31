@@ -1,10 +1,15 @@
 # iPhone check: a made-up member uses the main screens. The people and things come from
 # ../maestro/test-data.cjs, which afterwards checks the server for every change.
-# Differs from the Android flow where iPhone does: swipe back, Apple's photo picker, and no
+# Differs from the Android flow where iPhone does: the back button, Apple's photo picker, and no
 # airplane mode on a simulator, so a photo that cannot be sent is not tried here.
 appId: com.enhakkore.app
 ---
-# Your communities, one community, and back by swiping from the edge.
+# Your communities, one community, and back.
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 60000
 - tapOn:
     id: "tab-index"
 - extendedWaitUntil:
@@ -30,10 +35,8 @@ appId: com.enhakkore.app
       id: "community-page"
     timeout: 20000
 - takeScreenshot: 30-community
-- swipe:
-    start: "0%, 50%"
-    end: "90%, 50%"
-    duration: 400
+- tapOn:
+    id: "back-button"
 - extendedWaitUntil:
     visible:
       id: "your-communities"

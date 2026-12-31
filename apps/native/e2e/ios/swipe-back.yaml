@@ -1,0 +1,30 @@
+# iPhone check: a swipe from the left edge goes back one step, on its own so a miss does not stop the rest.
+# A finger starts just on the glass and takes its time; the simulator may ignore a start at exactly 0%.
+appId: com.enhakkore.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "explore-football"
+    timeout: 60000
+- tapOn:
+    id: "explore-football"
+- extendedWaitUntil:
+    notVisible:
+      id: "explore-football"
+    timeout: 20000
+- evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
+- repeat:
+    times: 2
+    while:
+      notVisible:
+        id: "explore-football"
+    commands:
+      - swipe:
+          start: "1%, 60%"
+          end: "95%, 60%"
+          duration: 1200
+      - evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 07-after-swipe
+- assertVisible:
+    id: "explore-football"
