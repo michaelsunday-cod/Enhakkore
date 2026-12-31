@@ -204,6 +204,12 @@
     "community.noGroupsYetBody",
     "community.noGroupMatch",
     "community.noMemberMatch",
-    "community.membersFailed"
+    "community.membersFailed",
+    "happening.sessionCancelTitle",
+    "happening.sessionCancelYes",
+    "recaps.removeCommentTitle",
+    "recaps.compose.leaveTitle",
+    "recaps.compose.leaveBody",
+    "recaps.compose.leave"
   ]
 }

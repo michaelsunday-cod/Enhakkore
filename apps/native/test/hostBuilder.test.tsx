@@ -1,11 +1,14 @@
 /* Create: a short chooser, the essentials first, and everything else still reachable behind "More options". */
 import { HOST_OPTIONS } from '@enhakkore/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ApiError } from '@enhakkore/api-client';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { initI18n } from '@/core/i18n';
 import en from '@/core/i18n/locales/en.json';
 import { BuilderScreen } from '@/features/host/BuilderScreen';
+import { memoryStore, setStoreForTests } from '@/core/storage/store';
+import { writeLocalCopy } from '@/features/host/data';
 import { HostHomeScreen } from '@/features/host/HostHomeScreen';
 import { HostSheet } from '@/features/host/sheets';
 import { EMPTY, siblings, type ConfigOption, type Draft } from '@/features/host/form';
@@ -99,4 +102,42 @@ test('co-hosts are shown by plain username', async () => {
   await show(<HostSheet visible f={{ ...EMPTY, coHosts: ['sample_runner'] }} set={jest.fn()} patch={jest.fn()} errors={{}} onClose={jest.fn()} isTrip={false} />);
   expect(screen.getByText('sample_runner')).toBeTruthy();
   expect(screen.queryByText(/@/)).toBeNull();
+});
+
+/** Opens the draft, ticks the rules and presses Publish. */
+async function publish(ui: ReactElement) {
+  await show(ui);
+  await fireEvent.press(await screen.findByTestId('host-preview'));
+  await fireEvent(screen.getByTestId('host-rules'), 'valueChange', true);
+  await fireEvent.press(screen.getByTestId('host-publish'));
+}
+const published = () => mockPost.mock.calls.filter(([path]) => String(path).endsWith('/publish')).length;
+
+test('P1-42: a trip sent for review is not said to be under "What you host"', async () => {
+  mockPost.mockImplementation(async (path: string) => (path.endsWith('/publish') ? { type: 'TRAVEL', slug: 'trip', review: true, visibility: 'PUBLIC', message: 'Thanks.' } : { id: 'd1' }));
+  await publish(<BuilderScreen draftId="d1" />);
+  await waitFor(() => expect(screen.getByTestId('host-done-waiting', { includeHiddenElements: true })).toBeTruthy(), { timeout: 3000 });
+  expect(screen.queryByText(en.host.finish.mine, { includeHiddenElements: true })).toBeNull();
+});
+
+test('P1-43: when only the answer was lost, a second try ends on the listing, not on an error', async () => {
+  const usual = mockGet.getMockImplementation()!;
+  mockGet.mockImplementation(async (path: string) => {
+    if (path === '/host/builder/drafts/d1') return { ...draft, publishedType: 'ACTIVITY', publishedId: 'a1' };
+    if (path === '/host/builder/mine') return { items: [{ type: 'ACTIVITY', id: 'a1', slug: 'sample-meetup', title: 'Sample meetup', status: 'PENDING_REVIEW', visibility: 'PUBLIC', url: '/activities/sample-meetup' }] };
+    return usual(path);
+  });
+  mockPost.mockImplementation(async () => { throw new ApiError(409, 'already_published', 'This was already published.'); });
+  await publish(<BuilderScreen draftId="d1" />);
+  await waitFor(() => expect(screen.getByTestId('host-done-waiting', { includeHiddenElements: true })).toBeTruthy(), { timeout: 3000 });
+});
+
+test('P1-43: with no signal and nothing saved yet it does not publish, so nothing can be made twice', async () => {
+  setStoreForTests(memoryStore());
+  writeLocalCopy({ f: draft.data as never, draftId: null, savedAt: Date.now() });
+  mockPost.mockImplementation(async () => { throw new ApiError(0, 'network', 'No connection'); });
+  await publish(<BuilderScreen resumeLocal />);
+  await waitFor(() => expect(screen.getByText(en.host.publishOffline)).toBeTruthy());
+  expect(published()).toBe(0);
+  setStoreForTests(null);
 });

@@ -56,6 +56,11 @@ export function HostHomeScreen() {
     setGroup(null);
     router.push({ pathname: '/host/new', params: { kind } } as never);
   };
+  const removeLocal = () =>
+    askFirst(tr('host.home.deleteTitle'), tr('host.home.deleteBody', { title: local?.f.title || tr('host.untitled') }), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      { text: tr('host.home.delete'), style: 'destructive', onPress: () => { writeLocalCopy(null); router.replace('/host' as never); } },
+    ]);
   const remove = (d: Draft) => {
     askFirst(tr('host.home.deleteTitle'), tr('host.home.deleteBody', { title: d.title || tr('host.untitled') }), [
       { text: tr('common.cancel'), style: 'cancel' },
@@ -132,7 +137,7 @@ export function HostHomeScreen() {
               <Text weight="semibold" numberOfLines={1}>{local.f.title || tr('host.untitled')}</Text>
               <Text variant="caption" tone="muted">{tr('host.home.localCopy')}</Text>
             </View>
-            <IconButton danger icon="x" size="sm" label={tr('host.home.delete')} onPress={() => { writeLocalCopy(null); router.replace('/host' as never); }} testID="host-local-delete" />
+            <IconButton danger icon="x" size="sm" label={tr('host.home.delete')} onPress={removeLocal} testID="host-local-delete" />
           </Pressable>
         ) : null}
 

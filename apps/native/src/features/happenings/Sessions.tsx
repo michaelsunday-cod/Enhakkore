@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { Button, Text, useTheme } from '@/ui';
+import { askFirst } from '@/ui/useConfirm';
 import { inZone } from './data';
 import { cancelSession, registerSession, sessionButton, sessionsKey, useActivitySessions, type ActivitySession } from './listing';
 
@@ -38,6 +39,12 @@ export function Sessions({ slug, locale }: { slug: string; locale: string }) {
     }
   };
 
+  const giveUp = (s: ActivitySession) =>
+    askFirst(tr('happening.sessionCancelTitle'), when(s), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      { text: tr('happening.sessionCancelYes'), style: 'destructive', onPress: () => void act(s, false) },
+    ]);
+
   return (
     <View style={{ gap: t.space[3] }} testID="activity-sessions">
       <View style={{ gap: 2 }}>
@@ -61,7 +68,7 @@ export function Sessions({ slug, locale }: { slug: string; locale: string }) {
               ) : null}
             </View>
             {button === 'cancelled' ? null : button === 'registered' ? (
-              <Button label={tr('listing.sessions.going')} variant="success" full={false} loading={busy === s.id} onPress={() => void act(s, false)} accessibilityHint={tr('listing.sessions.cancelHint')} />
+              <Button label={tr('listing.sessions.going')} variant="success" full={false} loading={busy === s.id} onPress={() => giveUp(s)} accessibilityHint={tr('listing.sessions.cancelHint')} />
             ) : (
               <Button label={tr(button === 'full' ? 'listing.sessions.full' : 'listing.sessions.register')} full={false} disabled={button === 'full'} loading={busy === s.id} onPress={() => void act(s, true)} />
             )}

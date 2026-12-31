@@ -21,8 +21,11 @@ export function MyGamingScreen({ tab: initialTab, newCard, game }: { tab: MyTab;
   const { status } = useSession();
   const [tab, setTab] = useState<MyTab>(initialTab);
   const signedIn = status === 'signedIn';
+  const qc = useQueryClient();
+  // Reloads what the open tab shows.
+  const refresh = () => qc.refetchQueries({ queryKey: ['gaming'], type: 'active' });
   return (
-    <GamingPage title={tr('gaming.more.profile')} testID="gaming-me">
+    <GamingPage title={tr('gaming.more.profile')} testID="gaming-me" refresh={signedIn ? refresh : undefined}>
       {!signedIn ? (
         <SignInNote text={tr('gaming.me.signIn')} />
       ) : (

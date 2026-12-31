@@ -87,6 +87,8 @@ export function dayLabel(iso: string, tr: (k: string) => string, language: strin
 /** Only what the tab can use: no date for communities, past events only on events. */
 export function filtersFor(tab: 'activities' | 'communities' | 'events', v: FilterValues): FilterValues {
   const show = showOptions(tab, (k) => k).some((o) => o.key === v.show) ? v.show : '';
+  // Voting has its own status and category choices; only the country reaches it from here.
+  if (show === 'voting') return { ...NO_FILTERS, show };
   return { cat: v.cat, city: v.city, from: tab === 'communities' ? '' : v.from, past: tab === 'events' ? v.past : false, show };
 }
 
@@ -137,6 +139,7 @@ export function FiltersSheet({
     [tr, i18n.language],
   );
   const shows = showOptions(tab, tr);
+  const voting = draft.show === 'voting';
   const heading = (text: string) => <Text weight="bold" accessibilityRole="header">{text}</Text>;
   return (
     <Sheet
@@ -173,7 +176,7 @@ export function FiltersSheet({
               <Chips label={tr(`explore.tabs.${tab}`)} selected={draft.show} onSelect={(show) => setDraft({ ...draft, show })} items={shows} />
             </View>
           ) : null}
-          {categories.length ? (
+          {categories.length && !voting ? (
             <View style={{ gap: t.space[2] }} testID="filters-category">
               {heading(tr('explore.category'))}
               <CategoryTiles label={tr('explore.category')} selected={draft.cat} onSelect={(cat) => setDraft({ ...draft, cat })} items={categories} />
@@ -192,19 +195,19 @@ export function FiltersSheet({
               <Text weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{countryName}</Text>
               <Icon name="chevron-right" size={18} color={t.colors.textFaint} />
             </Pressable>
-            {country ? (
+            {voting ? null : country ? (
               <Chips label={tr('explore.city')} selected={draft.city} onSelect={(city) => setDraft({ ...draft, city })} items={[{ key: '', label: tr('explore.allCities') }, ...cities.map((c) => ({ key: c.name, label: c.name, count: c.count }))]} />
             ) : (
               <Text variant="caption" tone="muted">{tr('explore.pickCountryFirst')}</Text>
             )}
           </View>
-          {tab !== 'communities' ? (
+          {tab !== 'communities' && !voting ? (
             <View style={{ gap: t.space[2] }} testID="filters-date">
               {heading(tr('explore.fromDate'))}
               <Chips label={tr('explore.fromDate')} selected={draft.from} onSelect={(from) => setDraft({ ...draft, from })} items={days} />
             </View>
           ) : null}
-          {tab === 'events' ? (
+          {tab === 'events' && !voting ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
               <Text>{tr('explore.includePast')}</Text>
               <Switch value={draft.past} onValueChange={(past) => setDraft({ ...draft, past })} accessibilityLabel={tr('explore.includePast')} />

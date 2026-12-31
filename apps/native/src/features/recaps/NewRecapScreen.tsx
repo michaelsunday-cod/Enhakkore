@@ -1,8 +1,8 @@
 import { pageStretch } from '@/ui/PullRefresh';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, useNavigation, usePreventRemove } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -12,6 +12,7 @@ import { errorMessage } from '@/core/errors';
 import { uploadFile } from '@/core/upload';
 import { Button, Card, OfflineBanner, Switch, Icon, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
+import { askFirst } from '@/ui/useConfirm';
 import { MAX_ITEMS, MAX_VIDEOS, type Planned, type Problem, newClientKey, planSelection, resizeFor } from './compose';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
 import { Loader } from '@/ui/Loader';
@@ -43,6 +44,20 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const key = useRef(newClientKey());
+  const navigation = useNavigation();
+  /** Where to go once it is posted; until then, leaving with something added asks first. */
+  const [posted, setPosted] = useState<string | null>(null);
+  usePreventRemove(posted === null && (items.length > 0 || caption.trim().length > 0), ({ data }) =>
+    askFirst(tr('recaps.compose.leaveTitle'), tr('recaps.compose.leaveBody'), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      { text: tr('recaps.compose.leave'), style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+    ]),
+  );
+  useEffect(() => {
+    if (posted === null) return;
+    if (posted) router.replace(posted as never);
+    else router.back();
+  }, [posted]);
 
   const update = (local: string, change: Partial<Item>) => setItems((list) => list.map((i) => (i.local === local ? { ...i, ...change } : i)));
 
@@ -96,11 +111,11 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
       });
       // Held for a moderator: nothing is added to the feed until it is approved.
       if (heldForReview(recap)) {
-        router.back();
+        setPosted('');
         return;
       }
       await qc.invalidateQueries({ queryKey: ['recaps'] });
-      router.replace(`/recaps/${encodeURIComponent(recap.id)}` as never);
+      setPosted(`/recaps/${encodeURIComponent(recap.id)}`);
     } catch (error) {
       setNote(`${errorMessage(error)} ${tr('recaps.compose.kept')}`);
     } finally {

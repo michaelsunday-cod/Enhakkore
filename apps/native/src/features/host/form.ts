@@ -24,6 +24,7 @@ export interface Draft {
   destination: Destination;
   title: string;
   data: Partial<Form>;
+  publishedType?: Destination | null;
   publishedId: string | null;
   updatedAt: string;
 }

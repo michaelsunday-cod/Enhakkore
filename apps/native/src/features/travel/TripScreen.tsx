@@ -238,7 +238,7 @@ export function TripScreen({ slug }: { slug: string }) {
               {trip.isPast ? <Text weight="bold">{tr('travel.askWhatsApp')}</Text> : null}
             </Pressable>
           ) : null}
-          {!trip.isPast ? <Button label={tr('travel.joinTrip')} onPress={join} grow testID="trip-join" /> : null}
+          {!trip.isPast ? <Button label={tr(chosen?.bookable ? 'travel.joinTrip' : upcoming.length && upcoming.every((d) => d.seatsLeft === 0) ? 'travel.full' : 'travel.closed')} disabled={!chosen?.bookable} onPress={join} grow testID="trip-join" /> : null}
         </FootBar>
       ) : null}
       <StatusShade />

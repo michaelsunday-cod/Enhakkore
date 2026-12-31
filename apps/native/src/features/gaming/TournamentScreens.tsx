@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Share, View } from 'react-native';
 import { client } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
+import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { Button, Card, Icon, Text, useTheme } from '@/ui';
 import { Field, Input, Pill, Pills, Segment, Stepper, ToggleRow } from '../host/parts';
@@ -347,7 +348,12 @@ function InviteFriends({ slug }: { slug: string }) {
   return (
     <Card>
       <Text variant="heading">{tr('gaming.tinvite.open')}</Text>
-      {!friends.data ? (
+      {!friends.data && friends.isError ? (
+        <>
+          <Text>{errorMessage(friends.error)}</Text>
+          <Button label={tr('common.retry')} variant="secondary" onPress={() => void friends.refetch()} testID="tournament-friends-retry" />
+        </>
+      ) : !friends.data ? (
         <Text tone="muted">{tr('common.loading')}</Text>
       ) : friends.data.length === 0 ? (
         <Text tone="muted">{tr('gaming.tinvite.none')}</Text>

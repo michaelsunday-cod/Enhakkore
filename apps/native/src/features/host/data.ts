@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { client } from '@/core/api';
 import { getStore } from '@/core/storage/store';
-import type { BuilderConfig, City, Country, Draft, Form, MyListing } from './form';
+import type { BuilderConfig, City, Country, Draft, Form, MyListing, Published } from './form';
 
 /**
  * The hosting builder's data: the same endpoints as the website's builder
@@ -73,6 +73,18 @@ export async function createDraft(body: unknown): Promise<{ id: string }> {
 
 export async function updateDraft(id: string, body: unknown): Promise<void> {
   await client.put(`/host/builder/drafts/${encodeURIComponent(id)}`, body);
+}
+
+/** What a draft already became, for a publish whose answer never arrived. Null when it cannot be told. */
+export async function publishedFrom(draftId: string): Promise<Published | null> {
+  const draft = await client.get<Draft>(`/host/builder/drafts/${encodeURIComponent(draftId)}`);
+  if (!draft.publishedId || !draft.publishedType) return null;
+  const base = { id: draft.publishedId, why: null, message: '' };
+  // Trips always go to the team first, and are not among the member's own listings.
+  if (draft.publishedType === 'TRAVEL') return { ...base, type: 'TRAVEL', slug: '', status: 'PENDING_REVIEW', url: '', visibility: 'PUBLIC', review: true };
+  const { items } = await client.get<{ items: MyListing[] }>('/host/builder/mine');
+  const mine = items.find((x) => x.id === draft.publishedId);
+  return mine ? { ...base, type: mine.type, slug: mine.slug, status: mine.status, url: mine.url, visibility: mine.visibility, review: mine.status === 'PENDING_REVIEW' } : null;
 }
 
 export async function deleteDraft(id: string): Promise<void> {

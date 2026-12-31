@@ -75,6 +75,7 @@ export function MemberScreen({ username }: { username: string }) {
         {card.isError ? (
           <Card style={{ margin: t.space[4] }}>
             <Text>{errorMessage(card.error)}</Text>
+            <Button label={tr('common.retry')} variant="secondary" onPress={() => void card.refetch()} testID="member-retry" />
           </Card>
         ) : (
           <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
@@ -189,7 +190,14 @@ export function MemberScreen({ username }: { username: string }) {
             {isMe ? (
               <Button label={tr('member.editProfile')} variant="secondary" icon="pencil" onPress={() => router.push('/account/profile')} />
             ) : !r ? (
-              rel.isPending && id ? <Loader color={t.colors.primary} /> : null
+              rel.isError ? (
+                <Card>
+                  <Text>{errorMessage(rel.error)}</Text>
+                  <Button label={tr('common.retry')} variant="secondary" onPress={() => void rel.refetch()} testID="member-rel-retry" />
+                </Card>
+              ) : rel.isPending && id ? (
+                <Loader color={t.colors.primary} />
+              ) : null
             ) : r.blocked ? (
               <View style={{ gap: t.space[2] }}>
                 <Text tone="muted" center>{tr('member.youBlocked')}</Text>

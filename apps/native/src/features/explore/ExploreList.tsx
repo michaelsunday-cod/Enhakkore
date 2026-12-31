@@ -115,6 +115,9 @@ export function ExploreList({ start, country: chosen, onCountry, onClose }: { st
     return list;
   }, [filters, tab, tr, i18n.language, first]);
   const filterCount = active.length;
+  // The row's own name is said only while the list is still what that row opened.
+  const asOpened = tab === start.tab && (!start.show || filters.show === start.show) && (!start.city || filters.city === start.city) && (!start.country || country === start.country);
+  const listTitle = (asOpened && start.title) || tr(`explore.tabs.${tab}`);
   /** Only categories with something in them, and the chosen one. */
   const categories = (first?.chips ?? []).filter((c) => c.count > 0 || c.key === filters.cat).map((c) => ({ key: c.key, label: c.label }));
   const removeFilter = (key: keyof FilterValues) => setFilters((f) => ({ ...f, [key]: key === 'past' ? false : '' }));
@@ -210,7 +213,7 @@ export function ExploreList({ start, country: chosen, onCountry, onClose }: { st
   ) : (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} testID="explore-list-bar">
       <IconButton icon="arrow-left" label={tr('common.back')} onPress={onClose} testID="explore-list-close" />
-      <Text variant="heading" weight="bold" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{start.title ?? tr(`explore.tabs.${tab}`)}</Text>
+      <Text variant="heading" weight="bold" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{listTitle}</Text>
       <IconButton icon="search" label={searchLabel} onPress={openSearch} testID="explore-list-search" />
       {filterButton}
     </View>

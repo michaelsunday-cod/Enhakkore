@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
-import { SectionHeader, Text, useTheme } from '@/ui';
+import { Button, Card, SectionHeader, Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Chips } from '../explore/Chips';
 import { daysFor, leagueLine, localDay, matchLeagues, useFixtures, useLeague, useLeagues, useLive, useStandings, useTeamSearch, type ClubsTab } from './clubs';
+import { errorMessage } from '@/core/errors';
 import { Answer, Empty, LinkRow, MatchList, Panel, Spinner, Tables, openLeague, openTeam, useLocale, type Followed } from './clubsParts';
 import { PullRefresh } from '@/ui/PullRefresh';
 
@@ -18,6 +19,7 @@ import { PullRefresh } from '@/ui/PullRefresh';
  */
 export function ClubsView({ tab, q, onTab }: { tab: ClubsTab; /** What is typed in the search box. */ q: string; onTab: (tab: ClubsTab) => void }) {
   const t = useTheme();
+  const { t: tr } = useTranslation();
   const leagues = useLeagues();
   const leagueList = leagues.data?.items ?? [];
   const followed: Followed = useMemo(() => new Map(leagueList.map((l) => [l.slug, l.countryName ?? null])), [leagueList]);
@@ -36,6 +38,12 @@ export function ClubsView({ tab, q, onTab }: { tab: ClubsTab; /** What is typed 
     >
       {searching ? (
         <SearchResults q={q} leagues={leagueList} />
+      ) : leagues.isError && !leagues.data && ['tables', 'teams', 'leagues'].includes(tab) ? (
+        // Nothing arrived, which is not the same as no leagues.
+        <Card testID="clubs-leagues-error">
+          <Text>{errorMessage(leagues.error)}</Text>
+          <Button label={tr('common.retry')} variant="secondary" onPress={() => void leagues.refetch()} testID="clubs-leagues-retry" />
+        </Card>
       ) : (
         <>
           {tab === 'live' ? <LiveTab followed={followed} onFixtures={() => onTab('fixtures')} /> : null}

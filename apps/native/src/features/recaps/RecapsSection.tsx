@@ -4,7 +4,8 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { api } from '@/core/api';
-import { Button, Text, useTheme } from '@/ui';
+import { errorMessage } from '@/core/errors';
+import { Button, Card, Text, useTheme } from '@/ui';
 import { RecapCard } from './RecapCard';
 import { flattenRecaps, useRecaps } from './data';
 import { Loader } from '@/ui/Loader';
@@ -24,7 +25,14 @@ export function RecapsSection({ filter, title, showActivity = true, empty, actio
     <View style={{ gap: t.space[3] }} testID="recaps-section">
       <Text variant="heading" weight="bold" accessibilityRole="header">{title}</Text>
       {action}
-      {!recaps.data ? <Loader color={t.colors.primary} /> : null}
+      {recaps.data ? null : recaps.isError ? (
+        <Card>
+          <Text>{errorMessage(recaps.error)}</Text>
+          <Button label={tr('common.retry')} variant="secondary" onPress={() => void recaps.refetch()} testID="recaps-retry" />
+        </Card>
+      ) : (
+        <Loader color={t.colors.primary} />
+      )}
       {recaps.data && !items.length && empty ? <Text tone="muted">{empty}</Text> : null}
       {items.map((r) => (
         <RecapCard key={r.id} recap={r} showActivity={showActivity} />

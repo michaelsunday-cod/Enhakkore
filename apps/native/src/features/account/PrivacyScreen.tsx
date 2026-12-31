@@ -12,6 +12,7 @@ import { Banner, Button, Text, useTheme } from '@/ui';
 import { Segment, ToggleRow } from '../host/parts';
 import { VISIBILITIES, visibilityOf, type ProfileField, type Visibility } from './records';
 import { AccountPage, SectionTitle } from './ui';
+import { Loader } from '@/ui/Loader';
 
 /**
  * Privacy: who sees each part of the profile (Everyone, Members, Only me),
@@ -83,8 +84,18 @@ export function PrivacyScreen() {
 
       <SectionTitle>{tr('settings.privacy')}</SectionTitle>
       <View style={{ gap: t.space[4], padding: t.space[4], borderRadius: t.radius.card, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
-        {(['readReceipts', 'friendLocation'] as const).map((key) => (
-          <ToggleRow key={key} label={tr(`settings.${key}.label`)} hint={tr(`settings.${key}.body`)} value={!!switches.data?.[key]} onChange={(on) => toggle.mutate({ [key]: on })} testID={`privacy-switch-${key}`} />
+        {!switches.data ? (
+          // Off is never shown for a choice that is not known yet.
+          switches.isError ? (
+            <>
+              <Text>{errorMessage(switches.error)}</Text>
+              <Button label={tr('common.retry')} variant="secondary" onPress={() => void switches.refetch()} testID="privacy-switches-retry" />
+            </>
+          ) : (
+            <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          )
+        ) : (['readReceipts', 'friendLocation'] as const).map((key) => (
+          <ToggleRow key={key} label={tr(`settings.${key}.label`)} hint={tr(`settings.${key}.body`)} value={!!switches.data![key]} onChange={(on) => toggle.mutate({ [key]: on })} testID={`privacy-switch-${key}`} />
         ))}
       </View>
 

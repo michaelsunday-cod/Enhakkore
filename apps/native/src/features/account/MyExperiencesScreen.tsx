@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { findCommunities } from '../explore/open';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -81,7 +82,7 @@ export function MyExperiencesScreen({ tab: first = 'upcoming' }: { tab?: Experie
           )}
           <SectionTitle count={data.communities.length}>{tr('acct.experiences.communities')}</SectionTitle>
           {data.communities.length === 0 ? (
-            <Empty icon="people-circle-outline" text={tr('acct.experiences.noCommunities')} action={tr('acct.experiences.findCommunity')} onAction={() => router.push('/experiences')} />
+            <Empty icon="people-circle-outline" text={tr('acct.experiences.noCommunities')} action={tr('acct.experiences.findCommunity')} onAction={findCommunities} />
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {data.communities.map((c) => {

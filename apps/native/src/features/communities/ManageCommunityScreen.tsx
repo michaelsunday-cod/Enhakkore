@@ -79,7 +79,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
         <View style={{ padding: t.space[3] }}><BackButton /></View>
-        {community.isError ? <Card style={{ margin: t.space[4] }}><Text>{errorMessage(community.error)}</Text></Card> : <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} />}
+        {community.isError ? <Card style={{ margin: t.space[4] }}><Text>{errorMessage(community.error)}</Text><Button label={tr('common.retry')} variant="secondary" onPress={() => void community.refetch()} testID="manage-retry" /></Card> : <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} />}
       </SafeAreaView>
     );
   }
@@ -241,7 +241,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
                 const roleLabel = ['OWNER', 'ADMIN', 'MODERATOR'].includes(m.role) ? tr(`community.role.${m.role}`) : null;
                 return (
                   <View key={m.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
-                    <Pressable onPress={() => { const p = memberPath(m.username); if (p) router.push(p as never); }} accessibilityRole="button" accessibilityLabel={m.name} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                    <Pressable onPress={() => router.push(memberPath(m.username ?? m.userId) as never)} accessibilityRole="button" accessibilityLabel={m.name} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                       <Avatar name={m.name} uri={absolute(m.avatarUrl)} size={40} />
                       <View style={{ flex: 1 }}>
                         <Text weight="semibold" numberOfLines={1}>{m.username || m.name}</Text>

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ExploreCard, ExploreTab } from '@enhakkore/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -38,7 +38,7 @@ const ROW = 10;
  * each a swipe away. Activities, communities and events are rows of picture cards;
  * a row's "View all" and the search open everything (ExploreList) with its filters.
  */
-export function ExploreScreen() {
+export function ExploreScreen({ open, asked }: { /** The section a link opens ("Find a community"). */ open?: string; /** Changes with every such link, so the same one works twice. */ asked?: string } = {}) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const [at, setAt] = useState(OPENS_ON);
@@ -47,6 +47,12 @@ export function ExploreScreen() {
   const progress = useSharedValue(OPENS_ON);
   usePrefetchTabs(country);
   const section = SECTIONS[at];
+  useEffect(() => {
+    const wanted = SECTIONS.indexOf(open as Section);
+    if (wanted < 0) return;
+    setList(null);
+    setAt(wanted);
+  }, [open, asked]);
   const searchTab: ExploreTab = section === 'recaps' ? 'activities' : section;
   const items = useMemo(() => SECTIONS.map((k) => [k, k === 'recaps' ? tr('recaps.title') : tr(`explore.tabs.${k}`)] as [Section, string]), [tr]);
   const chooseCountry = (code: string) => {
@@ -265,7 +271,7 @@ function Communities({ country, onCountry, onAll }: PageProps) {
   return (
     <Rows tab="communities" main={main} country={country} onCountry={onCountry} refetch={() => Promise.all([main.refetch(), ...(status === 'signedIn' ? [chats.refetch()] : [])])}>
       <RailRow testID="row-yours" icon="users" title={tr('explore.yours')} items={yours} onAll={() => onAll({ tab: 'communities', mine: true, title: tr('explore.yours') })} />
-      <RailRow testID="row-popular" icon="star" title={tr('explore.popular')} items={popular} onAll={everything} />
+      <RailRow testID="row-popular" icon="star" title={tr('explore.popular')} items={popular} />
       <RailRow testID="row-more" icon="user-plus" title={tr('explore.moreToJoin')} items={more} onAll={everything} />
     </Rows>
   );

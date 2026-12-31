@@ -15,7 +15,7 @@ import { uploadFile } from '@/core/upload';
 import { useSession } from '@/core/session/SessionProvider';
 import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { Button, Card, Finish, FootBar, Icon, OfflineBanner, PressableScale, ScreenHeader, Text, useTheme, type IconName } from '@/ui';
-import { createDraft, hostKeys, readLocalCopy, updateDraft, useCities, useHostConfig, useHostCountries, useHostDrafts, writeLocalCopy } from './data';
+import { createDraft, hostKeys, publishedFrom, readLocalCopy, updateDraft, useCities, useHostConfig, useHostCountries, useHostDrafts, writeLocalCopy } from './data';
 import {
   EMPTY,
   chooseKind,
@@ -98,7 +98,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   fRef.current = f;
   const draftRef = useRef(draftId);
   draftRef.current = draftId;
-  const saving = useRef<Promise<void> | null>(null);
+  const saving = useRef<Promise<unknown> | null>(null);
   const descRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const titleRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
@@ -202,14 +202,16 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
         setSaved('saved');
         writeLocalCopy({ f: fRef.current, draftId: draftRef.current, savedAt: Date.now() });
         void qc.invalidateQueries({ queryKey: hostKeys.drafts });
-      } catch {
+      } catch (error) {
         dirty.current = true;
         setSaved('error');
+        return error;
       }
     })();
     saving.current = job;
-    await job;
+    const failed = await job;
     saving.current = null;
+    return failed;
   }, [config.data, qc]);
 
   useEffect(() => {
@@ -259,8 +261,15 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
     setBusy(true);
     setErrors({});
     try {
-      await persist();
-      const result = await client.post<Published>('/host/builder/publish', publishBody(f, option, zone, draftRef.current));
+      const unsaved = await persist();
+      // Without a draft the server cannot tell a second try from a second listing, so with no signal it stops here.
+      if (!draftRef.current && unsaved instanceof ApiError && unsaved.isNetwork) return say(tr('host.publishOffline'), true);
+      const result = await client.post<Published>('/host/builder/publish', publishBody(f, option, zone, draftRef.current)).catch(async (error) => {
+        // The first try arrived and only its answer was lost: the listing is there.
+        const there = error instanceof ApiError && error.code === 'already_published' && draftRef.current ? await publishedFrom(draftRef.current).catch(() => null) : null;
+        if (!there) throw error;
+        return there;
+      });
       dirty.current = false;
       writeLocalCopy(null);
       if (!result.review) {
@@ -677,6 +686,8 @@ function DoneView({ result, title, kind, when, where }: { result: Published; tit
   const { t: tr } = useTranslation();
   const live = !result.review;
   const path = result.type === 'TRAVEL' ? `/travel/${result.slug}` : result.type === 'EVENT' ? `/events/${result.slug}` : `/activities/${result.slug}`;
+  // "What you host" lists activities and events; a trip is not there, so it is not promised.
+  const listed = result.type !== 'TRAVEL';
   const mine = { label: tr('host.finish.mine'), onPress: () => router.replace('/host' as never), testID: 'host-done-mine' };
   const explore = { label: tr('host.finish.explore'), onPress: () => router.replace('/' as never), testID: 'host-done-explore' };
   return (
@@ -690,8 +701,8 @@ function DoneView({ result, title, kind, when, where }: { result: Published; tit
         { label: tr('host.rows.when'), value: when },
         { label: tr('host.rows.where'), value: where },
       ].filter((x) => x.value)}
-      primary={live ? { label: tr('host.finish.open'), onPress: () => router.replace(path as never), testID: 'host-done-open' } : mine}
-      others={live ? [mine, explore] : [explore]}
+      primary={live ? { label: tr('host.finish.open'), onPress: () => router.replace(path as never), testID: 'host-done-open' } : listed ? mine : explore}
+      others={live && listed ? [mine, explore] : live || listed ? [explore] : []}
     />
   );
 }

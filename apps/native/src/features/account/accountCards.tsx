@@ -2,6 +2,7 @@ import type { GroupSummary, MemberPass } from '@enhakkore/api-client';
 import type { PublicUser } from '@enhakkore/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
+import { findCommunities } from '../explore/open';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { api } from '@/core/api';
@@ -175,7 +176,7 @@ export function useAccountCards(user: PublicUser | null): { cards: StackCard[]; 
           }
         : {
             summary: `${tr('acct.experiences.noCommunities')} ${tr('acct.experiences.findCommunity')}`,
-            onPress: () => go('/account/experiences?tab=groups'),
+            onPress: findCommunities,
             render: (ink: CardInk) => <Words ink={ink} title={tr('acct.experiences.noCommunities')} extra={<Invite ink={ink} text={tr('acct.experiences.findCommunity')} />} />,
           }),
   };

@@ -9,6 +9,7 @@ import { rememberCountry, savedCountry, useCountries, DEFAULT_COUNTRY } from '@/
 import { RailRow, type RailItem } from '@/features/explore/RailCard';
 import { CountrySheet } from '@/features/explore/Sheets';
 import { Button, Card, FavouriteButton, Icon, ImageWithFallback, OfflineBanner, PressableScale, Text, useTheme, type IconName } from '@/ui';
+import { BackButton } from '@/ui/AccountButton';
 import { useDockSpace } from '@/ui/dock';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
@@ -150,7 +151,13 @@ export function ExperiencesScreen() {
           contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[4] + dock }}
           ListHeaderComponent={
             <View style={{ gap: 2 }}>
-              {q || !section ? <Text variant="heading" accessibilityRole="header">{q ? tr('xp.resultsFor', { q }) : tr('xp.allPlaces')}</Text> : null}
+              {q || !section ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}>
+                  {/* "All" already looks chosen above, so the way back to the rows is here. */}
+                  <BackButton onPress={home} />
+                  <Text variant="heading" accessibilityRole="header" style={{ flex: 1 }}>{q ? tr('xp.resultsFor', { q }) : tr('xp.allPlaces')}</Text>
+                </View>
+              ) : null}
               {count}
             </View>
           }

@@ -40,6 +40,7 @@ export const OPEN_ROUTE = '/open';
 /** The tabs a link may open, by screen (features/chats/InboxScreen.tsx, features/members/data.ts). */
 const LINK_TABS: Readonly<Record<string, readonly string[]>> = {
   '/chats': ['personal', 'groups', 'activities', 'requests'],
+  '/gaming/me': ['cards', 'guilds', 'tournaments', 'matches', 'competitions', 'sessions'],
   '/account/friends': ['friends', 'requests', 'following', 'followers'],
 };
 
@@ -54,6 +55,8 @@ export function keepQuery(route: string, raw: string): string {
     const tab = new URLSearchParams(raw.split('#')[0]!.split('?')[1] ?? '').get('tab');
     return tab && tabs.includes(tab) ? `${route}?tab=${tab}` : route;
   }
+  // A request to join is answered on the community's manage page, which checks who may open it.
+  if (/^\/communities\/[^/?]+$/.test(route) && (/#manage$/.test(raw) || /[?&]requests=1(?=&|#|$)/.test(raw))) return `${route}/manage`;
   if (!/^\/recaps\/[^/?]+$/.test(route) || route === '/recaps/new') return route;
   const activity = new URLSearchParams(raw.split('#')[0]!.split('?')[1] ?? '').get('activity');
   return activity && /^[A-Za-z0-9_-]{1,120}$/.test(activity) ? `${route}?activity=${activity}` : route;

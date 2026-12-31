@@ -1,7 +1,7 @@
 import type { RecapComment } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -19,6 +19,7 @@ import { ReportSheet } from '@/ui/ReportSheet';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 /** One recap with its comments (read, write, remove your own). `activity` comes from the link that opened it. */
 export function RecapScreen({ id, activity }: { id: string; activity?: string }) {
@@ -34,6 +35,7 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const box = useRef<ComponentRef<typeof TextInput>>(null);
   const [reporting, setReporting] = useState<string | null>(null);
   const reasons = useReportReasons();
 
@@ -59,6 +61,11 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
       setBusy(false);
     }
   };
+  const askRemove = (commentId: string) =>
+    askFirst(tr('recaps.removeCommentTitle'), undefined, [
+      { text: tr('common.cancel'), style: 'cancel' },
+      { text: tr('recaps.removeComment'), style: 'destructive', onPress: () => void remove(commentId) },
+    ]);
   const remove = async (commentId: string) => {
     try {
       await api.recaps.removeComment(id, commentId);
@@ -78,10 +85,11 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[3] }} keyboardShouldPersistTaps="handled">
           {recap.data ? (
-            <RecapCard recap={recap.data} onOpen={() => undefined} onRemoved={() => router.back()} />
+            <RecapCard recap={recap.data} onOpen={() => box.current?.focus()} onRemoved={() => router.back()} />
           ) : recap.isError ? (
             <Card>
               <Text>{errorMessage(recap.error)}</Text>
+              <Button label={tr('common.retry')} variant="secondary" onPress={() => void recap.refetch()} testID="recap-retry" />
             </Card>
           ) : (
             <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
@@ -89,7 +97,12 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
           {recap.data ? (
             <View style={{ gap: t.space[2] }} testID="recap-comment-list">
               <Text weight="bold" accessibilityRole="header">{tr('recaps.comments')}</Text>
-              {!comments.data ? (
+              {!comments.data && comments.isError ? (
+                <Card>
+                  <Text>{errorMessage(comments.error)}</Text>
+                  <Button label={tr('common.retry')} variant="secondary" onPress={() => void comments.refetch()} testID="recap-comments-retry" />
+                </Card>
+              ) : !comments.data ? (
                 <Loader color={t.colors.primary} />
               ) : comments.data.length ? (
                 comments.data.map((c) => {
@@ -107,7 +120,7 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
                         <View style={{ flexDirection: 'row', gap: t.space[3] }}>
                           <Text variant="caption" tone="faint">{ago(c.createdAt)}</Text>
                           {c.canDelete ? (
-                            <Pressable onPress={() => void remove(c.id)} accessibilityRole="button" hitSlop={8}>
+                            <Pressable onPress={() => askRemove(c.id)} accessibilityRole="button" hitSlop={8} testID="recap-comment-remove">
                               <Text variant="caption" tone="danger" style={{ textDecorationLine: 'underline' }}>{tr('recaps.removeComment')}</Text>
                             </Pressable>
                           ) : null}
@@ -132,6 +145,7 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
             {error ? <Text variant="caption" style={{ color: t.colors.danger }} accessibilityLiveRegion="polite">{error}</Text> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
               <TextInput
+                ref={box}
                 value={text}
                 onChangeText={setText}
                 maxLength={1000}

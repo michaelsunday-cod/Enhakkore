@@ -171,6 +171,7 @@ function RootNavigator() {
           <Stack.Screen name="account/delete" />
           <Stack.Screen name="account/settings" />
           <Stack.Screen name="account/friends" />
+          <Stack.Screen name="account/held-posts" />
           <Stack.Screen name="account/trips" />
           <Stack.Screen name="account/reservations" />
           <Stack.Screen name="account/requests" />
@@ -183,6 +184,7 @@ function RootNavigator() {
           <Stack.Screen name="account/applications/[reference]" />
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />
+          <Stack.Screen name="chats/trip/[id]" />
           <Stack.Screen name="experiences/places/[slug]" />
           <Stack.Screen name="travel/[slug]/index" />
           <Stack.Screen name="travel/[slug]/apply" />
@@ -223,6 +225,7 @@ function RootNavigator() {
           <Stack.Screen name="study-groups/[slug]/manage" />
           <Stack.Screen name="gaming/groups/index" />
           <Stack.Screen name="gaming/groups/[slug]" />
+          <Stack.Screen name="gaming/invites/[id]" />
           <Stack.Screen name="gaming/guilds/index" />
           <Stack.Screen name="gaming/guilds/register" />
           <Stack.Screen name="gaming/matches/[id]" />

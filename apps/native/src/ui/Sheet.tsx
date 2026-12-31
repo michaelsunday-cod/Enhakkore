@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import { OverlayScrim, useOverlayMotion } from './Dialog';
 import { Icon } from './Icon';
 import { PressableScale } from './PressableScale';
@@ -34,8 +36,11 @@ export interface SheetProps {
   testID?: string;
 }
 
-/** Grab handle: a short bar at the top of the panel. It shows this is a sheet; dragging is not wired. */
+/** Grab handle: a short bar at the top of the panel. It and the title row drag the sheet down to close it. */
 const HANDLE = { width: 36, height: 4 };
+/** Pulled this far, or flicked down, it closes; less than that, it settles back. */
+const DRAG_CLOSE = 90;
+const DRAG_BACK = { stiffness: 260, damping: 30, mass: 1 } as const;
 /** The close button's circle; hitSlop brings its touch area to the 48-point minimum. */
 const CLOSE_SIZE = 40;
 
@@ -52,10 +57,39 @@ export function Sheet({ visible, onClose, title, children, snap = 'auto', dismis
   const { mounted, reduce, scrim, panel } = useOverlayMotion(visible);
   // The panel slides by its own height: the window's height until it has been measured.
   const travel = useSharedValue(windowHeight);
+  /** How far a finger has pulled it down (not followed with reduced motion, where it only closes). */
+  const drag = useSharedValue(0);
   const slide = useAnimatedStyle(
-    () => (reduce ? { opacity: panel.value } : { transform: [{ translateY: (1 - panel.value) * travel.value }] }),
+    () => (reduce ? { opacity: panel.value } : { transform: [{ translateY: (1 - panel.value) * travel.value + drag.value }] }),
     [reduce],
   );
+  const now = useRef({ visible, onClose });
+  now.current = { visible, onClose };
+  useEffect(() => {
+    if (visible) drag.value = 0;
+  }, [visible, drag]);
+  const letGo = useCallback(() => {
+    now.current.onClose();
+    // A screen that keeps it open (a question first) gets it back in place.
+    setTimeout(() => {
+      if (now.current.visible) drag.value = withSpring(0, DRAG_BACK);
+    }, 60);
+  }, [drag]);
+  const pull = usePanGesture({
+    testID: `${testID ?? 'sheet'}-pull`,
+    enabled: visible && dismissible,
+    activeOffsetY: 8,
+    failOffsetX: [-24, 24],
+    onUpdate: (e) => {
+      'worklet';
+      drag.value = Math.max(0, e.translationY);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (!e.canceled && (e.translationY > DRAG_CLOSE || (e.translationY > 24 && e.velocityY > 800))) scheduleOnRN(letGo);
+      else drag.value = withSpring(0, DRAG_BACK);
+    },
+  });
   if (!mounted) return null;
 
   // While it closes, taps and back presses no longer reach it.
@@ -133,8 +167,12 @@ export function Sheet({ visible, onClose, title, children, snap = 'auto', dismis
         slide,
       ]}
     >
-      <View aria-hidden style={[styles.handle, { marginVertical: t.space[2], backgroundColor: t.colors.borderControl }]} />
-      {header}
+      <GestureDetector gesture={pull}>
+        <View collapsable={false}>
+          <View aria-hidden style={[styles.handle, { marginVertical: t.space[2], backgroundColor: t.colors.borderControl }]} />
+          {header}
+        </View>
+      </GestureDetector>
       {body}
       {footer ? (
         <View
@@ -163,7 +201,8 @@ export function Sheet({ visible, onClose, title, children, snap = 'auto', dismis
       onRequestClose={() => close?.()}
       testID={`${id}-modal`}
     >
-      <View style={styles.grow} onAccessibilityEscape={close}>
+      {/* A window of its own on Android, so gestures need their own root. */}
+      <GestureHandlerRootView style={styles.grow} onAccessibilityEscape={close}>
         <OverlayScrim progress={scrim} onPress={close} testID={`${id}-scrim`} />
         {keyboard ? (
           // The panel rises with the keyboard. On iPhone the keyboard already covers the home
@@ -176,7 +215,7 @@ export function Sheet({ visible, onClose, title, children, snap = 'auto', dismis
         )}
         {/* Toasts shown while it is open appear above it, not hidden behind its window. */}
         {visible ? <ToastOutlet /> : null}
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
