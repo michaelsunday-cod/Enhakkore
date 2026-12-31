@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { client } from '@/core/api';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Card, Text, useTheme } from '@/ui';
+import { Button, Finish, Text, useTheme } from '@/ui';
 import { Field, Input, Pills } from '../host/parts';
 import { FilterChip, GamingPage, Hero, HeroText, Kicker, Notice, PickSheet, SignInNote, failMessage } from '../gaming/ui';
 import { SUGGEST_SECTIONS, initialSuggest, suggestBody, suggestProblems, type SuggestForm } from './logic';
@@ -24,7 +24,9 @@ export function SuggestScreen({ section, scope, interest }: { section?: string; 
   const gaming = form.section === 'GAMING';
   const problems = suggestProblems(form);
   const set = (patch: Partial<SuggestForm>) => setForm((f) => ({ ...f, ...patch }));
-  const countryLabel = form.countryCode === 'WORLD' ? tr('suggest.worldwide') : COUNTRIES.find((c) => c.code === form.countryCode)?.name ?? form.countryCode;
+  // The words without the small picture in front of them.
+  const worldwide = tr('suggest.worldwide').replace(/^\P{L}+/u, '');
+  const countryLabel = form.countryCode === 'WORLD' ? worldwide : COUNTRIES.find((c) => c.code === form.countryCode)?.name ?? form.countryCode;
 
   async function send() {
     setTried(true);
@@ -43,6 +45,25 @@ export function SuggestScreen({ section, scope, interest }: { section?: string; 
 
   const findExisting = () => router.push((gaming ? `/gaming/communities?q=${encodeURIComponent(form.name.trim())}` : '/experiences') as never);
 
+  // Received: the team still decides, so it waits.
+  if (done) {
+    return (
+      <Finish
+        testID="suggest-done"
+        outcome="waiting"
+        title={tr('suggest.thanks')}
+        body={done}
+        facts={[
+          { label: tr('suggest.name'), value: form.name.trim() },
+          { label: tr('suggest.where'), value: countryLabel },
+        ]}
+        primary={{ label: tr('suggest.back'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/' as never)), testID: 'suggest-back' }}
+      >
+        <Text tone="muted">{tr('suggest.review')}</Text>
+      </Finish>
+    );
+  }
+
   return (
     <GamingPage title={tr('suggest.title')} testID="suggest">
       <Hero>
@@ -52,12 +73,6 @@ export function SuggestScreen({ section, scope, interest }: { section?: string; 
       </Hero>
       {status === 'signedOut' ? (
         <SignInNote text={tr('suggest.signIn')} />
-      ) : done ? (
-        <Card style={{ gap: t.space[3] }} testID="suggest-done">
-          <Text variant="heading" weight="bold">{tr('suggest.thanks')}</Text>
-          <Text>{done}</Text>
-          <Button label={tr('suggest.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/' as never))} testID="suggest-back" />
-        </Card>
       ) : (
         <View style={{ gap: t.space[4] }}>
           <Field label={tr('suggest.section')}>
@@ -95,7 +110,7 @@ export function SuggestScreen({ section, scope, interest }: { section?: string; 
         title={tr('suggest.where')}
         search={tr('suggest.searchCountry')}
         value={form.countryCode}
-        items={[{ key: 'WORLD', label: tr('suggest.worldwide') }, ...COUNTRIES.map((c) => ({ key: c.code, label: c.name }))]}
+        items={[{ key: 'WORLD', label: worldwide }, ...COUNTRIES.map((c) => ({ key: c.code, label: c.name }))]}
         onPick={(k) => {
           set({ countryCode: k });
           setWhere(false);

@@ -7,7 +7,7 @@ import { Text } from './Text';
 import { useTheme } from './theme';
 
 /** Words over a SectionPager. The line under them follows the finger from one word to the next, as wide as each word. */
-export function SectionTabs<K extends string>({ items, selected, onSelect, progress, label }: { items: [K, string][]; selected: K; onSelect: (key: K) => void; progress: SharedValue<number>; label: string }) {
+export function SectionTabs<K extends string>({ items, selected, onSelect, progress, label, testID = 'explore-tab' }: { items: [K, string][]; selected: K; onSelect: (key: K) => void; progress: SharedValue<number>; label: string; /** Before each key. */ testID?: string }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
   const size = width < 350 ? 14 : width < 380 ? 15 : 16;
@@ -43,7 +43,7 @@ export function SectionTabs<K extends string>({ items, selected, onSelect, progr
             accessibilityLabel={text}
             accessibilityState={{ selected: on }}
             hitSlop={{ left: 6, right: 6 }}
-            testID={`explore-tab-${key}`}
+            testID={`${testID}-${key}`}
             style={{ minHeight: 46, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' }}
           >
             {/* The bold word holds the place, so nothing moves when the choice does. */}
@@ -54,7 +54,7 @@ export function SectionTabs<K extends string>({ items, selected, onSelect, progr
           </Pressable>
         );
       })}
-      <Animated.View aria-hidden testID="explore-tab-line" style={[{ position: 'absolute', left: 0, bottom: -1, height: 4, borderRadius: 2, backgroundColor: t.colors.text }, line]} />
+      <Animated.View aria-hidden testID={`${testID}-line`} style={[{ position: 'absolute', left: 0, bottom: -1, height: 4, borderRadius: 2, backgroundColor: t.colors.text }, line]} />
     </View>
   );
 }

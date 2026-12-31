@@ -359,7 +359,7 @@ function MembersPanel({ d, busy, run, reload }: { d: GroupDetail; busy: boolean;
             <Pressable disabled={!canManage} onPress={() => manage(m)} accessibilityRole={canManage ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 44 }}>
               <Avatar uri={m.avatarUrl} name={m.name} size={36} />
               <Text weight="semibold" style={{ flex: 1 }} numberOfLines={1}>{m.name}</Text>
-              <Badge label={`${m.role === 'OWNER' ? '👑 ' : ''}${m.roleLabel}`} tone={m.role === 'OWNER' ? 'gold' : 'plain'} />
+              <Badge label={m.roleLabel} tone={m.role === 'OWNER' ? 'gold' : 'plain'} />
               {canManage ? <Ionicons name="ellipsis-horizontal" size={18} color={t.colors.textMuted} /> : null}
             </Pressable>
             {v?.isLeader && m.role === 'CAPTAIN' && g.verified ? (
@@ -531,7 +531,7 @@ function ChallengePanel({ slug, gameName, modes }: { slug: string; gameName: str
           <WhenPicker day={day} time={time} onDay={setDay} onTime={setTime} />
           <Input value={message} onChangeText={setMessage} maxLength={300} placeholder={tr('gaming.challenge.message')} />
           <Button
-            label={`⚔️ ${tr('gaming.challenge.send')}`}
+            label={tr('gaming.challenge.send')}
             loading={busy}
             onPress={async () => {
               const r = await run(() => client.post<{ id: string }>('/gaming/challenges', { kind: 'GUILD', homeGuild: slug, awayGuild: target.slug, mode, proposedAt: localIso(day, time), message }));
@@ -732,7 +732,7 @@ export function GuildRegisterScreen({ gameId }: { gameId?: string }) {
               <Pill
                 key={m.username}
                 on={!!m.found}
-                label={`@${m.username} · ${m.found === null ? '…' : m.found ? `✓ ${m.name ?? ''}` : tr('gaming.register.notOnEnhakkore')}  ✕`}
+                label={`${m.username} · ${m.found === null ? '…' : m.found ? `✓ ${m.name ?? ''}` : tr('gaming.register.notOnEnhakkore')}  ✕`}
                 onPress={() => setMembers((list) => list.filter((x) => x.username !== m.username))}
               />
             ))}

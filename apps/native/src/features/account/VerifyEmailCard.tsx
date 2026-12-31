@@ -5,15 +5,17 @@ import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { Banner, Button, Card, Text, TextField, useTheme } from '@/ui';
+import { MenuRow, RowGroup } from './MenuRow';
 
 /**
- * "Confirm your email" on the Me screen: shown until the member types the 6-digit code emailed at
+ * "Confirm your email" on the Me screen: one row that opens into the form, shown until the member types the 6-digit code emailed at
  * sign-up (POST /auth/email/verify), with "Send a new code". Nothing else waits on it.
  */
 export function VerifyEmailCard() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { user, setUser } = useSession();
+  const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null);
@@ -46,6 +48,14 @@ export function VerifyEmailCard() {
       setBusy(false);
     }
   };
+
+  if (!open) {
+    return (
+      <RowGroup testID="verify-email">
+        <MenuRow icon="circle-alert" label={t('verifyEmail.title')} body={t('verifyEmail.body', { email: user.email })} onPress={() => setOpen(true)} end="chevron-down" testID="verify-email-open" />
+      </RowGroup>
+    );
+  }
 
   return (
     <Card testID="verify-email">

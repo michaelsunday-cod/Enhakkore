@@ -78,7 +78,7 @@ export function roleChangesFor(
 
 /** Active members, managers first, then by name. */
 export function sortMembers<T extends { role: string; status: string; name: string }>(rows: T[], filter = ''): T[] {
-  const q = filter.trim().toLowerCase();
+  const q = filter.trim().replace(/^@/, '').toLowerCase();
   return rows
     .filter((r) => r.status === 'ACTIVE' && (!q || r.name.toLowerCase().includes(q) || ((r as { username?: string | null }).username ?? '').toLowerCase().includes(q)))
     .sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || a.name.localeCompare(b.name));

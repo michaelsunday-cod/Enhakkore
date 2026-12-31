@@ -52,7 +52,7 @@ export function PrivateJoinSheet({ visible, slug, name, initialInvite, onClose, 
       <Text tone="muted">{tr('listing.private.body')}</Text>
       <ChoiceChips
         value={mode}
-        options={[['password', `🔑 ${tr('listing.private.password')}`], ['invite', `🔗 ${tr('listing.private.invite')}`]]}
+        options={[['password', tr('listing.private.password')], ['invite', tr('listing.private.invite')]]}
         onPick={(m) => {
           setMode(m);
           setValue('');

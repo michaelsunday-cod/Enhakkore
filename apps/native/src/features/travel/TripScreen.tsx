@@ -1,54 +1,46 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { resolveImage } from '@/core/images';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
+import { BackButton, Button, Card, DetailHero, DetailPanel, FactRow, FootBar, HeroButton, Icon, OfflineBanner, StatusShade, Text, WhatsAppIcon, useTheme, type IconName } from '@/ui';
+import { Loader } from '@/ui/Loader';
+import { lightTap } from '@/ui/motion';
+import { PullRefresh } from '@/ui/PullRefresh';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
-import { extraDescription, tripLength, leadPrice, money, stageLabel, tripDates, tripWhatsApp, upcomingDepartures, useSite, useTrip } from './data';
-import { TripCover } from './TripCover';
-import { Loader } from '@/ui/Loader';
-import { PullRefresh } from '@/ui/PullRefresh';
+import { BlockTitle } from '../experiences/TabTopBar';
+import { useSaveItem } from '../experiences/useSaveItem';
+import { extraDescription, leadPrice, money, stageLabel, tripDates, tripLength, tripWhatsApp, upcomingDepartures, useSite, useTrip } from './data';
+import { serviceIcon } from './services';
 
 /**
- * One trip, as on the website's trip page: photos, the key facts, then
- * Overview, Itinerary, Package and Dates. "Join Trip" opens the in-app
- * application form; paying and sending the receipt follow on the booking page.
+ * One trip, as on the website's trip page: photos, a date to choose, what it is, what
+ * is included and not, the plan day by day, the facts and the terms, on one page.
+ * "Join Trip" opens the in-app application form on the chosen date; paying and sending
+ * the receipt follow on the booking page.
  */
-
-type Tab = 'overview' | 'itinerary' | 'package' | 'dates';
-const TABS: Tab[] = ['overview', 'itinerary', 'package', 'dates'];
-
 export function TripScreen({ slug }: { slug: string }) {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
-  const { width } = useWindowDimensions();
-  const [tab, setTab] = useState<Tab>('overview');
-  const [photoIndex, setPhotoIndex] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
   const query = useTrip(slug);
   const site = useSite();
+  const saveOf = useSaveItem('TRIP');
   const pull = usePullRefresh(query.refetch);
   const locale = i18n.language === 'sw' ? 'sw-TZ' : 'en-GB';
   const webUrl = `${WEBSITE_URL}/travel/${encodeURIComponent(slug)}`;
-
-  const circle = (icon: 'chevron-back' | 'share-outline', label: string, onPress: () => void) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}>
-      <Ionicons name={icon} size={icon === 'chevron-back' ? 22 : 20} color="#17212b" />
-    </Pressable>
-  );
-  const back = circle('chevron-back', tr('common.back'), () => (router.canGoBack() ? router.back() : router.replace('/travel')));
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/travel'));
 
   const trip = query.data;
   if (!trip) {
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
         <OfflineBanner />
-        <View style={{ padding: t.space[4] }}>{back}</View>
+        <View style={{ padding: t.space[4] }}><BackButton onPress={goBack} /></View>
         {query.isError ? (
           <Card style={{ margin: t.space[4] }}>
             <Text>{tr('travel.tripError')}</Text>
@@ -62,216 +54,193 @@ export function TripScreen({ slug }: { slug: string }) {
   }
 
   const upcoming = upcomingDepartures(trip.departures);
-  const next = upcoming[0];
+  // The date asked for while it can still be joined, else the first that can, else the next one.
+  const chosen = upcoming.find((d) => d.id === picked && d.bookable) ?? upcoming.find((d) => d.bookable) ?? upcoming[0];
   const photos = [trip.heroImage, ...trip.galleryItems.map((g) => g.src)].map(resolveImage).filter((src, i, all): src is string => !!src && all.indexOf(src) === i);
   const wa = tripWhatsApp(site.data, trip.title);
   // A trip that has taken place shows "Past trip" only: a stage staff set before it ran ("Registration open") would contradict it.
   const stage = trip.isPast ? null : stageLabel(trip.stage);
   const length = tripLength(tr, trip.durationDays, trip.durationNights);
   const share = () => void Share.share({ message: `${trip.title}\n${webUrl}`, url: webUrl, title: trip.title });
-  const join = () => router.push(`/travel/${encodeURIComponent(slug)}/apply` as never);
+  const join = () => router.push(`/travel/${encodeURIComponent(slug)}/apply${chosen?.bookable ? `?departure=${encodeURIComponent(chosen.id)}` : ''}` as never);
   const extra = extraDescription(trip.summary, trip.description);
+  const requirements = trip.requirements ?? [];
+  const save = saveOf(trip.id);
   const facts = ([
-    [tr('travel.fact.departsFrom'), trip.departureCity],
-    [tr('travel.fact.meetingPoint'), trip.meetingPoint],
-    [tr('travel.fact.group'), next ? tr('travel.places', { count: next.capacity }) : null],
-    [tr('travel.fact.minimum'), trip.minParticipants ? tr('travel.travellers', { count: trip.minParticipants }) : null],
-    [tr('travel.fact.maximum'), trip.maxParticipants ? tr('travel.travellers', { count: trip.maxParticipants }) : null],
-    [tr('travel.fact.accommodation'), trip.accommodation],
-    [tr('travel.fact.transport'), trip.transport],
-  ] as [string, string | null][]).filter((f): f is [string, string] => !!f[1]);
+    ['map-pin', tr('travel.fact.departsFrom'), trip.departureCity],
+    ['flag', tr('travel.fact.meetingPoint'), trip.meetingPoint],
+    ['users', tr('travel.fact.group'), chosen?.capacity ? tr('travel.places', { count: chosen.capacity }) : null],
+    ['user', tr('travel.fact.minimum'), trip.minParticipants ? tr('travel.travellers', { count: trip.minParticipants }) : null],
+    ['users', tr('travel.fact.maximum'), trip.maxParticipants ? tr('travel.travellers', { count: trip.maxParticipants }) : null],
+    ['bed-double', tr('travel.fact.accommodation'), trip.accommodation],
+    ['map', tr('travel.fact.transport'), trip.transport],
+  ] as [IconName, string, string | null][]).filter((f): f is [IconName, string, string] => !!f[2]);
 
-  const heading = (text: string) => <Text variant="heading" weight="bold">{text}</Text>;
-  const box = (children: ReactNode, tone: 'plain' | 'cream' | 'warn' = 'plain') => (
-    <View style={{ borderRadius: 12, padding: t.space[4], gap: t.space[2], borderWidth: tone === 'plain' ? 1 : 0, borderColor: t.colors.border, backgroundColor: tone === 'cream' ? t.colors.surfaceRaised : tone === 'warn' ? t.colors.goldSoft : 'transparent' }}>{children}</View>
+  const block = (title: string, children: ReactNode, testID?: string) => (
+    <View testID={testID} style={{ gap: t.space[3], marginTop: t.space[2] }}>
+      <BlockTitle>{title}</BlockTitle>
+      {children}
+    </View>
   );
+  const lines = (items: string[], icon: (line: string) => IconName, muted = false) => (
+    <View style={{ gap: t.space[3] }}>
+      {items.map((line) => (
+        <View key={line} style={{ flexDirection: 'row', gap: t.space[3] }}>
+          <View aria-hidden style={{ paddingTop: 2 }}><Icon name={icon(line)} size={20} color={muted ? t.colors.textMuted : t.colors.text} /></View>
+          <Text tone={muted ? 'muted' : 'default'} style={{ flex: 1 }}>{line}</Text>
+        </View>
+      ))}
+    </View>
+  );
+  const soft = (children: ReactNode) => <View style={{ borderRadius: 14, padding: t.space[4], gap: t.space[2], backgroundColor: t.colors.surfaceRaised }}>{children}</View>;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="trip-page">
-      <ScrollView stickyHeaderIndices={[2]} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 96 }}>
-        {/* Photos */}
-        <View style={{ width, height: width * 0.66, backgroundColor: t.colors.surfaceRaised }}>
-          {photos.length ? (
-            <FlatList
-              data={photos}
-              keyExtractor={(src, i) => `${i}:${src}`}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={(e) => setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-              renderItem={({ item }) => (
-                <View style={{ width, height: width * 0.66 }}>
-                  <TripCover uri={item} slug={trip.slug} label={trip.destinationLabel} accessibilityLabel={trip.title} />
-                </View>
-              )}
-            />
-          ) : null}
-          <SafeAreaView edges={['top']} style={{ position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: t.space[4], paddingTop: t.space[2] }}>
-            {back}
-            {circle('share-outline', tr('xp.share'), share)}
-          </SafeAreaView>
-          {photos.length > 1 ? (
-            <View style={{ position: 'absolute', right: 12, bottom: 28, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: 'rgba(0,0,0,0.6)' }}>
-              <Text variant="caption" weight="semibold" style={{ color: 'white' }}>{`${photoIndex + 1} / ${photos.length}`}</Text>
-            </View>
-          ) : null}
-        </View>
-
-        {/* Key facts */}
-        <View style={{ marginTop: -16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: t.colors.background, paddingHorizontal: t.space[4], paddingTop: t.space[5], gap: t.space[2] }}>
-          <OfflineBanner />
-          <Text variant="title" accessibilityRole="header">{trip.title}</Text>
-          {trip.subtitle ? <Text tone="muted">{trip.subtitle}</Text> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-            <Badge label={trip.isPast ? tr('travel.pastTrip') : tr('travel.groupTrip')} />
-            {stage ? <Badge label={stage} gold /> : null}
-          </View>
-          {next ? <Text tone="muted">{`📅 ${tripDates(next.startDate, next.endDate, locale)} · ${length}`}</Text> : <Text tone="muted">{`🕒 ${length}`}</Text>}
-          {trip.destinationLabel ? <Text tone="muted">{`📍 ${trip.destinationLabel}`}</Text> : null}
-          {next ? <Text tone="muted">{`👥 ${tr('travel.seatsOf', { left: next.seatsLeft, total: next.capacity })}`}</Text> : null}
-          {!trip.isPast ? (
-            <Text variant="heading" weight="bold">
-              {`💳 ${leadPrice(trip, next)}`}
-              <Text variant="caption" tone="muted">{` ${tr('travel.perPerson')}`}</Text>
-            </Text>
-          ) : null}
-        </View>
-
-        {/* Tabs (sticky) */}
-        <View style={{ flexDirection: 'row', backgroundColor: t.colors.background, borderBottomWidth: 1, borderBottomColor: t.colors.border, paddingHorizontal: t.space[2], marginTop: t.space[3] }} accessibilityRole="tablist">
-          {TABS.map((key) => (
-            <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} testID={`trip-tab-${key}`} style={{ flex: 1, alignItems: 'center', paddingVertical: t.space[3], borderBottomWidth: 2, borderBottomColor: tab === key ? t.colors.focus : 'transparent' }}>
-              <Text variant="label" weight="semibold" tone={tab === key ? 'default' : 'muted'} numberOfLines={1} adjustsFontSizeToFit>{tr(`travel.tab.${key}`)}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <View style={{ padding: t.space[4], gap: t.space[6] }}>
-          {tab === 'overview' ? (
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 120 }}>
+        <DetailHero
+          images={photos}
+          label={trip.title}
+          left={<HeroButton icon="chevron-left" label={tr('common.back')} onPress={goBack} testID="back-button" />}
+          right={
             <>
-              <Text variant="heading" weight="regular">{trip.summary}</Text>
-              {extra ? <Text>{extra}</Text> : null}
-              {facts.length ? (
-                <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.colors.border }}>
-                  {facts.map(([label, value], i) => (
-                    <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.space[3], paddingHorizontal: t.space[4], paddingVertical: t.space[3], borderTopWidth: i ? 1 : 0, borderTopColor: t.colors.border }}>
-                      <Text tone="muted">{label}</Text>
-                      <Text weight="semibold" style={{ flexShrink: 1, textAlign: 'right' }}>{value}</Text>
+              <HeroButton icon="share-2" label={tr('xp.share')} onPress={share} testID="trip-share" />
+              {save ? <HeroButton icon="heart" label={save.on ? tr('explore.unsave', { title: trip.title }) : tr('explore.save', { title: trip.title })} onPress={save.toggle} on={save.on} testID="trip-save" /> : null}
+            </>
+          }
+        />
+        <DetailPanel>
+          <OfflineBanner />
+          <View style={{ gap: 4 }}>
+            {trip.destinationLabel ? <Text variant="caption" tone="muted">{trip.destinationLabel}</Text> : null}
+            <Text variant="title" accessibilityRole="header">{trip.title}</Text>
+            {trip.subtitle ? <Text tone="muted">{trip.subtitle}</Text> : null}
+            <Text tone="muted">{length}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], marginTop: t.space[2] }}>
+              <Badge label={trip.isPast ? tr('travel.pastTrip') : tr('travel.groupTrip')} />
+              {stage ? <Badge label={stage} gold /> : null}
+            </View>
+          </View>
+          {trip.isPast ? <Text tone="muted">{tr('travel.pastBody')}</Text> : null}
+
+          {upcoming.length ? block(
+            tr('travel.chooseDate'),
+            <View accessibilityRole="radiogroup" accessibilityLabel={tr('travel.chooseDate')} style={{ borderRadius: 14, borderWidth: 1, borderColor: t.colors.border, overflow: 'hidden' }}>
+              {upcoming.map((d, i) => {
+                const on = d.bookable && d.id === chosen?.id;
+                const ink = on ? t.picked.ink : t.colors.text;
+                const quiet = on ? t.picked.ink : t.colors.textMuted;
+                return (
+                  <Pressable
+                    key={d.id}
+                    onPress={() => {
+                      if (!on) lightTap();
+                      setPicked(d.id);
+                    }}
+                    disabled={!d.bookable}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on, disabled: !d.bookable }}
+                    testID={`trip-date-${i}`}
+                    style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[4], paddingVertical: t.space[3], borderTopWidth: i ? 1 : 0, borderTopColor: t.colors.border, backgroundColor: on ? t.picked.fill : t.colors.surface }}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text weight="bold" style={{ color: ink }}>{tripDates(d.startDate, d.endDate, locale)}</Text>
+                      <Text variant="caption" style={{ color: quiet }}>{tr('travel.seatsOf', { left: d.seatsLeft, total: d.capacity })}</Text>
+                      <Text variant="caption" weight="semibold" style={{ color: quiet }}>{`${money(d.price, trip.currency)} ${tr('travel.perPerson')}`}</Text>
+                      {d.bookingDeadline ? <Text variant="caption" style={{ color: quiet }}>{tr('travel.applyBy', { date: new Date(d.bookingDeadline).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}</Text> : null}
+                    </View>
+                    {on ? <Icon name="check" size={22} color={t.picked.ink} /> : !d.bookable ? <Text variant="caption" weight="bold" tone="muted">{d.seatsLeft === 0 ? tr('travel.full') : tr('travel.closed')}</Text> : null}
+                  </Pressable>
+                );
+              })}
+            </View>,
+            'trip-dates',
+          ) : null}
+
+          <View style={{ gap: t.space[3], marginTop: t.space[2] }}>
+            <Text>{trip.summary}</Text>
+            {extra ? <Text>{extra}</Text> : null}
+            {trip.videoUrl ? <Button label={tr('travel.watchVideo')} icon="play" variant="secondary" onPress={() => void openLink(trip.videoUrl!, router)} /> : null}
+          </View>
+
+          {trip.includes.length ? block(tr('travel.included'), lines(trip.includes, serviceIcon), 'trip-included') : null}
+          {block(
+            tr('travel.notIncluded'),
+            trip.excludes.length ? lines(trip.excludes, () => 'x', true) : <Text tone="muted">{tr('travel.notIncludedEmpty')}</Text>,
+            'trip-not-included',
+          )}
+          {trip.toConfirm.length ? soft(<><Text weight="bold">{tr('travel.stillConfirming')}</Text>{lines(trip.toConfirm, () => 'clock')}</>) : null}
+
+          {block(
+            tr('travel.dayByDay'),
+            trip.itinerary.length ? trip.itinerary.map((day, i) => (
+              <View key={day.dayNumber} style={{ flexDirection: 'row', gap: t.space[3] }}>
+                <View aria-hidden style={{ alignItems: 'center' }}>
+                  <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceRaised }}><Text variant="caption" weight="bold" maxFontSizeMultiplier={1.2}>{String(day.dayNumber)}</Text></View>
+                  {i < trip.itinerary.length - 1 ? <View style={{ flex: 1, width: 1, marginTop: 6, backgroundColor: t.colors.borderStrong }} /> : null}
+                </View>
+                <View style={{ flex: 1, gap: 6, paddingBottom: t.space[3] }}>
+                  <Text variant="caption" tone="muted">{`${tr('travel.day', { n: day.dayNumber })}${day.label ? ` · ${day.label}` : ''}`}</Text>
+                  <Text weight="bold">{day.title}</Text>
+                  {day.summary ? <Text tone="muted">{day.summary}</Text> : null}
+                  {day.stops.map((stop) => (
+                    <View key={stop.name} style={{ gap: 2 }}>
+                      <Text weight="semibold">
+                        {stop.name}
+                        {stop.provisional ? <Text variant="caption" tone="muted">{`  ${tr('travel.toBeConfirmed')}`}</Text> : null}
+                      </Text>
+                      {stop.detail ? <Text variant="caption" tone="muted">{stop.detail}</Text> : null}
                     </View>
                   ))}
+                  {day.accommodation ? <Text variant="caption" tone="muted">{tr('travel.overnight', { place: day.accommodation })}</Text> : null}
                 </View>
-              ) : null}
-              {trip.videoUrl ? <Button label={tr('travel.watchVideo')} variant="secondary" onPress={() => void openLink(trip.videoUrl!, router)} /> : null}
-              {box(
-                <>
-                  <Text weight="bold">{`🔒 ${tr('travel.groupTitle')}`}</Text>
-                  <Text tone="muted">{tr('travel.groupBody')}</Text>
-                  <Button label={tr('travel.myTripGroups')} variant="secondary" full={false} onPress={() => router.push('/chats')} />
-                </>,
-                'cream',
-              )}
-            </>
-          ) : null}
+              </View>
+            )) : <Text tone="muted">{tr('travel.noItinerary')}</Text>,
+            'trip-days',
+          )}
 
-          {tab === 'itinerary' ? (
-            trip.itinerary.length ? (
-              trip.itinerary.map((day) => (
-                <View key={day.dayNumber}>
-                  {box(
-                    <>
-                      <Text variant="caption" weight="bold" style={{ color: t.colors.highlightText, letterSpacing: 1 }}>{`${tr('travel.day', { n: day.dayNumber })}${day.label ? ` · ${day.label}` : ''}`.toUpperCase()}</Text>
-                      <Text variant="heading" weight="bold">{day.title}</Text>
-                      {day.summary ? <Text tone="muted">{day.summary}</Text> : null}
-                      {day.stops.map((stop) => (
-                        <View key={stop.name} style={{ borderLeftWidth: 2, borderLeftColor: t.colors.border, paddingLeft: t.space[3], gap: 2 }}>
-                          <Text weight="semibold">
-                            {stop.name}
-                            {stop.provisional ? <Text variant="caption" style={{ color: t.colors.highlightText }}>{`  ${tr('travel.toBeConfirmed')}`}</Text> : null}
-                          </Text>
-                          {stop.detail ? <Text variant="caption" tone="muted">{stop.detail}</Text> : null}
-                        </View>
-                      ))}
-                      {day.accommodation ? <Text variant="caption" tone="muted">{tr('travel.overnight', { place: day.accommodation })}</Text> : null}
-                    </>,
-                  )}
-                </View>
-              ))
-            ) : (
-              <Text tone="muted">{tr('travel.noItinerary')}</Text>
-            )
-          ) : null}
+          {facts.length ? block(tr('xp.goodToKnow'), facts.map(([icon, label, value]) => <FactRow key={label} icon={icon} title={value} sub={label} />)) : null}
+          {requirements.length ? block(tr('travel.whatToBring'), lines(requirements, () => 'check')) : null}
 
-          {tab === 'package' ? (
+          {!trip.isPast ? block(
+            tr('travel.apply.price'),
             <>
-              {trip.includes.length ? box(<>{heading(tr('travel.included'))}{trip.includes.map((line) => <Text key={line}><Text style={{ color: t.colors.success }}>✓ </Text>{line}</Text>)}</>, 'cream') : null}
-              {box(
-                <>
-                  {heading(tr('travel.notIncluded'))}
-                  {trip.excludes.length ? trip.excludes.map((line) => <Text key={line}>{`— ${line}`}</Text>) : <Text tone="muted">{tr('travel.notIncludedEmpty')}</Text>}
-                </>,
-              )}
-              {trip.toConfirm.length ? box(<><Text weight="bold" style={{ color: t.colors.highlightText }}>{tr('travel.stillConfirming')}</Text>{trip.toConfirm.map((line) => <Text key={line}>{line}</Text>)}</>, 'warn') : null}
-              {trip.requirements.length ? <View style={{ gap: t.space[2] }}>{heading(tr('travel.whatToBring'))}{trip.requirements.map((line) => <Text key={line}>{`• ${line}`}</Text>)}</View> : null}
-              {trip.cancellationPolicy ? <View style={{ gap: t.space[2] }}>{heading(tr('travel.cancellation'))}<Text>{trip.cancellationPolicy}</Text></View> : null}
-            </>
-          ) : null}
-
-          {tab === 'dates' ? (
-            <>
-              {trip.isPast ? <Text tone="muted">{tr('travel.pastBody')}</Text> : null}
-              {upcoming.map((d) => (
-                <View key={d.id}>
-                  {box(
-                    <>
-                      <Text weight="bold">{tripDates(d.startDate, d.endDate, locale)}</Text>
-                      <Text tone="muted">{tr('travel.seatsOf', { left: d.seatsLeft, total: d.capacity })}</Text>
-                      <Text weight="semibold">{`${money(d.price, trip.currency)} ${tr('travel.perPerson')}`}</Text>
-                      {d.bookingDeadline ? <Text variant="caption" tone="muted">{tr('travel.applyBy', { date: new Date(d.bookingDeadline).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}</Text> : null}
-                      {!d.bookable ? <Badge label={d.seatsLeft === 0 ? tr('travel.full') : tr('travel.closed')} /> : null}
-                    </>,
-                  )}
-                </View>
+              {trip.priceTiers.filter((tier) => tier.currency !== trip.currency).map((tier) => (
+                <Text key={tier.label}>{`${tier.label}: ${money(tier.amount, tier.currency)}`}</Text>
               ))}
-              {!trip.isPast ? (
-                <View style={{ gap: t.space[1] }}>
-                  {trip.priceTiers.filter((tier) => tier.currency !== trip.currency).map((tier) => (
-                    <Text key={tier.label} tone="muted">{`${tier.label}: ${money(tier.amount, tier.currency)}`}</Text>
-                  ))}
-                  <Text variant="caption" tone="muted">{tr('travel.priceNote')}</Text>
-                  {trip.depositAmount ? (
-                    box(
-                      <>
-                        <Text weight="semibold">{tr('travel.deposit', { amount: money(trip.depositAmount, trip.currency) })}</Text>
-                        <Text tone="muted">{tr('travel.balance', { amount: money(Math.max(0, (next?.price ?? trip.basePrice) - trip.depositAmount), trip.currency) })}</Text>
-                      </>,
-                      'warn',
-                    )
-                  ) : null}
-                  {trip.paymentInstructions ? <Text tone="muted">{trip.paymentInstructions}</Text> : null}
-                  <Text variant="caption" tone="muted">{tr('travel.paymentNote')}</Text>
-                </View>
+              <Text variant="caption" tone="muted">{tr('travel.priceNote')}</Text>
+              {trip.depositAmount ? soft(
+                <>
+                  <Text weight="semibold">{tr('travel.deposit', { amount: money(trip.depositAmount, trip.currency) })}</Text>
+                  <Text tone="muted">{tr('travel.balance', { amount: money(Math.max(0, (chosen?.price ?? trip.basePrice) - trip.depositAmount), trip.currency) })}</Text>
+                </>,
               ) : null}
-            </>
+              {trip.paymentInstructions ? <Text tone="muted">{trip.paymentInstructions}</Text> : null}
+              <Text variant="caption" tone="muted">{tr('travel.paymentNote')}</Text>
+            </>,
+            'trip-price',
           ) : null}
-        </View>
+          {trip.cancellationPolicy ? block(tr('travel.cancellation'), <Text>{trip.cancellationPolicy}</Text>) : null}
+
+          {soft(
+            <>
+              <FactRow icon="lock" title={tr('travel.groupTitle')} sub={tr('travel.groupBody')} />
+              <Button label={tr('travel.myTripGroups')} variant="secondary" onPress={() => router.push('/chats')} />
+            </>,
+          )}
+        </DetailPanel>
       </ScrollView>
 
-      {/* The two actions always within reach, as on the website. */}
-      <SafeAreaView edges={['bottom']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: t.space[2], paddingHorizontal: t.space[4], paddingTop: t.space[3], paddingBottom: t.space[3], borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: t.colors.background }}>
-        {!trip.isPast ? (
-          <View style={{ flex: 1 }}>
-            <Button label={tr('travel.joinTrip')} onPress={join} />
-          </View>
-        ) : null}
-        {wa ? (
-          <View style={{ flex: trip.isPast ? 1 : undefined }}>
-            <Pressable onPress={() => void openLink(wa, router)} accessibilityRole="link" accessibilityLabel={tr('travel.whatsapp')} style={{ height: 48, paddingHorizontal: t.space[5], borderRadius: t.radius.button, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.borderControl, backgroundColor: t.panel }}>
-              <Ionicons name="logo-whatsapp" size={18} color={t.colors.text} />
-              <Text weight="bold">{trip.isPast ? tr('travel.askWhatsApp') : tr('travel.whatsapp')}</Text>
+      {!trip.isPast || wa ? (
+        <FootBar title={trip.isPast ? undefined : leadPrice(trip, chosen)} note={trip.isPast ? undefined : tr('travel.perPerson')} testID="trip-foot">
+          {wa ? (
+            <Pressable onPress={() => void openLink(wa, router)} accessibilityRole="link" accessibilityLabel={trip.isPast ? tr('travel.askWhatsApp') : tr('travel.whatsapp')} testID="trip-whatsapp" style={{ height: 48, width: trip.isPast ? undefined : 48, flex: trip.isPast ? 1 : undefined, borderRadius: t.radius.button, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.borderControl, backgroundColor: t.panel }}>
+              <WhatsAppIcon size={20} color={t.colors.text} />
+              {trip.isPast ? <Text weight="bold">{tr('travel.askWhatsApp')}</Text> : null}
             </Pressable>
-          </View>
-        ) : null}
-      </SafeAreaView>
+          ) : null}
+          {!trip.isPast ? <Button label={tr('travel.joinTrip')} onPress={join} grow testID="trip-join" /> : null}
+        </FootBar>
+      ) : null}
       <StatusShade />
     </View>
   );

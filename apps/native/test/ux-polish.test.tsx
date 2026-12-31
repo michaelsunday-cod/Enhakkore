@@ -98,17 +98,17 @@ describe('member profile as a card', () => {
     await withQueries(<MemberScreen username="skade" />);
     const card = await screen.findByTestId('member-card');
     expect(within(card).getByText('Skade')).toBeTruthy();
-    expect(within(card).getByText('@skade')).toBeTruthy();
+    expect(within(card).getByText('skade')).toBeTruthy();
     expect(within(card).getByText('Runs on Sundays.')).toBeTruthy();
     const row = await within(card).findByTestId('member-actions');
     expect(within(row).getByTestId('member-message')).toBeTruthy();
     expect(within(row).getByTestId('member-follow')).toBeTruthy();
     expect(within(row).getByTestId('member-friend')).toBeTruthy();
     // No loose red links on the page any more.
-    expect(screen.queryByText('Block @skade')).toBeNull();
+    expect(screen.queryByText('Block skade')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('member-menu'));
-    await fireEvent.press(await screen.findByText('Block @skade'));
+    await fireEvent.press(await screen.findByText('Block skade'));
     // A themed confirm (not the grey system alert) asks first; nothing happens until yes.
     expect(alert).not.toHaveBeenCalled();
     expect(mockBlock).not.toHaveBeenCalled();

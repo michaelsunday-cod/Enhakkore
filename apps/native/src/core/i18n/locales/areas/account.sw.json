@@ -306,7 +306,7 @@
       "checkedIn": "ameingia",
       "attended": "alihudhuria",
       "markAttended": "Weka alihudhuria",
-      "attendedTick": "✓ Alihudhuria",
+      "attendedTick": "Alihudhuria",
       "markedAttended": "{{name}} amewekwa kuwa alihudhuria.",
       "attendanceRemoved": "Mahudhurio yameondolewa.",
       "perDate": "Waliosajiliwa kwa kila tarehe — mahudhurio",
@@ -337,7 +337,7 @@
       },
       "eventNote": "Usajili na malipo ya matukio yanashughulikiwa na timu ya Enhakkore. Hapa unaweza kuwaingiza watu, kufungua gumzo na kuona ukurasa wa tukio.",
       "attendees": "Pasi",
-      "search": "Tafuta kwa jina, @jinalamtumiaji au kumbukumbu",
+      "search": "Tafuta kwa jina, jinalamtumiaji au kumbukumbu",
       "noAttendees": "Bado hakuna mtu hapa.",
       "noList": "Orodha ya kuingiza ya tukio hili inasimamiwa na timu ya Enhakkore.",
       "notYours": "Hili si tukio unalosimamia. Uliza timu ya Enhakkore kama unadhani linapaswa kuwa lako.",
@@ -357,7 +357,7 @@
       }
     },
     "privacy": {
-      "intro": "“Kila mtu” inajumuisha watu ambao hawajaingia, kwenye kadi yako ya umma (@{{username}}). Namba yako ya simu na barua pepe hazionyeshwi kwa mtu yeyote.",
+      "intro": "“Kila mtu” inajumuisha watu ambao hawajaingia, kwenye kadi yako ya umma ({{username}}). Namba yako ya simu na barua pepe hazionyeshwi kwa mtu yeyote.",
       "whoSees": "Nani anaweza kuona kila sehemu",
       "field": {
         "bio": "Kuhusu wewe",

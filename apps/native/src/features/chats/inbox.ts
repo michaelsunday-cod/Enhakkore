@@ -5,6 +5,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/core/api';
 import { watchInbox } from '@/core/realtime';
 
+export type PreviewKind = 'photo' | 'video' | 'voice' | 'file' | 'removed';
+
+const KINDS: Record<string, PreviewKind> = { IMAGE: 'photo', VIDEO: 'video', VOICE: 'voice', AUDIO: 'voice', DOCUMENT: 'file', REMOVED: 'removed' };
+
+/** Private chats name a file in brackets ("[image]"); group chats send the kind itself. */
+export function previewKindOf(preview: string | null | undefined, kind?: string | null): PreviewKind | null {
+  if (kind) return KINDS[kind] ?? null;
+  if (preview === 'Message removed') return 'removed';
+  const named = /^\[(image|video|voice|audio|document)\]$/.exec(preview ?? '');
+  return named ? KINDS[named[1]!.toUpperCase()]! : null;
+}
+
 export interface InboxRow {
   key: string;
   kind: 'direct' | 'group';
@@ -15,6 +27,8 @@ export interface InboxRow {
   /** Who wrote the last message ("You", a name) or null. */
   author: string | null;
   preview: string | null;
+  /** What the last message is when it is not words. */
+  previewKind?: PreviewKind | null;
   at: string | null;
   unread: number;
   muted: boolean;
@@ -28,7 +42,7 @@ export interface InboxRow {
 
 /** Community chats (and the groups in them); every other group chat belongs under Activities & Events. */
 export const COMMUNITY_SUBJECTS = ['COMMUNITY', 'GAMING_GROUP'];
-export const isCommunityChat = (row: InboxRow) => !!row.subjectType && COMMUNITY_SUBJECTS.includes(row.subjectType);
+export const isCommunityChat = (row: { subjectType?: string }) => !!row.subjectType && COMMUNITY_SUBJECTS.includes(row.subjectType);
 
 export const directRow = (d: DirectSummary): InboxRow => ({
   key: `d-${d.id}`,
@@ -38,6 +52,7 @@ export const directRow = (d: DirectSummary): InboxRow => ({
   image: d.member.avatarUrl,
   author: d.lastMessage?.mine ? 'you' : null,
   preview: d.lastMessage?.preview ?? null,
+  previewKind: previewKindOf(d.lastMessage?.preview),
   at: d.lastMessage?.createdAt ?? d.updatedAt,
   unread: d.unread,
   muted: d.muted,
@@ -51,6 +66,7 @@ export const groupRow = (g: GroupSummary): InboxRow => ({
   image: g.image,
   author: g.lastAuthor ?? g.lastMessage?.author.name ?? null,
   preview: g.lastMessage?.body ?? null,
+  previewKind: previewKindOf(null, g.lastMessage?.kind),
   at: g.lastMessage?.createdAt ?? null,
   unread: g.unreadCount,
   muted: false,

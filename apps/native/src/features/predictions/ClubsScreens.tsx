@@ -1,15 +1,17 @@
 import type { SportsFixture, SportsMatchPage, SportsLineupPlayer } from '@enhakkore/api-client';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Button, Card, Text, useTheme } from '@/ui';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { Button, Card, Icon, SegmentedTabs, Text, useDarkSide, useTheme } from '@/ui';
 import { Chips } from '../explore/Chips';
-import { eventIcon, failedParts, leagueEmptyKind, leagueTabs, matchState, useLeague, useLeagues, useMatchDetail, useTeam, type LeagueTab } from './clubs';
-import { Answer, Crest, DetailFrame, Empty, LinkRow, MatchList, Panel, SectionTitle, Tables, openLeague, openTeam, useLocale } from './clubsParts';
+import { eventKind, failedParts, leagueEmptyKind, leagueTabs, matchState, rankIn, useLeague, useLeagues, useMatchDetail, useTeam, type EventKind, type LeagueTab } from './clubs';
+import { Answer, Crest, DetailFrame, Empty, LinkRow, MatchList, Panel, SectionTitle, Tables, openLeague, openTeam, useLocale, type Followed } from './clubsParts';
+import { Scoreboard } from './Scoreboard';
 
-/** The followed leagues' slugs, so a competition opens its page only when there is one. */
-function useFollowed() {
+/** The followed leagues (slug → country), so a competition opens its page only when there is one. */
+function useFollowed(): Followed {
   const leagues = useLeagues();
-  return useMemo(() => new Set((leagues.data?.items ?? []).map((l) => l.slug)), [leagues.data]);
+  return useMemo(() => new Map((leagues.data?.items ?? []).map((l) => [l.slug, l.countryName ?? null])), [leagues.data]);
 }
 
 /* ------------------------------- League ------------------------------- */
@@ -60,7 +62,7 @@ export function LeagueScreen({ slug }: { slug: string }) {
               {tab ? (
                 <>
                   {tabs.length > 1 ? (
-                    <Chips items={tabs.map((k) => ({ key: k, label: tr(`clubs.leagueTab.${k}`) }))} selected={tab} onSelect={(k) => setPicked(k as LeagueTab)} label={d.league.name} />
+                    <SegmentedTabs variant="underline" items={tabs.map((k) => ({ key: k, label: tr(`clubs.leagueTab.${k}`) }))} selected={tab} onSelect={setPicked} label={d.league.name} />
                   ) : (
                     <SectionTitle>{tr(`clubs.leagueTab.${tab}`)}</SectionTitle>
                   )}
@@ -103,19 +105,20 @@ export function TeamScreen({ id }: { id: string }) {
   const q = useTeam(id);
   const followed = useFollowed();
   const [tab, setTab] = useState<TeamTab>('fixtures');
+  const soft = useDarkSide().colors.textMuted;
   const name = q.data && q.data.available ? q.data.team.name : tr('clubs.team');
   return (
     <DetailFrame title={name} onRefresh={q.refetch} testID="clubs-team-screen">
       <Answer q={q}>
         {(d) => (
           <View style={{ gap: t.space[3] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-              <Crest uri={d.team.logo} size={56} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[4], padding: t.space[4], borderRadius: 20, borderWidth: 1, borderColor: t.name === 'dark' ? t.colors.border : t.colors.header, backgroundColor: t.colors.header }}>
+              {d.team.logo ? <Crest uri={d.team.logo} size={60} /> : null}
               <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="heading" weight="bold">{d.team.name}</Text>
-                {d.team.country ? <Text tone="muted">{d.team.country}</Text> : null}
-                {d.team.founded ? <Text variant="caption" tone="muted">{tr('clubs.founded', { year: String(d.team.founded) })}</Text> : null}
-                {d.team.venue ? <Text variant="caption" tone="muted" numberOfLines={2}>🏟️ {d.team.venue}</Text> : null}
+                <Text variant="title" style={{ color: t.colors.onHeader }}>{d.team.name}</Text>
+                {d.team.country ? <Text style={{ color: soft }}>{d.team.country}</Text> : null}
+                {d.team.founded ? <Text variant="caption" style={{ color: soft }}>{tr('clubs.founded', { year: String(d.team.founded) })}</Text> : null}
+                {d.team.venue ? <Text variant="caption" numberOfLines={2} style={{ color: soft }}>{d.team.venue}</Text> : null}
               </View>
             </View>
             {d.competitions.length ? (
@@ -128,15 +131,17 @@ export function TeamScreen({ id }: { id: string }) {
                       disabled={!opens}
                       onPress={() => c.slug && openLeague(c.slug)}
                       accessibilityRole={opens ? 'link' : undefined}
-                      style={{ paddingHorizontal: t.space[3], paddingVertical: 6, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}
+                      hitSlop={4}
+                      style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}
                     >
-                      <Text variant="caption" weight="semibold">{c.name}{opens ? ' ›' : ''}</Text>
+                      <Text variant="caption" weight="semibold">{c.name}</Text>
+                      {opens ? <Icon name="chevron-right" size={14} color={t.colors.textMuted} /> : null}
                     </Pressable>
                   );
                 })}
               </View>
             ) : null}
-            <Chips items={(['fixtures', 'results', 'squad'] as TeamTab[]).map((k) => ({ key: k, label: tr(`clubs.teamTab.${k}`) }))} selected={tab} onSelect={(k) => setTab(k as TeamTab)} label={d.team.name} />
+            <SegmentedTabs variant="underline" items={(['fixtures', 'results', 'squad'] as TeamTab[]).map((k) => ({ key: k, label: tr(`clubs.teamTab.${k}`) }))} selected={tab} onSelect={setTab} label={d.team.name} />
             {tab === 'fixtures' ? <MatchList items={d.upcoming} empty={tr('clubs.noUpcoming')} followed={followed} showDate /> : null}
             {tab === 'results' ? <MatchList items={d.results} empty={tr('clubs.noResultsYet')} followed={followed} showDate /> : null}
             {tab === 'squad' ? <Squad squad={d.squad} /> : null}
@@ -185,20 +190,21 @@ export function ClubMatchScreen({ id }: { id: string }) {
   const followed = useFollowed();
   const [tab, setTab] = useState<MatchTab>('summary');
   const d = q.data && q.data.available ? q.data : null;
-  const title = d ? `${d.fixture.home.name} – ${d.fixture.away.name}` : tr('clubs.match');
+  const slug = d?.fixture.league.slug;
+  // Line-ups and numbers are always looked for, so their tabs stay and say when there is nothing yet; the rest shows only with data.
   const tabs: MatchTab[] = d
     ? (['summary', 'lineups', 'stats', 'h2h', 'form', 'table'] as MatchTab[]).filter(
-        (k) => k === 'summary' || (k === 'lineups' && d.lineups.length) || (k === 'stats' && d.statistics.length) || (k === 'h2h' && d.h2h.length) || (k === 'form' && (d.form.home.length || d.form.away.length)) || (k === 'table' && d.table.length),
+        (k) => k === 'summary' || k === 'lineups' || k === 'stats' || (k === 'h2h' && d.h2h.length) || (k === 'form' && (d.form.home.length || d.form.away.length)) || (k === 'table' && d.table.length),
       )
     : ['summary'];
   const shown = tabs.includes(tab) ? tab : 'summary';
   return (
-    <DetailFrame title={title} onRefresh={q.refetch} testID="clubs-match-screen">
+    <DetailFrame title={d?.fixture.league.name ?? tr('clubs.match')} onTitlePress={slug && followed.has(slug) ? () => openLeague(slug) : undefined} onRefresh={q.refetch} testID="clubs-match-screen">
       <Answer q={q}>
         {(m) => (
-          <View style={{ gap: t.space[3] }}>
-            <Scoreboard m={m} followed={followed} />
-            {tabs.length > 1 ? <Chips items={tabs.map((k) => ({ key: k, label: tr(`clubs.matchTab.${k}`) }))} selected={shown} onSelect={(k) => setTab(k as MatchTab)} label={title} /> : null}
+          <View style={{ gap: t.space[4] }}>
+            <MatchScore m={m} />
+            <SegmentedTabs variant="underline" scrollable items={tabs.map((k) => ({ key: k, label: tr(`clubs.matchTab.${k}`) }))} selected={shown} onSelect={setTab} label={`${m.fixture.home.name} – ${m.fixture.away.name}`} testID="match-tab" />
             {shown === 'summary' ? <Summary m={m} /> : null}
             {shown === 'lineups' ? <Lineups m={m} /> : null}
             {shown === 'stats' ? <Stats m={m} /> : null}
@@ -219,70 +225,84 @@ export function ClubMatchScreen({ id }: { id: string }) {
   );
 }
 
-function Scoreboard({ m, followed }: { m: SportsMatchPage; followed: Set<string> }) {
-  const t = useTheme();
+function MatchScore({ m }: { m: SportsMatchPage }) {
   const { tr, locale } = useLocale();
   const f = m.fixture;
   const state = matchState(f, locale);
   const scored = f.score.home != null && f.score.away != null;
   const when = new Date(f.date).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-  const slug = f.league.slug;
-  const team = (x: SportsFixture['home']) => (
-    <Pressable onPress={() => openTeam(x.id)} accessibilityRole="link" accessibilityLabel={x.name} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-      <Crest uri={x.logo} size={52} />
-      <Text weight="semibold" center numberOfLines={2}>{x.name}</Text>
-    </Pressable>
-  );
+  const top = state.kind === 'time' ? when : state.text === 'FT' ? tr('predictions.fullTime') : state.text;
+  const team = (x: SportsFixture['home']) => {
+    const rank = rankIn(m.table, x.id);
+    return { name: x.name, logo: x.logo, note: rank ? tr('football.place', { place: rank }) : null, onPress: () => openTeam(x.id) };
+  };
   return (
-    <Panel title={f.league.name + (f.league.round ? ` · ${f.league.round}` : '')} logo={f.league.logo} onTitlePress={slug && followed.has(slug) ? () => openLeague(slug) : undefined}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[4], gap: t.space[2] }} accessible accessibilityLabel={`${f.home.name} ${f.score.home ?? ''} – ${f.score.away ?? ''} ${f.away.name}, ${state.text}`}>
-        {team(f.home)}
-        <View style={{ alignItems: 'center', minWidth: 90, gap: 4 }}>
-          <Text variant="title" weight="bold" style={{ color: f.live ? t.colors.danger : t.colors.text }}>{scored ? `${f.score.home} – ${f.score.away}` : 'vs'}</Text>
-          <Text variant="caption" weight="bold" style={{ color: f.live ? t.colors.danger : t.colors.textFaint }}>{state.kind === 'time' ? when : state.text}</Text>
-          {f.live ? <Text variant="caption" tone="muted">{tr('clubs.updatesLive')}</Text> : null}
-        </View>
-        {team(f.away)}
-      </View>
-    </Panel>
+    <Scoreboard
+      live={f.live}
+      top={top}
+      home={team(f.home)}
+      away={team(f.away)}
+      score={scored ? `${f.score.home} – ${f.score.away}` : null}
+      foot={[f.league.round, state.kind === 'time' ? null : when, f.venue, f.live ? tr('clubs.updatesLive') : null]}
+      label={`${f.home.name} ${f.score.home ?? ''} – ${f.score.away ?? ''} ${f.away.name}, ${state.text}`}
+    />
   );
+}
+
+/** The referee's yellow card is yellow in both themes. */
+const BOOKED = '#F2C230';
+
+/** What happened: a ball, a card in its own colour, two arrows for a change. */
+function EventMark({ kind }: { kind: EventKind }) {
+  const t = useTheme();
+  if (kind === 'yellow' || kind === 'red') return <View style={{ width: 13, height: 18, borderRadius: 3, backgroundColor: kind === 'red' ? t.colors.danger : BOOKED }} />;
+  if (kind === 'goal')
+    return (
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={t.colors.text} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round">
+        <Circle cx={12} cy={12} r={9.5} />
+        <Path d="M12 7.8l4 2.9-1.5 4.7h-5L8 10.7zM12 7.8V2.7M16 10.7l4.8-1.6M14.5 15.4l3 4.2M9.5 15.4l-3 4.2M8 10.7L3.2 9.1" />
+      </Svg>
+    );
+  return kind === 'other' ? null : <Icon name={kind === 'sub' ? 'refresh-cw' : 'video'} size={18} />;
 }
 
 function Summary({ m }: { m: SportsMatchPage }) {
   const t = useTheme();
   const { tr } = useLocale();
-  const home = String(m.fixture.home.id);
   const events = [...m.events].sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0));
   const info = [
-    m.fixture.venue ? `🏟️ ${m.fixture.venue}` : null,
-    m.info.city ? `📍 ${m.info.city}` : null,
+    m.info.city,
     m.info.referee ? `${tr('clubs.referee')}: ${m.info.referee}` : null,
     m.info.spectators ? `${tr('clubs.spectators')}: ${m.info.spectators.toLocaleString()}` : null,
     m.info.season ? tr('clubs.season', { season: m.info.season }) : null,
   ].filter(Boolean) as string[];
   return (
-    <View style={{ gap: t.space[3] }}>
+    <View style={{ gap: t.space[4] }}>
       {events.length ? (
-        <Panel title={tr('clubs.events')}>
+        <View accessibilityLabel={tr('clubs.events')}>
           {events.map((e, i) => {
-            const isHome = String(e.teamId) === home;
-            const line = [e.player, e.assist ? `(${e.assist})` : null].filter(Boolean).join(' ') || e.detail;
+            const who = [e.player, e.assist ? `(${e.assist})` : null].filter(Boolean).join(' ');
+            const minute = e.minute != null ? `${e.minute}${e.extra ? `+${e.extra}` : ''}′` : '';
+            const sub = [who ? e.detail || e.type : null, e.team].filter(Boolean).join(', ');
             return (
-              <View key={i} testID="clubs-event" style={{ flexDirection: isHome ? 'row' : 'row-reverse', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.colors.border }}>
-                <Text variant="caption" weight="bold" style={{ width: 36, textAlign: 'center' }}>{e.minute != null ? `${e.minute}′` : ''}</Text>
-                <Text>{eventIcon(e.type, e.detail)}</Text>
-                <Text style={{ flex: 1, textAlign: isHome ? 'left' : 'right' }} numberOfLines={2}>{line}</Text>
+              <View key={i} testID="clubs-event" accessible accessibilityLabel={[minute, who || e.detail, sub].filter(Boolean).join(', ')} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 56, paddingVertical: 8, borderBottomWidth: i === events.length - 1 ? 0 : 1, borderBottomColor: t.colors.border }}>
+                <Text weight="bold" tabular style={{ width: 46 }}>{minute}</Text>
+                <View style={{ width: 24, alignItems: 'center' }}><EventMark kind={eventKind(e.type, e.detail)} /></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text weight="semibold">{who || e.detail || e.type}</Text>
+                  {sub ? <Text variant="caption" tone="muted">{sub}</Text> : null}
+                </View>
               </View>
             );
           })}
-        </Panel>
+        </View>
       ) : (
         <Empty text={m.fixture.live || m.fixture.finished ? tr('clubs.noEvents') : tr('clubs.notStarted')} />
       )}
       {info.length ? (
         <Panel title={tr('clubs.matchInfo')}>
-          <View style={{ padding: t.space[3], gap: 6 }}>
-            {info.map((x) => <Text key={x} variant="caption">{x}</Text>)}
+          <View style={{ padding: t.space[4], gap: 6 }}>
+            {info.map((x) => <Text key={x}>{x}</Text>)}
           </View>
         </Panel>
       ) : null}
@@ -300,6 +320,7 @@ function Lineups({ m }: { m: SportsMatchPage }) {
       {p.pos ? <Text variant="caption" tone="muted">{p.pos}</Text> : null}
     </View>
   );
+  if (!m.lineups.length) return <Empty text={tr('football.lineupsSoon')} />;
   return (
     <View style={{ gap: t.space[3] }}>
       {m.lineups.map((l) => (
@@ -317,29 +338,42 @@ function Lineups({ m }: { m: SportsMatchPage }) {
 
 function Stats({ m }: { m: SportsMatchPage }) {
   const t = useTheme();
+  const { tr } = useLocale();
   const [home, away] = m.statistics;
-  if (!home) return null;
+  if (!home?.items.length) return <Empty text={tr('football.numbersSoon')} />;
+  // Each side's bar grows from the middle; the side with more is darker.
+  const bar = (share: number, more: boolean, end: boolean) => (
+    <View style={{ flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: end ? 'flex-end' : 'flex-start' }}>
+      <View style={{ width: `${Math.round(share * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: more ? t.colors.text : t.colors.borderStrong }} />
+    </View>
+  );
   return (
     <Panel>
-      {home.items.map((s, i) => {
-        const other = away?.items.find((x) => x.type === s.type)?.value ?? null;
-        const a = parseFloat(String(s.value ?? 0)) || 0;
-        const b = parseFloat(String(other ?? 0)) || 0;
-        const share = a + b > 0 ? a / (a + b) : 0.5;
-        return (
-          <View key={s.type} testID="clubs-stat" style={{ paddingHorizontal: t.space[3], paddingVertical: 10, gap: 6, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: t.colors.border }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text weight="bold" style={{ width: 52 }}>{s.value ?? '–'}</Text>
-              <Text variant="caption" tone="muted" center style={{ flex: 1 }}>{s.type}</Text>
-              <Text weight="bold" style={{ width: 52, textAlign: 'right' }}>{other ?? '–'}</Text>
+      <View style={{ padding: t.space[4], gap: t.space[4] }}>
+        <View style={{ flexDirection: 'row', gap: t.space[3] }}>
+          <Text weight="bold" numberOfLines={2} style={{ flex: 1 }}>{home.team}</Text>
+          <Text weight="bold" numberOfLines={2} style={{ flex: 1, textAlign: 'right' }}>{away?.team ?? ''}</Text>
+        </View>
+        {home.items.map((s) => {
+          const other = away?.items.find((x) => x.type === s.type)?.value ?? null;
+          const a = parseFloat(String(s.value ?? 0)) || 0;
+          const b = parseFloat(String(other ?? 0)) || 0;
+          const all = a + b;
+          return (
+            <View key={s.type} testID="clubs-stat" style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text weight="bold" tabular style={{ width: 56 }}>{s.value ?? '–'}</Text>
+                <Text variant="caption" tone="muted" center style={{ flex: 1 }}>{s.type}</Text>
+                <Text weight="bold" tabular style={{ width: 56, textAlign: 'right' }}>{other ?? '–'}</Text>
+              </View>
+              <View aria-hidden style={{ flexDirection: 'row', gap: 6 }}>
+                {bar(all ? a / all : 0, a >= b, true)}
+                {bar(all ? b / all : 0, b >= a, false)}
+              </View>
             </View>
-            <View style={{ flexDirection: 'row', height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-              <View style={{ flex: share, backgroundColor: t.colors.highlight }} />
-              <View style={{ flex: 1 - share, backgroundColor: t.colors.borderStrong }} />
-            </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
     </Panel>
   );
 }

@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { RECAP_REACTIONS, type Recap } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -7,7 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, View } from 'react-native';
 import { Avatar } from '@/features/chats/Avatar';
-import { Text, useTheme } from '@/ui';
+import { Icon, Text, useTheme } from '@/ui';
 import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
 import { useAgo, useRecapActions } from './actions';
@@ -16,9 +15,9 @@ import { recapPath, videoPoster } from './data';
 export { useAgo, useReportReasons } from './actions';
 
 /**
- * One recap, as on the website: author (with ✓ Attended only when verified),
+ * One recap, as on the website: author (with Attended only when verified),
  * photos and videos to swipe through, the activity it belongs to, caption,
- * reactions, comments and share. Tapping 💬 opens the recap with its comments.
+ * reactions, comments and share. Tapping comments opens the recap with its comments.
  */
 export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { recap: Recap; showActivity?: boolean; onOpen?: () => void; onRemoved?: () => void }) {
   const t = useTheme();
@@ -38,8 +37,9 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>{who}</Text>
               {recap.attended ? (
-                <View style={{ borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, backgroundColor: t.colors.successSurface }} accessibilityLabel={tr('recaps.attendedHint')}>
-                  <Text variant="caption" weight="bold" style={{ color: t.colors.success }} testID="recap-attended">{`✓ ${tr('recaps.attended')}`}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, backgroundColor: t.colors.successSurface }} accessibilityLabel={tr('recaps.attendedHint')}>
+                  <Icon name="check" size={12} strokeWidth={3} color={t.colors.success} />
+                  <Text variant="caption" weight="bold" style={{ color: t.colors.success }} testID="recap-attended">{tr('recaps.attended')}</Text>
                 </View>
               ) : null}
             </View>
@@ -48,7 +48,7 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
         </Pressable>
         {hasMenu ? (
           <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={canRestore ? tr('recaps.restore') : recap.canReport ? tr('report.menu') : tr('recaps.removeTitle')} hitSlop={8} testID="recap-menu" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="ellipsis-horizontal" size={20} color={t.colors.textMuted} />
+            <Icon name="ellipsis" size={20} color={t.colors.textMuted} />
           </Pressable>
         ) : null}
       </View>
@@ -60,7 +60,7 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
       ) : null}
 
       {recap.media.length ? (
-        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ backgroundColor: '#000' }}>
+        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ backgroundColor: t.colors.header }}>
           {width ? (
             <FlatList
               data={recap.media}
@@ -76,8 +76,8 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
                   return (
                     <Pressable onPress={() => void WebBrowser.openBrowserAsync(uri)} accessibilityRole="button" accessibilityLabel={tr('recaps.playVideo')} style={{ width, height: width * 1.25, alignItems: 'center', justifyContent: 'center' }}>
                       {poster ? <Image source={{ uri: poster }} style={{ position: 'absolute', width, height: width * 1.25 }} contentFit="cover" /> : null}
-                      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
-                        <Ionicons name="play" size={32} color="#fff" />
+                      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: t.colors.scrim, alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name="play" size={32} color={t.colors.onImage} filled />
                       </View>
                     </Pressable>
                   );
@@ -89,8 +89,8 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
             <View style={{ aspectRatio: 0.8 }} />
           )}
           {recap.media.length > 1 ? (
-            <View style={{ position: 'absolute', right: 8, top: 8, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: 'rgba(0,0,0,0.55)' }}>
-              <Text variant="caption" weight="semibold" style={{ color: '#fff' }}>{`${index + 1}/${recap.media.length}`}</Text>
+            <View style={{ position: 'absolute', right: 8, top: 8, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: t.colors.scrim }}>
+              <Text variant="caption" weight="semibold" style={{ color: t.colors.onImage }}>{`${index + 1}/${recap.media.length}`}</Text>
             </View>
           ) : null}
         </View>
@@ -99,7 +99,7 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
       <View style={{ padding: t.space[3], gap: t.space[2] }}>
         {showActivity ? (
           <Pressable onPress={() => router.push(`/activities/${encodeURIComponent(recap.activity.slug)}`)} accessibilityRole="link" testID="recap-activity" style={{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: t.colors.background }}>
-            <Text variant="caption">📍</Text>
+            <Icon name="map-pin" size={14} color={t.colors.textMuted} />
             <Text variant="caption" weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>{recap.activity.title}</Text>
           </Pressable>
         ) : null}
@@ -115,11 +115,12 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
             );
           })}
           <View style={{ flex: 1 }} />
-          <Pressable onPress={onOpen ?? (() => router.push(recapPath(recap) as never))} accessibilityRole="button" accessibilityLabel={tr('recaps.commentsCount', { count: recap.comments })} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 }} testID="recap-comments">
-            <Text weight="semibold">{`💬 ${recap.comments}`}</Text>
+          <Pressable onPress={onOpen ?? (() => router.push(recapPath(recap) as never))} accessibilityRole="button" accessibilityLabel={tr('recaps.commentsCount', { count: recap.comments })} hitSlop={6} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6 }} testID="recap-comments">
+            <Icon name="message-circle" size={20} />
+            <Text weight="semibold">{recap.comments}</Text>
           </Pressable>
           <Pressable onPress={share} accessibilityRole="button" accessibilityLabel={tr('common.share')} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 }}>
-            <Ionicons name="share-outline" size={20} color={t.colors.text} />
+            <Icon name="send" size={20} />
           </Pressable>
         </View>
         {note ? <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">{note}</Text> : null}

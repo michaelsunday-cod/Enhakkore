@@ -3,6 +3,7 @@ import type { PublicUser } from '@enhakkore/shared';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
+import type { IconName } from '@/ui';
 
 /**
  * My Account data: the same endpoints the website's Account Centre uses
@@ -112,7 +113,7 @@ export function changesOf(user: PublicUser | null, form: ProfileForm) {
   const patch: Record<string, string> = {};
   const name = form.name.trim();
   if (name !== before.name) patch.name = name;
-  const username = form.username.trim().toLowerCase();
+  const username = form.username.trim().replace(/^@/, '').toLowerCase();
   if (username && username !== before.username) patch.username = username;
   for (const key of ['headline', 'bio', 'city'] as const) {
     const value = form[key].trim();
@@ -173,7 +174,7 @@ export function interestChoices(suggested: readonly string[], chosen: string[]):
 /** The Account Centre menu, in the website's groups. Every item opens a phone screen. */
 export interface MenuItem {
   key: string;
-  icon: string;
+  icon: IconName;
   app: string;
   /** The website page it matches (for reference; the app never opens it). */
   web?: string;
@@ -185,58 +186,89 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
     {
       key: 'bookings',
       items: [
-        { key: 'reservations', icon: 'restaurant-outline', app: '/account/reservations', web: '/account/reservations' },
-        { key: 'requests', icon: 'mail-outline', app: '/account/requests', web: '/account/requests' },
-        { key: 'trips', icon: 'compass-outline', app: '/account/trips', web: '/account/trips' },
-        { key: 'payments', icon: 'card-outline', app: '/account/payments', web: '/account/payments' },
-        { key: 'passes', icon: 'ticket-outline', app: '/account/passes', web: '/account/passes' },
-        { key: 'saved', icon: 'heart-outline', app: '/account/saved', web: '/account/saved' },
+        { key: 'reservations', icon: 'utensils', app: '/account/reservations', web: '/account/reservations' },
+        { key: 'requests', icon: 'mail', app: '/account/requests', web: '/account/requests' },
+        { key: 'trips', icon: 'plane', app: '/account/trips', web: '/account/trips' },
+        { key: 'payments', icon: 'credit-card', app: '/account/payments', web: '/account/payments' },
+        { key: 'passes', icon: 'ticket', app: '/account/passes', web: '/account/passes' },
+        { key: 'saved', icon: 'heart', app: '/account/saved', web: '/account/saved' },
       ],
     },
-    { key: 'gaming', items: [{ key: 'gamingHub', icon: 'game-controller-outline', web: '/experiences/gaming', app: '/gaming' }] },
+    { key: 'gaming', items: [{ key: 'gamingHub', icon: 'gamepad-2', web: '/experiences/gaming', app: '/gaming' }] },
     {
       key: 'experiences',
       items: [
-        { key: 'myExperiences', icon: 'list-outline', app: '/account/experiences', web: '/account/experiences' },
-        { key: 'studyGroups', icon: 'book-outline', web: '/account/study-groups', app: '/study-groups' },
+        { key: 'myExperiences', icon: 'compass', app: '/account/experiences', web: '/account/experiences' },
+        { key: 'studyGroups', icon: 'messages-square', web: '/account/study-groups', app: '/study-groups' },
       ],
     },
     {
       key: 'notifications',
       items: [
-        { key: 'notifications', icon: 'notifications-outline', app: '/account/notifications' },
-        { key: 'heldPosts', icon: 'hourglass-outline', app: '/account/held-posts', web: '/account/held-posts' },
+        { key: 'notifications', icon: 'bell', app: '/account/notifications' },
+        { key: 'heldPosts', icon: 'clock', app: '/account/held-posts', web: '/account/held-posts' },
       ],
     },
     {
       key: 'nearby',
       items: [
-        { key: 'friends', icon: 'people-outline', app: '/account/friends' },
-        { key: 'nearby', icon: 'location-outline', app: '/nearby' },
+        { key: 'friends', icon: 'users', app: '/account/friends' },
+        { key: 'nearby', icon: 'map-pin', app: '/nearby' },
       ],
     },
     {
       key: 'host',
       items: [
-        { key: 'host', icon: 'flag-outline', app: '/host', web: '/account/host' },
-        { key: 'hosting', icon: 'folder-open-outline', app: '/account/hosting', web: '/account/hosting' },
-        { key: 'scanner', icon: 'qr-code-outline', web: '/account/scanner', app: '/account/scanner' },
+        { key: 'host', icon: 'circle-plus', app: '/host', web: '/account/host' },
+        { key: 'hosting', icon: 'calendar', app: '/account/hosting', web: '/account/hosting' },
+        { key: 'scanner', icon: 'scan-line', web: '/account/scanner', app: '/account/scanner' },
       ],
     },
     {
       key: 'profile',
       items: [
-        ...(user?.username ? [{ key: 'publicProfile', icon: 'id-card-outline', app: `/members/${encodeURIComponent(user.username)}` }] : []),
-        { key: 'editProfile', icon: 'create-outline', app: '/account/profile' },
-        { key: 'privacy', icon: 'shield-checkmark-outline', app: '/account/privacy', web: '/account/profile#privacy' },
-        { key: 'settings', icon: 'settings-outline', app: '/account/settings' },
-        { key: 'legal', icon: 'document-text-outline', app: '/legal' },
-        { key: 'nia', icon: 'sparkles-outline', app: '/nia' },
-        { key: 'help', icon: 'help-circle-outline', app: '/account/help', web: '/faq' },
-        { key: 'delete', icon: 'trash-outline', app: '/account/delete', danger: true },
+        ...(user?.username ? [{ key: 'publicProfile', icon: 'user' as const, app: `/members/${encodeURIComponent(user.username)}` }] : []),
+        { key: 'editProfile', icon: 'pencil', app: '/account/profile' },
+        { key: 'privacy', icon: 'shield-check', app: '/account/privacy', web: '/account/profile#privacy' },
+        { key: 'settings', icon: 'settings', app: '/account/settings' },
+        { key: 'legal', icon: 'info', app: '/legal' },
+        { key: 'nia', icon: 'sparkles', app: '/nia' },
+        { key: 'help', icon: 'message-circle', app: '/account/help', web: '/faq' },
+        { key: 'delete', icon: 'trash-2', app: '/account/delete', danger: true },
       ],
     },
   ];
+}
+
+/**
+ * My Account as it is drawn: four short groups, most used first, the rest behind "More".
+ * The rows come from menuFor, so who sees what is decided there; anything not placed here
+ * still shows, under the last More.
+ */
+const LAYOUT: readonly { key: string; rows: readonly string[]; more: readonly string[] }[] = [
+  { key: 'bookings', rows: ['reservations', 'requests', 'trips', 'passes'], more: ['payments', 'saved'] },
+  { key: 'experiences', rows: ['myExperiences', 'gamingHub', 'studyGroups', 'host'], more: ['hosting', 'scanner'] },
+  { key: 'people', rows: ['friends', 'nearby', 'notifications', 'heldPosts'], more: [] },
+  { key: 'profile', rows: ['editProfile', 'privacy', 'settings', 'help'], more: ['publicProfile', 'nia', 'legal', 'delete'] },
+];
+
+export interface AccountGroup {
+  key: string;
+  items: MenuItem[];
+  more: MenuItem[];
+}
+
+export function accountGroups(user: PublicUser | null): AccountGroup[] {
+  const left = new Map(menuFor(user).flatMap((g) => g.items).map((item) => [item.key, item]));
+  const take = (keys: readonly string[]) =>
+    keys.flatMap((key) => {
+      const item = left.get(key);
+      left.delete(key);
+      return item ? [item] : [];
+    });
+  const groups = LAYOUT.map((g) => ({ key: g.key, items: take(g.rows), more: take(g.more) }));
+  groups[groups.length - 1]!.more.push(...left.values());
+  return groups;
 }
 
 /** The word typed to confirm, as on the website. Kept in English there and here so both accept the same. */

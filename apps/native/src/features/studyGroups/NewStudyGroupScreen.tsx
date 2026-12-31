@@ -159,7 +159,7 @@ export function NewStudyGroupScreen() {
           {step === 'access' ? (
             <>
               {(['open', 'approval', 'private'] as StudyAccess[]).map((a) => (
-                <OptionCard key={a} icon={a === 'open' ? '🌍' : a === 'approval' ? '✋' : '🔒'} title={tr(`listing.access.${a}`)} body={tr(`listing.access.${a}Body`)} selected={f.access === a} onPress={() => set('access', a)} />
+                <OptionCard key={a} icon={a === 'open' ? 'globe' : a === 'approval' ? 'user-plus' : 'lock'} title={tr(`listing.access.${a}`)} body={tr(`listing.access.${a}Body`)} selected={f.access === a} onPress={() => set('access', a)} />
               ))}
               {f.access === 'private' ? <TextField label={tr('listing.newGroup.password')} value={f.password} onChangeText={(v) => set('password', v)} secret maxLength={100} autoComplete="new-password" hint={tr('listing.newGroup.passwordHint')} showLabel={tr('listing.show')} hideLabel={tr('listing.hide')} /> : null}
               <TextField label={tr('listing.newGroup.rules')} value={f.rules} onChangeText={(v) => set('rules', v)} maxLength={3000} placeholder={tr('listing.newGroup.rulesPlaceholder')} {...multiline} />

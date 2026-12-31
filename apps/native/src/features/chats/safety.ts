@@ -8,6 +8,11 @@ export function canReport(m: ChatMessage): boolean {
   return !m.mine && !m.removed && !m.id.startsWith('local:') && m.state !== 'failed';
 }
 
+/** Only a message the server holds can be answered. */
+export function canReply(m: ChatMessage): boolean {
+  return !m.removed && m.state === 'sent' && !m.id.startsWith('local:');
+}
+
 /**
  * A group message's author can be blocked from the message only when the server named them. An author the
  * viewer may not see by name (age safety: "Member", no id) has nobody behind the label to block.

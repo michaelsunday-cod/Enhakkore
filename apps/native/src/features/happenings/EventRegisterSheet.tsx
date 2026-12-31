@@ -9,7 +9,7 @@ import { Linking, Modal, Pressable, View } from 'react-native';
 import { ApiError } from '@enhakkore/api-client';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Finish, Text, TextField, useTheme, HeaderPanel, useDarkSide } from '@/ui';
+import { Button, Finish, Icon, Text, TextField, useTheme, HeaderPanel, useDarkSide } from '@/ui';
 import { lightTap } from '@/ui/motion';
 import { priceLabel } from './data';
 import { Note, Sheet, Stepper } from './kit';
@@ -253,7 +253,7 @@ export function EventRegisterSheet({
                 accessibilityState={{ selected: on }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[4], borderRadius: 16, borderWidth: on ? 2 : 1, borderColor: on ? t.colors.highlight : t.colors.border, backgroundColor: on ? t.colors.accent : t.colors.surface }}
               >
-                <Text variant="heading">🎟️</Text>
+                <Icon name="ticket" size={24} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text weight="bold">{x.name}</Text>
                   {x.description ? <Text variant="caption" tone="muted">{x.description}</Text> : null}

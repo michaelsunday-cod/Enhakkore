@@ -1,5 +1,5 @@
-import { Pressable, ScrollView, useWindowDimensions } from 'react-native';
-import { Text, useTheme } from '@/ui';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Icon, PressableScale, Text, useTheme, type IconName } from '@/ui';
 import { lightTap } from '@/ui/motion';
 
 export interface ChipItem {
@@ -111,5 +111,42 @@ export function UnderlineTabs<K extends string>({ items, selected, onSelect, lab
         );
       })}
     </ScrollView>
+  );
+}
+
+/** A line icon for each Explore category; the names come from the server, already in words. */
+const CATEGORY_ICONS: Record<string, IconName> = {
+  sports: 'dumbbell', meetups: 'users', nightlife: 'sparkles', outdoor: 'mountain', creative: 'pencil', learning: 'landmark', other: 'layout-grid',
+  entertainment: 'play', arts: 'pencil', tech: 'smartphone', lifestyle: 'heart',
+};
+
+/** Categories as a small grid, an icon over the name. Pressing the chosen one again lets it go. */
+export function CategoryTiles({ items, selected, onSelect, label }: { items: ChipItem[]; selected: string; onSelect: (key: string) => void; label: string }) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {items.map((item) => {
+        const on = item.key === selected;
+        const ink = on ? t.colors.onPrimary : t.colors.text;
+        return (
+          <View key={item.key} style={{ width: '31.6%' }}>
+          <PressableScale
+            onPress={() => {
+              lightTap();
+              onSelect(on ? '' : item.key);
+            }}
+            accessibilityRole="tab"
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected: on }}
+            testID={`category-${item.key}`}
+            style={{ minHeight: 82, borderRadius: 14, paddingHorizontal: 6, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.primary : t.colors.surface }}
+          >
+            <Icon name={CATEGORY_ICONS[item.key] ?? 'ticket'} size={23} color={ink} />
+            <Text variant="caption" weight="semibold" numberOfLines={2} maxFontSizeMultiplier={1.15} style={{ textAlign: 'center', color: ink, lineHeight: 16 }}>{item.label}</Text>
+          </PressableScale>
+          </View>
+        );
+      })}
+    </View>
   );
 }

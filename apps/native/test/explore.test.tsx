@@ -189,7 +189,7 @@ describe('Explore', () => {
   test('an honest empty state when nothing matches', async () => {
     mockList.mockResolvedValue(page([]));
     await show();
-    expect(await screen.findByTestId('explore-empty')).toHaveTextContent(/^No activities in Tanzania yet\./);
+    expect(await screen.findByTestId('explore-empty')).toHaveTextContent(/No activities in Tanzania yet\./);
   });
 
   test('times are shown in Tanzania time', () => {
@@ -262,6 +262,44 @@ describe('Explore', () => {
     await fireEvent.press(screen.getByTestId('explore-search-button'));
     await fireEvent.press(screen.getByTestId('explore-recent-clear'));
     expect(screen.queryByTestId('explore-recent')).toBeNull();
+  });
+
+  test('categories are in the filters, not in a row on the page', async () => {
+    const chips = [{ key: 'sports', label: 'Sports & Fitness', count: 1 }, { key: 'meetups', label: 'Meetups', count: 0 }];
+    mockList.mockImplementation(async (q: Record<string, unknown>) => (q.tab === 'activities' && !q.view ? page([card('a1')], { chips }) : page([])));
+    await show();
+    await openAll();
+    await screen.findAllByTestId('explore-card');
+    expect(screen.queryByText('Sports & Fitness')).toBeNull();
+    await fireEvent.press(screen.getByTestId('explore-filters'));
+    const group = within(screen.getByTestId('filters-category'));
+    // A category with nothing in it is not offered.
+    expect(group.queryByText('Meetups')).toBeNull();
+    await fireEvent.press(group.getByText('Sports & Fitness'));
+    await fireEvent.press(screen.getByTestId('filters-apply'));
+    await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'activities', country: 'TZ', cat: 'sports', page: 1 }));
+    expect(screen.getByTestId('explore-active-cat')).toHaveTextContent(/Sports & Fitness/);
+    await fireEvent.press(screen.getByTestId('explore-active-cat'));
+    expect(screen.queryByTestId('explore-active-filters')).toBeNull();
+  });
+
+  test('the search bar on the first page opens the filters straight away', async () => {
+    mockList.mockResolvedValue(page([card('a1')]));
+    await show();
+    await fireEvent.press(await screen.findByTestId('explore-search-filters'));
+    expect(screen.getByTestId('filters-category')).toBeTruthy();
+    expect(screen.getByTestId('explore-country')).toBeTruthy();
+  });
+
+  test('an event is a poster with its day and place, not an activity card', async () => {
+    mockList.mockImplementation(async (q: Record<string, unknown>) => page(q.tab === 'events' ? [card('e1', { type: 'EVENT', title: 'Jazz night' })] : []));
+    await show();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events' }));
+    const row = within(await screen.findByTestId('row-soon'));
+    const poster = row.getByTestId('explore-event-card');
+    expect(poster.props.accessibilityLabel).toMatch(/^Jazz night\. Sat,? 12 Dec, 07:00\. Arusha/);
+    expect(row.queryByTestId('explore-rail-card')).toBeNull();
+    expect(row.queryByText('Join')).toBeNull();
   });
 
   test('results follow the typing after a short pause', async () => {

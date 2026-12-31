@@ -10,8 +10,10 @@ import { api } from '@/core/api';
  * and the screen says so too; nothing is invented.
  */
 
-export type ClubsTab = 'live' | 'fixtures' | 'tables' | 'teams' | 'leagues';
-export const CLUBS_TABS: readonly ClubsTab[] = ['live', 'fixtures', 'tables', 'teams', 'leagues'];
+export type ClubsTab = 'live' | 'fixtures' | 'results' | 'tables' | 'teams' | 'leagues';
+/** Football's tabs in the order people read them; the team's predictions sit among them. */
+export type FootballTab = ClubsTab | 'predictions';
+export const FOOTBALL_TABS: readonly FootballTab[] = ['live', 'fixtures', 'results', 'tables', 'predictions', 'teams', 'leagues'];
 
 export function useLeagues() {
   return useQuery({ queryKey: ['sports', 'leagues'], queryFn: api.sports.leagues, staleTime: 30 * 60_000 });
@@ -112,13 +114,15 @@ export function matchLeagues<L extends { name: string; shortName: string | null;
   return leagues.filter((l) => [l.name, l.shortName, l.country, l.countryName].some((v) => v?.toLowerCase().includes(term)));
 }
 
-/** "Goal", "Card"… → an emoji for the match timeline. */
-export function eventIcon(type: string, detail: string): string {
-  if (/goal/i.test(type)) return /own/i.test(detail) ? '⚽️ (OG)' : /pen/i.test(detail) ? '⚽️ (P)' : '⚽️';
-  if (/card/i.test(type)) return /red/i.test(detail) ? '🟥' : '🟨';
-  if (/sub/i.test(type)) return '🔁';
-  if (/var/i.test(type)) return '📺';
-  return '•';
+export type EventKind = 'goal' | 'yellow' | 'red' | 'sub' | 'var' | 'other';
+
+/** "Goal", "Card"… → which mark the match timeline draws. */
+export function eventKind(type: string, detail: string): EventKind {
+  if (/goal/i.test(type)) return 'goal';
+  if (/card/i.test(type)) return /red/i.test(detail) ? 'red' : 'yellow';
+  if (/sub/i.test(type)) return 'sub';
+  if (/var/i.test(type)) return 'var';
+  return 'other';
 }
 
 /** "2026-12-12" for the phone's own calendar day. */
@@ -134,6 +138,26 @@ export function weekDays(now = new Date()): { value: string; offset: number; dat
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
     return { value: localDay(date), offset, date };
   });
+}
+
+/** Fixtures start today and look ahead; results start today and look back. */
+export function daysFor(tab: 'fixtures' | 'results', now = new Date()) {
+  const days = weekDays(now);
+  return tab === 'fixtures' ? days.filter((d) => d.offset >= 0) : days.filter((d) => d.offset <= 0).reverse();
+}
+
+/** Which side is in front (or won), for the bold name; null for a draw or no score yet. */
+export function leading(score: SportsFixture['score']): 'home' | 'away' | null {
+  if (score.home == null || score.away == null) return null;
+  const h = Number(score.home);
+  const a = Number(score.away);
+  return h > a ? 'home' : a > h ? 'away' : null;
+}
+
+/** Where a team stands in the tables a match page brings, or null when it is in none (or in several). */
+export function rankIn(tables: { rows: { rank: number; team: { id: number | string } }[] }[], id: number | string): number | null {
+  const rows = tables.flatMap((g) => g.rows).filter((r) => String(r.team.id) === String(id));
+  return rows.length === 1 ? rows[0]!.rank : null;
 }
 
 /** Matches grouped by competition, keeping the order they came in. */

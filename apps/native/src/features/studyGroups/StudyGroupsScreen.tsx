@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, Icon, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
@@ -112,7 +112,7 @@ function MineRow({ g, onPress }: { g: StudyGroupInboxItem; onPress: () => void }
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={g.name} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <Avatar name={g.name} uri={absolute(g.coverImage)} size={48} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text weight="semibold" numberOfLines={1}>{g.private ? '🔒 ' : ''}{g.name}</Text>
+          <Text weight="semibold" numberOfLines={1}>{g.name}{g.private ? <>{' '}<Icon name="lock" size={14} /></> : null}</Text>
           <Text tone="muted" variant="caption" numberOfLines={1}>
             {g.lastMessage ? `${g.lastMessage.author}: ${g.lastMessage.preview}` : [g.subject, tr('studyGroups.members', { count: g.memberCount })].filter(Boolean).join(' · ')}
           </Text>
@@ -138,7 +138,7 @@ function DiscoverRow({ g }: { g: StudyGroupCard }) {
     <Pressable onPress={() => router.push(`/study-groups/${g.slug}`)} accessibilityRole="button" accessibilityLabel={g.name} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 12, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
       <Avatar name={g.name} uri={absolute(g.coverImage ?? null)} size={48} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text weight="semibold" numberOfLines={1}>{g.accessType === 'PRIVATE' ? '🔒 ' : ''}{g.name}</Text>
+        <Text weight="semibold" numberOfLines={1}>{g.name}{g.accessType === 'PRIVATE' ? <>{' '}<Icon name="lock" size={14} /></> : null}</Text>
         {subjectLine(g) ? <Text variant="caption" numberOfLines={1}>{subjectLine(g)}</Text> : null}
         <Text tone="muted" variant="caption" numberOfLines={1}>{[place, tr('studyGroups.members', { count: g.memberCount ?? 0 })].filter(Boolean).join(' · ')}</Text>
       </View>

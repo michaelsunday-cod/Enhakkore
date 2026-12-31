@@ -1,5 +1,4 @@
 import { pageStretch } from '@/ui/PullRefresh';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -11,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { uploadFile } from '@/core/upload';
-import { Button, Card, OfflineBanner, Switch, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Switch, Icon, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { MAX_ITEMS, MAX_VIDEOS, type Planned, type Problem, newClientKey, planSelection, resizeFor } from './compose';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
@@ -132,7 +131,7 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
               {items.map((i) => (
                 <View key={i.local} style={{ width: 96, height: 96, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' }}>
                   <Image source={{ uri: i.plan.uri }} style={{ width: '100%', height: '100%', opacity: i.url ? 1 : 0.5 }} contentFit="cover" accessibilityIgnoresInvertColors />
-                  {i.kind === 'VIDEO' ? <Ionicons name="videocam" size={16} color="#fff" style={{ position: 'absolute', left: 6, bottom: 6 }} /> : null}
+                  {i.kind === 'VIDEO' ? <Icon name="video" size={16} color={t.colors.onImage} style={{ position: 'absolute', left: 6, bottom: 6 }} /> : null}
                   {!i.url && !i.error ? (
                     <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }}>
                       <Text variant="caption" weight="bold" style={{ color: '#fff' }}>{`${Math.round(i.progress * 100)}%`}</Text>
@@ -140,17 +139,17 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
                   ) : null}
                   {i.error ? (
                     <Pressable onPress={() => void upload(i)} accessibilityRole="button" accessibilityLabel={tr('recaps.compose.retryOne')} style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(190,18,60,0.6)' }}>
-                      <Ionicons name="refresh" size={22} color="#fff" />
+                      <Icon name="refresh-cw" size={22} color={t.colors.onImage} />
                     </Pressable>
                   ) : null}
                   <Pressable onPress={() => setItems((list) => list.filter((x) => x.local !== i.local))} accessibilityRole="button" accessibilityLabel={tr('recaps.compose.removeOne')} hitSlop={6} style={{ position: 'absolute', right: 4, top: 4, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}>
-                    <Ionicons name="close" size={14} color="#fff" />
+                    <Icon name="x" size={14} color={t.colors.onImage} />
                   </Pressable>
                 </View>
               ))}
               {items.length < MAX_ITEMS ? (
                 <Pressable onPress={() => void pick()} accessibilityRole="button" accessibilityLabel={tr('recaps.compose.add')} testID="recap-pick" style={{ width: 96, height: 96, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  <Ionicons name="images-outline" size={24} color={t.colors.textMuted} />
+                  <Icon name="images" size={24} color={t.colors.textMuted} />
                   <Text variant="caption" tone="muted">{tr('recaps.compose.add')}</Text>
                 </Pressable>
               ) : null}

@@ -7,17 +7,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
-import { Button, Card, Icon, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
+import { Button, Card, DetailPanel, FactRow, Icon, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
 import { tripWhatsApp, useSite } from '../travel/data';
 import { eventEnded, inZone, mapsUrl, placeLabel, priceLabel, useEvent } from './data';
 import { EventRegisterSheet } from './EventRegisterSheet';
-import { PillTabs } from './kit';
 import { ChatPanel, PeoplePanel, UpdatesPanel } from './ListingTabs';
 import { currentTab, eventBarState, listingTabs, tabFromParam, useChatAccess, type EventWithViewer, type ListingTab, type RegisterResult } from './listing';
-import { Fact, Hero, ReportLink, Section } from './parts';
+import { GoingRow, Hero, PageTabs, ReportLink, Section } from './parts';
 import { TicketNotes } from './TicketNotes';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
@@ -87,39 +86,46 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="event-page">
       <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 120 }}>
-        <Hero image={absolute(e.poster ?? e.coverImage ?? null)} title={e.title} shareUrl={webUrl} save={{ type: 'EVENT', id: e.id }} />
-        <View style={{ marginTop: -16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: t.colors.background, padding: t.space[4], paddingTop: t.space[5], gap: t.space[4] }}>
+        <Hero image={absolute(e.poster ?? e.coverImage ?? null)} images={e.gallery?.map((u) => absolute(u)).filter((u): u is string => !!u)} title={e.title} shareUrl={webUrl} save={{ type: 'EVENT', id: e.id }} />
+        <DetailPanel>
           <OfflineBanner />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-            <Badge label={`${e.category?.icon ?? ''} ${e.category?.name ?? tr('happening.event')}`.trim()} />
-            <Badge label={e.host === 'ENHAKKORE' ? tr('happening.byEnhakkore') : e.hostName ? tr('happening.thirdPartyNamed', { name: e.hostName }) : tr('happening.thirdParty')} gold={e.host === 'ENHAKKORE'} />
-            {e.status === 'SOLD_OUT' ? <Badge label={tr('happening.soldOut')} /> : null}
-            {e.status === 'CANCELLED' ? <Badge label={tr('happening.cancelled')} style={{ backgroundColor: t.colors.danger }} /> : null}
-            {ended ? <Badge label={tr('happening.eventTookPlace')} /> : null}
+          <View style={{ gap: t.space[2] }}>
+            <Text variant="caption" weight="semibold" tone="muted">{[e.category?.name ?? tr('happening.event'), e.host === 'ENHAKKORE' ? tr('happening.byEnhakkore') : e.hostName ? tr('happening.hostedBy', { name: e.hostName }) : tr('happening.thirdParty')].join(' · ')}</Text>
+            <Text weight="bold" accessibilityRole="header" style={{ fontSize: 28, lineHeight: 34 }}>{e.title}</Text>
+            {e.summary ? <Text tone="muted">{e.summary}</Text> : null}
+            {e.status === 'SOLD_OUT' || e.status === 'CANCELLED' || ended ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+                {e.status === 'SOLD_OUT' ? <Badge label={tr('happening.soldOut')} /> : null}
+                {e.status === 'CANCELLED' ? <Badge label={tr('happening.cancelled')} style={{ backgroundColor: t.colors.danger }} /> : null}
+                {ended ? <Badge label={tr('happening.eventTookPlace')} /> : null}
+              </View>
+            ) : null}
           </View>
-          <Text variant="title" accessibilityRole="header">{e.title}</Text>
-          {e.summary ? <Text variant="heading">{e.summary}</Text> : null}
+          <GoingRow kind="EVENT" subjectId={e.id} onPress={() => setTab('people')} />
 
           <TicketNotes tickets={e.viewerTickets} />
 
-          <PillTabs items={listingTabs(access.data).map((k) => [k, tabLabel[k]] as [ListingTab, string])} selected={shown} onSelect={setTab} label={tr('listing.tab.label')} />
+          <PageTabs items={listingTabs(access.data).map((k) => [k, tabLabel[k]] as [ListingTab, string])} selected={shown} onSelect={setTab} label={tr('listing.tab.label')} />
 
           {shown === 'overview' ? (
             <View style={{ gap: t.space[4] }}>
-              <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
-                <Fact icon="📅">
-                  <Text weight="bold">{inZone(e.startsAt, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }, locale)}</Text>
-                </Fact>
-                {e.endsAt ? <Fact icon="🏁">{tr('happening.ends', { when: inZone(e.endsAt, zone, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, locale) })}</Fact> : null}
+              <View style={{ gap: t.space[3] }}>
+                <FactRow
+                  icon="calendar"
+                  title={inZone(e.startsAt, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }, locale)}
+                  sub={e.endsAt ? tr('happening.ends', { when: inZone(e.endsAt, zone, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, locale) }) : undefined}
+                />
                 {where ? (
-                  <Fact icon="📍">
-                    <Text>{[where, e.address].filter(Boolean).join('\n')}</Text>
-                    <Text weight="semibold" onPress={() => void Linking.openURL(mapsUrl(mapTarget))} accessibilityRole="link" style={{ color: t.colors.primary, textDecorationLine: 'underline' }}>{tr('happening.directions')}</Text>
-                  </Fact>
+                  <FactRow
+                    icon="map-pin"
+                    title={where}
+                    sub={e.address ?? undefined}
+                    trailing={<Button label={tr('happening.directions')} variant="secondary" size="sm" full={false} onPress={() => void Linking.openURL(mapsUrl(mapTarget))} />}
+                  />
                 ) : null}
-                {e.dressCode ? <Fact icon="👗">{tr('happening.dressCode', { value: e.dressCode })}</Fact> : null}
-                {e.ageRestriction ? <Fact icon="🔞">{tr('happening.age', { value: e.ageRestriction })}</Fact> : null}
-                {typeof e.remaining === 'number' ? <Fact icon="🎟️">{tr('happening.remaining', { count: e.remaining })}</Fact> : null}
+                {e.dressCode ? <FactRow icon="sparkles" title={tr('happening.dressCode', { value: e.dressCode })} /> : null}
+                {e.ageRestriction ? <FactRow icon="info" title={tr('happening.age', { value: e.ageRestriction })} /> : null}
+                {typeof e.remaining === 'number' ? <FactRow icon="ticket" title={tr('happening.remaining', { count: e.remaining })} /> : null}
               </View>
 
               {e.description ? (
@@ -147,7 +153,7 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
           {shown === 'chat' && access.data ? <ChatPanel kind="EVENT" subjectId={e.id} access={access.data} /> : null}
           {shown === 'extra' ? <UpdatesPanel subjectId={e.id} access={access.data} locale={locale} /> : null}
           <ReportLink targetType="EVENT" targetId={e.id} name={e.title} />
-        </View>
+        </DetailPanel>
       </ScrollView>
 
       <SafeAreaView edges={['bottom']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border }}>

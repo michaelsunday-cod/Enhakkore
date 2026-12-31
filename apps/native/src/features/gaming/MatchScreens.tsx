@@ -79,7 +79,7 @@ export function MatchScreen({ id }: { id: string }) {
               {x ? (
                 <>
                   {x.message ? <Card><Text tone="muted">{`“${x.message}”`}</Text></Card> : null}
-                  {x.conversationId ? <Button label={`💬 ${tr('gaming.match.openChat')}`} onPress={() => go(paths.chat(x.conversationId!))} /> : null}
+                  {x.conversationId ? <Button label={tr('gaming.match.openChat')} icon="message-circle" onPress={() => go(paths.chat(x.conversationId!))} /> : null}
 
                   {m.status === 'PENDING' && mySide === 'AWAY' ? (
                     <Card>
@@ -242,8 +242,8 @@ export function MatchFinderScreen({ initialGame }: { initialGame?: string }) {
                       card={p}
                       footer={
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-                          <Text variant="caption" style={{ flex: 1, color: 'rgba(255,255,255,0.72)' }}>{`📍 ${[p.owner?.city, p.owner?.country].filter(Boolean).join(', ') || tr('gaming.finder.noLocation')}`}</Text>
-                          <Pill label={`⚔️ ${tr('gaming.finder.challenge')}`} on onPress={() => setChallenge(p)} testID={`gaming-finder-challenge-${p.id}`} />
+                          <Text variant="caption" style={{ flex: 1, color: 'rgba(255,255,255,0.72)' }}>{[p.owner?.city, p.owner?.country].filter(Boolean).join(', ') || tr('gaming.finder.noLocation')}</Text>
+                          <Pill label={tr('gaming.finder.challenge')} on onPress={() => setChallenge(p)} testID={`gaming-finder-challenge-${p.id}`} />
                         </View>
                       }
                     />
@@ -334,7 +334,7 @@ export function GamingCardView({ card, footer }: { card: GamingCard; footer?: Re
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <Avatar uri={card.photoUrl} name={card.gameUsername} size={72} />
         <View style={{ flex: 1, gap: 2 }}>
-          {card.owner ? <HeroText variant="heading" weight="bold">{card.owner.username ? `@${card.owner.username}` : card.owner.name}</HeroText> : null}
+          {card.owner ? <HeroText variant="heading" weight="bold">{card.owner.username || card.owner.name}</HeroText> : null}
           <HeroText>{card.gameUsername}</HeroText>
           {card.playerId ? <HeroText variant="caption" muted>{`${card.playerIdLabel}: ${card.playerId}`}</HeroText> : null}
         </View>
@@ -348,7 +348,6 @@ export function GamingCardView({ card, footer }: { card: GamingCard; footer?: Re
                 <Text weight="bold" style={{ color: t.colors.headerAccent }} onPress={() => go(paths.group(card.guild!.slug))}>{card.guild.name}</Text>
                 <HeroText variant="caption" muted>{card.guild.roleLabel}</HeroText>
               </View>
-              {card.guild.role === 'OWNER' ? <Text>👑</Text> : null}
             </>
           ) : (
             <HeroText variant="caption" muted>{tr('gaming.card.noGuild')}</HeroText>

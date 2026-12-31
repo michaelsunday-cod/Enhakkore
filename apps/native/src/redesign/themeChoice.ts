@@ -15,9 +15,11 @@ let unsaved: ThemeChoice | null = null;
 export function savedTheme(): ThemeChoice {
   if (unsaved) return unsaved;
   try {
-    return themeChoiceFrom(getStore().getString(themeKeys.app));
+    const saved = getStore().getString(themeKeys.app);
+    // The app is light until the person says otherwise; following the phone is a choice like the others.
+    return saved === 'system' ? 'system' : themeChoiceFrom(saved) === 'dark' ? 'dark' : 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 

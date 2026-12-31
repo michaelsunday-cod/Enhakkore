@@ -36,7 +36,10 @@ jest.mock('@/core/api', () => ({
 }));
 jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status: 'signedOut', user: null }) }));
 jest.mock('@/core/session/tokenStore', () => ({ tokenStore: { get: async () => 'session-token', set: jest.fn() } }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() } }));
+jest.mock('expo-router', () => {
+  const router = { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() };
+  return { router, useRouter: () => router };
+});
 
 const reauthRequired = () => new ApiError(403, 'reauth_required', 'For your security, confirm it is you.');
 const stepUpToken = { reauthToken: 'step-up-1', expiresAt: new Date(Date.now() + 600_000).toISOString() };

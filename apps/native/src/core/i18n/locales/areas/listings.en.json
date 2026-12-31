@@ -104,7 +104,7 @@
       "statusChanged": "Changed",
       "register": "Register",
       "full": "Full",
-      "going": "✓ Going",
+      "going": "Going",
       "cancelHint": "Cancel your registration for this session",
       "registered": "You are registered. See you there!",
       "cancelled": "Registration cancelled.",
@@ -113,7 +113,7 @@
     },
     "bar": {
       "hosting": "You’re hosting",
-      "registered": "✓ You’re registered",
+      "registered": "You’re registered",
       "paymentPending": "Payment pending",
       "awaiting": "Awaiting confirmation",
       "detailsHint": "Shows your reference and what is still to do"

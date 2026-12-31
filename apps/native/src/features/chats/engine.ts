@@ -20,6 +20,8 @@ export interface ChatMessage {
   clientId: string | null;
   authorId: string;
   authorName: string | null;
+  /** The author's picture, when the server names them (group chats). */
+  authorAvatar?: string | null;
   mine: boolean;
   kind: string;
   body: string;
@@ -57,6 +59,7 @@ export function fromGroup(m: GroupMessage, meId: string | null): ChatMessage {
     clientId: m.clientId ?? null,
     authorId: m.author.id,
     authorName: m.author.name,
+    authorAvatar: m.author.avatarUrl ?? null,
     mine: !!meId && m.author.id === meId,
     kind: m.kind,
     body: m.body,
@@ -140,6 +143,8 @@ export interface Outgoing {
   /** A photo: kind 'IMAGE' and its uploaded address. Left out for text (older saved items too). */
   kind?: 'TEXT' | 'IMAGE';
   attachments?: string[];
+  /** The message this one answers. */
+  replyTo?: ChatMessage['replyTo'];
 }
 
 export function pendingBubble(item: Outgoing, meId: string): ChatMessage {
@@ -155,7 +160,7 @@ export function pendingBubble(item: Outgoing, meId: string): ChatMessage {
     // Shown after everything stored: the server's time decides its place once sent.
     createdAt: item.createdAt,
     removed: false,
-    replyTo: null,
+    replyTo: item.replyTo ?? null,
     state: item.failed ? 'failed' : 'sending',
   };
 }

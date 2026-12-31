@@ -306,7 +306,7 @@
       "checkedIn": "checked in",
       "attended": "attended",
       "markAttended": "Mark attended",
-      "attendedTick": "✓ Attended",
+      "attendedTick": "Attended",
       "markedAttended": "{{name}} marked as attended.",
       "attendanceRemoved": "Attendance removed.",
       "perDate": "Registered per date — attendance",
@@ -337,7 +337,7 @@
       },
       "eventNote": "Registrations and payments for events are handled by the Enhakkore team. Here you can check people in, open the chat and see the event page.",
       "attendees": "Passes",
-      "search": "Search by name, @username or reference",
+      "search": "Search by name, username or reference",
       "noAttendees": "No one here yet.",
       "noList": "The check-in list for this event is managed by the Enhakkore team.",
       "notYours": "This event is not one you manage. Ask the Enhakkore team if you think it should be.",
@@ -357,7 +357,7 @@
       }
     },
     "privacy": {
-      "intro": "“Everyone” includes people who are not signed in, on your public card (@{{username}}). Your phone number and email are never shown to anyone.",
+      "intro": "“Everyone” includes people who are not signed in, on your public card ({{username}}). Your phone number and email are never shown to anyone.",
       "whoSees": "Who can see each part",
       "field": {
         "bio": "About you",

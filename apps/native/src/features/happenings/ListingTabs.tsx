@@ -94,7 +94,7 @@ export function PeoplePanel({ kind, subjectId, access }: { kind: ListingKind; su
             const tags = [p.isOrganizer ? tr('listing.people.organiser') : null, p.moderator ? tr('listing.people.moderator') : null, p.removed ? tr('listing.people.removed') : null, p.silencedUntil ? tr('listing.people.muted') : null].filter(Boolean).join(' · ');
             return (
               <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderTopWidth: i ? 1 : 0, borderTopColor: t.colors.border }}>
-                {p.avatarUrl ? <Image source={{ uri: absolute(p.avatarUrl)! }} style={{ width: 40, height: 40, borderRadius: 20 }} /> : <Avatar name={p.name.replace('@', '')} uri={null} size={40} />}
+                {p.avatarUrl ? <Image source={{ uri: absolute(p.avatarUrl)! }} style={{ width: 40, height: 40, borderRadius: 20 }} /> : <Avatar name={p.name} uri={null} size={40} />}
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text weight="bold" numberOfLines={1}>{p.name}</Text>
                   {tags ? <Text variant="caption" tone="muted" numberOfLines={1}>{tags}</Text> : null}
@@ -175,7 +175,6 @@ export function ChatPanel({ kind, subjectId, access }: { kind: ListingKind; subj
           <View key={m.id} style={{ borderRadius: 12, paddingHorizontal: t.space[3], paddingVertical: t.space[2], backgroundColor: 'rgba(255,255,255,0.07)' }}>
             <Text numberOfLines={2} style={{ color: 'white' }}>
               <Text weight="bold" style={{ color: t.colors.headerAccent }}>{m.author.name} </Text>
-              {m.kind === 'ANNOUNCEMENT' ? '📣 ' : ''}
               {m.body}
             </Text>
           </View>
@@ -228,7 +227,7 @@ export function UpdatesPanel({ subjectId, access, locale }: { subjectId: string;
       {updates.data.items.length ? (
         updates.data.items.map((m) => (
           <View key={m.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: 4 }}>
-            <Text variant="caption" tone="muted">{`📣 ${new Date(m.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</Text>
+            <Text variant="caption" tone="muted">{`${new Date(m.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</Text>
             <Text style={{ lineHeight: 22 }}>{m.body}</Text>
           </View>
         ))

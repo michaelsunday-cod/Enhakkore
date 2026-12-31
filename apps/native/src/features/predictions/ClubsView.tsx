@@ -1,30 +1,26 @@
 import type { SportsLeague } from '@enhakkore/api-client';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { Text, useTheme } from '@/ui';
+import { ScrollView, View } from 'react-native';
+import { SectionHeader, Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Chips } from '../explore/Chips';
-import { CLUBS_TABS, leagueLine, matchLeagues, useFixtures, useLeague, useLeagues, useLive, useStandings, useTeamSearch, weekDays, type ClubsTab } from './clubs';
-import { Answer, Empty, LinkRow, MatchList, Panel, Spinner, Tables, openLeague, openTeam, useLocale } from './clubsParts';
+import { daysFor, leagueLine, localDay, matchLeagues, useFixtures, useLeague, useLeagues, useLive, useStandings, useTeamSearch, type ClubsTab } from './clubs';
+import { Answer, Empty, LinkRow, MatchList, Panel, Spinner, Tables, openLeague, openTeam, useLocale, type Followed } from './clubsParts';
 import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
- * Teams & Clubs inside Predictions: a search box (teams and leagues), then
- * Live, Fixtures & Results, Tables, Teams and Leagues. Matches open the full
- * match page, teams their team page, leagues their league page. Real data
- * from the sports service only.
+ * One tab of Football: live scores, fixtures, results, tables, teams or
+ * leagues, or what a search found. Matches open the full match page, teams
+ * their team page, leagues their league page. Real data from the sports
+ * service only.
  */
-export function ClubsView({ header }: { header: ReactNode }) {
+export function ClubsView({ tab, q, onTab }: { tab: ClubsTab; /** What is typed in the search box. */ q: string; onTab: (tab: ClubsTab) => void }) {
   const t = useTheme();
-  const { t: tr } = useTranslation();
-  const [tab, setTab] = useState<ClubsTab>('live');
-  const [q, setQ] = useState('');
   const leagues = useLeagues();
   const leagueList = leagues.data?.items ?? [];
-  const followed = useMemo(() => new Set(leagueList.map((l) => l.slug)), [leagueList]);
+  const followed: Followed = useMemo(() => new Map(leagueList.map((l) => [l.slug, l.countryName ?? null])), [leagueList]);
   const searching = q.trim().length >= 2;
 
   const client = useQueryClient();
@@ -33,52 +29,23 @@ export function ClubsView({ header }: { header: ReactNode }) {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: t.space[4], gap: t.space[3] }}
+      contentContainerStyle={{ padding: t.space[4], paddingBottom: t.space[8], gap: t.space[3] }}
       refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
       keyboardShouldPersistTaps="handled"
       testID="clubs-view"
     >
-      {header}
-      <SearchBox value={q} onChange={setQ} />
       {searching ? (
         <SearchResults q={q} leagues={leagueList} />
       ) : (
         <>
-          <Chips items={CLUBS_TABS.map((k) => ({ key: k, label: tr(`clubs.tab.${k}`) }))} selected={tab} onSelect={(k) => setTab(k as ClubsTab)} label={tr('clubs.title')} />
-          {tab === 'live' ? <LiveTab followed={followed} /> : null}
-          {tab === 'fixtures' ? <FixturesTab leagues={leagueList} followed={followed} /> : null}
+          {tab === 'live' ? <LiveTab followed={followed} onFixtures={() => onTab('fixtures')} /> : null}
+          {tab === 'fixtures' || tab === 'results' ? <DaysTab key={tab} tab={tab} leagues={leagueList} followed={followed} /> : null}
           {tab === 'tables' ? <TablesTab leagues={leagueList} loadingLeagues={leagues.isPending} /> : null}
           {tab === 'teams' ? <TeamsTab leagues={leagueList} loadingLeagues={leagues.isPending} /> : null}
           {tab === 'leagues' ? <LeaguesTab leagues={leagueList} loadingLeagues={leagues.isPending} /> : null}
         </>
       )}
     </ScrollView>
-  );
-}
-
-function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const t = useTheme();
-  const { t: tr } = useTranslation();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
-      <Ionicons name="search" size={18} color={t.colors.textFaint} />
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={tr('clubs.searchPlaceholder')}
-        placeholderTextColor={t.colors.textFaint}
-        accessibilityLabel={tr('clubs.search')}
-        autoCorrect={false}
-        returnKeyType="search"
-        style={{ flex: 1, color: t.colors.text, paddingVertical: 10, fontSize: 15 }}
-        testID="clubs-search"
-      />
-      {value ? (
-        <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel={tr('clubs.clearSearch')} hitSlop={10}>
-          <Ionicons name="close-circle" size={18} color={t.colors.textFaint} />
-        </Pressable>
-      ) : null}
-    </View>
   );
 }
 
@@ -112,28 +79,41 @@ function SearchResults({ q, leagues }: { q: string; leagues: SportsLeague[] }) {
   );
 }
 
-function LiveTab({ followed }: { followed: Set<string> }) {
+function LiveTab({ followed, onFixtures }: { followed: Followed; onFixtures: () => void }) {
+  const t = useTheme();
   const { t: tr } = useTranslation();
   const q = useLive();
+  // What is still to come today, once it is known: a quiet hour is then not an empty page.
+  const today = useFixtures(localDay(new Date()), '', true);
+  const later = today.data?.available ? today.data.items.filter((f) => !f.live && !f.finished) : [];
   return (
-    <Answer q={q}>
-      {(d) => (
-        <View style={{ gap: 8 }}>
-          <Text variant="caption" tone="muted">{tr('clubs.updatesEveryMinute')}</Text>
-          <MatchList items={d.items} empty={tr('clubs.noLive')} followed={followed} />
+    <View style={{ gap: t.space[5] }}>
+      <Answer q={q}>
+        {(d) => (
+          <View style={{ gap: t.space[2] }}>
+            <MatchList items={d.items} empty={tr('clubs.noLive')} followed={followed} />
+            {d.items.length ? <Text variant="caption" tone="muted">{tr('clubs.updatesEveryMinute')}</Text> : null}
+          </View>
+        )}
+      </Answer>
+      {later.length ? (
+        <View style={{ gap: t.space[1] }} testID="football-later">
+          <SectionHeader title={tr('football.laterToday')} action={{ label: tr('football.allFixtures'), onPress: onFixtures }} />
+          <MatchList items={later} empty="" followed={followed} />
         </View>
-      )}
-    </Answer>
+      ) : null}
+    </View>
   );
 }
 
-function FixturesTab({ leagues, followed }: { leagues: SportsLeague[]; followed: Set<string> }) {
+function DaysTab({ tab, leagues, followed }: { tab: 'fixtures' | 'results'; leagues: SportsLeague[]; followed: Followed }) {
   const t = useTheme();
   const { tr, locale } = useLocale();
-  const days = useMemo(() => weekDays(), []);
-  const [date, setDate] = useState(days[3]!.value);
+  const days = useMemo(() => daysFor(tab), [tab]);
+  const today = days[0]!.value;
+  const [date, setDate] = useState(today);
   const [league, setLeague] = useState('');
-  const isToday = date === days[3]!.value;
+  const isToday = date === today;
   const q = useFixtures(date, league, isToday);
   const dayLabel = (offset: number, d: Date) =>
     offset === 0 ? tr('clubs.today') : offset === -1 ? tr('clubs.yesterday') : offset === 1 ? tr('clubs.tomorrow') : d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' });
@@ -143,7 +123,14 @@ function FixturesTab({ leagues, followed }: { leagues: SportsLeague[]; followed:
       {leagues.length ? (
         <Chips items={[{ key: '', label: tr('clubs.allCompetitions') }, ...leagues.map((l) => ({ key: l.slug, label: l.shortName ?? l.name }))]} selected={league} onSelect={setLeague} label={tr('clubs.competition')} />
       ) : null}
-      <Answer q={q}>{(d) => <MatchList items={d.items} empty={league ? tr('clubs.noMatchesLeague') : tr('clubs.noMatches')} followed={followed} />}</Answer>
+      <Answer q={q}>
+        {(d) => {
+          // Today's results are the matches that have ended; an earlier day shows all it had (a postponed match too).
+          const items = tab === 'results' && isToday ? d.items.filter((f) => f.finished) : d.items;
+          const none = tab === 'results' && isToday ? tr('football.noneEnded') : league ? tr('clubs.noMatchesLeague') : tr('clubs.noMatches');
+          return <MatchList items={items} empty={none} followed={followed} />;
+        }}
+      </Answer>
     </View>
   );
 }

@@ -1,5 +1,4 @@
 import type { SportsFixture, SportsStandingRow, SportsUnavailable } from '@enhakkore/api-client';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
@@ -7,9 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, Icon, OfflineBanner, Text, useTheme } from '@/ui';
+import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
-import { byLeague, goalDiff, hasMatchPage, matchState } from './clubs';
+import { byLeague, goalDiff, hasMatchPage, leading, matchState } from './clubs';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
 
@@ -81,42 +81,48 @@ export function Crest({ uri, size = 20 }: { uri: string | null | undefined; size
   );
 }
 
-/** A rounded box with an optional grey header row. */
-export function Panel({ title, logo, onTitlePress, children }: { title?: string; logo?: string | null; onTitlePress?: () => void; children: ReactNode }) {
+/** The followed competitions: slug → country, so a heading opens its page only when there is one. */
+export type Followed = ReadonlyMap<string, string | null>;
+
+/** Rows in one rounded card, with an optional heading above it (a competition and its country). */
+export function Panel({ title, logo, note, onTitlePress, children }: { title?: string; logo?: string | null; /** Quiet words at the end of the heading. */ note?: string | null; onTitlePress?: () => void; children: ReactNode }) {
   const t = useTheme();
   return (
-    <View style={{ borderRadius: 12, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
+    <View style={{ gap: t.space[1] }}>
       {title ? (
         <Pressable
           disabled={!onTitlePress}
           onPress={onTitlePress}
           accessibilityRole={onTitlePress ? 'link' : undefined}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: t.space[3], paddingVertical: t.space[2], backgroundColor: t.colors.surfaceRaised }}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: onTitlePress ? 44 : 36, opacity: pressed ? 0.7 : 1 })}
         >
-          {logo !== undefined ? <Crest uri={logo} size={18} /> : null}
-          <Text weight="bold" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
-          {onTitlePress ? <Ionicons name="chevron-forward" size={16} color={t.colors.textFaint} /> : null}
+          {logo ? <Crest uri={logo} size={20} /> : null}
+          <Text weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Text>
+          {onTitlePress ? <Icon name="chevron-right" size={16} color={t.colors.textMuted} /> : null}
+          <View style={{ flex: 1 }} />
+          {note ? <Text variant="caption" tone="muted" numberOfLines={1}>{note}</Text> : null}
         </Pressable>
       ) : null}
-      {children}
+      <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, overflow: 'hidden' }}>{children}</View>
     </View>
   );
 }
 
-/** Matches grouped by competition; a followed competition's header opens its page. */
-export function MatchList({ items, empty, followed, grouped = true, showDate = false }: { items: SportsFixture[]; empty: string; followed?: Set<string>; grouped?: boolean; showDate?: boolean }) {
+/** Matches grouped by competition; a followed competition's heading opens its page. */
+export function MatchList({ items, empty, followed, grouped = true, showDate = false }: { items: SportsFixture[]; empty: string; followed?: Followed; grouped?: boolean; showDate?: boolean }) {
   const t = useTheme();
   const groups = useMemo(() => (grouped ? byLeague(items) : [{ league: null, rows: items }]), [items, grouped]);
   if (!items.length) return <Empty text={empty} />;
   return (
-    <View style={{ gap: t.space[3] }}>
+    <View style={{ gap: t.space[4] }}>
       {groups.map((g, gi) => {
         const slug = g.league?.slug;
         return (
           <Panel
             key={g.league ? String(g.league.id) : gi}
             title={g.league?.name}
-            logo={g.league ? g.league.logo : undefined}
+            logo={g.league?.logo}
+            note={slug ? followed?.get(slug) : null}
             onTitlePress={slug && followed?.has(slug) ? () => openLeague(slug) : undefined}
           >
             {g.rows.map((f, i) => <MatchRow key={String(f.id)} f={f} first={i === 0} showDate={showDate} />)}
@@ -127,18 +133,18 @@ export function MatchList({ items, empty, followed, grouped = true, showDate = f
   );
 }
 
+/** One match: when (red only while it is played), the two teams one over the other, the score on the right. */
 export function MatchRow({ f, first, showDate }: { f: SportsFixture; first: boolean; showDate?: boolean }) {
   const t = useTheme();
   const { tr, locale } = useLocale();
   const state = matchState(f, locale);
-  const h = Number(f.score.home ?? 0);
-  const a = Number(f.score.away ?? 0);
+  const ahead = f.live || f.finished ? leading(f.score) : null;
   const opens = hasMatchPage(f);
   const side = (team: SportsFixture['home'], score: SportsFixture['score']['home'], won: boolean) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Crest uri={team.logo} />
       <Text weight={won ? 'bold' : 'regular'} numberOfLines={1} style={{ flex: 1 }}>{team.name}</Text>
-      <Text weight="bold" style={{ minWidth: 20, textAlign: 'right', color: f.live ? t.colors.danger : t.colors.text }}>{score == null ? '' : String(score)}</Text>
+      <Text weight="bold" tabular style={{ minWidth: 20, textAlign: 'right' }}>{score == null ? '' : String(score)}</Text>
     </View>
   );
   return (
@@ -148,17 +154,18 @@ export function MatchRow({ f, first, showDate }: { f: SportsFixture; first: bool
       accessibilityRole={opens ? 'link' : undefined}
       accessibilityLabel={`${f.home.name} ${f.score.home ?? ''} – ${f.score.away ?? ''} ${f.away.name}, ${state.text}${opens ? `. ${tr('clubs.openMatch')}` : ''}`}
       testID="clubs-match"
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[3], paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: t.colors.border, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'stretch', paddingRight: t.space[4], borderTopWidth: first ? 0 : 1, borderTopColor: t.colors.border, backgroundColor: pressed ? t.colors.surfaceRaised : undefined })}
     >
-      <View style={{ width: 48, alignItems: 'center' }}>
-        {showDate ? <Text variant="caption" tone="muted" style={{ fontSize: 11 }}>{new Date(f.date).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</Text> : null}
-        <Text variant="caption" weight={state.kind === 'live' ? 'bold' : 'regular'} style={{ textAlign: 'center', color: state.kind === 'live' ? t.colors.danger : state.kind === 'done' ? t.colors.textFaint : t.colors.text }}>
+      <View style={{ width: 64, alignItems: 'center', justifyContent: 'center' }}>
+        {showDate ? <Text variant="caption" tone="muted">{new Date(f.date).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</Text> : null}
+        <Text variant="caption" weight={state.kind === 'live' ? 'bold' : 'regular'} tabular center style={{ color: state.kind === 'live' ? t.colors.danger : state.kind === 'done' ? t.colors.textMuted : t.colors.text }}>
           {state.text}
         </Text>
       </View>
-      <View style={{ flex: 1, gap: 6 }}>
-        {side(f.home, f.score.home, f.finished && h > a)}
-        {side(f.away, f.score.away, f.finished && a > h)}
+      <View style={{ width: 1, marginVertical: 12, backgroundColor: t.colors.border }} />
+      <View style={{ flex: 1, gap: 4, paddingVertical: 12, paddingLeft: 14 }}>
+        {side(f.home, f.score.home, ahead === 'home')}
+        {side(f.away, f.score.away, ahead === 'away')}
       </View>
     </Pressable>
   );
@@ -172,7 +179,7 @@ export function StandingsTable({ rows, highlight }: { rows: SportsStandingRow[];
   const head = (label: string, wide = false) => <Text variant="caption" tone="muted" style={{ ...num, width: wide ? 32 : 26 }}>{label}</Text>;
   return (
     <Panel>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: t.space[2], paddingVertical: 8, backgroundColor: t.colors.surfaceRaised }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: t.space[2], paddingVertical: 10 }}>
         {head('#')}
         <Text variant="caption" tone="muted" style={{ flex: 1 }}>{tr('clubs.team')}</Text>
         {head(tr('clubs.col.played'))}
@@ -191,7 +198,7 @@ export function StandingsTable({ rows, highlight }: { rows: SportsStandingRow[];
             accessibilityRole="link"
             accessibilityLabel={`${r.rank}. ${r.team.name}, ${r.points} ${tr('clubs.col.points')}`}
             testID="clubs-table-row"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: t.space[2], paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: on ? t.colors.goldSoft : undefined, opacity: pressed ? 0.7 : 1 })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: t.space[2], minHeight: 46, borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: on ? t.colors.goldSoft : undefined, opacity: pressed ? 0.7 : 1 })}
           >
             <Text variant="caption" tone="muted" style={num}>{r.rank}</Text>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -236,34 +243,34 @@ export function LinkRow({ logo, title, subtitle, onPress, first, testID }: { log
       accessibilityRole="link"
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       testID={testID}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[3], paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: t.colors.border, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[4], minHeight: 56, borderTopWidth: first ? 0 : 1, borderTopColor: t.colors.border, opacity: pressed ? 0.7 : 1 })}
     >
       <Crest uri={logo} size={26} />
       <View style={{ flex: 1 }}>
         <Text weight="semibold" numberOfLines={1}>{title}</Text>
         {subtitle ? <Text variant="caption" tone="muted" numberOfLines={1}>{subtitle}</Text> : null}
       </View>
-      <Ionicons name="chevron-forward" size={18} color={t.colors.textFaint} />
+      <Icon name="chevron-right" size={18} color={t.colors.textMuted} />
     </Pressable>
   );
 }
 
-/** A full screen for a league, team or match: back button, title, pull to refresh. */
-export function DetailFrame({ title, onRefresh, children, testID }: { title: string; onRefresh: () => Promise<unknown>; children: ReactNode; testID?: string }) {
+/** A full screen for a league, team or match: back button, title, pull to refresh. The title opens a page when `onTitlePress` is given. */
+export function DetailFrame({ title, onTitlePress, onRefresh, children, testID }: { title: string; onTitlePress?: () => void; onRefresh: () => Promise<unknown>; children: ReactNode; testID?: string }) {
   const t = useTheme();
-  const { tr } = useLocale();
   const pull = usePullRefresh(onRefresh);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/predictions'));
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID={testID}>
       <OfflineBanner />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[4], paddingVertical: t.space[2] }}>
-        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={tr('common.back')} hitSlop={10}>
-          <Ionicons name="chevron-back" size={26} color={t.colors.text} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], minHeight: 56, paddingHorizontal: t.space[4] }}>
+        <BackButton onPress={back} />
+        <Pressable disabled={!onTitlePress} onPress={onTitlePress} accessibilityRole={onTitlePress ? 'link' : undefined} style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Text variant="heading" weight="bold" accessibilityRole="header" style={{ flexShrink: 1 }} numberOfLines={1}>{title}</Text>
+          {onTitlePress ? <Icon name="chevron-right" size={18} color={t.colors.textMuted} /> : null}
         </Pressable>
-        <Text variant="heading" weight="bold" style={{ flex: 1 }} numberOfLines={1}>{title}</Text>
       </View>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[2], gap: t.space[3] }} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[1], paddingBottom: t.space[8], gap: t.space[4] }} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}>
         {children}
       </ScrollView>
     </SafeAreaView>

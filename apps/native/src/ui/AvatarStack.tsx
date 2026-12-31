@@ -15,7 +15,7 @@ export interface AvatarStackProps {
   /** At most this many avatars; the rest become "+N". Default 3. */
   max?: number;
   /** Points. Default 24. */
-  size?: 24 | 32;
+  size?: 24 | 32 | 40;
   /** How many there are in all, when the list holds only some of them (a member count from the server). */
   total?: number;
   /**
@@ -43,6 +43,7 @@ export function stackCounts(people: number, max: number, total?: number): { show
 
 /** Overlap between neighbours, and the ring that separates them. */
 const OVERLAP = 8;
+const overlapFor = (size: number) => (size > 32 ? 14 : OVERLAP);
 const RING = 2;
 
 /** A row of overlapping avatars ("who's going"), with "+N" for the rest. */
@@ -63,12 +64,12 @@ export function AvatarStack({ people, max = 3, size = 24, total, backdrop, acces
       style={[{ flexDirection: 'row', alignItems: 'center' }, style]}
     >
       {people.slice(0, shown).map((person, i) => (
-        <View key={person.id} style={{ marginStart: i === 0 ? 0 : -OVERLAP, padding: RING, borderRadius: outer / 2, backgroundColor: ring }}>
+        <View key={person.id} style={{ marginStart: i === 0 ? 0 : -overlapFor(size), padding: RING, borderRadius: outer / 2, backgroundColor: ring }}>
           <Avatar testID={testID ? `${testID}-avatar` : undefined} uri={person.uri} name={person.name} size={size} backdrop={ring} />
         </View>
       ))}
       {more > 0 ? (
-        <View testID={testID ? `${testID}-more` : undefined} style={{ marginStart: shown === 0 ? 0 : -OVERLAP, padding: RING, borderRadius: outer / 2, backgroundColor: ring }}>
+        <View testID={testID ? `${testID}-more` : undefined} style={{ marginStart: shown === 0 ? 0 : -overlapFor(size), padding: RING, borderRadius: outer / 2, backgroundColor: ring }}>
           <View style={{ minWidth: size, height: size, paddingHorizontal: t.space[1], borderRadius: size / 2, backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
             <Text variant="micro" weight="semibold" tabular maxFontSizeMultiplier={1.2}>{`+${more}`}</Text>
           </View>

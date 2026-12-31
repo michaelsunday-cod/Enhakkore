@@ -101,7 +101,7 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
                       </Pressable>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text>
-                          <Text weight="bold">{c.author.username ? `@${c.author.username}` : c.author.name}</Text>
+                          <Text weight="bold">{c.author.username ?? c.author.name}</Text>
                           {`  ${c.body}`}
                         </Text>
                         <View style={{ flexDirection: 'row', gap: t.space[3] }}>

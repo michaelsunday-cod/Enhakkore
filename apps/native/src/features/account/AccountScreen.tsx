@@ -1,136 +1,104 @@
 import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, View } from 'react-native';
-import { APP_VERSION } from '@/core/config/env';
-import { LANGUAGES } from '@/core/i18n';
+import { View } from 'react-native';
 import { useSession } from '@/core/session/SessionProvider';
-import { VerifyEmailCard } from './VerifyEmailCard';
-import { setLanguage } from '@/core/settings/language';
-import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, Screen, Text, useTheme } from '@/ui';
+import { ActionSheet, Icon, IconButton, PressableScale, Screen, Text, useConfirm, usePullRefresh, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
-import { menuFor, useUnreadCounts, type MenuItem } from './data';
-import { MenuRow } from './MenuRow';
+import { accountGroups, useUnreadCounts, type MenuItem } from './data';
+import { useAccountCards } from './accountCards';
+import { CardStack } from './CardStack';
+import { MenuRow, RowGroup } from './MenuRow';
+import { VerifyEmailCard } from './VerifyEmailCard';
 
 /**
- * My Account: the website's Account Centre, in the same groups. Every item is
- * a phone screen; nothing here opens the website.
+ * My Account: the member's cards in a stack, then the website's Account Centre in four
+ * short groups. Every item is a phone screen; nothing here opens the website.
  */
 export function AccountScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const theme = useTheme();
-  const { status, user, signOut } = useSession();
+  const { user, signOut } = useSession();
   const router = useRouter();
   const counts = useUnreadCounts();
+  const confirm = useConfirm();
+  const { cards, reload } = useAccountCards(user);
+  const refresh = usePullRefresh(() => Promise.all([reload(), counts.refetch()]));
+  /** The group whose "More" is open. It stays set while the sheet closes, so its title does not jump. */
+  const [more, setMore] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
+  const groups = accountGroups(user);
   const open = (item: MenuItem) => router.push(item.app as Href);
+  const nameOf = (item: MenuItem) => t(`me.items.${item.key}.label`);
 
-  const confirmSignOut = () =>
-    Alert.alert(t('me.signOut'), t('me.signOutConfirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('me.signOut'), style: 'destructive', onPress: () => void signOut() },
-    ]);
+  const confirmSignOut = async () => {
+    if (await confirm({ title: t('me.signOutConfirm'), body: t('me.privacy'), confirmLabel: t('me.signOut'), destructive: true })) void signOut();
+  };
 
   return (
-    <Screen edges={['top', 'bottom']}>
+    <Screen edges={['top', 'bottom']} refresh={refresh} testID="account-screen">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[2] }}>
         <BackButton />
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="title" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>
           {t('me.title')}
         </Text>
+        <IconButton icon="bell" label={t('me.items.notifications.label')} badge={counts.data?.unread} size="lg" onPress={() => router.push('/account/notifications')} testID="account-bell" />
       </View>
 
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[3] }}>
-          <Avatar name={user?.name ?? ''} uri={user?.avatarUrl ?? null} size={56} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="heading" numberOfLines={1}>
-              {user?.name}
-            </Text>
-            {user?.username ? (
-              <Text tone="muted">@{user.username}</Text>
-            ) : (
-              <Pressable onPress={() => router.push('/account/profile')} accessibilityRole="link">
-                <Text variant="label" style={{ textDecorationLine: 'underline' }}>
-                  {t('me.chooseUsername')}
-                </Text>
-              </Pressable>
-            )}
-            {user?.headline ? (
-              <Text variant="caption" tone="muted" numberOfLines={2}>
-                {user.headline}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      </Card>
+      <CardStack cards={cards} />
 
       <VerifyEmailCard />
 
-      {menuFor(user).map((group) => (
-        <View key={group.key} style={{ gap: theme.space[2] }}>
-          <Text variant="label" tone="muted" accessibilityRole="header">
-            {t(`me.groups.${group.key}`)}
-          </Text>
-          <View style={{ borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, overflow: 'hidden' }}>
-            {group.items.map((item, i) => (
-              <MenuRow
-                key={item.key}
-                icon={item.icon}
-                label={t(`me.items.${item.key}.label`)}
-                body={t(`me.items.${item.key}.body`)}
-                count={item.key === 'notifications' ? counts.data?.unread : undefined}
-                danger={item.danger}
-                last={i === group.items.length - 1}
-                onPress={() => open(item)}
-              />
-            ))}
-          </View>
-        </View>
+      {groups.map((group) => (
+        <RowGroup key={group.key} title={t(`me.groups.${group.key}`)} testID={`account-group-${group.key}`}>
+          {group.items.map((item) => (
+            <MenuRow
+              key={item.key}
+              icon={item.icon}
+              label={nameOf(item)}
+              count={item.key === 'notifications' ? counts.data?.unread : undefined}
+              danger={item.danger}
+              onPress={() => open(item)}
+              testID={`menu-${item.key}`}
+            />
+          ))}
+          {group.more.length ? (
+            <MenuRow
+              key="more"
+              icon="ellipsis"
+              label={t('me.more')}
+              body={group.more.map(nameOf).join(', ')}
+              onPress={() => {
+                setMore(group.key);
+                setMoreOpen(true);
+              }}
+              testID={`menu-more-${group.key}`}
+            />
+          ) : null}
+        </RowGroup>
       ))}
 
-      <Card>
-        <Text variant="label" tone="muted">
-          {t('me.language')}
+      <PressableScale
+        onPress={() => void confirmSignOut()}
+        accessibilityRole="button"
+        accessibilityLabel={t('me.signOut')}
+        testID="account-sign-out"
+        style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.space[2], borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface }}
+      >
+        <Icon name="log-out" size={20} color={theme.colors.danger} />
+        <Text weight="semibold" tone="danger">
+          {t('me.signOut')}
         </Text>
-        <View style={{ flexDirection: 'row', gap: theme.space[2], flexWrap: 'wrap' }}>
-          {LANGUAGES.map((lang) => {
-            const on = i18n.language === lang.code;
-            return (
-              <Pressable
-                key={lang.code}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                onPress={() => void setLanguage(lang.code, status === 'signedIn')}
-                style={{
-                  minHeight: theme.touchTarget,
-                  paddingHorizontal: theme.space[4],
-                  borderRadius: theme.radius.pill,
-                  borderWidth: 1,
-                  justifyContent: 'center',
-                  borderColor: on ? theme.colors.primary : theme.colors.borderStrong,
-                  backgroundColor: on ? theme.colors.primary : theme.colors.surface,
-                }}
-              >
-                <Text variant="label" tone={on ? 'onPrimary' : 'default'}>
-                  {lang.nativeName}
-                  {lang.status === 'review' ? ` · ${t('me.languageBeta')}` : ''}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Text variant="caption" tone="faint">
-          {t('me.languageNote')}
-        </Text>
-      </Card>
-      <Button label={t('me.signOut')} variant="danger" onPress={confirmSignOut} />
-      <Text variant="caption" tone="faint" center>
-        {t('me.privacy')}
-      </Text>
-      <Text variant="caption" tone="faint" center>
-        {t('me.version', { version: APP_VERSION })}
-      </Text>
+      </PressableScale>
+
+      <ActionSheet
+        visible={moreOpen}
+        title={more ? t(`me.groups.${more}`) : undefined}
+        onClose={() => setMoreOpen(false)}
+        testID="account-more"
+        actions={(groups.find((g) => g.key === more)?.more ?? []).map((item) => ({ key: item.key, label: nameOf(item), icon: item.icon, danger: item.danger, onPress: () => open(item) }))}
+      />
     </Screen>
   );
 }

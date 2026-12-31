@@ -12,7 +12,7 @@ import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
-import { FRIENDS_TABS, type FriendsTab, memberPath, personLine } from './data';
+import { FRIENDS_TABS, type FriendsTab, memberPath, personLine, personTitle } from './data';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
 
@@ -168,7 +168,7 @@ function Person({ p, extra, children }: { p: SocialPerson; extra?: string | null
       <Pressable onPress={() => router.push(path)} accessibilityRole="link" style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <Avatar name={p.username ?? p.name} uri={absolute(p.avatarUrl)} size={44} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text weight="semibold" numberOfLines={1}>{p.name}</Text>
+          <Text weight="semibold" numberOfLines={1}>{personTitle(p)}</Text>
           {line ? <Text variant="caption" tone="muted" numberOfLines={1}>{line}</Text> : null}
         </View>
       </Pressable>

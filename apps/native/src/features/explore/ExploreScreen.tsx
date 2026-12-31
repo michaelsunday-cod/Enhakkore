@@ -9,7 +9,7 @@ import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, Icon, OfflineBanner, Text, useTheme } from '@/ui';
 import { useDockSpace } from '@/ui/dock';
 import { Loader } from '@/ui/Loader';
 import { LandingMark } from '@/ui/Logo';
@@ -20,6 +20,7 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { RecapFeed } from '../recaps/RecapFeed';
 import { useVotingList } from '../voting/data';
 import { ExploreList, type ListStart } from './ExploreList';
+import { EventRow } from './EventPoster';
 import { Featured, RailRow, useRailItem, useVoteItem, type RailItem } from './RailCard';
 import { openAppPath } from './appPath';
 import { SAVE_TYPE, rememberCountry, savedCountry, useCountries, useExplore, usePrefetchTabs, useSavedIds, useToggleSaved } from './data';
@@ -65,16 +66,22 @@ export function ExploreScreen() {
           <Animated.View accessible={!onRecaps} accessibilityRole="header" accessibilityLabel={tr('tabs.explore')} testID="explore-mark" style={[{ overflow: 'hidden' }, mark]}>
             <LandingMark size={34} />
           </Animated.View>
-          <Pressable
-            onPress={() => setList({ tab: searchTab, searching: true })}
-            accessibilityRole="search"
-            accessibilityLabel={tr('explore.searchShort')}
-            testID="explore-search-button"
-            style={({ pressed }) => ({ flex: 1, height: 42, borderRadius: 21, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 14, marginRight: 6, backgroundColor: t.colors.surfaceRaised, opacity: pressed ? 0.7 : 1 })}
-          >
-            <Ionicons name="search" size={19} color={t.colors.text} />
-            <Text tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1 }}>{tr('explore.searchShort')}</Text>
-          </Pressable>
+          <View style={{ flex: 1, height: 42, borderRadius: 21, flexDirection: 'row', alignItems: 'center', marginRight: 6, backgroundColor: t.colors.surfaceRaised }}>
+            <Pressable
+              onPress={() => setList({ tab: searchTab, searching: true })}
+              accessibilityRole="search"
+              accessibilityLabel={tr('explore.searchShort')}
+              testID="explore-search-button"
+              style={({ pressed }) => ({ flex: 1, height: 42, flexDirection: 'row', alignItems: 'center', gap: 9, paddingLeft: 14, opacity: pressed ? 0.7 : 1 })}
+            >
+              <Icon name="search" size={19} />
+              <Text tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1 }}>{tr('explore.searchShort')}</Text>
+            </Pressable>
+            {/* Categories, place and date, one tap away (they are no longer a row on the page). */}
+            <Pressable onPress={() => setList({ tab: searchTab, filtering: true })} accessibilityRole="button" accessibilityLabel={tr('explore.filters')} testID="explore-search-filters" hitSlop={3} style={({ pressed }) => ({ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+              <Icon name="sliders-horizontal" size={19} />
+            </Pressable>
+          </View>
           <Animated.View style={[{ overflow: 'hidden' }, ball]} aria-hidden={onRecaps} pointerEvents={onRecaps ? 'none' : 'auto'}>
             <TopIcon icon="football-outline" label={tr('football.title')} testID="explore-football" onPress={() => router.push('/predictions' as never)} />
           </Animated.View>
@@ -189,9 +196,11 @@ function Rows({ tab, main, country, onCountry, refetch, children }: { tab: Explo
         )
       ) : first.items.length ? null : (
         <Card testID="explore-empty" style={side}>
+          <Icon name={tab === 'events' ? 'ticket' : tab === 'communities' ? 'users' : 'calendar'} size={28} />
           <Text weight="bold">{country ? tr('explore.emptyTitleIn', { what: tr(`explore.noun.${tab}`, { count: 2 }), where }) : tr('explore.emptyTitle', { what: tr(`explore.noun.${tab}`, { count: 2 }) })}</Text>
           <Text tone="muted">{country ? tr('explore.emptyBodyCountry') : tr('explore.emptyBody')}</Text>
-          {country ? <Button label={tr('explore.seeAllCountries')} variant="secondary" onPress={() => onCountry('')} /> : null}
+          {country ? <Button label={tr('explore.seeAllCountries')} onPress={() => onCountry('')} /> : null}
+          <Button label={tr('host.banner.title')} variant="secondary" icon="plus" onPress={() => router.push('/host' as never)} testID="explore-empty-create" />
         </Card>
       )}
       {children}
@@ -231,7 +240,7 @@ function Activities({ country, onCountry, onAll }: PageProps) {
       <RailRow testID="row-upcoming" icon="calendar" title={tr('explore.upcoming')} items={upcoming} onAll={() => onAll({ tab, show: 'upcoming', title: tr('explore.upcoming') })} />
       <RailRow testID="row-around" icon="map-pin" title={tr('explore.aroundYou')} items={around} onAll={() => onAll({ tab, city, title: tr('explore.aroundYou') })} />
       <RailRow testID="row-vote" icon="circle-check" title={tr('explore.voteNow')} items={votes} onAll={() => onAll({ tab: 'events', show: 'voting', title: tr('explore.voteNow') })} />
-      <RailRow testID="row-events" icon="ticket" title={tr('explore.tabs.events')} items={eventCards} onAll={() => onAll({ tab: 'events', title: tr('explore.tabs.events') })} />
+      <EventRow small testID="row-events" icon="ticket" title={tr('explore.tabs.events')} items={eventCards} onAll={() => onAll({ tab: 'events', title: tr('explore.tabs.events') })} />
       <RailRow testID="row-more" icon="users" title={tr('explore.moreToJoin')} items={more} onAll={() => onAll({ tab, title: tr('explore.tabs.activities') })} />
       <RailRow testID="row-world" icon="globe" title={tr('explore.aroundWorld')} items={elsewhere} onAll={() => onAll({ tab, country: '', title: tr('explore.aroundWorld') })} />
     </Rows>
@@ -265,15 +274,12 @@ function Events({ country, onCountry, onAll }: PageProps) {
   const { t: tr } = useTranslation();
   const main = useExplore({ tab: 'events', ...(country ? { country } : {}) });
   const { voting, items: votes } = useVotes(country);
-  const { open, take, shown } = useCards();
+  const { take } = useCards();
   const all = ofPage(main);
-  const featured = all.filter((c) => c.image).slice(0, all.length > 1 ? 1 : 0);
-  featured.forEach((c) => shown.add(keyOf(c)));
   const soon = take(all, all.length);
   return (
     <Rows tab="events" main={main} country={country} onCountry={onCountry} refetch={() => Promise.all([main.refetch(), voting.refetch()])}>
-      <Featured cards={featured} onOpen={open} />
-      <RailRow testID="row-soon" icon="calendar" title={tr('explore.comingSoon')} items={soon} onAll={() => onAll({ tab: 'events', title: tr('explore.comingSoon') })} />
+      <EventRow testID="row-soon" icon="calendar" title={tr('explore.comingSoon')} items={soon} onAll={() => onAll({ tab: 'events', title: tr('explore.comingSoon') })} />
       <RailRow testID="row-vote" icon="circle-check" title={tr('explore.voteNow')} items={votes} onAll={() => onAll({ tab: 'events', show: 'voting', title: tr('explore.voteNow') })} />
     </Rows>
   );

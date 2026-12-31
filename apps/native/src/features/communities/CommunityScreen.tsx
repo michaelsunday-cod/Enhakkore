@@ -13,7 +13,7 @@ import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
+import { Button, Card, Icon, OfflineBanner, Text, useTheme, StatusShade, type IconName } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
@@ -190,7 +190,11 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
     setNote(r.joined ? tr(isGroup ? 'community.joinedGroup' : 'community.joinedCommunity') : r.message ?? tr('community.requestSent'));
   };
 
-  const meta = [`📍 ${c.country ?? (c.scope === 'GLOBAL' ? tr('community.worldwide') : '—')}`, `👥 ${tr('community.members', { count: c.members })}`, `${c.accessType === 'PRIVATE' ? '🔒' : '🌍'} ${tr(`community.access.${accessKey(c.accessType)}`)}`];
+  const meta: [IconName, string][] = [
+    ['map-pin', c.country ?? (c.scope === 'GLOBAL' ? tr('community.worldwide') : '—')],
+    ['users', tr('community.members', { count: c.members })],
+    [c.accessType === 'PRIVATE' ? 'lock' : 'globe', tr(`community.access.${accessKey(c.accessType)}`)],
+  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="community-page">
@@ -216,7 +220,14 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
             {c.official ? <Badge label={`✓ ${tr('community.verified')}`} verified /> : null}
           </View>
           {c.summary ? <Text tone="muted">{c.summary}</Text> : null}
-          <Text tone="muted">{meta.join('   ')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: t.space[4], rowGap: t.space[1] }}>
+            {meta.map(([icon, words]) => (
+              <View key={icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name={icon} size={16} color={t.colors.textMuted} />
+                <Text tone="muted">{words}</Text>
+              </View>
+            ))}
+          </View>
           {data.club ? <Text tone="muted">{tr('community.clubNote', { name: data.club.name })}</Text> : null}
 
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
@@ -231,7 +242,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
             ) : v?.status === 'PENDING' ? (
               <Button label={tr('community.requestSent')} variant="waiting" full={false} disabled />
             ) : c.accessType === 'PRIVATE' ? (
-              <Button label={`🔒 ${tr('listing.private.join')}`} full={false} onPress={() => setPrivateJoin(true)} testID="community-private-join" />
+              <Button label={tr('listing.private.join')} icon="lock" full={false} onPress={() => setPrivateJoin(true)} testID="community-private-join" />
             ) : (
               <Button label={tr(`community.${joinLabelKey(c)}`)} full={false} onPress={() => void join()} loading={busy} testID="community-join" />
             )}
@@ -281,7 +292,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
               <View style={{ gap: t.space[3] }}>
                 {data.announcements.map((a) => (
                   <Card key={a.id}>
-                    <Text variant="caption" tone="muted">{`📣 ${c.official ? tr('community.teamName') : tr('community.admins')} · ${new Date(a.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}`}</Text>
+                    <Text variant="caption" tone="muted">{`${c.official ? tr('community.teamName') : tr('community.admins')} · ${new Date(a.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}`}</Text>
                     <Text variant="heading" weight="bold">{a.title}</Text>
                     <Text>{a.body}</Text>
                   </Card>
@@ -303,7 +314,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text weight="bold" numberOfLines={2}>{a.title}</Text>
                       {a.host ? <Text variant="caption" tone="muted">{a.host}</Text> : null}
-                      <Text variant="caption">{`📅 ${a.startsAt ? new Date(a.startsAt).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : tr('community.ongoing')}`}</Text>
+                      <Text variant="caption">{a.startsAt ? new Date(a.startsAt).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : tr('community.ongoing')}</Text>
                       {a.joined > 0 ? <Text variant="caption" weight="semibold">{tr('community.joinedCount', { count: a.joined })}</Text> : null}
                     </View>
                   </Pressable>
@@ -364,8 +375,8 @@ function GroupRow({ g, joining, onJoin, onOpen }: { g: Group; joining: boolean; 
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text weight="bold" numberOfLines={1}>{g.name}{g.official ? <Text style={{ color: t.colors.success }}> ✓</Text> : null}</Text>
           {g.summary ? <Text variant="caption" tone="muted" numberOfLines={1}>{g.summary}</Text> : null}
-          {g.institution ? <Text variant="caption" numberOfLines={1}>{`🎓 ${g.institution}`}</Text> : null}
-          <Text variant="caption">{`👥 ${tr('community.members', { count: g.members })} · ${tr(`community.access.${accessKey(g.accessType)}`)}`}</Text>
+          {g.institution ? <Text variant="caption" numberOfLines={1}>{g.institution}</Text> : null}
+          <Text variant="caption">{`${tr('community.members', { count: g.members })} · ${tr(`community.access.${accessKey(g.accessType)}`)}`}</Text>
         </View>
       </Pressable>
       {g.mine ? (
@@ -384,7 +395,7 @@ function Members({ slug }: { slug: string }) {
   const people = useQuery({ queryKey: ['community', slug, 'people'], queryFn: () => api.communities.people(slug) });
   if (people.isPending) return <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
   if (people.isError) return <Text tone="muted">{errorMessage(people.error)}</Text>;
-  const needle = q.trim().toLowerCase();
+  const needle = q.trim().replace(/^@/, '').toLowerCase();
   const list = people.data.items.filter((p) => !needle || `${p.name} ${p.username ?? ''}`.toLowerCase().includes(needle));
   return (
     <View style={{ gap: t.space[2] }} testID="community-members">
@@ -416,8 +427,8 @@ function PersonRow({ name, username, avatarUrl, role, city }: { name: string; us
     >
       <Avatar name={name} uri={absolute(avatarUrl)} size={40} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text weight="semibold" numberOfLines={1}>{name}</Text>
-        {username || city ? <Text variant="caption" tone="muted" numberOfLines={1}>{[username ? `@${username}` : null, city].filter(Boolean).join(' · ')}</Text> : null}
+        <Text weight="semibold" numberOfLines={1}>{username || name}</Text>
+        {username || city ? <Text variant="caption" tone="muted" numberOfLines={1}>{[username ? name : null, city].filter(Boolean).join(' · ')}</Text> : null}
       </View>
       {label ? <Badge label={label} /> : null}
     </Pressable>

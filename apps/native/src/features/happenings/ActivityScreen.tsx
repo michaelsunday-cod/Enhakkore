@@ -1,21 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Linking, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
+import { Button, Card, DetailPanel, FactRow, Icon, Avatar, OfflineBanner, PressableScale, Text, useTheme, StatusShade } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
 import { activityEnded, activityKey, inZone, joinState, mapsUrl, placeLabel, priceLabel, useActivity } from './data';
-import { Fact, Hero, ReportLink, Section } from './parts';
-import { PillTabs } from './kit';
+import { GoingRow, Hero, PageTabs, ReportLink, Section } from './parts';
 import { ChatPanel, PeoplePanel } from './ListingTabs';
 import { currentTab, listingTabs, tabFromParam, useChatAccess, type ListingTab } from './listing';
 import { Sessions } from './Sessions';
@@ -132,44 +129,39 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="activity-page">
       <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 120 }}>
-        <Hero image={absolute(a.coverImage)} title={a.title} shareUrl={webUrl} save={{ type: 'ACTIVITY', id: a.id }} />
-        <View style={{ marginTop: -16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: t.colors.background, padding: t.space[4], paddingTop: t.space[5], gap: t.space[4] }}>
+        <Hero image={absolute(a.coverImage)} images={gallery} title={a.title} shareUrl={webUrl} save={{ type: 'ACTIVITY', id: a.id }} />
+        <DetailPanel>
           <OfflineBanner />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-            <Badge label={a.category?.name ?? tr('happening.activity')} />
-            {a.status === 'FULL' ? <Badge label={tr('happening.fullWaitlist')} /> : null}
-            {a.status === 'CANCELLED' ? <Badge label={tr('happening.cancelled')} style={{ backgroundColor: t.colors.danger }} /> : null}
-            {ended && a.status !== 'CANCELLED' ? <Badge label={tr('happening.tookPlace')} /> : null}
+          <View style={{ gap: t.space[2] }}>
+            <Text variant="caption" weight="semibold" tone="muted">{a.category?.name ?? tr('happening.activity')}</Text>
+            <Text weight="bold" accessibilityRole="header" style={{ fontSize: 28, lineHeight: 34 }}>{a.title}</Text>
+            {a.summary ? <Text tone="muted">{a.summary}</Text> : null}
+            {a.status === 'FULL' || a.status === 'CANCELLED' || ended ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+                {a.status === 'FULL' ? <Badge label={tr('happening.fullWaitlist')} /> : null}
+                {a.status === 'CANCELLED' ? <Badge label={tr('happening.cancelled')} style={{ backgroundColor: t.colors.danger }} /> : null}
+                {ended && a.status !== 'CANCELLED' ? <Badge label={tr('happening.tookPlace')} /> : null}
+              </View>
+            ) : null}
           </View>
-          <Text variant="title" accessibilityRole="header">{a.title}</Text>
-          {a.summary ? <Text tone="muted">{a.summary}</Text> : null}
+          <GoingRow kind="ACTIVITY" subjectId={a.id} count={data.approvedCount} onPress={() => setTab('people')} />
 
-          <PillTabs items={listingTabs(access.data).map((k) => [k, tabLabel[k]] as [ListingTab, string])} selected={shown} onSelect={setTab} label={tr('listing.tab.label')} />
+          <PageTabs items={listingTabs(access.data).map((k) => [k, tabLabel[k]] as [ListingTab, string])} selected={shown} onSelect={setTab} label={tr('listing.tab.label')} />
 
           {shown === 'overview' ? (
             <View style={{ gap: t.space[4] }}>
-              <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
+              <View style={{ gap: t.space[3] }}>
                 {a.startsAt ? (
-                  <>
-                    <Fact icon="📅">
-                      <Text weight="bold">{inZone(a.startsAt, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, locale)}</Text>
-                    </Fact>
-                    <Fact icon="🕒">{`${inZone(a.startsAt, zone, { hour: '2-digit', minute: '2-digit' }, locale)}${a.endsAt ? ` – ${inZone(a.endsAt, zone, { hour: '2-digit', minute: '2-digit' }, locale)}` : ''}`}</Fact>
-                  </>
-                ) : a.recurrence ? (
-                <Fact icon="🔁">{a.recurrence}</Fact>
-              ) : null}
-              {where ? (
-                <Fact icon="📍">
-                  <Text>{where}</Text>
-                  <Pressable onPress={() => void Linking.openURL(mapsUrl(where))} accessibilityRole="link">
-                    <Text weight="semibold" style={{ color: t.colors.primary, textDecorationLine: 'underline' }}>{tr('happening.directions')}</Text>
-                  </Pressable>
-                </Fact>
-              ) : null}
-              <Fact icon="👥">{`${tr('happening.confirmed', { count: data.approvedCount })}${capacity ? ` · ${tr('happening.placesLeft', { left: Math.max(0, capacity - data.approvedCount), capacity })}` : ''}`}</Fact>
-              {price ? <Fact icon="💳">{price}</Fact> : null}
-            </View>
+                  <FactRow
+                    icon="calendar"
+                    title={inZone(a.startsAt, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, locale)}
+                    sub={`${inZone(a.startsAt, zone, { hour: '2-digit', minute: '2-digit' }, locale)}${a.endsAt ? ` – ${inZone(a.endsAt, zone, { hour: '2-digit', minute: '2-digit' }, locale)}` : ''}`}
+                  />
+                ) : a.recurrence ? <FactRow icon="calendar-days" title={a.recurrence} /> : null}
+                {where ? <FactRow icon="map-pin" title={where} trailing={<Button label={tr('happening.directions')} variant="secondary" size="sm" full={false} onPress={() => void Linking.openURL(mapsUrl(where))} />} /> : null}
+                {capacity ? <FactRow icon="users" title={tr('happening.placesLeft', { left: Math.max(0, capacity - data.approvedCount), capacity })} /> : null}
+                {price ? <FactRow icon="credit-card" title={price} /> : null}
+              </View>
 
             {data.viewer?.onlineDetails ? (
               <Card>
@@ -180,22 +172,9 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
 
             {host && (host.group || host.organiser) ? (
               <Section title={tr('happening.organiser')}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 12, borderWidth: 1, borderColor: t.colors.border }}>
-                  {host.organiser?.avatarUrl ? <Image source={{ uri: absolute(host.organiser.avatarUrl)! }} style={{ width: 48, height: 48, borderRadius: 24 }} /> : <Avatar name={host.organiser?.name ?? host.group?.name ?? 'E'} uri={null} size={48} />}
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    {host.organiser?.username ? (
-                      <Pressable onPress={() => router.push(memberPath(host.organiser!.username)!)} accessibilityRole="link">
-                        <Text weight="bold" style={{ textDecorationLine: 'underline' }}>{`@${host.organiser.username}`}</Text>
-                      </Pressable>
-                    ) : (
-                      <Text weight="bold">{host.organiser ? host.organiser.name : a.organiserName ?? 'Enhakkore'}</Text>
-                    )}
-                    {host.group ? (
-                      <Pressable onPress={() => openGroup(host.group!.slug)} accessibilityRole="link">
-                        <Text tone="muted" numberOfLines={1} style={{ textDecorationLine: 'underline' }}>{tr('happening.hostedBy', { name: host.group.name })}</Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
+                <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+                  <PersonLine uri={host.organiser?.avatarUrl ? absolute(host.organiser.avatarUrl) : null} name={host.organiser?.username ?? host.organiser?.name ?? a.organiserName ?? 'Enhakkore'} sub={host.organiser?.username && host.organiser.name !== host.organiser.username ? host.organiser.name : undefined} onPress={host.organiser?.username ? () => router.push(memberPath(host.organiser!.username)!) : undefined} />
+                  {host.group ? <PersonLine line icon="users" name={host.group.name} sub={tr('explore.type.COMMUNITY')} onPress={() => openGroup(host.group!.slug)} /> : null}
                 </View>
               </Section>
             ) : null}
@@ -216,20 +195,13 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
               </Section>
             ) : null}
             <Sessions slug={slug} locale={locale} />
-            {gallery.length ? (
-              <Section title={tr('happening.photos')}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                  {gallery.map((g) => <Image key={g} source={{ uri: g }} style={{ width: '31%', aspectRatio: 1, borderRadius: 12 }} contentFit="cover" />)}
-                </View>
-              </Section>
-            ) : null}
             </View>
           ) : null}
           {shown === 'people' ? <PeoplePanel kind="ACTIVITY" subjectId={a.id} access={access.data} /> : null}
           {shown === 'chat' && access.data ? <ChatPanel kind="ACTIVITY" subjectId={a.id} access={access.data} /> : null}
           {shown === 'extra' ? <ActivityRecaps activityId={a.id} title={a.title} empty={tr(ended ? 'listing.recap.empty' : 'listing.recap.after')} /> : null}
           <ReportLink targetType="ACTIVITY" targetId={a.id} name={a.title} />
-        </View>
+        </DetailPanel>
       </ScrollView>
 
       <SafeAreaView edges={['bottom']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border }}>
@@ -257,4 +229,21 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
       <StatusShade />
     </View>
   );
+}
+
+/** The organiser, or the community behind it: a picture, the username, the name, and a way in. */
+function PersonLine({ uri, icon, name, sub, onPress, line }: { uri?: string | null; icon?: 'users'; name: string; sub?: string; onPress?: () => void; line?: boolean }) {
+  const t = useTheme();
+  const inside = (
+    <>
+      {icon ? <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceRaised }}><Icon name={icon} size={20} /></View> : <Avatar uri={uri} name={name} size={40} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text weight="bold" numberOfLines={1}>{name}</Text>
+        {sub ? <Text variant="caption" tone="muted" numberOfLines={1}>{sub}</Text> : null}
+      </View>
+      {onPress ? <Icon name="chevron-right" size={18} color={t.colors.textFaint} /> : null}
+    </>
+  );
+  const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: t.space[3], padding: t.space[3], borderTopWidth: line ? 1 : 0, borderTopColor: t.colors.border };
+  return onPress ? <PressableScale onPress={onPress} accessibilityRole="link" accessibilityLabel={[name, sub].filter(Boolean).join('. ')} style={box}>{inside}</PressableScale> : <View style={box}>{inside}</View>;
 }

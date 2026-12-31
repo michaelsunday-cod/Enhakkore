@@ -1,11 +1,10 @@
 import { pageStretch } from '@/ui/PullRefresh';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiError } from '@enhakkore/api-client';
 import { formatMoney, missingDetails, type Money } from '@enhakkore/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Children, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -14,8 +13,8 @@ import { client } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { uploadFile } from '@/core/upload';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Card, Finish, OfflineBanner, Text, useTheme } from '@/ui';
-import { BackButton } from '@/ui/AccountButton';
+import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import { Button, Card, Finish, FootBar, Icon, OfflineBanner, PressableScale, ScreenHeader, Text, useTheme, type IconName } from '@/ui';
 import { createDraft, hostKeys, readLocalCopy, updateDraft, useCities, useHostConfig, useHostCountries, useHostDrafts, writeLocalCopy } from './data';
 import {
   EMPTY,
@@ -31,14 +30,16 @@ import {
   publishBody,
   sessionPreview,
   sheetForError,
+  siblings,
   startIso,
   type ConfigOption,
   type Form,
   type GapSheet,
   type Published,
 } from './form';
-import { Row, Sheet, ToggleRow, niceDate, tap } from './parts';
-import { FieldSheet, GalleryStrip, HostSheet, JoinSheet, KindSheet, MoreSheet, TripSheet, WhenSheet, WhereSheet } from './sheets';
+import { kindIcon } from './icons';
+import { Pill, Row, Sheet, ToggleRow, niceDate, tap } from './parts';
+import { FieldSheet, GalleryStrip, HostSheet, JoinSheet, KindGrid, KindSheet, MoreSheet, TripSheet, WhenSheet, WhereSheet } from './sheets';
 import { Loader } from '@/ui/Loader';
 
 type SheetId = 'kind' | 'when' | 'where' | 'join' | 'host' | 'more' | 'trip' | 'preview' | `field:${string}`;
@@ -88,6 +89,8 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   // The server confirmed a live listing: the Publish button shows the green tick before the done screen.
   const [confirmed, setConfirmed] = useState(false);
   const [published, setPublished] = useState<Published | null>(null);
+  // Everything that is not needed to publish waits behind one button.
+  const [more, setMore] = useState(false);
   const [upload, setUpload] = useState<{ target: 'cover' | 'gallery'; progress: number } | null>(null);
 
   const dirty = useRef(false);
@@ -339,7 +342,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
       <Shell onBack={() => router.back()} title={tr('host.title')}>
         <ScrollView refreshControl={pageStretch()} contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}>
           <Text tone="muted">{tr('host.pickKind')}</Text>
-          <KindPicker options={options} onPick={(o) => { setF(chooseKind(fRef.current, o, options)); dirty.current = true; }} />
+          <KindGrid options={options} onPick={(o) => { setF(chooseKind(fRef.current, o, options)); dirty.current = true; }} />
         </ScrollView>
       </Shell>
     );
@@ -347,155 +350,206 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
 
   const where = f.mode === 'ONLINE' && !isTrip ? tr('host.where.online') : [f.venue || f.meetingPoint, f.cityName || city?.name, country?.name].filter(Boolean).join(', ');
   if (published) return <DoneView result={published} title={f.title} kind={option.label} when={happensAt(f, option, startIso(f, zone), zone)} where={where} />;
-  const whenText = f.startDate
-    ? `${niceDate(f.startDate)} · ${f.startTime}${f.scheduleType === 'MULTI_DAY' && f.endDate ? ` → ${niceDate(f.endDate)}` : ''}${f.scheduleType === 'RECURRING' && sessions.length ? ` · ${tr('host.when.sessions', { count: sessions.length })}` : ''}${f.scheduleType === 'ONGOING' ? ` · ${tr('host.when.ongoing')}` : ''}`
-    : '';
+  // A single day says it all in the two boxes; anything longer or repeating gets a line under them.
+  const whenMore = !f.startDate
+    ? ''
+    : f.scheduleType === 'MULTI_DAY' && f.endDate
+      ? tr('host.untilDay', { day: niceDate(f.endDate) })
+      : f.scheduleType === 'RECURRING' && sessions.length
+        ? tr('host.when.sessions', { count: sessions.length })
+        : f.scheduleType === 'ONGOING'
+          ? tr('host.when.ongoing')
+          : '';
   const money = priceMinor(f);
-  const joinText = [money ? formatMoney({ amount: money, currency: f.currency } as Money) : tr('host.join.free'), f.capacity ? tr('host.join.placesCount', { count: Number(f.capacity) }) : tr('host.join.noLimit'), tr(`host.join.short.${f.joinMode}`)].join(' · ');
+  const joinText = [money ? formatMoney({ amount: money, currency: f.currency } as Money) : tr('host.join.free'), f.capacity ? tr('host.join.placesCount', { count: Number(f.capacity) }) : tr('host.join.noLimit'), tr(`host.join.short.${f.joinMode}`)].join(', ');
   const hostText = f.hostType === 'INDIVIDUAL' ? user?.name ?? tr('host.hostBy.me') : f.displayName || tr(`host.hostBy.short.${f.hostType}`);
   const savedText = saved === 'saving' ? tr('host.saving') : saved === 'saved' ? tr('host.saved') : saved === 'error' ? tr('host.savedPhone') : '';
+  const photoWords = isTrip ? tr('host.addCoverRequired') : tr('host.photoOptional');
+  const pickKind = (o: ConfigOption) => {
+    if (o.key === f.optionKey) return;
+    setF(chooseKind(fRef.current, o, options));
+    dirty.current = true;
+  };
+  const needed = option.fields.filter((x) => x.required);
+  const fieldRow = (fd: ConfigOption['fields'][number]) => {
+    const value = fieldSummary(fd, f.details[fd.key]);
+    const icon: IconName = fd.type === 'list' ? 'list-filter' : fd.type === 'number' ? 'sliders-horizontal' : fd.type === 'toggle' ? 'circle-check' : fd.type === 'chips' || fd.type === 'select' ? 'layout-grid' : 'square-pen';
+    return <Row key={fd.key} icon={icon} label={fd.label} value={value} done={!!value} required={fd.required} onPress={() => setSheet(`field:${fd.key}`)} testID={`host-row-field-${fd.key}`} />;
+  };
+  const input = { borderRadius: 14, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, paddingHorizontal: 14, paddingVertical: 14, fontFamily: t.fonts.body, fontSize: 16, lineHeight: 22, color: t.colors.text } as const;
   const fieldSheet = sheet?.startsWith('field:') ? option.fields.find((x) => `field:${x.key}` === sheet) ?? null : null;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="host-builder">
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="host-builder">
       <OfflineBanner />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
-        <BackButton onPress={() => void leave()} />
-        <Pressable onPress={() => setSheet('kind')} accessibilityRole="button" accessibilityLabel={tr('host.changeKind')} testID="host-kind-chip" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 999, backgroundColor: t.colors.surfaceRaised, flexShrink: 1 }}>
-          <Text>{option.icon}</Text>
-          <Text weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{option.label}</Text>
-          <Ionicons name="chevron-down" size={14} color={t.colors.text} />
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        <Text variant="caption" tone={saved === 'error' ? 'danger' : 'muted'} testID="host-saved">{savedText}</Text>
-      </View>
+      <ScreenHeader variant="compact" title={tr('host.newKind', { kind: option.label.toLowerCase() })} back={() => void leave()} actions={<Text variant="caption" tone={saved === 'error' ? 'danger' : 'muted'} testID="host-saved">{savedText}</Text>} />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView refreshControl={pageStretch()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }}>
-          {/* Cover */}
-          <Pressable onPress={() => void pickCover()} accessibilityRole="button" accessibilityLabel={f.coverImage ? tr('host.changeCover') : tr('host.addCover')} testID="host-cover" style={{ marginHorizontal: t.space[4], aspectRatio: 16 / 9, borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
+        <ScrollView refreshControl={pageStretch()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[1], paddingBottom: 190, gap: t.space[4] }}>
+          {/* Photo */}
+          <Pressable onPress={() => void pickCover()} accessibilityRole="button" accessibilityLabel={f.coverImage ? tr('host.changeCover') : photoWords} testID="host-cover" style={[{ borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, f.coverImage ? { aspectRatio: 16 / 9, backgroundColor: t.colors.header } : { minHeight: 112, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.colors.borderStrong }]}>
             {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : null}
             {upload?.target === 'cover' ? (
-              <View style={{ alignItems: 'center', gap: 6 }}>
-                <Loader color="#fff" />
-                <Text weight="bold" style={{ color: '#fff' }}>{`${Math.round(upload.progress * 100)}%`}</Text>
+              <View style={{ alignItems: 'center', gap: 6, padding: 12, borderRadius: 14, backgroundColor: t.colors.scrim }}>
+                <Loader color={t.colors.onImage} />
+                <Text weight="bold" tabular style={{ color: t.colors.onImage }}>{`${Math.round(upload.progress * 100)}%`}</Text>
               </View>
             ) : f.coverImage ? (
-              <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 12, minHeight: 34, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)' }}>
-                <Ionicons name="camera" size={14} color="#fff" />
-                <Text variant="caption" weight="semibold" style={{ color: '#fff' }}>{tr('host.changeCover')}</Text>
+              <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 12, minHeight: 36, borderRadius: 999, backgroundColor: t.colors.scrim }}>
+                <Icon name="camera" size={16} color={t.colors.onImage} />
+                <Text variant="caption" weight="semibold" style={{ color: t.colors.onImage }}>{tr('host.changeCover')}</Text>
               </View>
             ) : (
-              <View style={{ alignItems: 'center', gap: 8 }}>
-                <Text style={{ fontSize: 40 }}>{option.icon}</Text>
-                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 14, minHeight: 36, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' }}>
-                  <Ionicons name="image-outline" size={16} color="#fff" />
-                  <Text weight="semibold" style={{ color: '#fff' }}>{isTrip ? tr('host.addCoverRequired') : tr('host.addCover')}</Text>
-                </View>
+              <View style={{ alignItems: 'center', gap: 8, padding: t.space[3] }}>
+                <Icon name="image" size={26} color={t.colors.textMuted} />
+                <Text weight="semibold" tone="muted" center>{photoWords}</Text>
               </View>
             )}
           </Pressable>
 
-          {/* Title and description, typed in place */}
-          <View style={{ paddingHorizontal: t.space[4], paddingTop: t.space[4], gap: t.space[2] }}>
+          {/* Name */}
+          <View style={{ gap: 6 }}>
+            <Text weight="semibold">{tr('host.name')}</Text>
             <TextInput
               ref={titleRef}
               value={f.title}
               onChangeText={(v) => set('title', v)}
               placeholder={tr('host.titlePlaceholder', { kind: option.label.toLowerCase() })}
-              placeholderTextColor={t.colors.textFaint}
+              placeholderTextColor={t.colors.textMuted}
               maxLength={160}
               multiline
-              accessibilityLabel={tr('host.titleLabel')}
+              accessibilityLabel={tr('host.name')}
               testID="host-title"
-              style={{ fontFamily: t.fonts.display, fontSize: 28, lineHeight: 34, color: t.colors.text, paddingVertical: 4 }}
+              style={[input, { fontWeight: '600', minHeight: 52 }]}
             />
+            {errors.title ? <Text tone="danger" variant="caption" weight="semibold">{errors.title}</Text> : null}
+          </View>
+
+          {/* Type */}
+          <View style={{ gap: 6 }}>
+            <Text weight="semibold">{tr('host.type')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {siblings(options, option).map((o) => <Pill key={o.key} label={o.label} on={o.key === option.key} onPress={() => pickKind(o)} testID={`host-type-${o.key}`} />)}
+              <Pressable onPress={() => { tap(); setSheet('kind'); }} accessibilityRole="button" accessibilityLabel={tr('host.changeKind')} testID="host-kind-chip" style={({ pressed }) => ({ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.8 : 1 })}>
+                <Text variant="label" weight="semibold">{tr('host.otherTypes')}</Text>
+                <Icon name="chevron-down" size={16} />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* When */}
+          {isTrip ? (
+            <Box label={tr('host.rows.trip')} icon="calendar" value={f.departures.map((d) => niceDate(d.startDate)).join(', ')} empty={tr('host.chooseDates')} onPress={() => setSheet('trip')} testID="host-row-trip" />
+          ) : (
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', gap: t.space[3] }}>
+                <Box label={tr('host.date')} icon="calendar" value={f.startDate ? niceDate(f.startDate) : ''} empty={tr('host.chooseDay')} error={errors['schedule.startsAt']} onPress={() => setSheet('when')} testID="host-row-when" />
+                <Box label={tr('host.time')} icon="clock" value={f.startDate ? f.startTime : ''} empty={tr('host.chooseTime')} onPress={() => setSheet('when')} testID="host-row-time" />
+              </View>
+              {whenMore ? <Text variant="caption" tone="muted" testID="host-when-more">{whenMore}</Text> : null}
+            </View>
+          )}
+
+          {/* Place */}
+          <Box label={tr('host.place')} icon="map-pin" value={parts.where ? where : ''} empty={where || tr('host.choosePlace')} error={errors['location.countryId']} onPress={() => setSheet('where')} testID="host-row-where" />
+
+          {/* A trip always has a price, so it is not left behind "More options". */}
+          {isTrip ? <Box label={tr('host.rows.join')} icon="wallet" value={parts.join ? joinText : ''} empty={tr('host.addPrice')} onPress={() => setSheet('join')} testID="host-row-join" /> : null}
+
+          {/* Description */}
+          <View style={{ gap: 6 }}>
+            <Text weight="semibold">{tr('host.descriptionLabel')}</Text>
             <TextInput
               ref={descRef}
               value={f.description}
               onChangeText={(v) => set('description', v)}
               placeholder={tr('host.descriptionPlaceholder')}
-              placeholderTextColor={t.colors.textFaint}
+              placeholderTextColor={t.colors.textMuted}
               maxLength={8000}
               multiline
               accessibilityLabel={tr('host.descriptionLabel')}
               testID="host-description"
-              style={{ fontFamily: t.fonts.body, fontSize: 16, lineHeight: 23, color: t.colors.text, minHeight: 72, textAlignVertical: 'top' }}
+              style={[input, { minHeight: 96, textAlignVertical: 'top' }]}
             />
-            {errors.title || errors.description ? <Text tone="danger" variant="caption" weight="semibold">{errors.title || errors.description}</Text> : null}
+            {errors.description ? <Text tone="danger" variant="caption" weight="semibold">{errors.description}</Text> : null}
+          </View>
+
+          {/* What this kind cannot be published without */}
+          {needed.length ? (
+            <View style={{ gap: 6 }}>
+              <Text weight="semibold">{tr('host.forThis', { kind: option.label.toLowerCase() })}</Text>
+              <RowCard>{needed.map(fieldRow)}</RowCard>
+            </View>
+          ) : null}
+
+          {/* Everything else, one tap away */}
+          <View style={{ gap: t.space[4] }}>
+            <Pressable
+              onPress={() => { tap(); setMore((v) => !v); }}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: more }}
+              accessibilityLabel={tr('host.rows.more')}
+              testID="host-more-toggle"
+              style={({ pressed }) => ({ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[4], paddingVertical: 8, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.colors.borderStrong, opacity: pressed ? 0.8 : 1 })}
+            >
+              <Icon name="sliders-horizontal" size={20} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text weight="semibold">{tr('host.rows.more')}</Text>
+                {more ? null : <Text variant="caption" tone="muted" numberOfLines={1}>{isTrip ? hostText : joinText}</Text>}
+              </View>
+              <Icon name={more ? 'chevron-up' : 'chevron-down'} size={20} color={t.colors.textMuted} />
+            </Pressable>
+            {more ? (
+              <Animated.View entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)} testID="host-more" style={{ gap: t.space[4] }}>
+                <RowCard>
+                  {isTrip ? null : <Row key="join" icon="users" label={tr('host.rows.join')} value={joinText} done={parts.join && (f.paid || f.capacity !== '' || f.joinMode !== 'OPEN')} onPress={() => setSheet('join')} testID="host-row-join" />}
+                  <Row key="host" icon="user" label={tr('host.rows.host')} value={[hostText, f.coHosts.length ? tr('host.hostBy.coHostCount', { count: f.coHosts.length }) : ''].filter(Boolean).join(', ')} onPress={() => setSheet('host')} testID="host-row-host" />
+                  {option.fields.filter((x) => !x.required).map(fieldRow)}
+                  <Row key="more" icon="settings" label={tr('host.moreRow')} value={[f.requirements ? tr('host.more.requirements') : '', f.tags.length ? f.tags.map((x) => `#${x}`).join(' ') : '', f.chatEnabled ? tr('host.more.chatOn') : ''].filter(Boolean).join(', ')} onPress={() => setSheet('more')} testID="host-row-more" />
+                </RowCard>
+                <View style={{ gap: t.space[2] }}>
+                  <Text weight="semibold">{tr('host.photos')}</Text>
+                  <GalleryStrip urls={f.gallery} busy={upload?.target === 'gallery'} onAdd={() => void pickGallery()} onRemove={(u) => set('gallery', f.gallery.filter((x) => x !== u))} />
+                </View>
+              </Animated.View>
+            ) : null}
           </View>
 
           {/* What will happen when they publish */}
           {decision ? (
-            <View testID="host-decision" style={{ marginHorizontal: t.space[4], marginTop: t.space[2], flexDirection: 'row', gap: 10, padding: t.space[3], borderRadius: 12, backgroundColor: !decision.allowed ? t.colors.dangerSurface : t.colors.surfaceRaised }}>
-              <Ionicons name={!decision.allowed ? 'lock-closed' : decision.review ? 'shield-checkmark-outline' : 'flash-outline'} size={18} color={!decision.allowed ? t.colors.danger : t.colors.text} />
+            <Animated.View layout={LinearTransition.duration(180).reduceMotion(ReduceMotion.System)} testID="host-decision" style={{ flexDirection: 'row', gap: 10, padding: t.space[3], borderRadius: 14, backgroundColor: !decision.allowed ? t.colors.dangerSurface : t.colors.surfaceRaised }}>
+              <Icon name={!decision.allowed ? 'lock' : decision.review ? 'clock' : 'globe'} size={18} color={!decision.allowed ? t.colors.danger : t.colors.text} />
               <Text variant="caption" style={{ flex: 1 }} tone={!decision.allowed ? 'danger' : 'default'}>
                 {!decision.allowed ? decision.reason : decision.review ? decision.why ?? tr('host.reviewed') : tr('host.liveNow', { where: tr(`host.where.dest.${option.destination}`) })}
               </Text>
-            </View>
+            </Animated.View>
           ) : null}
-
-          {/* Rows */}
-          <View style={{ marginHorizontal: t.space[4], marginTop: t.space[4], borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
-            {isTrip ? (
-              <Row icon="airplane-outline" label={tr('host.rows.trip')} value={f.departures.length ? f.departures.map((d) => niceDate(d.startDate)).join(' · ') : ''} done={parts.trip && f.departures.length > 0} required onPress={() => setSheet('trip')} testID="host-row-trip" />
-            ) : (
-              <Row icon="calendar-outline" label={tr('host.rows.when')} value={whenText} done={parts.when} required onPress={() => setSheet('when')} testID="host-row-when" />
-            )}
-            <Divider />
-            <Row icon="location-outline" label={tr('host.rows.where')} value={where} done={parts.where} required onPress={() => setSheet('where')} testID="host-row-where" />
-            <Divider />
-            <Row icon="people-outline" label={tr('host.rows.join')} value={joinText} done={parts.join && (f.paid || f.capacity !== '' || f.joinMode !== 'OPEN')} onPress={() => setSheet('join')} testID="host-row-join" />
-            <Divider />
-            <Row icon="person-circle-outline" label={tr('host.rows.host')} value={[hostText, f.coHosts.length ? tr('host.hostBy.coHostCount', { count: f.coHosts.length }) : ''].filter(Boolean).join(' · ')} onPress={() => setSheet('host')} testID="host-row-host" />
-          </View>
-
-          {option.fields.length ? (
-            <View style={{ marginHorizontal: t.space[4], marginTop: t.space[4], gap: t.space[2] }}>
-              <Text variant="caption" weight="bold" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>{tr('host.forThis', { kind: option.label })}</Text>
-              <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
-                {option.fields.map((fd, i) => (
-                  <View key={fd.key}>
-                    {i ? <Divider /> : null}
-                    <Row icon={fd.type === 'list' ? 'list-outline' : fd.type === 'number' ? 'speedometer-outline' : fd.type === 'toggle' ? 'toggle-outline' : fd.type === 'chips' || fd.type === 'select' ? 'pricetags-outline' : 'create-outline'} label={fd.label} value={fieldSummary(fd, f.details[fd.key])} done={!!fieldSummary(fd, f.details[fd.key])} required={fd.required} onPress={() => setSheet(`field:${fd.key}`)} testID={`host-row-field-${fd.key}`} />
-                  </View>
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          <View style={{ marginHorizontal: t.space[4], marginTop: t.space[4], gap: t.space[3] }}>
-            <Text variant="caption" weight="bold" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>{tr('host.photos')}</Text>
-            <GalleryStrip urls={f.gallery} busy={upload?.target === 'gallery'} onAdd={() => void pickGallery()} onRemove={(u) => set('gallery', f.gallery.filter((x) => x !== u))} />
-            <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
-              <Row icon="options-outline" label={tr('host.rows.more')} value={[f.requirements ? tr('host.more.requirements') : '', f.tags.length ? f.tags.map((x) => `#${x}`).join(' ') : '', f.chatEnabled ? tr('host.more.chatOn') : ''].filter(Boolean).join(' · ')} onPress={() => setSheet('more')} testID="host-row-more" />
-            </View>
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Progress and the next step */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: t.space[4], paddingTop: t.space[3], paddingBottom: t.space[6], backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Text variant="caption" weight="semibold" testID="host-progress">{tr('host.progress', { done: doneCount, total: partList.length })}</Text>
-          {/* Say what comes next, so the end is always in sight. */}
-          <Text variant="caption" tone="muted" numberOfLines={1} testID="host-next">
-            {nextGap ? tr('host.nextStep', { step: tr(`host.gaps.${nextGap.key}`, { field: nextGap.field ?? '' }) }) : tr('host.allReady')}
-          </Text>
-          <View style={{ height: 6, borderRadius: 3, backgroundColor: t.colors.surfaceRaised, overflow: 'hidden' }}>
-            <View style={{ width: `${Math.round((doneCount / Math.max(1, partList.length)) * 100)}%`, height: '100%', backgroundColor: t.colors.primary }} />
+      {/* Progress, what comes next (so the end is always in sight) and the way on */}
+      <FootBar>
+        <View style={{ flex: 1, gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Text variant="caption" weight="bold" testID="host-progress">{tr('host.progress', { done: doneCount, total: partList.length })}</Text>
+            <Text variant="caption" tone="muted" numberOfLines={1} testID="host-next" style={{ flex: 1 }}>
+              {nextGap ? tr('host.nextStep', { step: tr(`host.gaps.${nextGap.key}`, { field: nextGap.field ?? '' }) }) : tr('host.allReady')}
+            </Text>
           </View>
+          <View aria-hidden style={{ height: 4, borderRadius: 2, backgroundColor: t.colors.surfaceRaised, overflow: 'hidden' }}>
+            <Animated.View layout={LinearTransition.duration(240).reduceMotion(ReduceMotion.System)} style={{ width: `${Math.round((doneCount / Math.max(1, partList.length)) * 100)}%`, height: '100%', borderRadius: 2, backgroundColor: t.colors.text }} />
+          </View>
+          <Button label={tr('host.preview.button')} onPress={startPublish} testID="host-preview" />
         </View>
-        <Button label={tr('host.preview.button')} full={false} onPress={startPublish} testID="host-preview" />
-      </View>
+      </FootBar>
 
       {toast ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: t.space[4], right: t.space[4], bottom: 104, padding: t.space[3], borderRadius: 12, backgroundColor: toast.bad ? t.colors.danger : t.colors.surfaceInverse }} testID="host-toast">
+        <View pointerEvents="none" style={{ position: 'absolute', left: t.space[4], right: t.space[4], bottom: 150, padding: t.space[3], borderRadius: 12, backgroundColor: toast.bad ? t.colors.danger : t.colors.surfaceInverse }} testID="host-toast">
           <Text weight="semibold" style={{ color: toast.bad ? t.colors.onStatus : t.colors.background }} accessibilityLiveRegion="polite">{toast.text}</Text>
         </View>
       ) : null}
 
-      <KindSheet visible={sheet === 'kind'} options={options} current={f.optionKey} onClose={() => setSheet(null)} onPick={(o) => { setF(chooseKind(fRef.current, o, options)); dirty.current = true; setSheet(null); }} />
+      <KindSheet visible={sheet === 'kind'} options={options} current={f.optionKey} onClose={() => setSheet(null)} onPick={(o) => { pickKind(o); setSheet(null); }} />
       <WhenSheet visible={sheet === 'when'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isEvent={isEvent} zone={zone} sessions={sessions} />
       <WhereSheet visible={sheet === 'where'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isTrip={isTrip} kind={option?.destination ?? 'ACTIVITY'} countries={countries.data ?? []} cities={cities.data ?? []} country={country} />
       <JoinSheet visible={sheet === 'join'} f={f} set={set} patch={patch} errors={errors} onClose={() => setSheet(null)} isTrip={isTrip} option={option} paidRefusal={refusal} reviewed={!!decision?.allowed && decision.review} />
@@ -508,9 +562,15 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   );
 }
 
-function Divider() {
+/** Rows in one rounded card, a hairline between them. */
+function RowCard({ children }: { children: React.ReactNode }) {
   const t = useTheme();
-  return <View style={{ height: 1, backgroundColor: t.colors.border, marginLeft: 64 }} />;
+  const rows = Children.toArray(children);
+  return (
+    <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border }}>
+      {rows.map((row, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: t.colors.border } : undefined}>{row}</View>)}
+    </View>
+  );
 }
 
 function Shell({ children, onBack, title }: { children: React.ReactNode; onBack: () => void; title: string }) {
@@ -518,28 +578,23 @@ function Shell({ children, onBack, title }: { children: React.ReactNode; onBack:
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <OfflineBanner />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
-        <BackButton onPress={onBack} />
-        <Text variant="heading" accessibilityRole="header">{title}</Text>
-      </View>
+      <ScreenHeader variant="compact" title={title} back={onBack} />
       {children}
     </SafeAreaView>
   );
 }
 
-export function KindPicker({ options, onPick }: { options: ConfigOption[]; onPick: (o: ConfigOption) => void }) {
+/** One essential on the page: its name above, what is chosen inside a box that opens its sheet. */
+function Box({ label, value, empty, icon, onPress, error, testID }: { label: string; value: string; /** Shown while nothing is chosen. */ empty: string; icon: IconName; onPress: () => void; error?: string; testID: string }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      {options.map((o) => (
-        <Pressable key={o.key} onPress={() => { tap(); onPick(o); }} accessibilityRole="button" accessibilityLabel={o.label} testID={`host-kind-${o.key}`} style={({ pressed }) => ({ width: '47.5%', minHeight: 100, padding: t.space[3], borderRadius: 16, justifyContent: 'space-between', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-          <Text style={{ fontSize: 26 }}>{o.icon}</Text>
-          <View>
-            <Text weight="bold" numberOfLines={1}>{o.label}</Text>
-            {o.blurb ? <Text variant="caption" tone="muted" numberOfLines={2}>{o.blurb}</Text> : null}
-          </View>
-        </Pressable>
-      ))}
+    <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+      <Text weight="semibold">{label}</Text>
+      <PressableScale onPress={() => { tap(); onPress(); }} accessibilityRole="button" accessibilityLabel={`${label}: ${value || empty}`} testID={testID} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: error ? t.colors.danger : t.colors.borderStrong, backgroundColor: t.colors.surface }}>
+        <Icon name={icon} size={20} color={value ? t.colors.text : t.colors.textMuted} />
+        <Text tone={value ? 'default' : 'muted'} numberOfLines={2} style={{ flex: 1 }}>{value || empty}</Text>
+      </PressableScale>
+      {error ? <Text tone="danger" variant="caption" weight="semibold">{error}</Text> : null}
     </View>
   );
 }
@@ -576,16 +631,16 @@ function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host
     >
       <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
         <View style={{ aspectRatio: 16 / 9, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
-          {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 44 }}>{option.icon}</Text>}
+          {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" accessibilityIgnoresInvertColors /> : <Icon name={kindIcon(option)} size={44} color={t.colors.onHeader} />}
         </View>
         <View style={{ padding: t.space[4], gap: t.space[2] }}>
-          <Text variant="caption" weight="bold" style={{ color: t.colors.highlightText ?? t.colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 }}>{option.label}{option.adultsOnly ? ' · 18+' : ''}</Text>
+          <Text variant="caption" weight="bold" style={{ color: t.colors.highlightText ?? t.colors.textMuted, }}>{option.label}{option.adultsOnly ? ', 18+' : ''}</Text>
           <Text variant="title">{f.title || tr('host.untitled')}</Text>
           <View style={{ gap: 6, marginTop: 4 }}>
-            {when ? <Line icon="calendar-outline" text={`${when}${sessions > 1 ? ` · ${tr('host.when.sessions', { count: sessions })}` : ''}`} /> : null}
-            {where ? <Line icon="location-outline" text={where} /> : null}
-            <Line icon="people-outline" text={joinText} />
-            <Line icon="person-circle-outline" text={tr('host.preview.hostedBy', { name: host })} />
+            {when ? <Line icon="calendar" text={`${when}${sessions > 1 ? ` · ${tr('host.when.sessions', { count: sessions })}` : ''}`} /> : null}
+            {where ? <Line icon="map-pin" text={where} /> : null}
+            <Line icon="users" text={joinText} />
+            <Line icon="user" text={tr('host.preview.hostedBy', { name: host })} />
           </View>
           <Text tone="muted" numberOfLines={6} style={{ marginTop: 6 }}>{f.description}</Text>
         </View>
@@ -605,11 +660,11 @@ function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host
   );
 }
 
-function Line({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
+function Line({ icon, text }: { icon: IconName; text: string }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-      <Ionicons name={icon} size={16} color={t.colors.textMuted} style={{ marginTop: 2 }} />
+      <Icon name={icon} size={16} color={t.colors.textMuted} style={{ marginTop: 2 }} />
       <Text style={{ flex: 1 }}>{text}</Text>
     </View>
   );

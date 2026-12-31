@@ -458,7 +458,7 @@ function ManageEvent({ id }: { id: string }) {
     const needle = q.trim().toLowerCase();
     return (attendees.data?.items ?? [])
       .filter((p) => (filter === 'all' ? true : filter === 'in' ? p.status === 'CHECKED_IN' : p.status === 'VALID'))
-      .filter((p) => !needle || p.holderName.toLowerCase().includes(needle) || p.reference.toLowerCase().includes(needle) || (p.username ?? '').includes(needle));
+      .filter((p) => !needle || p.holderName.toLowerCase().includes(needle) || p.reference.toLowerCase().includes(needle) || (p.username ?? '').includes(needle.replace(/^@/, '')));
   }, [attendees.data, filter, q]);
 
   const checkIn = async (passId: string, name: string) => {
@@ -515,7 +515,7 @@ function ManageEvent({ id }: { id: string }) {
               key={p.id}
               icon="ticket-outline"
               title={p.holderName}
-              lines={[[p.username ? `@${p.username}` : null, p.reference].filter(Boolean).join(' · '), p.checkedInAt ? tr('acct.manage.checkedInAt', { when: when(p.checkedInAt) }) : null]}
+              lines={[[p.username, p.reference].filter(Boolean).join(' · '), p.checkedInAt ? tr('acct.manage.checkedInAt', { when: when(p.checkedInAt) }) : null]}
               right={p.status === 'VALID' ? <Button label={tr('acct.manage.checkIn')} variant="secondary" full={false} loading={busy === p.id} disabled={!!busy} onPress={() => void checkIn(p.id, p.holderName)} /> : <StatusPill label={tr(`acct.status.${p.status}`, { defaultValue: plainStatus(p.status) })} tone={statusTone(p.status)} />}
               testID={`attendee-${p.id}`}
             />

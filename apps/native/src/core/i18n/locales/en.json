@@ -97,7 +97,23 @@
     "languageBeta": "Beta",
     "languageNote": "English is the default. Your choice is saved to your account. Anything not yet translated shows in English.",
     "chooseUsername": "Choose a username",
+    "more": "More",
+    "cards": {
+      "member": "Member card",
+      "pass": "Next pass",
+      "gaming": "Gaming card",
+      "at": "{{at}} of {{all}}",
+      "all": "See all",
+      "fewer": "Close the list",
+      "previous": "Previous card",
+      "next": "Next card",
+      "noPass": "No passes yet",
+      "joined_one": "{{count}} community",
+      "joined_other": "{{count}} communities",
+      "failed": "This card couldn't load. Pull down to try again."
+    },
     "groups": {
+      "people": "People and news",
       "bookings": "Bookings & trips",
       "gaming": "Gaming",
       "experiences": "Experiences & groups",
@@ -289,7 +305,7 @@
     "official": "Official",
     "repeats": "Repeats — see the dates",
     "tba": "Date to be announced",
-    "worldwide": "🌍 Worldwide",
+    "worldwide": "Worldwide",
     "save": "Save {{title}}",
     "unsave": "Remove {{title}} from saved",
     "emptyTitleIn": "No {{what}} in {{where}} yet.",
@@ -379,14 +395,46 @@
     "uploadingPhoto": "Uploading photo…",
     "photoFailed": "Photo not sent",
     "viewPhoto": "Opens the photo full screen",
-    "closePhoto": "Close photo"
+    "closePhoto": "Close photo",
+    "new": "New chat",
+    "startFriend": "Message a friend",
+    "startNearby": "People near you",
+    "startGroup": "Start a study group",
+    "findFriends": "Find friends",
+    "findFriendsBody": "Add a friend, then say hello here.",
+    "findJoin": "Find something to join",
+    "video": "Video",
+    "voice": "Voice message",
+    "openVoice": "Opens the recording",
+    "file": "File",
+    "reply": "Reply",
+    "copy": "Copy",
+    "copied": "Copied",
+    "replyingTo": "Replying to {{name}}",
+    "stopReply": "Stop replying",
+    "sent": "Sent",
+    "read": "Read",
+    "profile": "Profile",
+    "details": "Opens the details",
+    "shared": "Shared in this chat",
+    "membersTitle": "Members",
+    "allMembers": "See all {{count}}",
+    "seePage": "See the page"
   },
   "xp": {
+    "whereTo": "Where to?",
+    "see": "See",
+    "more": "More",
+    "categories": "Categories",
+    "map": "Map",
+    "call": "Call",
+    "saved": "Saved",
+    "goodToKnow": "Good to know",
     "tagline": "Eat · Stay · Gather · Explore",
     "searchPlaceholder": "Search restaurants, hotels, venues, attractions…",
     "short": {
       "FOOD": "Restaurants",
-      "STAYS": "Hotels",
+      "STAYS": "Accommodation",
       "VENUES": "Venues",
       "ATTRACTIONS": "Attractions"
     },
@@ -412,7 +460,7 @@
     "verified": "Verified",
     "reviews_one": "{{count}} member review",
     "reviews_other": "{{count}} member reviews",
-    "sponsoredNote": "This business paid to be featured on Enhakkore. Our opinions on the Our Visit tab are our own.",
+    "sponsoredNote": "This business paid to be featured on Enhakkore. Our opinions under Our Visit are our own.",
     "tab": {
       "overview": "Overview",
       "media": "Media",
@@ -630,7 +678,7 @@
       },
       "showUsername": {
         "label": "Show my username",
-        "body": "Members nearby see @username and can open your profile."
+        "body": "Members nearby see your username and can open your profile."
       },
       "showInterests": {
         "label": "Show my interests",
@@ -664,6 +712,10 @@
     }
   },
   "travel": {
+    "searchTrips": "Search trips",
+    "noMatch": "No trips match that.",
+    "chooseDate": "Choose a date",
+    "dayByDay": "Day by day",
     "subtitle": "Group trips, safaris and custom journeys",
     "tab": {
       "upcoming": "Upcoming",
@@ -736,6 +788,9 @@
     "nights_one": "{{count}} night",
     "nights_other": "{{count}} nights",
     "apply": {
+      "who": "Who is travelling?",
+      "check": "Check before you join",
+      "held": "Your places are held",
       "title": "Join Trip",
       "notOpen": "Applications are not open for this trip right now. Message us on WhatsApp to hear about the next date.",
       "date": "Date",
@@ -767,13 +822,16 @@
     }
   },
   "impact": {
+    "noMatch": "No projects match that.",
+    "search": "Search projects",
+    "more": "More projects",
     "subtitle": "WSC · We Save Children, an Enhakkore Impact initiative",
     "kicker": "Enhakkore Impact",
     "headline": "Supporting children and communities to create brighter futures.",
     "honest": "Recorded as it happened: real photographs, no invented figures.",
-    "donate": "Donate",
-    "getInvolved": "Get involved",
-    "instagram": "WSC on Instagram (@_wsc2022)",
+    "donate": "Give",
+    "getInvolved": "Help",
+    "instagram": "WSC on Instagram (_wsc2022)",
     "error": "Projects couldn't load. Check your connection and try again.",
     "projectError": "This project couldn't load. It may no longer be published.",
     "current": "Current projects",
@@ -816,6 +874,14 @@
     "consent": "Photographs are published with consent. No child is named."
   },
   "volunteer": {
+    "howHelp": "How would you like to help?",
+    "skillIdeas": {
+      "teaching": "Teaching",
+      "firstAid": "First aid",
+      "photography": "Photography",
+      "cooking": "Cooking",
+      "driving": "Driving"
+    },
     "title": "Volunteer with us",
     "intro": "Join an outreach day, help prepare, or bring a skill. Tell us what you'd like to help with and when you're free, and the impact team will contact you.",
     "name": "Your name",
@@ -1001,7 +1067,7 @@
       "modes": {
         "light": "Light",
         "dark": "Dark",
-        "system": "System"
+        "system": "Phone"
       },
       "names": {
         "monochrome": "Monochrome",
@@ -1115,12 +1181,12 @@
     },
     "clubNote": "A supporter community of {{name}}. Not the club's official page.",
     "openChat": "Open chat",
-    "joined": "Joined ✓",
+    "joined": "Joined",
     "leave": "Leave",
     "leaveGroup": "Leave this group?",
     "leaveCommunity": "Leave this community and its groups?",
-    "notifyOn": "🔔 Notifications on",
-    "notifyOff": "🔕 Notifications off",
+    "notifyOn": "Notifications on",
+    "notifyOff": "Notifications off",
     "request": "Request to join",
     "joinGroup": "Join group",
     "joinCommunity": "Join community",
@@ -1141,9 +1207,9 @@
       "events": "Events",
       "members": "Members"
     },
-    "chatOpen": "💬 The community chat is open to members.",
-    "chatOpenGroup": "💬 The group chat is open to members.",
-    "chatClosed": "🔒 Community chat is closed. Only admins can send messages; use your group chat for discussions and activities.",
+    "chatOpen": "The community chat is open to members.",
+    "chatOpenGroup": "The group chat is open to members.",
+    "chatClosed": "Community chat is closed. Only admins can send messages; use your group chat for discussions and activities.",
     "rules": "Rules",
     "team": "Team",
     "teamName": "Enhakkore Team",
@@ -1164,8 +1230,8 @@
     "noEventsGroup": "Activities this group organises will appear here.",
     "noEventsCommunity": "Groups organise activities. Join one to take part.",
     "ongoing": "Ongoing",
-    "joinedCount_one": "👥 {{count}} joined",
-    "joinedCount_other": "👥 {{count}} joined",
+    "joinedCount_one": "{{count}} joined",
+    "joinedCount_other": "{{count}} joined",
     "findMember": "Find a member",
     "noMembers": "No members to show.",
     "manage": "Manage community"
@@ -1184,12 +1250,12 @@
     "directions": "Directions",
     "dressCode": "Dress code / theme: {{value}}",
     "ends": "Ends {{when}}",
-    "eventChat": "💬 Event chat",
+    "eventChat": "Event chat",
     "eventTookPlace": "This event has taken place",
     "free": "Free",
     "fullWaitlist": "Full: waiting list open",
     "getTickets": "Get tickets",
-    "going": "✓ You're going",
+    "going": "You're going",
     "hostedBy": "Hosted by {{name}}",
     "join": "Join activity",
     "joinWaitlist": "Join waiting list",
@@ -1240,7 +1306,7 @@
     "addFriend": "Add friend",
     "requestSent": "Friend request sent",
     "acceptFriend": "Accept friend request",
-    "friends": "✓ Friends",
+    "friends": "Friends",
     "friendRequestSent": "Friend request sent.",
     "nowFriends": "You are now friends.",
     "message": "Message",
@@ -1728,7 +1794,7 @@
     "review": "A typed reference for a QR pass: confirm the person's identity, then check them in.",
     "confirmIdentity": "Identity confirmed, check in",
     "find": "Find someone on the list",
-    "findLabel": "Name, @username or reference",
+    "findLabel": "Name, username or reference",
     "search": "Search",
     "checkIn": "Check in",
     "offline": {
@@ -1826,6 +1892,21 @@
     }
   },
   "host": {
+    "newKind": "New {{kind}}",
+    "photoOptional": "Add a photo (optional)",
+    "name": "Name",
+    "type": "Type",
+    "otherTypes": "Other types",
+    "date": "Date",
+    "time": "Time",
+    "place": "Place",
+    "chooseDay": "Choose a day",
+    "chooseTime": "Choose a time",
+    "chooseDates": "Choose the dates",
+    "choosePlace": "Choose a place",
+    "addPrice": "Add the price",
+    "untilDay": "Until {{day}}",
+    "moreRow": "Requirements, chat and tags",
     "title": "Create & Host",
     "done": "Done",
     "optional": "Optional",
@@ -2114,6 +2195,12 @@
     "allReady": "All set. Preview it, then publish."
   },
   "voting": {
+    "chooseOne": "Choose one to vote",
+    "place": "Place {{place}}",
+    "votes_one": "{{count}} vote",
+    "votes_other": "{{count}} votes",
+    "profileOf": "About {{name}}",
+    "stepChoose": "Find your candidate by name or number and choose them.",
     "tab": "Voting",
     "allEvents": "All events",
     "status": "Voting status",
@@ -2301,6 +2388,12 @@
     "offline": "We could not open the invitation"
   },
   "football": {
+    "laterToday": "Later today",
+    "allFixtures": "All fixtures",
+    "noneEnded": "No match has ended yet today.",
+    "place": "No. {{place}} in the table",
+    "lineupsSoon": "Line-ups appear here when we have them.",
+    "numbersSoon": "Numbers appear here when we have them.",
     "title": "Football"
   }
 }

@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
@@ -8,12 +7,13 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
-import { BackButton } from '@/ui/AccountButton';
-import { KindPicker } from './BuilderScreen';
+import { Button, Card, Icon, IconButton, OfflineBanner, ScreenHeader, Text, useTheme } from '@/ui';
+import { usePullRefresh } from '@/ui/usePullRefresh';
 import { deleteDraft, hostKeys, readLocalCopy, useHostConfig, useHostDrafts, useMyListings, writeLocalCopy } from './data';
 import { GROUPS, optionsIn, type Draft } from './form';
+import { kindIcon } from './icons';
 import { Sheet, tap } from './parts';
+import { KindGrid } from './sheets';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
 
@@ -34,6 +34,7 @@ export function HostHomeScreen() {
   const config = useHostConfig();
   const drafts = useHostDrafts();
   const mine = useMyListings();
+  const pull = usePullRefresh(() => Promise.all([config.refetch(), drafts.refetch(), mine.refetch()]));
   const [group, setGroup] = useState<string | null>(null);
   const local = useMemo(() => {
     const c = readLocalCopy();
@@ -70,13 +71,10 @@ export function HostHomeScreen() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="host-home">
       <OfflineBanner />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
-        <BackButton />
-        <Text variant="heading" accessibilityRole="header">{tr('host.title')}</Text>
-      </View>
+      <ScreenHeader variant="compact" title={tr('host.title')} back />
       <ScrollView
         contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[1], gap: t.space[5], paddingBottom: t.space[10] }}
-        refreshControl={<PullRefresh refreshing={false} onRefresh={() => void Promise.all([config.refetch(), drafts.refetch(), mine.refetch()])} />}
+        refreshControl={<PullRefresh {...pull} />}
       >
         <View style={{ gap: 4 }}>
           <Text variant="title">{tr('host.home.headline')}</Text>
@@ -91,40 +89,45 @@ export function HostHomeScreen() {
         ) : !config.data ? (
           <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            {groups.map((g) => (
-              <Pressable
-                key={g.key}
-                onPress={() => {
-                  tap();
-                  if (g.options.length === 1) start(g.options[0]!.key);
-                  else setGroup(g.key);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={tr(`host.groups.${g.key}`)}
-                testID={`host-group-${g.key}`}
-                style={({ pressed }) => ({ width: '31%', flexGrow: 1, minHeight: 104, padding: t.space[3], borderRadius: 16, justifyContent: 'space-between', backgroundColor: t.colors.surfaceRaised, transform: [{ scale: pressed ? 0.97 : 1 }] })}
-              >
-                <Text style={{ fontSize: 28 }}>{g.icon}</Text>
-                <View>
-                  <Text weight="bold" numberOfLines={1}>{tr(`host.groups.${g.key}`)}</Text>
-                  <Text variant="caption" tone="muted">{tr('host.home.kinds', { count: g.options.length })}</Text>
-                </View>
-              </Pressable>
-            ))}
+          <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, overflow: 'hidden', backgroundColor: t.colors.surface }}>
+            {groups.map((g, i) => {
+              const only = g.options.length === 1 ? g.options[0]! : null;
+              // Names a few of the kinds inside, so nobody has to open one to know.
+              const under = only ? only.blurb : g.options.slice(0, 3).map((o) => o.label).join(', ');
+              return (
+                <Pressable
+                  key={g.key}
+                  onPress={() => {
+                    tap();
+                    if (only) start(only.key);
+                    else setGroup(g.key);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={tr(`host.groups.${g.key}`)}
+                  accessibilityHint={under || undefined}
+                  testID={`host-group-${g.key}`}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space[4], minHeight: 72, paddingHorizontal: t.space[4], paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: t.colors.border, backgroundColor: pressed ? t.colors.surfaceRaised : undefined })}
+                >
+                  <Icon name={g.icon} size={26} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text variant="heading" weight="bold" numberOfLines={1}>{tr(`host.groups.${g.key}`)}</Text>
+                    {under ? <Text variant="caption" tone="muted" numberOfLines={1}>{under}</Text> : null}
+                  </View>
+                  <Icon name="chevron-right" size={20} color={t.colors.textMuted} />
+                </Pressable>
+              );
+            })}
           </View>
         )}
 
         {local ? (
           <Pressable onPress={() => router.push('/host/new?resume=local' as never)} accessibilityRole="button" testID="host-local" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.borderStrong }}>
-            <Ionicons name="phone-portrait-outline" size={20} color={t.colors.text} />
+            <Icon name="smartphone" size={20} />
             <View style={{ flex: 1 }}>
               <Text weight="semibold" numberOfLines={1}>{local.f.title || tr('host.untitled')}</Text>
               <Text variant="caption" tone="muted">{tr('host.home.localCopy')}</Text>
             </View>
-            <Pressable onPress={() => { writeLocalCopy(null); router.replace('/host' as never); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('host.home.delete')}>
-              <Ionicons name="close" size={18} color={t.colors.textMuted} />
-            </Pressable>
+            <IconButton icon="x" size="sm" label={tr('host.home.delete')} onPress={() => { writeLocalCopy(null); router.replace('/host' as never); }} testID="host-local-delete" />
           </Pressable>
         ) : null}
 
@@ -136,15 +139,13 @@ export function HostHomeScreen() {
               return (
                 <Pressable key={d.id} onPress={() => router.push({ pathname: '/host/new', params: { draft: d.id } } as never)} onLongPress={() => remove(d)} accessibilityRole="button" accessibilityHint={tr('host.home.draftHint')} testID={`host-draft-${d.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
                   <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
-                    {d.data.coverImage ? <Image source={{ uri: sized(d.data.coverImage, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : <Text style={{ fontSize: 20 }}>{opt?.icon ?? '📝'}</Text>}
+                    {d.data.coverImage ? <Image source={{ uri: sized(d.data.coverImage, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : <Icon name={opt ? kindIcon(opt) : 'square-pen'} size={20} />}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text weight="semibold" numberOfLines={1}>{d.title || tr('host.untitled')}</Text>
-                    <Text variant="caption" tone="muted" numberOfLines={1}>{[opt?.label, tr('host.home.edited', { when: new Date(d.updatedAt).toLocaleDateString() })].filter(Boolean).join(' · ')}</Text>
+                    <Text variant="caption" tone="muted" numberOfLines={1}>{[opt?.label, tr('host.home.edited', { when: new Date(d.updatedAt).toLocaleDateString() })].filter(Boolean).join(', ')}</Text>
                   </View>
-                  <Pressable onPress={() => remove(d)} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('host.home.delete')} testID={`host-draft-delete-${d.id}`}>
-                    <Ionicons name="trash-outline" size={18} color={t.colors.textMuted} />
-                  </Pressable>
+                  <IconButton icon="trash-2" size="sm" label={tr('host.home.delete')} onPress={() => remove(d)} testID={`host-draft-delete-${d.id}`} />
                 </Pressable>
               );
             })}
@@ -158,12 +159,12 @@ export function HostHomeScreen() {
           ) : mine.data?.length ? (
             mine.data.map((m) => (
               <Pressable key={`${m.type}-${m.id}`} onPress={() => router.push(m.url as never)} accessibilityRole="link" testID={`host-mine-${m.slug}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
-                <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-                  {m.image ? <Image source={{ uri: sized(m.image, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : null}
+                <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
+                  {m.image ? <Image source={{ uri: sized(m.image, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : <Icon name={m.type === 'EVENT' ? 'calendar-days' : 'sparkles'} size={20} />}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text weight="semibold" numberOfLines={1}>{m.title}</Text>
-                  <Text variant="caption" tone="muted" numberOfLines={1}>{[m.type === 'EVENT' ? tr('host.home.event') : tr('host.home.activity'), m.startsAt ? new Date(m.startsAt).toLocaleDateString() : ''].filter(Boolean).join(' · ')}</Text>
+                  <Text variant="caption" tone="muted" numberOfLines={1}>{[m.type === 'EVENT' ? tr('host.home.event') : tr('host.home.activity'), m.startsAt ? new Date(m.startsAt).toLocaleDateString() : ''].filter(Boolean).join(', ')}</Text>
                 </View>
                 <Text variant="caption" weight="bold" tone={STATUS_TONE[m.status] ?? 'muted'}>{tr(`host.status.${m.status}`, { defaultValue: m.status })}</Text>
               </Pressable>
@@ -175,7 +176,7 @@ export function HostHomeScreen() {
       </ScrollView>
 
       <Sheet visible={!!group} title={group ? tr(`host.groups.${group}`) : ''} onClose={() => setGroup(null)} testID="host-group-sheet">
-        <KindPicker options={inGroup} onPick={(o) => start(o.key)} />
+        <KindGrid options={inGroup} onPick={(o) => start(o.key)} />
       </Sheet>
     </SafeAreaView>
   );

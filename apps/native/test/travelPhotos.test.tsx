@@ -27,6 +27,7 @@ jest.mock('@/core/api', () => ({
     site: async () => ({ settings: { contact: { numbers: [] }, whatsapp: {} } }),
   },
 }));
+jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status: 'signedOut', user: null }) }));
 jest.mock('expo-router', () => {
   const router = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
   return { router, useRouter: () => router };
@@ -38,6 +39,14 @@ async function show(node: ReactElement) {
   await render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 }
 const uris = () => screen.queryAllByTestId('trip-cover').map((n) => (n.props.source as { uri: string }).uri);
+
+/** The address of every picture drawn, in order (the trip page's photos are the shared hero's). */
+function pictures(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(pictures);
+  if (!node || typeof node !== 'object') return [];
+  const { props, children } = node as { props?: { source?: { uri?: string } }; children?: unknown };
+  return [...(props?.source?.uri ? [props.source.uri] : []), ...pictures(children)];
+}
 
 beforeAll(() => initI18n('en'));
 afterEach(() => {
@@ -66,6 +75,6 @@ describe('trip photos', () => {
   it('the trip page loads every photo from the website, once each', async () => {
     await show(<TripScreen slug="arusha-escape" />);
     await waitFor(() => expect(screen.getAllByText('Arusha Escape').length).toBeGreaterThan(0));
-    expect(uris()).toEqual(PHOTOS.map((p) => `${SITE}${p}`));
+    expect(pictures(screen.toJSON())).toEqual(PHOTOS.map((p) => `${SITE}${p}`));
   });
 });

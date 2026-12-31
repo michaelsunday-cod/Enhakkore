@@ -34,7 +34,7 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
           : null;
   const category = card.category ?? (card.type === 'GATHERING' ? tr('explore.social') : tr(`explore.type.${card.type}`));
   const when = card.type === 'COMMUNITY' ? card.summary ?? card.where ?? '' : card.startsAt ? formatWhen(card.startsAt, i18n.language === 'sw' ? 'sw-TZ' : 'en-GB') : card.recurring ? tr('explore.repeats') : tr('explore.tba');
-  const where = card.global ? tr('explore.worldwide') : card.where ?? [card.city, card.country].filter(Boolean).join(', ');
+  const where = card.global ? tr('explore.worldwide').replace(/^\P{L}+/u, '') : card.where ?? [card.city, card.country].filter(Boolean).join(', ');
 
   return (
     <Animated.View style={rise}>

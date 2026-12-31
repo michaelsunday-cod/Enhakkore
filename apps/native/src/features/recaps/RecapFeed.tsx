@@ -26,8 +26,10 @@ export function RecapFeed() {
   const pull = usePullRefresh(feed.refetch);
   const items = flattenRecaps(feed.data?.pages);
   const width = Math.min(screen.width, 560) - EDGE * 2;
-  // As tall as the space above the bar allows, less the top of the next one.
-  const height = Math.round(Math.max(360, Math.min(width * 1.64, (box || screen.height * 0.8) - dock - GAP * 2 - 24)));
+  const room = (box || screen.height * 0.8) - dock - GAP * 2;
+  // One recap on its own fills the page. With more, each is as tall as the space above the bar allows, less the top of the next one.
+  const alone = items.length === 1 && !feed.hasNextPage;
+  const height = Math.round(Math.max(360, alone ? room : Math.min(width * 1.64, room - 24)));
 
   const list = useRef<FlatList<Recap>>(null);
   const cards = useRef(new Map<string, ComponentRef<typeof View>>());
@@ -66,7 +68,7 @@ export function RecapFeed() {
       onLayout={(e) => setBox(e.nativeEvent.layout.height)}
       keyExtractor={(r) => r.id}
       getItemLayout={(_, index) => ({ index, length: height + GAP, offset: GAP + (height + GAP) * index })}
-      contentContainerStyle={{ paddingHorizontal: EDGE, paddingTop: GAP, paddingBottom: t.space[4] + dock, alignItems: 'center' }}
+      contentContainerStyle={{ paddingHorizontal: EDGE, paddingTop: GAP, paddingBottom: (alone ? 0 : t.space[4]) + dock, alignItems: 'center' }}
       renderItem={({ item }) => (
         <View collapsable={false} ref={(node) => { if (node) cards.current.set(item.id, node); else cards.current.delete(item.id); }} style={{ height, marginBottom: GAP }}>
           <RecapReel recap={item} width={width} height={height} onOpen={() => void open(item.id)} />

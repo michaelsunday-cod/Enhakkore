@@ -141,6 +141,7 @@ const config: ExpoConfig = {
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
     // Release builds use the Google Play upload key when the build is given one; otherwise the
     // development key, as before. See docs/native-app/PLAY_SIGNING.md.
+    './plugins/withPlainAutofill',
     './plugins/withPlayUploadSigning',
   ],
   experiments: { typedRoutes: true },

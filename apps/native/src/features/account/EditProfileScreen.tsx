@@ -184,7 +184,7 @@ export function EditProfileScreen() {
       <TextField
         label={t('auth.username')}
         value={form.username}
-        onChangeText={(v) => set('username')(v.replace(/\s/g, '').toLowerCase())}
+        onChangeText={(v) => set('username')(v.replace(/[\s@]/g, '').toLowerCase())}
         autoCapitalize="none"
         autoCorrect={false}
         maxLength={20}

@@ -1,7 +1,6 @@
 import type { PublicUser } from '@enhakkore/shared';
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
 import { api, client } from '@/core/api';
 import { tokenStore } from '@/core/session/tokenStore';
 import { getStore, memoryStore, setStoreForTests } from '@/core/storage/store';
@@ -169,7 +168,6 @@ describe('where the app opens', () => {
   it('the reported steps: sign out of an account, create a new one, then the interests step', async () => {
     jest.spyOn(api.auth, 'logout').mockResolvedValue({ ok: true } as never);
     const register = jest.spyOn(api.auth, 'register').mockResolvedValue({ token: 'header.payload.signature', user: fresh, organizer: null } as never);
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const app = await open(existing);
 
     // 1-2. Sign out of the existing account: My Account, Sign out, confirm.
@@ -177,8 +175,9 @@ describe('where the app opens', () => {
     await settle();
     expect(app.getPathname()).toBe('/me');
     await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
-    const confirm = (alert.mock.calls[0]?.[2] ?? []).find((button) => button.style === 'destructive');
-    await act(async () => { confirm?.onPress?.(); });
+    // Asked first: still signed in until the answer is yes.
+    expect(app.getPathname()).toBe('/me');
+    await fireEvent.press(await screen.findByTestId('confirm-ok'));
     await settle();
     expect(app.getSegments()[0]).toBe('(auth)');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();

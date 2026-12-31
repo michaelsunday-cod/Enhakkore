@@ -7,9 +7,9 @@ import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
+import { sized } from '@/core/images';
 import { useSession } from '@/core/session/SessionProvider';
-import { Avatar } from '@/features/chats/Avatar';
-import { ActionSheet, Button, Card, IconButton, OfflineBanner, ReportSheet, Text, useConfirm, useTheme, StatusShade } from '@/ui';
+import { ActionSheet, Avatar, Button, Card, HeroButton, Icon, IconButton, OfflineBanner, ReportSheet, Text, useConfirm, useTheme, StatusShade } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { CHAT_REPORT_REASONS } from '../chats/safety';
@@ -19,10 +19,14 @@ import { canOpenChat, followLabelKey, friendState, loadMember } from './data';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
 
+/** The height of the cover picture, when the member has one. */
+const COVER = 176;
+
 /**
- * A member's public card (only what they show to everyone; never phone or
- * email) with Follow, Add friend, Message, Block and Report, as on the
- * website's /u/:username page.
+ * A member's public profile (only what they show to everyone; never phone or
+ * email), laid out like the apps people know: picture, username, name, a short
+ * introduction and one row of buttons, then their recaps. Block and Report are in
+ * the menu at the top right.
  */
 export function MemberScreen({ username }: { username: string }) {
   const t = useTheme();
@@ -111,63 +115,65 @@ export function MemberScreen({ username }: { username: string }) {
 
   const place = [c.city, c.country].filter(Boolean).join(', ');
   const cover = absolute(c.coverImage);
-  const handle = c.username ? `@${c.username}` : c.name;
+  const handle = c.username ? c.username : c.name;
   const r = rel.data;
   const isMe = !!id && id === user?.id;
+
+  const canAct = !isMe && !!r && !r.blocked;
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // The bar over a cover needs its own glass; on the plain page the icons take the page's ink.
+  const bar = (
+    <View pointerEvents="box-none" style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[4] }}>
+      {cover ? <HeroButton icon="chevron-left" label={tr('common.back')} onPress={goBack} testID="back-button" /> : <BackButton />}
+      {canAct ? (
+        cover ? <HeroButton icon="ellipsis" label={tr('report.menu')} onPress={() => setMenu(true)} testID="member-menu" /> : <IconButton icon="ellipsis" label={tr('report.menu')} size="lg" onPress={() => setMenu(true)} testID="member-menu" />
+      ) : null}
+    </View>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="member-page">
       <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: t.space[8] }}>
-        <View style={{ width, height: width / 3, backgroundColor: t.colors.header }}>
-          {cover ? <Image source={{ uri: cover }} style={{ width, height: width / 3 }} contentFit="cover" /> : null}
-          <SafeAreaView edges={['top']} style={{ position: 'absolute', left: t.space[3], top: 0 }}>
-            <View
-              style={{
-                borderRadius: 16,
-                backgroundColor: 'rgba(255,255,255,0.92)',
-              }}
-            >
-              <BackButton />
-            </View>
-          </SafeAreaView>
-        </View>
-        <View style={{ paddingHorizontal: t.space[4], gap: t.space[3] }}>
+        {cover ? (
+          <View style={{ width: '100%', height: COVER, backgroundColor: t.colors.header }} testID="member-cover">
+            <Image source={{ uri: sized(cover, width) }} style={{ width: '100%', height: COVER }} contentFit="cover" accessibilityIgnoresInvertColors />
+            <SafeAreaView edges={['top']} pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>
+              {bar}
+            </SafeAreaView>
+          </View>
+        ) : (
+          <SafeAreaView edges={['top']}>{bar}</SafeAreaView>
+        )}
+        <View style={{ paddingHorizontal: t.space[4], gap: t.space[5] }}>
           <OfflineBanner />
-          {/* The member's card: who they are, then what you can do, in one place. */}
-          <Card style={{ marginTop: -40, gap: t.space[3] }} testID="member-card">
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-              <Avatar name={c.username ?? c.name} uri={absolute(c.avatarUrl)} size={72} />
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text variant="title" accessibilityRole="header" numberOfLines={1}>
-                  {c.name || handle}
+          <View style={{ gap: t.space[4], marginTop: cover ? -52 : 0 }} testID="member-card">
+            <View style={{ alignItems: 'center', gap: 2 }}>
+              <View style={{ padding: 4, borderRadius: 52, backgroundColor: t.colors.background, marginBottom: t.space[2] }}>
+                <Avatar name={c.name || handle} uri={absolute(c.avatarUrl)} size={96} />
+              </View>
+              <Text variant="section" weight="bold" accessibilityRole="header" numberOfLines={1} center>
+                {handle}
+              </Text>
+              {c.username && c.name && c.name.replace(/^@/, '') !== c.username ? (
+                <Text tone="muted" numberOfLines={1} center>
+                  {c.name}
                 </Text>
-                {c.username && c.name && c.name.replace(/^@/, '') !== c.username ? (
-                  <Text tone="muted" numberOfLines={1}>
-                    @{c.username}
-                  </Text>
-                ) : null}
-                {place ? (
+              ) : null}
+              {place ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Icon name="map-pin" size={14} color={t.colors.textMuted} />
                   <Text variant="caption" tone="muted" numberOfLines={1}>
                     {place}
                   </Text>
-                ) : null}
-              </View>
-              {!isMe && r && !r.blocked ? <IconButton icon="ellipsis-vertical" label={tr('report.menu')} onPress={() => setMenu(true)} testID="member-menu" /> : null}
+                </View>
+              ) : null}
             </View>
-            {c.headline ? <Text weight="semibold">{c.headline}</Text> : null}
-            {c.bio ? <Text style={{ lineHeight: 22 }}>{c.bio}</Text> : null}
-            {c.interests.length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                {c.interests.map((tag) => (
-                  <View key={tag} style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: t.colors.border }}>
-                    <Text variant="caption">{tag}</Text>
-                  </View>
-                ))}
+            {c.headline || c.bio ? (
+              <View style={{ gap: t.space[1], paddingHorizontal: t.space[4] }}>
+                {c.headline ? <Text weight="semibold" center>{c.headline}</Text> : null}
+                {c.bio ? <Text center>{c.bio}</Text> : null}
               </View>
             ) : null}
-            <Text variant="caption" tone="faint">
-              {tr('member.since', { date: new Date(c.memberSince).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) })}
-            </Text>
 
             {isMe ? (
               <Button label={tr('member.editProfile')} variant="secondary" icon="pencil" onPress={() => router.push('/account/profile')} />
@@ -175,7 +181,7 @@ export function MemberScreen({ username }: { username: string }) {
               rel.isPending && id ? <Loader color={t.colors.primary} /> : null
             ) : r.blocked ? (
               <View style={{ gap: t.space[2] }}>
-                <Text tone="muted">{tr('member.youBlocked')}</Text>
+                <Text tone="muted" center>{tr('member.youBlocked')}</Text>
                 <Button label={tr('member.unblock')} variant="secondary" onPress={() => void run(() => api.settings.unblock(id!), tr('member.unblocked'))} loading={busy} />
               </View>
             ) : (
@@ -202,20 +208,32 @@ export function MemberScreen({ username }: { username: string }) {
                   )}
                 </View>
                 {!canOpenChat(r) ? (
-                  <Text variant="caption" tone="muted">
+                  <Text variant="caption" tone="muted" center>
                     {tr('member.messageRule')}
                   </Text>
                 ) : null}
               </View>
             )}
             {note ? (
-              <Text weight="semibold" accessibilityLiveRegion="polite">
+              <Text weight="semibold" center accessibilityLiveRegion="polite">
                 {note}
               </Text>
             ) : null}
-          </Card>
+            {c.interests.length ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: t.space[2] }} testID="member-interests">
+                {c.interests.map((tag) => (
+                  <View key={tag} style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
+                    <Text variant="caption">{tag}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Text variant="caption" tone="faint" center>
+              {tr('member.since', { date: new Date(c.memberSince).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) })}
+            </Text>
+          </View>
           {c.username && !r?.blocked ? (
-            <View style={{ marginTop: t.space[4] }}>
+            <View style={{ paddingTop: t.space[2] }}>
               <RecapsSection filter={{ user: c.username }} title={tr('recaps.title')} />
             </View>
           ) : null}

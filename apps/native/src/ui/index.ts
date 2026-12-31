@@ -57,6 +57,9 @@ export { Skeleton, SkeletonCard, SkeletonRow, SkeletonMedia, type SkeletonProps,
 export { EmptyState, type EmptyStateProps, type StateAction, type StateTone } from './EmptyState';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 
+// Detail pages: the picture, the sheet over it, facts and the one bar at the bottom.
+export { DetailHero, DetailPanel, FactRow, FootBar, HeroButton, QuickTiles, PANEL_LIFT } from './DetailPage';
+
 // Overlays: sheets, dialogs, confirmations and toasts.
 export { Sheet, type SheetProps, type SheetSnap } from './Sheet';
 export { Dialog, DialogFrame, OverlayScrim, useOverlayMotion, DIALOG_RADIUS, type DialogProps, type DialogAction, type DialogFrameProps, type OverlayScrimProps, type OverlayMotion } from './Dialog';

@@ -1,28 +1,42 @@
 import type { DirectSummary, DirectThread, GroupDetails, GroupSummary } from '@enhakkore/api-client';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
-import { Alert, FlatList, Modal, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, FlatList, Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { sized } from '@/core/images';
 import { openLink } from '@/core/links';
+import { plainName } from '@/core/names';
+import { useSession } from '@/core/session/SessionProvider';
 import { uploadFile } from '@/core/upload';
-import { ActionSheet, Button, OfflineBanner, ReportSheet, Text, useConfirm, useTheme, type SheetAction } from '@/ui';
+import { Button, Icon, IconButton, OfflineBanner, PressableScale, ReportSheet, Text, useConfirm, useReducedMotion, useTheme, useToast } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
+import { appPathFor } from '../explore/appPath';
 import { Avatar } from './Avatar';
+import { Bubble } from './Bubble';
+import { ChatSheet, type ChatMember } from './ChatSheet';
 import { type ChatMessage, photoCaption, photoOf } from './engine';
-import { bubbleTime } from './format';
-import { CHAT_REPORT_REASONS, canBlockAuthor, canReport } from './safety';
+import { dayLabel, placeOf, startLabel } from './format';
+import { isCommunityChat, previewKindOf } from './inbox';
+import { MessageMenu, type MessageAction } from './MessageMenu';
+import { CHAT_REPORT_REASONS, canBlockAuthor, canReply, canReport } from './safety';
+import { WeavePattern } from './WeavePattern';
 import { type ThreadKind, infoKey, useThread } from './useThread';
 import { memberPath } from '../members/data';
 import { resizeFor } from '../recaps/compose';
 import { Loader } from '@/ui/Loader';
+
+export { Bubble };
+
+/** What the server sends about a group beyond the shared type: who is in it (already filtered for this viewer) and when it starts. */
+type GroupInfo = GroupDetails & { members?: ChatMember[]; startsAt?: string | null; lifecycle?: string | null };
 
 /** Photos leave the phone as JPEG, at most 2048 px on the long side: HEIC is accepted and the upload stays light. */
 async function preparePhoto(asset: { uri: string; width: number; height: number }): Promise<string> {
@@ -43,7 +57,19 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   const qc = useQueryClient();
   const chat = useThread(kind, id);
   const [draft, setDraft] = useState('');
-  const [menu, setMenu] = useState<{ title: string; actions: SheetAction[] } | null>(null);
+  const reduce = useReducedMotion();
+  const toast = useToast();
+  const { user } = useSession();
+  const meId = user?.id ?? null;
+  /** The message held down, with what can be done to it. */
+  const [held, setHeld] = useState<ChatMessage | null>(null);
+  /** The sheet about the person or group. */
+  const [about, setAbout] = useState(false);
+  /** The message being answered. */
+  const [replying, setReplying] = useState<ChatMessage | null>(null);
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const focusSoon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(focusSoon.current), []);
   const confirm = useConfirm();
   const [answering, setAnswering] = useState(false);
   /** What is being reported: one message, or (private chats) the whole conversation. */
@@ -53,13 +79,13 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   const [viewing, setViewing] = useState<string | null>(null);
 
   const direct = kind === 'direct' ? (chat.info as DirectThread | null) : null;
-  const group = kind === 'group' ? (chat.info as GroupDetails | null) : null;
+  const group = kind === 'group' ? (chat.info as GroupInfo | null) : null;
   // Until the chat's details arrive, the header shows what the inbox already knows.
   const known = useMemo(() => inboxKnows(qc, kind, id), [qc, kind, id]);
-  const title = direct?.member.name ?? group?.title ?? known?.title ?? '';
+  const title = direct ? plainName(direct.member.name) : (group?.title ?? known?.title ?? '');
   const image = direct?.member.avatarUrl ?? group?.image ?? known?.image ?? null;
   const profilePath = memberPath(direct?.member.username);
-  const subtitle = direct ? (direct.member.username ? `@${direct.member.username}` : '') : group ? tr('chats.members', { count: group.memberCount }) : '';
+  const subtitle = direct ? (direct.member.username && direct.member.username !== title ? direct.member.username : '') : group ? tr('chats.members', { count: group.memberCount }) : '';
   const pendingRequest = !!direct && direct.requestStatus === 'PENDING' && direct.incomingRequest;
   const canSend = direct ? direct.canSend : group ? group.canPost : true;
 
@@ -105,29 +131,35 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     }
   };
 
-  // Long-press on someone else's message: report it, or (group chats) block its author.
-  const onMessageActions = (m: ChatMessage) => {
-    const name = m.authorName ?? direct?.member.name ?? '';
-    setMenu({
-      title: name || tr('report.message'),
-      actions: [
-        { key: 'report', label: tr('report.reportMessage'), icon: 'flag', danger: true, onPress: () => setReporting({ message: m }) },
-        ...(kind === 'group' && name && canBlockAuthor(m) ? [{ key: 'block', label: tr('report.blockName', { name }), icon: 'circle-x' as const, danger: true, onPress: () => void blockMember(m.authorId, name) }] : []),
-      ],
-    });
+  /** Opens the type field once the menu or sheet over it has gone. */
+  const typeSoon = () => {
+    clearTimeout(focusSoon.current);
+    focusSoon.current = setTimeout(() => field.current?.focus(), 260);
   };
 
-  // Header menu in a private chat: report or block the other member.
-  const onThreadMenu = () => {
-    if (!direct) return;
-    const name = direct.member.name;
-    setMenu({
-      title: name,
-      actions: [
-        { key: 'report', label: tr('report.reportName', { name }), icon: 'flag', danger: true, onPress: () => setReporting({ message: null }) },
-        ...(direct.blocked ? [] : [{ key: 'block', label: tr('report.blockName', { name }), icon: 'circle-x' as const, danger: true, onPress: () => void blockMember(direct.member.id, name) }]),
-      ],
-    });
+  /** What a quoted message says in a line: its words, or what kind of file it is. */
+  const gist = (m: ChatMessage): string => {
+    if (photoOf(m)) return photoCaption(m.body, tr('chats.photo')) || tr('chats.photo');
+    const kindOf = previewKindOf(null, m.kind);
+    if (kindOf === 'video' || kindOf === 'voice' || kindOf === 'file') return kindOf === 'file' && m.body ? m.body : tr(`chats.${kindOf}`);
+    return m.body;
+  };
+  const authorOf = (m: ChatMessage) => (m.mine ? tr('chats.you') : plainName(m.authorName ?? title));
+  const quoted = () => (replying ? { id: replying.id, body: gist(replying).slice(0, 140), author: kind === 'group' && !replying.mine ? replying.authorName : null } : null);
+
+  /**
+   * Holding a message down: answer it and copy its words; someone else's can also be reported or,
+   * in group chats, its author blocked.
+   */
+  const actionsFor = (m: ChatMessage): MessageAction[] => {
+    const name = m.authorName ? plainName(m.authorName) : (direct ? title : '');
+    const words = m.removed ? '' : photoOf(m) ? photoCaption(m.body, tr('chats.photo')) : m.attachments.length ? '' : m.body.trim();
+    return [
+      ...(canReply(m) && canSend && !pendingRequest ? [{ key: 'reply', label: tr('chats.reply'), icon: 'reply' as const, onPress: () => { setReplying(m); typeSoon(); } }] : []),
+      ...(words ? [{ key: 'copy', label: tr('chats.copy'), icon: 'copy' as const, onPress: () => void Clipboard.setStringAsync(words).then(() => toast.show({ message: tr('chats.copied') })).catch(() => undefined) }] : []),
+      ...(canReport(m) ? [{ key: 'report', label: tr('report.reportMessage'), icon: 'flag' as const, danger: true, onPress: () => setReporting({ message: m }) }] : []),
+      ...(canReport(m) && kind === 'group' && name && canBlockAuthor(m) ? [{ key: 'block', label: tr('report.blockName', { name }), icon: 'circle-x' as const, danger: true, onPress: () => void blockMember(m.authorId, name) }] : []),
+    ];
   };
 
   const sendReport = async (reason: string, alsoBlock: boolean) => {
@@ -146,8 +178,9 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
 
   const submit = () => {
     if (!draft.trim()) return;
-    chat.send(draft);
+    chat.send(draft, quoted());
     setDraft('');
+    setReplying(null);
   };
 
   // A photo from the gallery: uploaded first (as on the website), then sent with whatever is typed as its caption.
@@ -161,8 +194,9 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     try {
       const uri = await preparePhoto(asset);
       const stored = await uploadFile('CHAT_MEDIA', { uri, type: 'image/jpeg', name: 'photo.jpg', size: 0 });
-      chat.sendPhoto(stored.url, draft.trim() || tr('chats.photo'));
+      chat.sendPhoto(stored.url, draft.trim() || tr('chats.photo'), quoted());
       setDraft('');
+      setReplying(null);
     } catch (error) {
       Alert.alert(tr('chats.photoFailed'), errorMessage(error));
     } finally {
@@ -175,38 +209,70 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   // Newest at the bottom: an inverted list holds the newest first.
   const data = useMemo(() => [...chat.messages].reverse(), [chat.messages]);
 
+  /** The pictures already in this chat, newest first. */
+  const photos = useMemo(() => [...new Set(data.map(photoOf).filter((x): x is string => !!x))], [data]);
+  const faces = useMemo(() => new Map((group?.members ?? []).map((m) => [m.id, m.avatarUrl])), [group?.members]);
+
+  // The activity, event or community this chat belongs to.
+  const page = group ? appPathFor(group.href) : null;
+  const kindName = group ? tr(`chats.badge.${group.subjectType}`, { defaultValue: group.kindLabel }) : '';
+  const when = group ? [startLabel(group.startsAt, i18n.language), group.lifecycle ? tr(`chats.lifecycle.${group.lifecycle}`, { defaultValue: '' }) : ''].filter(Boolean).join(' · ') : '';
+  const community = !!group && isCommunityChat(group);
+  const ready = !!direct || !!group;
+  const words = { today: tr('clubs.today'), yesterday: tr('clubs.yesterday') };
+  const readUpTo = direct?.otherReadAt ? Date.parse(direct.otherReadAt) : 0;
+
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.surface }}>
       <OfflineBanner />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], paddingLeft: t.space[3], paddingRight: t.space[2], paddingVertical: t.space[1], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border }}>
         <BackButton />
         <Pressable
-          disabled={!profilePath}
-          onPress={() => profilePath && router.push(profilePath)}
-          accessibilityRole={profilePath ? 'link' : undefined}
-          style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}
+          disabled={!ready}
+          onPress={() => setAbout(true)}
+          accessibilityRole="button"
+          accessibilityLabel={[title || tr('chats.title'), subtitle].filter(Boolean).join(', ')}
+          accessibilityHint={tr('chats.details')}
+          testID="chat-header"
+          style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
         >
-        {title ? <Avatar name={title} uri={image} size={38} /> : null}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text weight="bold" numberOfLines={1} accessibilityRole="header">
-            {title || tr('chats.title')}
-          </Text>
-          {subtitle ? (
-            <Text variant="caption" tone="muted" numberOfLines={1}>
-              {subtitle}
+          {title ? <Avatar name={title} uri={image} size={38} square={kind === 'group'} /> : null}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text weight="bold" numberOfLines={1} style={{ lineHeight: 20 }}>
+              {title || tr('chats.title')}
             </Text>
-          ) : null}
-        </View>
+            {subtitle ? (
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
         </Pressable>
         {chat.refreshing && chat.messages.length ? <Loader size="small" color={t.colors.primary} accessibilityLabel={tr('chats.updating')} /> : null}
-        {direct ? (
-          <Pressable onPress={onThreadMenu} accessibilityRole="button" accessibilityLabel={tr('report.menu')} hitSlop={8} testID="chat-menu" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="ellipsis-vertical" size={20} color={t.colors.text} />
-          </Pressable>
-        ) : null}
+        {ready ? <IconButton icon="ellipsis" size="lg" label={tr('report.menu')} onPress={() => setAbout(true)} testID="chat-menu" /> : null}
       </View>
+      {page || when ? (
+        <Pressable
+          disabled={!page}
+          onPress={() => page && router.push(page as never)}
+          accessibilityRole={page ? 'link' : undefined}
+          testID="chat-linked"
+          style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[4], paddingVertical: t.space[2], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border, opacity: pressed ? 0.6 : 1 })}
+        >
+          <View aria-hidden style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceRaised }}>
+            <Icon name={community ? 'users' : 'calendar-days'} size={20} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text weight="semibold" numberOfLines={1} style={{ lineHeight: 20 }}>{kindName}</Text>
+            <Text variant="caption" tone="muted" numberOfLines={1}>{when || tr('chats.seePage')}</Text>
+          </View>
+          {page ? <Icon name="chevron-right" size={18} color={t.colors.textMuted} /> : null}
+        </Pressable>
+      ) : null}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+        <WeavePattern />
         {chat.loading ? (
           // Fills the space so the type bar stays at the bottom while the chat loads.
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -215,9 +281,11 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
         ) : data.length === 0 ? (
           // Outside the list: an inverted list flips (and on Android mirrors) what it shows when empty.
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: t.space[6], gap: t.space[3] }}>
-            <Text tone="muted" center>
-              {chat.error ? errorMessage(chat.error) : tr('chats.noMessagesYet')}
-            </Text>
+            <View style={{ paddingHorizontal: t.space[4], paddingVertical: t.space[2], borderRadius: t.radius.card, backgroundColor: t.colors.surface }}>
+              <Text tone="muted" center>
+                {chat.error ? errorMessage(chat.error) : tr('chats.noMessagesYet')}
+              </Text>
+            </View>
             {chat.error ? <Button label={tr('common.retry')} variant="secondary" full={false} onPress={() => void chat.refresh()} /> : null}
           </View>
         ) : (
@@ -228,30 +296,40 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             keyboardDismissMode="interactive"
             data={data}
             keyExtractor={(m) => m.id}
-            contentContainerStyle={{ padding: t.space[3], gap: 6, flexGrow: 1 }}
+            contentContainerStyle={{ padding: t.space[3], flexGrow: 1 }}
             onEndReached={() => void chat.loadOlder()}
             onEndReachedThreshold={0.3}
             ListFooterComponent={chat.loadingOlder ? <Loader color={t.colors.primary} /> : undefined}
             renderItem={({ item, index }) => {
-              const older = data[index + 1];
-              const showName = kind === 'group' && !item.mine && older?.authorId !== item.authorId;
+              const { day, first } = placeOf(item, data[index + 1]);
+              const inGroup = kind === 'group' && !item.mine;
               return (
-                <Bubble
-                  message={item}
-                  showName={showName}
-                  locale={i18n.language}
-                  onFailed={() => onFailed(item)}
-                  onActions={canReport(item) ? () => onMessageActions(item) : undefined}
-                  onOpenPhoto={setViewing}
-                  onOpenAttachment={openAttachment}
-                />
+                <View style={{ marginTop: day ? 0 : first ? 10 : 3 }}>
+                  {day ? (
+                    <View style={{ alignSelf: 'center', marginTop: t.space[3], marginBottom: t.space[2], paddingHorizontal: 12, paddingVertical: 4, borderRadius: t.radius.pill, backgroundColor: t.colors.surfaceRaised }}>
+                      <Text variant="caption" weight="semibold" tone="muted">{dayLabel(item.createdAt, i18n.language, words)}</Text>
+                    </View>
+                  ) : null}
+                  <Bubble
+                    message={item}
+                    showName={inGroup && first}
+                    face={inGroup ? (first ? { name: plainName(item.authorName ?? ''), uri: item.authorAvatar ?? (item.authorId ? faces.get(item.authorId) ?? null : null) } : null) : undefined}
+                    read={kind === 'direct' && Date.parse(item.createdAt) <= readUpTo}
+                    locale={i18n.language}
+                    onFailed={() => onFailed(item)}
+                    onActions={actionsFor(item).length ? () => setHeld(item) : undefined}
+                    onOpenPhoto={setViewing}
+                    onOpenAttachment={openAttachment}
+                  />
+                </View>
               );
             }}
           />
         )}
+        </View>
 
         {pendingRequest ? (
-          <View style={{ padding: t.space[3], gap: t.space[2], borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: t.colors.surfaceRaised }}>
+          <View style={{ padding: t.space[3], gap: t.space[2], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.border, backgroundColor: t.colors.surface }}>
             <Text center>{tr('chats.requestBanner', { name: title })}</Text>
             <View style={{ flexDirection: 'row', gap: t.space[2] }}>
               <View style={{ flex: 1 }}>
@@ -263,54 +341,90 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             </View>
           </View>
         ) : !canSend ? (
-          <View style={{ padding: t.space[4], borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: t.colors.surfaceRaised }}>
+          <View style={{ padding: t.space[4], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.border, backgroundColor: t.colors.surface }}>
             <Text tone="muted" center>
               {direct?.blocked ? tr('chats.blocked') : direct?.ageRestricted ? tr('chats.ageRestricted') : direct?.requestStatus === 'PENDING' ? tr('chats.waiting') : tr('chats.readOnly')}
             </Text>
           </View>
         ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2], padding: t.space[3], borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: t.colors.background }}>
-            <Pressable
-              onPress={() => void pickPhoto()}
-              disabled={uploading}
-              accessibilityRole="button"
-              accessibilityLabel={uploading ? tr('chats.uploadingPhoto') : tr('chats.addPhoto')}
-              accessibilityState={{ busy: uploading, disabled: uploading }}
-              testID="chat-photo"
-              style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, opacity: pressed ? 0.8 : 1 })}
-            >
-              {uploading ? <Loader size="small" color={t.colors.primary} /> : <Ionicons name="image-outline" size={22} color={t.colors.text} />}
-            </Pressable>
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              placeholder={tr('chats.placeholder')}
-              placeholderTextColor={t.colors.textFaint}
-              accessibilityLabel={tr('chats.placeholder')}
-              multiline
-              maxLength={2000}
-              testID="chat-input"
-              style={{ flex: 1, minHeight: 44, maxHeight: 140, borderRadius: 22, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4], paddingTop: 11, paddingBottom: 11, color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 }}
-            />
-            <Pressable
-              onPress={submit}
-              disabled={!draft.trim()}
-              accessibilityRole="button"
-              accessibilityLabel={tr('chats.send')}
-              testID="chat-send"
-              style={({ pressed }) => ({ height: 44, paddingHorizontal: t.space[4], borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: draft.trim() ? t.colors.primary : t.colors.surfaceRaised, borderWidth: 1, borderColor: draft.trim() ? t.colors.primary : t.colors.borderStrong, opacity: pressed ? 0.8 : 1 })}
-            >
-              <Text weight="bold" style={{ color: draft.trim() ? t.colors.onPrimary : t.colors.textMuted }}>
-                {tr('chats.send')}
-              </Text>
-            </Pressable>
+          <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.border, backgroundColor: t.colors.surface }}>
+            {replying ? (
+              <View testID="chat-replying" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingLeft: t.space[4], paddingRight: t.space[2], paddingTop: t.space[2] }}>
+                <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: t.colors.text, paddingLeft: t.space[3] }}>
+                  <Text variant="caption" weight="semibold" numberOfLines={1}>{tr('chats.replyingTo', { name: authorOf(replying) })}</Text>
+                  <Text variant="caption" tone="muted" numberOfLines={1}>{gist(replying)}</Text>
+                </View>
+                <IconButton icon="x" label={tr('chats.stopReply')} onPress={() => setReplying(null)} testID="chat-reply-cancel" />
+              </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[1], paddingHorizontal: t.space[2], paddingVertical: t.space[2] }}>
+              <Pressable
+                onPress={() => void pickPhoto()}
+                disabled={uploading}
+                accessibilityRole="button"
+                accessibilityLabel={uploading ? tr('chats.uploadingPhoto') : tr('chats.addPhoto')}
+                accessibilityState={{ busy: uploading, disabled: uploading }}
+                testID="chat-photo"
+                style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+              >
+                {uploading ? <Loader size="small" color={t.colors.primary} /> : <Icon name="plus" size={26} />}
+              </Pressable>
+              <TextInput
+                ref={field}
+                value={draft}
+                onChangeText={setDraft}
+                placeholder={tr('chats.placeholder')}
+                placeholderTextColor={t.colors.textMuted}
+                accessibilityLabel={tr('chats.placeholder')}
+                multiline
+                maxLength={2000}
+                testID="chat-input"
+                style={{ flex: 1, minHeight: 44, maxHeight: 140, borderRadius: 22, backgroundColor: t.colors.surfaceRaised, paddingHorizontal: t.space[4], paddingTop: 11, paddingBottom: 11, marginRight: draft.trim() ? t.space[1] : t.space[2], color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 }}
+              />
+              {draft.trim() ? (
+                <Animated.View entering={reduce ? undefined : FadeIn.duration(140)}>
+                  <PressableScale onPress={submit} accessibilityLabel={tr('chats.send')} testID="chat-send" scaleTo={t.motion.scale.tab} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.primary }}>
+                    <Icon name="send" size={20} color={t.colors.onPrimary} />
+                  </PressableScale>
+                </Animated.View>
+              ) : null}
+            </View>
           </View>
         )}
       </KeyboardAvoidingView>
 
       <PhotoViewer uri={viewing} onClose={() => setViewing(null)} />
 
-      <ActionSheet visible={!!menu} title={menu?.title} actions={menu?.actions ?? []} onClose={() => setMenu(null)} testID="chat-menu" />
+      <MessageMenu
+        visible={!!held}
+        mine={!!held?.mine}
+        actions={held ? actionsFor(held) : []}
+        onClose={() => setHeld(null)}
+        preview={held ? <Bubble message={held} showName={kind === 'group' && !held.mine} read={kind === 'direct' && Date.parse(held.createdAt) <= readUpTo} locale={i18n.language} onFailed={() => undefined} onOpenPhoto={() => undefined} onOpenAttachment={() => undefined} /> : null}
+      />
+      <ChatSheet
+        visible={about}
+        onClose={() => setAbout(false)}
+        group={kind === 'group'}
+        // A person: their username first and their name under it; a group: its name, and what it is.
+        name={direct?.member.username || title}
+        second={direct ? (subtitle ? title : undefined) : [kindName, subtitle].filter(Boolean).join(' · ')}
+        image={image}
+        tiles={[
+          ...(canSend && !pendingRequest ? [{ key: 'message', icon: 'message-circle' as const, label: tr('chats.placeholder'), onPress: typeSoon }] : []),
+          ...(profilePath ? [{ key: 'profile', icon: 'user' as const, label: tr('chats.profile'), onPress: () => router.push(profilePath as never) }] : []),
+          ...(page ? [{ key: 'page', icon: community ? ('users' as const) : ('calendar-days' as const), label: kindName, onPress: () => router.push(page as never) }] : []),
+        ]}
+        photos={photos}
+        onPhoto={setViewing}
+        members={group?.members}
+        meId={meId}
+        onMember={(memberId) => router.push(memberPath(memberId) as never)}
+        danger={direct ? [
+          ...(direct.blocked ? [] : [{ key: 'block', label: tr('report.blockName', { name: title }), icon: 'circle-x' as const, onPress: () => void blockMember(direct.member.id, title) }]),
+          { key: 'report', label: tr('report.reportName', { name: title }), icon: 'flag' as const, onPress: () => setReporting({ message: null }) },
+        ] : []}
+      />
       <ReportSheet
         visible={!!reporting}
         title={reporting?.message ? tr('report.reportMessage') : tr('report.reportName', { name: title })}
@@ -324,105 +438,6 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   );
 }
 
-export function Bubble({
-  message: m,
-  showName,
-  locale,
-  onFailed,
-  onActions,
-  onOpenPhoto,
-  onOpenAttachment,
-}: {
-  message: ChatMessage;
-  showName: boolean;
-  locale: string;
-  onFailed: () => void;
-  onActions?: () => void;
-  onOpenPhoto: (uri: string) => void;
-  onOpenAttachment: (url: string) => void;
-}) {
-  const t = useTheme();
-  const { t: tr } = useTranslation();
-  const status = m.state === 'sending' ? tr('chats.sending') : m.state === 'failed' ? tr('chats.notSentTap') : bubbleTime(m.createdAt, locale);
-  const photo = photoOf(m);
-  // Video, voice notes and documents open in the in-app browser.
-  const file = !photo && !m.removed ? (m.attachments[0] ?? null) : null;
-  const body = m.removed ? tr('chats.removed') : photo ? photoCaption(m.body, tr('chats.photo')) : m.body || (file ? tr('chats.attachment') : '');
-  const bubble = (
-    <View
-      style={{
-        maxWidth: '82%',
-        alignSelf: m.mine ? 'flex-end' : 'flex-start',
-        backgroundColor: m.mine ? t.colors.primary : t.colors.surface,
-        borderWidth: m.mine ? 0 : 1,
-        borderColor: t.colors.border,
-        borderRadius: 16,
-        borderBottomRightRadius: m.mine ? 6 : 18,
-        borderBottomLeftRadius: m.mine ? 18 : 6,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        opacity: m.state === 'sending' ? 0.75 : 1,
-      }}
-    >
-      {showName && m.authorName ? (
-        <Text variant="caption" weight="bold" style={{ color: t.colors.highlightText }}>
-          {m.authorName}
-        </Text>
-      ) : null}
-      {m.replyTo ? (
-        <View style={{ borderLeftWidth: 3, borderLeftColor: m.mine ? t.colors.onPrimary : t.colors.highlight, paddingLeft: 8, marginBottom: 4 }}>
-          <Text variant="caption" numberOfLines={2} style={{ color: m.mine ? t.colors.onPrimary : t.colors.textMuted }}>
-            {m.replyTo.author ? `${m.replyTo.author}: ` : ''}
-            {m.replyTo.body}
-          </Text>
-        </View>
-      ) : null}
-      {photo ? (
-        <Pressable
-          onPress={() => onOpenPhoto(photo)}
-          onLongPress={onActions}
-          delayLongPress={350}
-          accessibilityRole="imagebutton"
-          accessibilityLabel={body || tr('chats.photo')}
-          accessibilityHint={tr('chats.viewPhoto')}
-          testID="chat-bubble-photo"
-          style={{ marginTop: showName && m.authorName ? 4 : 0, marginBottom: 4, marginHorizontal: -6 }}
-        >
-          <Image testID="chat-photo-image" source={{ uri: sized(photo, 240) }} style={{ width: 240, height: 240, borderRadius: 12, backgroundColor: t.colors.surfaceRaised }} contentFit="cover" transition={150} recyclingKey={photo} />
-        </Pressable>
-      ) : null}
-      {file ? (
-        <Pressable onPress={() => onOpenAttachment(file)} accessibilityRole="link" hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}>
-          <Ionicons name="document-attach-outline" size={18} color={m.mine ? t.colors.onPrimary : t.colors.primary} />
-          <Text weight="bold" style={{ color: m.mine ? t.colors.onPrimary : t.colors.primary, flexShrink: 1 }}>
-            {m.body || tr('chats.attachment')}
-          </Text>
-        </Pressable>
-      ) : body ? (
-        <Text selectable style={{ color: m.mine ? t.colors.onPrimary : t.colors.text, fontStyle: m.removed ? 'italic' : 'normal' }}>
-          {body}
-        </Text>
-      ) : null}
-      <Text variant="caption" style={{ alignSelf: 'flex-end', fontSize: 11, color: m.state === 'failed' ? t.colors.danger : m.mine ? t.colors.onPrimary : t.colors.textFaint, opacity: m.state === 'failed' ? 1 : 0.8 }}>
-        {status}
-      </Text>
-    </View>
-  );
-  if (m.state !== 'failed') {
-    if (!onActions) return bubble;
-    return (
-      <Pressable onLongPress={onActions} delayLongPress={350} accessibilityHint={tr('report.hint')} accessibilityActions={[{ name: 'longpress', label: tr('report.reportMessage') }]} onAccessibilityAction={onActions}>
-        {bubble}
-      </Pressable>
-    );
-  }
-  return (
-    <Pressable onPress={onFailed} accessibilityRole="button" accessibilityLabel={`${body || tr('chats.photo')}. ${tr('chats.notSentTap')}`}>
-      {bubble}
-    </Pressable>
-  );
-}
-
 /** A chat photo full screen, on black; tap anywhere or the close button to go back. */
 export function PhotoViewer({ uri, onClose }: { uri: string | null; onClose: () => void }) {
   const t = useTheme();
@@ -433,7 +448,7 @@ export function PhotoViewer({ uri, onClose }: { uri: string | null; onClose: () 
       <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('chats.closePhoto')} style={{ flex: 1, backgroundColor: t.colors.scrim, alignItems: 'center', justifyContent: 'center' }}>
         {uri ? <Image testID="chat-photo-full" source={{ uri: sized(uri, Math.max(width, height)) }} style={{ width, height: height * 0.86 }} contentFit="contain" transition={150} accessibilityIgnoresInvertColors /> : null}
         <View pointerEvents="none" style={{ position: 'absolute', top: 48, right: 16, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.scrimSoft }}>
-          <Ionicons name="close" size={24} color={t.colors.onImage} />
+          <Icon name="x" size={24} color={t.colors.onImage} />
         </View>
       </Pressable>
     </Modal>

@@ -1,11 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, TextInput, View, type TextInputProps } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Switch, Text, useTheme } from '@/ui';
+import { Icon, Switch, Text, useTheme, type IconName } from '@/ui';
 import { nextDays } from './form';
 
 /** Small building blocks for the hosting builder: sheets, rows, pills and steppers. */
@@ -25,7 +24,7 @@ export function Sheet({ visible, title, onClose, children, footer, testID }: { v
             {title}
           </Text>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('common.close')} hitSlop={10} testID="host-sheet-close" style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceRaised }}>
-            <Ionicons name="close" size={22} color={t.colors.text} />
+            <Icon name="x" size={22} />
           </Pressable>
         </View>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -172,7 +171,7 @@ export function Stepper({ value, onChange, min = 1, max = 100000, placeholder, l
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Pressable onPress={() => { tap(); onChange(value && value > min ? value - 1 : null); }} accessibilityRole="button" accessibilityLabel={`${label} −`} style={btn}>
-        <Ionicons name="remove" size={22} color={t.colors.text} />
+        <Icon name="minus" size={22} />
       </Pressable>
       <Input
         value={value == null ? '' : String(value)}
@@ -187,7 +186,7 @@ export function Stepper({ value, onChange, min = 1, max = 100000, placeholder, l
         style={{ width: 84, textAlign: 'center' }}
       />
       <Pressable onPress={() => { tap(); onChange(clamp((value ?? min - 1) + 1)); }} accessibilityRole="button" accessibilityLabel={`${label} +`} style={btn}>
-        <Ionicons name="add" size={22} color={t.colors.text} />
+        <Icon name="plus" size={22} />
       </Pressable>
     </View>
   );
@@ -246,7 +245,7 @@ export function DayStrip({ value, onPick, from, testID }: { value: string; onPic
 }
 
 /** A canvas row: icon, label, what is filled in, and a tick or a dot. */
-export function Row({ icon, label, value, done, required, onPress, testID }: { icon: keyof typeof Ionicons.glyphMap; label: string; value?: string; done?: boolean; required?: boolean; onPress: () => void; testID?: string }) {
+export function Row({ icon, label, value, done, required, onPress, testID }: { icon: IconName; label: string; value?: string; done?: boolean; required?: boolean; onPress: () => void; testID?: string }) {
   const t = useTheme();
   return (
     <Pressable
@@ -259,8 +258,8 @@ export function Row({ icon, label, value, done, required, onPress, testID }: { i
       testID={testID}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 60, paddingHorizontal: t.space[4], paddingVertical: t.space[2], backgroundColor: pressed ? t.colors.surfaceRaised : t.colors.surface })}
     >
-      <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? t.colors.primary : t.colors.surfaceRaised }}>
-        <Ionicons name={icon} size={18} color={done ? t.colors.onPrimary : t.colors.text} />
+      <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceRaised }}>
+        <Icon name={icon} size={18} />
       </View>
       <View style={{ flex: 1, gap: 1 }}>
         <Text weight="semibold" numberOfLines={1}>
@@ -270,8 +269,8 @@ export function Row({ icon, label, value, done, required, onPress, testID }: { i
           {value || ' '}
         </Text>
       </View>
-      {done ? <Ionicons name="checkmark-circle" size={22} color={t.colors.success} /> : required ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.warning }} /> : null}
-      <Ionicons name="chevron-forward" size={18} color={t.colors.textFaint} />
+      {done ? <Icon name="check" size={18} strokeWidth={2.5} /> : required ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.warning }} /> : null}
+      <Icon name="chevron-right" size={18} color={t.colors.textMuted} />
     </Pressable>
   );
 }
@@ -312,7 +311,7 @@ export function Chip({ label, onRemove }: { label: string; onRemove: () => void 
       <Text variant="label" weight="semibold">
         {label}
       </Text>
-      <Ionicons name="close" size={14} color={t.colors.textMuted} />
+      <Icon name="x" size={14} color={t.colors.textMuted} />
     </Pressable>
   );
 }

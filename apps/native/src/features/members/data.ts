@@ -37,9 +37,12 @@ export async function loadMember(key: string, signedIn: boolean): Promise<Member
   }
 }
 
-/** "@amani · Arusha" style second line. */
-export function personLine(p: { username: string | null; city: string | null; country?: string | null }): string {
-  return [p.username ? `@${p.username}` : null, p.city ?? p.country ?? null].filter(Boolean).join(' · ');
+/** The bold line for a person: the username, or the name when there is none. */
+export const personTitle = (p: { username: string | null; name: string }): string => p.username || p.name;
+
+/** The line beneath it: "Amani Juma · Arusha". The name only when the username stands above it. */
+export function personLine(p: { username: string | null; name: string; city: string | null; country?: string | null }): string {
+  return [p.username && p.name !== p.username ? p.name : null, p.city ?? p.country ?? null].filter(Boolean).join(' · ');
 }
 
 export type FriendsTab = 'friends' | 'requests' | 'following' | 'followers';

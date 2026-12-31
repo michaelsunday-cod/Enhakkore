@@ -168,7 +168,7 @@ export function useThread(kind: ThreadKind, id: string) {
       for (const item of outbox.forThread(thread)) {
         if (item.failed) continue;
         try {
-          const input = { body: item.body, clientId: item.clientId, ...(item.kind === 'IMAGE' && item.attachments?.length ? { kind: 'IMAGE' as const, attachments: item.attachments } : {}) };
+          const input = { body: item.body, clientId: item.clientId, ...(item.kind === 'IMAGE' && item.attachments?.length ? { kind: 'IMAGE' as const, attachments: item.attachments } : {}), ...(item.replyTo ? { replyToId: item.replyTo.id } : {}) };
           const saved = kind === 'direct' ? fromDirect(await api.chats.sendDirect(id, input), meId) : fromGroup(await api.chats.sendGroup(id, input), meId);
           update((s) => ({ ...s, messages: mergeMessages(s.messages, [saved]) }));
           outbox.remove(item.clientId);
@@ -184,10 +184,10 @@ export function useThread(kind: ThreadKind, id: string) {
   }, [thread, kind, id, meId, update]);
 
   const send = useCallback(
-    (body: string) => {
+    (body: string, replyTo: ChatMessage['replyTo'] = null) => {
       const text = body.trim();
       if (!text) return;
-      outbox.add({ thread, clientId: makeClientId(Crypto.getRandomBytes), body: text.slice(0, 2000), createdAt: new Date().toISOString(), failed: false });
+      outbox.add({ thread, clientId: makeClientId(Crypto.getRandomBytes), body: text.slice(0, 2000), createdAt: new Date().toISOString(), failed: false, ...(replyTo ? { replyTo } : {}) });
       void flush();
     },
     [thread, flush],
@@ -195,8 +195,8 @@ export function useThread(kind: ThreadKind, id: string) {
 
   /** A photo already uploaded (CHAT_MEDIA): queued like a message, so it survives no signal too. */
   const sendPhoto = useCallback(
-    (url: string, caption: string) => {
-      outbox.add({ thread, clientId: makeClientId(Crypto.getRandomBytes), body: caption.trim().slice(0, 2000), kind: 'IMAGE', attachments: [url], createdAt: new Date().toISOString(), failed: false });
+    (url: string, caption: string, replyTo: ChatMessage['replyTo'] = null) => {
+      outbox.add({ thread, clientId: makeClientId(Crypto.getRandomBytes), body: caption.trim().slice(0, 2000), kind: 'IMAGE', attachments: [url], createdAt: new Date().toISOString(), failed: false, ...(replyTo ? { replyTo } : {}) });
       void flush();
     },
     [thread, flush],

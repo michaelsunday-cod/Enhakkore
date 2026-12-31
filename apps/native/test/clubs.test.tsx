@@ -1,12 +1,12 @@
 import type { SportsFixture } from '@enhakkore/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { initI18n } from '@/core/i18n';
 import en from '@/core/i18n/locales/en.json';
 import { ClubMatchScreen, LeagueScreen, TeamScreen } from '@/features/predictions/ClubsScreens';
-import { ClubsView } from '@/features/predictions/ClubsView';
-import { byLeague, eventIcon, goalDiff, hasMatchPage, localDay, matchLeagues, matchState, weekDays } from '@/features/predictions/clubs';
+import { PredictionsScreen } from '@/features/predictions/PredictionsScreen';
+import { byLeague, daysFor, eventKind, goalDiff, hasMatchPage, leading, localDay, matchLeagues, matchState, rankIn, weekDays } from '@/features/predictions/clubs';
 
 const mockLive = jest.fn();
 const mockFixtures = jest.fn();
@@ -17,9 +17,11 @@ const mockTeam = jest.fn();
 const mockSearch = jest.fn();
 const mockMatch = jest.fn();
 const mockPush = jest.fn();
+const mockTips = jest.fn();
 
 jest.mock('@/core/api', () => ({
   api: {
+    predictions: { feed: (...a: unknown[]) => mockTips(...a) },
     sports: {
       leagues: (...a: unknown[]) => mockLeagues(...a),
       live: (...a: unknown[]) => mockLive(...a),
@@ -51,7 +53,7 @@ const LEAGUES = [
 ];
 
 let client: QueryClient | null = null;
-async function show(node: React.ReactElement = <ClubsView header={<Text>Header</Text>} />) {
+async function show(node: React.ReactElement = <PredictionsScreen />) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   await render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 }
@@ -97,14 +99,14 @@ describe('Teams & Clubs helpers', () => {
     expect(matchLeagues(LEAGUES, 'liga').map((l) => l.slug)).toEqual(['la-liga']);
     expect(matchLeagues(LEAGUES, 'epl').map((l) => l.slug)).toEqual(['premier-league']);
     expect(matchLeagues(LEAGUES, 'e')).toEqual([]);
-    expect(eventIcon('Goal', 'Normal Goal')).toBe('⚽️');
-    expect(eventIcon('Card', 'Red Card')).toBe('🟥');
-    expect(eventIcon('Card', 'Yellow Card')).toBe('🟨');
-    expect(eventIcon('subst', '')).toBe('🔁');
+    expect(eventKind('Goal', 'Normal Goal')).toBe('goal');
+    expect(eventKind('Card', 'Red Card')).toBe('red');
+    expect(eventKind('Card', 'Yellow Card')).toBe('yellow');
+    expect(eventKind('subst', '')).toBe('sub');
   });
 
   it('has no betting words in the Teams & Clubs text', () => {
-    const text = JSON.stringify(en.clubs).toLowerCase();
+    const text = JSON.stringify([en.clubs, en.football]).toLowerCase();
     for (const word of ['odds', 'bookmaker', 'betpawa', 'sportybet', 'booking code', 'stake', 'bet slip']) expect(text).not.toContain(word);
   });
 });
@@ -129,7 +131,7 @@ describe('Teams & Clubs screen', () => {
     mockLive.mockResolvedValue({ available: true, items: [] });
     mockFixtures.mockResolvedValue({ available: true, date: 'x', items: [fx(5, { finished: true, status: 'FT', score: { home: 2, away: 1 } })] });
     await show();
-    await fireEvent.press(screen.getByText(en.clubs.tab.fixtures));
+    await fireEvent.press(screen.getByText(en.clubs.leagueTab.fixtures));
     expect(await screen.findByText('Home 5')).toBeTruthy();
     const today = weekDays()[3]!.value;
     expect(mockFixtures).toHaveBeenLastCalledWith(today, undefined);
@@ -176,6 +178,7 @@ describe('Teams & Clubs step 2', () => {
   it('searches teams from three letters and followed leagues by name', async () => {
     mockSearch.mockResolvedValue({ available: true, teams: [{ id: 133604, name: 'Arsenal', logo: null, country: 'England' }] });
     await show();
+    await fireEvent.press(screen.getByTestId('football-search'));
     await fireEvent.changeText(screen.getByTestId('clubs-search'), 'ar');
     expect(await screen.findByText(en.clubs.searchMore)).toBeTruthy();
     expect(mockSearch).not.toHaveBeenCalled();
@@ -223,7 +226,7 @@ describe('Teams & Clubs step 2', () => {
     await show(<TeamScreen id="9" />);
     expect(await screen.findByText('Founded 1886')).toBeTruthy();
     expect(screen.getByText('Home 3')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Premier League ›'));
+    await fireEvent.press(screen.getAllByText('Premier League')[0]!);
     expect(mockPush).toHaveBeenLastCalledWith('/clubs/league/premier-league');
     await fireEvent.press(screen.getByText(en.clubs.teamTab.results));
     expect(screen.getByText(en.clubs.noResultsYet)).toBeTruthy();
@@ -325,7 +328,75 @@ describe('Teams & Clubs league pages show only real data', () => {
     await fireEvent.press(await screen.findByText(en.clubs.tab.leagues));
     expect(await screen.findByText('Tanzania · 2026-2027')).toBeTruthy();
     expect(screen.getByText(`Continental · ${en.clubs.noData}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('football-search'));
     await fireEvent.changeText(screen.getByTestId('clubs-search'), 'tanzania');
     expect((await screen.findAllByText('Tanzania Premier League')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Football', () => {
+  beforeEach(() => {
+    mockLive.mockResolvedValue({ available: true, items: [] });
+    mockFixtures.mockResolvedValue({ available: true, items: [] });
+    mockTips.mockResolvedValue({ matches: [], record: { won: 3, lost: 1, accuracy: 75 } });
+  });
+
+  it('fixtures look ahead from today, results look back', () => {
+    const now = new Date(2026, 11, 31, 12);
+    expect(daysFor('fixtures', now).map((d) => d.value)).toEqual(['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+    expect(daysFor('results', now).map((d) => d.value)).toEqual(['2026-12-31', '2026-12-30', '2026-12-29', '2026-12-28']);
+  });
+
+  it('knows who is in front, and a table place only when the team is in one table', () => {
+    expect(leading({ home: 2, away: 1 })).toBe('home');
+    expect(leading({ home: 10, away: 9 })).toBe('home');
+    expect(leading({ home: 1, away: 1 })).toBeNull();
+    expect(leading({ home: null, away: null })).toBeNull();
+    expect(rankIn([TABLE], 9)).toBe(1);
+    expect(rankIn([TABLE], 5)).toBeNull();
+    expect(rankIn([TABLE, TABLE], 9)).toBeNull();
+  });
+
+  it('is titled Football and keeps the predictions, their record, notice and chat in one tab', async () => {
+    await show();
+    expect(screen.getAllByText('Football').length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByTestId('football-tab-predictions'));
+    expect(await screen.findByText('75%')).toBeTruthy();
+    expect(screen.getByText(en.predictions.disclaimer)).toBeTruthy();
+    expect(screen.getByTestId('predictions-chat')).toBeTruthy();
+    for (const k of ['today', 'upcoming', 'live', 'results'] as const) expect(screen.getAllByText(en.predictions.tab[k]).length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByTestId('football-tab-live'));
+    expect(await screen.findByText(en.clubs.noLive)).toBeTruthy();
+  });
+
+  it('the minute is red only while a match is played', async () => {
+    mockLive.mockResolvedValue({ available: true, items: [fx(1, { live: true, minute: 12, status: '1H' })] });
+    mockFixtures.mockResolvedValue({ available: true, items: [fx(2, { finished: true, status: 'FT', score: { home: 1, away: 0 } })] });
+    await show();
+    const colour = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).color;
+    await screen.findByText('12′');
+    const red = colour('12′');
+    await fireEvent.press(screen.getByTestId('football-tab-results'));
+    await screen.findByText('FT');
+    expect(colour('FT')).not.toBe(red);
+  });
+
+  it("today's results are only the matches that have ended", async () => {
+    mockFixtures.mockResolvedValue({ available: true, items: [fx(1), fx(2, { finished: true, status: 'FT', score: { home: 1, away: 0 } })] });
+    await show();
+    await fireEvent.press(screen.getByTestId('football-tab-results'));
+    expect(await screen.findByText('Home 2')).toBeTruthy();
+    expect(screen.queryByText('Home 1')).toBeNull();
+  });
+
+  it('a match without line-ups or numbers says so, and the red dot is only for a live one', async () => {
+    mockMatch.mockResolvedValue({ available: true, fixture: fx(50), events: [], lineups: [], statistics: [], h2h: [], form: { home: [], away: [] }, table: [], info: { referee: null, spectators: null, season: null, city: null } });
+    await show(<ClubMatchScreen id="50" />);
+    expect(await screen.findByTestId('scoreboard')).toBeTruthy();
+    expect(screen.queryByTestId('scoreboard-live', { includeHiddenElements: true })).toBeNull();
+    await fireEvent.press(screen.getByTestId('match-tab-lineups'));
+    expect(screen.getByText(en.football.lineupsSoon)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('match-tab-stats'));
+    expect(screen.getByText(en.football.numbersSoon)).toBeTruthy();
   });
 });

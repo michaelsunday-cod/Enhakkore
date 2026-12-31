@@ -320,7 +320,7 @@ function ScanView({ listing }: { listing: ScannableListing }) {
             </Text>
             {shown.pass ? (
               <Text style={{ color: t.colors.onStatus }}>
-                {[shown.pass.holderName, shown.pass.username ? `@${shown.pass.username}` : null, shown.pass.reference].filter(Boolean).join(' · ')}
+                {[shown.pass.holderName, shown.pass.username, shown.pass.reference].filter(Boolean).join(' · ')}
               </Text>
             ) : null}
             {shown.result === 'ALREADY_CHECKED_IN' && shown.pass?.checkedInAt ? (
@@ -352,7 +352,7 @@ function ScanView({ listing }: { listing: ScannableListing }) {
             {found.map((pass) => (
               <View key={pass.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: t.space[2], borderTopWidth: 1, borderTopColor: t.colors.border }}>
                 <View style={{ flex: 1 }}>
-                  <Text weight="semibold">{pass.holderName}{pass.username ? ` · @${pass.username}` : ''}</Text>
+                  <Text weight="semibold">{pass.holderName}{pass.username ? ` · ${pass.username}` : ''}</Text>
                   <Text variant="caption" tone="muted">{`${pass.reference} · ${tr(`bookings.state.${pass.status}`, { defaultValue: pass.status })}`}</Text>
                 </View>
                 {pass.status === 'VALID' ? <Button label={tr("scanner.checkIn")} onPress={() => void manual(pass)} full={false} /> : null}

@@ -1,34 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Switch, Text, useTheme } from '@/ui';
-import { Chips } from './Chips';
+import { FlatList, Pressable, View } from 'react-native';
+import { Button, Icon, IconButton, SearchField, Sheet, Switch, Text, useTheme } from '@/ui';
+import { CategoryTiles, Chips, type ChipItem } from './Chips';
 import { flag } from './data';
 
-function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
-  const t = useTheme();
-  const { t: tr } = useTranslation();
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[4], gap: t.space[3] }}>
-          <Text variant="heading" style={{ flex: 1 }} accessibilityRole="header">
-            {title}
-          </Text>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('common.close')} hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="close" size={24} color={t.colors.text} />
-          </Pressable>
-        </View>
-        {children}
-      </SafeAreaView>
-    </Modal>
-  );
-}
-
-/** Searchable list of countries; "All countries" first. */
-export function CountrySheet({ visible, countries, selected, onPick, onClose }: { visible: boolean; countries: { code: string; name: string }[]; selected: string; onPick: (code: string) => void; onClose: () => void }) {
+/** The countries, to search and pick from; "All countries" first. It takes the place of the filters, in the same sheet. */
+function CountryList({ countries, selected, onPick, onBack }: { countries: { code: string; name: string }[]; selected: string; onPick: (code: string) => void; onBack?: () => void }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const [q, setQ] = useState('');
@@ -38,40 +16,37 @@ export function CountrySheet({ visible, countries, selected, onPick, onClose }: 
     return needle ? all.filter((c) => c.name.toLowerCase().includes(needle) || c.code.toLowerCase() === needle) : all;
   }, [countries, q, tr]);
   return (
-    <Sheet visible={visible} title={tr('explore.country')} onClose={onClose}>
-      <View style={{ paddingHorizontal: t.space[4], paddingBottom: t.space[2] }}>
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder={tr('explore.searchCountries')}
-          placeholderTextColor={t.colors.textFaint}
-          autoCorrect={false}
-          accessibilityLabel={tr('explore.searchCountries')}
-          style={{ minHeight: 48, borderRadius: t.radius.field, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, paddingHorizontal: t.space[3], color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 }}
-        />
+    <View style={{ flex: 1, gap: t.space[2] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+        {onBack ? <IconButton icon="arrow-left" label={tr('common.back')} onPress={onBack} testID="country-back" /> : null}
+        <SearchField value={q} onChangeText={setQ} placeholder={tr('explore.searchCountries')} testID="country-search" style={{ flex: 1 }} />
       </View>
       <FlatList
         data={list}
         keyExtractor={(c) => c.code || 'all'}
         keyboardShouldPersistTaps="handled"
+        style={{ flex: 1 }}
         renderItem={({ item }) => {
           const on = item.code === selected;
           return (
-            <Pressable
-              onPress={() => onPick(item.code)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[4], backgroundColor: on ? t.colors.surfaceRaised : 'transparent' }}
-            >
-              <Text style={{ fontSize: 20 }}>{item.code ? flag(item.code) : '🌍'}</Text>
-              <Text weight={on ? 'bold' : 'regular'} style={{ flex: 1 }}>
-                {item.name}
-              </Text>
-              {on ? <Ionicons name="checkmark" size={20} color={t.colors.highlightText} /> : null}
+            <Pressable onPress={() => onPick(item.code)} accessibilityRole="button" accessibilityState={{ selected: on }} style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[2], opacity: pressed ? 0.6 : 1 })}>
+              <View style={{ width: 26, alignItems: 'center' }}>{item.code ? <Text style={{ fontSize: 20 }}>{flag(item.code)}</Text> : <Icon name="globe" size={22} />}</View>
+              <Text weight={on ? 'bold' : 'regular'} style={{ flex: 1 }}>{item.name}</Text>
+              {on ? <Icon name="check" size={20} /> : null}
             </Pressable>
           );
         }}
       />
+    </View>
+  );
+}
+
+/** The same list as a sheet of its own (Experiences). */
+export function CountrySheet({ visible, countries, selected, onPick, onClose }: { visible: boolean; countries: { code: string; name: string }[]; selected: string; onPick: (code: string) => void; onClose: () => void }) {
+  const { t: tr } = useTranslation();
+  return (
+    <Sheet visible={visible} title={tr('explore.country')} onClose={onClose} snap="full" keyboard scroll={false} testID="country-sheet">
+      <CountryList countries={countries} selected={selected} onPick={onPick} />
     </Sheet>
   );
 }
@@ -83,6 +58,8 @@ function isoDay(offset: number): string {
 }
 
 export interface FilterValues {
+  /** The category within the tab (Sports & Fitness, Meetups…); '' is all of them. */
+  cat: string;
   city: string;
   from: string;
   past: boolean;
@@ -90,7 +67,7 @@ export interface FilterValues {
   show: string;
 }
 
-export const NO_FILTERS: FilterValues = { city: '', from: '', past: false, show: '' };
+export const NO_FILTERS: FilterValues = { cat: '', city: '', from: '', past: false, show: '' };
 
 /** The "Show" choices for a tab, first one the default. Communities have none. */
 export function showOptions(tab: 'activities' | 'communities' | 'events', tr: (k: string) => string): { key: string; label: string }[] {
@@ -110,19 +87,21 @@ export function dayLabel(iso: string, tr: (k: string) => string, language: strin
 /** Only what the tab can use: no date for communities, past events only on events. */
 export function filtersFor(tab: 'activities' | 'communities' | 'events', v: FilterValues): FilterValues {
   const show = showOptions(tab, (k) => k).some((o) => o.key === v.show) ? v.show : '';
-  return { city: v.city, from: tab === 'communities' ? '' : v.from, past: tab === 'events' ? v.past : false, show };
+  return { cat: v.cat, city: v.city, from: tab === 'communities' ? '' : v.from, past: tab === 'events' ? v.past : false, show };
 }
 
 /**
- * Filters in three short groups: what to show, where, and when.
+ * Every filter in one sheet, in short groups: what to show, the category, where, and when.
  * Picks are a draft until "Show results"; "Clear filters" starts again.
  */
 export function FiltersSheet({
   visible,
   tab,
+  categories,
   cities,
-  countryChosen,
   country,
+  countryName,
+  countries,
   onCountry,
   values,
   onApply,
@@ -130,11 +109,14 @@ export function FiltersSheet({
 }: {
   visible: boolean;
   tab: 'activities' | 'communities' | 'events';
+  /** The tab's categories that have something in them. */
+  categories: ChipItem[];
   cities: { name: string; count: number }[];
-  countryChosen: boolean;
-  /** The country in use, shown first; pressing it opens the country list. */
-  country?: { label: string; flag: string };
-  onCountry?: () => void;
+  /** The country in use ('' is all of them); pressing it opens the list of countries. */
+  country: string;
+  countryName: string;
+  countries: { code: string; name: string }[];
+  onCountry: (code: string) => void;
   values: FilterValues;
   onApply: (values: FilterValues) => void;
   onClose: () => void;
@@ -142,72 +124,94 @@ export function FiltersSheet({
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
   const [draft, setDraft] = useState(values);
-  // Each time the sheet opens it starts from the filters in use.
+  const [picking, setPicking] = useState(false);
+  // Each time the sheet opens it starts from the filters in use; a change of country keeps the other picks.
   useEffect(() => {
-    if (visible) setDraft(values);
-  }, [visible, values]);
+    if (!visible) return;
+    setDraft(values);
+    setPicking(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
   const days = useMemo(
     () => [{ key: '', label: tr('explore.anyDate') }, ...Array.from({ length: 14 }, (_, i) => ({ key: isoDay(i), label: dayLabel(isoDay(i), tr, i18n.language) }))],
     [tr, i18n.language],
   );
   const shows = showOptions(tab, tr);
-  const heading = (text: string) => (
-    <Text variant="label" tone="muted" accessibilityRole="header">
-      {text}
-    </Text>
-  );
+  const heading = (text: string) => <Text weight="bold" accessibilityRole="header">{text}</Text>;
   return (
-    <Sheet visible={visible} title={tr('explore.filters')} onClose={onClose}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: t.space[4], gap: t.space[5], paddingBottom: t.space[4] }} keyboardShouldPersistTaps="handled">
-        {shows.length ? (
-          <View style={{ gap: t.space[2] }} testID="filters-show">
-            {heading(tr(`explore.tabs.${tab}`))}
-            <Chips label={tr(`explore.tabs.${tab}`)} selected={draft.show} onSelect={(show) => setDraft({ ...draft, show })} items={shows} />
-          </View>
-        ) : null}
-        {country && onCountry ? (
-          <View style={{ gap: t.space[2] }}>
+    <Sheet
+      visible={visible}
+      title={tr(picking ? 'explore.country' : 'explore.filters')}
+      onClose={onClose}
+      snap={picking ? 'full' : 'auto'}
+      keyboard={picking}
+      scroll={!picking}
+      testID="filters-sheet"
+      footer={picking ? undefined : (
+        <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+          <Button label={tr('explore.clearFilters')} variant="ghost" full={false} onPress={() => onApply(NO_FILTERS)} testID="filters-clear" />
+          <View style={{ flex: 1 }}><Button label={tr('explore.showResults')} onPress={() => onApply(filtersFor(tab, draft))} testID="filters-apply" /></View>
+        </View>
+      )}
+    >
+      {picking ? (
+        <CountryList
+          countries={countries}
+          selected={country}
+          onBack={() => setPicking(false)}
+          onPick={(code) => {
+            onCountry(code);
+            setDraft((d) => ({ ...d, city: '' }));
+            setPicking(false);
+          }}
+        />
+      ) : (
+        <View style={{ gap: t.space[5] }}>
+          {shows.length ? (
+            <View style={{ gap: t.space[2] }} testID="filters-show">
+              {heading(tr(`explore.tabs.${tab}`))}
+              <Chips label={tr(`explore.tabs.${tab}`)} selected={draft.show} onSelect={(show) => setDraft({ ...draft, show })} items={shows} />
+            </View>
+          ) : null}
+          {categories.length ? (
+            <View style={{ gap: t.space[2] }} testID="filters-category">
+              {heading(tr('explore.category'))}
+              <CategoryTiles label={tr('explore.category')} selected={draft.cat} onSelect={(cat) => setDraft({ ...draft, cat })} items={categories} />
+            </View>
+          ) : null}
+          <View style={{ gap: t.space[2] }} testID="filters-city">
             {heading(tr('explore.country'))}
             <Pressable
-              onPress={onCountry}
+              onPress={() => setPicking(true)}
               accessibilityRole="button"
-              accessibilityLabel={tr('explore.countryButton', { country: country.label })}
+              accessibilityLabel={tr('explore.countryButton', { country: countryName })}
               testID="explore-country"
-              style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[3], borderRadius: t.radius.field, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface }}
+              style={({ pressed }) => ({ minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[3], borderRadius: 14, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.7 : 1 })}
             >
-              <Text style={{ fontSize: 20 }}>{country.flag}</Text>
-              <Text weight="semibold" numberOfLines={1} style={{ flex: 1 }}>
-                {country.label}
-              </Text>
-              <Ionicons name="chevron-forward" size={18} color={t.colors.textFaint} />
+              <Icon name="globe" size={20} />
+              <Text weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{countryName}</Text>
+              <Icon name="chevron-right" size={18} color={t.colors.textFaint} />
             </Pressable>
+            {country ? (
+              <Chips label={tr('explore.city')} selected={draft.city} onSelect={(city) => setDraft({ ...draft, city })} items={[{ key: '', label: tr('explore.allCities') }, ...cities.map((c) => ({ key: c.name, label: c.name, count: c.count }))]} />
+            ) : (
+              <Text variant="caption" tone="muted">{tr('explore.pickCountryFirst')}</Text>
+            )}
           </View>
-        ) : null}
-        <View style={{ gap: t.space[2] }} testID="filters-city">
-          {heading(tr('explore.city'))}
-          {countryChosen ? (
-            <Chips label={tr('explore.city')} selected={draft.city} onSelect={(city) => setDraft({ ...draft, city })} items={[{ key: '', label: tr('explore.allCities') }, ...cities.map((c) => ({ key: c.name, label: c.name, count: c.count }))]} />
-          ) : (
-            <Text tone="muted">{tr('explore.pickCountryFirst')}</Text>
-          )}
+          {tab !== 'communities' ? (
+            <View style={{ gap: t.space[2] }} testID="filters-date">
+              {heading(tr('explore.fromDate'))}
+              <Chips label={tr('explore.fromDate')} selected={draft.from} onSelect={(from) => setDraft({ ...draft, from })} items={days} />
+            </View>
+          ) : null}
+          {tab === 'events' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
+              <Text>{tr('explore.includePast')}</Text>
+              <Switch value={draft.past} onValueChange={(past) => setDraft({ ...draft, past })} accessibilityLabel={tr('explore.includePast')} />
+            </View>
+          ) : null}
         </View>
-        {tab !== 'communities' ? (
-          <View style={{ gap: t.space[2] }} testID="filters-date">
-            {heading(tr('explore.fromDate'))}
-            <Chips label={tr('explore.fromDate')} selected={draft.from} onSelect={(from) => setDraft({ ...draft, from })} items={days} />
-          </View>
-        ) : null}
-        {tab === 'events' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
-            <Text>{tr('explore.includePast')}</Text>
-            <Switch value={draft.past} onValueChange={(past) => setDraft({ ...draft, past })} accessibilityLabel={tr('explore.includePast')} />
-          </View>
-        ) : null}
-      </ScrollView>
-      <View style={{ gap: t.space[2], paddingHorizontal: t.space[4], paddingBottom: t.space[4] }}>
-        <Button label={tr('explore.showResults')} onPress={() => onApply(filtersFor(tab, draft))} testID="filters-apply" />
-        <Button label={tr('explore.clearFilters')} variant="ghost" onPress={() => onApply(NO_FILTERS)} testID="filters-clear" />
-      </View>
+      )}
     </Sheet>
   );
 }

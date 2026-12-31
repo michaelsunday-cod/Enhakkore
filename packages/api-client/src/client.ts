@@ -31,6 +31,8 @@ export interface ClientOptions {
    * the same screen; if it resolves true, the same request is sent again once.
    */
   confirmEmail?: () => Promise<boolean>;
+  /** A last look at every successful answer before the app gets it (for example how names are shown). */
+  tidy?: (data: unknown) => unknown;
 }
 
 export interface RequestOptions {
@@ -181,7 +183,7 @@ export function createClient(options: ClientOptions): ApiClient {
       }
       throw new ApiError(response.status, err?.code ?? `http_${response.status}`, err?.message ?? 'Something went wrong.', err?.fields, err?.details);
     }
-    return data as T;
+    return (options.tidy ? options.tidy(data) : data) as T;
   }
 
   return {

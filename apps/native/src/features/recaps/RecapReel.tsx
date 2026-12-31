@@ -17,6 +17,8 @@ import { useAgo, useRecapActions } from './actions';
 import { recapPath, videoPoster } from './data';
 
 const HEART = RECAP_REACTIONS[0];
+/** How far the shade behind the words reaches up into the photo before the first line. */
+const FADE = 88;
 
 export interface RecapReelProps {
   recap: Recap;
@@ -84,7 +86,7 @@ export const RecapReel = memo(function RecapReel({ recap, width, height, full = 
       ) : (
         picture(0)
       )}
-      <GradientFill stops={[{ offset: 0, color: t.colors.scrim, opacity: 0.55 }, { offset: 0.16, color: t.colors.scrim, opacity: 0 }, { offset: 0.5, color: t.colors.scrim, opacity: 0 }, { offset: 0.78, color: t.colors.scrim, opacity: 0.75 }, { offset: 1, color: t.colors.scrim, opacity: 1.15 }]} />
+      <GradientFill style={{ bottom: undefined, height: top + 72 }} stops={[{ offset: 0, color: t.colors.scrim, opacity: 0.6 }, { offset: 1, color: t.colors.scrim, opacity: 0 }]} />
 
       {media.length > 1 ? (
         <View accessible accessibilityLabel={tr('recaps.part', { n: part + 1, total: media.length })} testID="reel-marks" style={{ position: 'absolute', left: 12, right: 12, top: top + 12, flexDirection: 'row', gap: 4 }}>
@@ -92,15 +94,23 @@ export const RecapReel = memo(function RecapReel({ recap, width, height, full = 
         </View>
       ) : null}
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 16 + bottom, gap: 12 }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingTop: FADE, paddingBottom: 16 + bottom, gap: 12 }}>
+        {/* Tied to the words, not to the photo: it is already dark where the first line starts, however long the caption, even over a white photo. */}
+        <GradientFill testID="reel-fade" style={{ bottom: undefined, height: FADE }} stops={[{ offset: 0, color: t.colors.scrim, opacity: 0 }, { offset: 0.5, color: t.colors.scrim, opacity: 0.32 }, { offset: 1, color: t.colors.scrim, opacity: 0.8 }]} />
+        <GradientFill testID="reel-shade" style={{ top: FADE }} stops={[{ offset: 0, color: t.colors.scrim, opacity: 0.8 }, { offset: 1, color: t.colors.scrim, opacity: 1.2 }]} />
         <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
           <View pointerEvents="box-none" style={{ flex: 1, minWidth: 0, gap: 10 }}>
             {hidden ? <Text variant="caption" weight="bold" testID="recap-hidden" style={{ color: white }}>{tr('recaps.hiddenByModerator')}</Text> : null}
             <Pressable disabled={!profile} onPress={() => profile && router.push(profile)} accessibilityRole={profile ? 'link' : undefined} testID="reel-author" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Avatar name={recap.author.username ?? recap.author.name} uri={absolute(recap.author.avatarUrl)} size={34} />
-              <Text weight="bold" numberOfLines={1} style={{ color: white, flexShrink: 1 }}>{who}</Text>
-              {recap.attended ? <Icon name="badge-check" size={16} color={white} accessibilityLabel={tr('recaps.attendedHint')} testID="recap-attended" /> : null}
-              <Text numberOfLines={1} style={{ color: white, opacity: 0.85 }}>{ago(recap.createdAt)}</Text>
+              <Avatar name={recap.author.username ?? recap.author.name} uri={absolute(recap.author.avatarUrl)} size={40} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text weight="bold" numberOfLines={1} style={{ color: white, flexShrink: 1 }}>{who}</Text>
+                  {recap.attended ? <Icon name="badge-check" size={16} color={white} accessibilityLabel={tr('recaps.attendedHint')} testID="recap-attended" /> : null}
+                  <Text variant="caption" numberOfLines={1} style={{ color: white }}>{ago(recap.createdAt)}</Text>
+                </View>
+                {recap.author.name && recap.author.name !== who ? <Text variant="caption" numberOfLines={1} testID="reel-name" style={{ color: white }}>{recap.author.name}</Text> : null}
+              </View>
             </Pressable>
             {recap.caption ? <Text numberOfLines={full ? 5 : 2} style={{ color: white, lineHeight: 21 }}>{recap.caption}</Text> : null}
             <PressableScale onPress={() => router.push(`/activities/${encodeURIComponent(recap.activity.slug)}`)} accessibilityRole="link" accessibilityLabel={recap.activity.title} testID="recap-activity" containerStyle={{ alignSelf: 'flex-start', maxWidth: '100%' }} style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 14 }}>

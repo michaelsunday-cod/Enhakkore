@@ -60,7 +60,7 @@ function Cards({ openNew, game }: { openNew?: boolean; game?: string }) {
   return (
     <View style={{ gap: t.space[3] }}>
       <Text tone="muted">{tr('gaming.me.cardsIntro')}</Text>
-      <Button label={`＋ ${tr('gaming.createProfile')}`} onPress={() => setEditing({ gameId: '' })} testID="gaming-card-new" />
+      <Button label={tr('gaming.createProfile')} icon="plus" onPress={() => setEditing({ gameId: '' })} testID="gaming-card-new" />
       <Loading query={cards}>
         {() =>
           cards.data!.length ? (
@@ -367,7 +367,7 @@ function Tournaments() {
                     `${x.game ?? tr('gaming.game')}${x.teamName ? ` · ${x.teamName}` : ''} · ${tr('gaming.me.ref', { ref: x.reference })}`,
                     x.nextMatch ? tr('gaming.me.next', { round: x.nextMatch.round }) : null,
                     x.played > 0 ? tr('gaming.me.played', { played: x.played, won: x.won }) : null,
-                    x.result ? (x.result === 'Winner' ? `🏆 ${tr('gaming.me.winner')}` : x.result) : null,
+                    x.result ? (x.result === 'Winner' ? tr('gaming.me.winner') : x.result) : null,
                   ].filter(Boolean).join('\n')}
                   right={<Badge label={tr(`gaming.tstatus.${x.status}`, { defaultValue: x.status })} />}
                 />

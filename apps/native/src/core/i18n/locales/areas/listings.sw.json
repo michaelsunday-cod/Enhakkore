@@ -104,7 +104,7 @@
       "statusChanged": "Kimebadilishwa",
       "register": "Jisajili",
       "full": "Kimejaa",
-      "going": "✓ Unaenda",
+      "going": "Unaenda",
       "cancelHint": "Ghairi usajili wako kwa kipindi hiki",
       "registered": "Umesajiliwa. Tuonane huko!",
       "cancelled": "Usajili umeghairiwa.",
@@ -113,7 +113,7 @@
     },
     "bar": {
       "hosting": "Wewe ndiye mwenyeji",
-      "registered": "✓ Umesajiliwa",
+      "registered": "Umesajiliwa",
       "paymentPending": "Malipo yanasubiriwa",
       "awaiting": "Inasubiri uthibitisho",
       "detailsHint": "Inaonyesha namba yako ya kumbukumbu na kilichobaki kufanya"

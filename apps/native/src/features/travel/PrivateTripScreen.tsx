@@ -107,9 +107,9 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView refreshControl={pageStretch()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
           <HeaderPanel style={{ borderRadius: 16, padding: t.space[5], gap: t.space[2] }}>
-            <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
-            <Text variant="title" weight="bold" style={{ color: 'white' }}>{tr('listing.privateTrip.hero')}</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('listing.privateTrip.heroBody')}</Text>
+            <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent }}>{tr('travel.privateKicker')}</Text>
+            <Text variant="title" weight="bold" style={{ color: t.colors.onImage }}>{tr('listing.privateTrip.hero')}</Text>
+            <Text style={{ color: t.colors.onImage, opacity: 0.8 }}>{tr('listing.privateTrip.heroBody')}</Text>
           </HeaderPanel>
 
           <Block title={tr('listing.privateTrip.where')}>
@@ -148,7 +148,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
 
           <Block title={tr('listing.privateTrip.how')}>
             {TRIP_STYLES.map((s) => (
-              <OptionCard key={s} icon={s === 'BUDGET' ? '🎒' : s === 'COMFORT' ? '🛏️' : '✨'} title={tr(`listing.privateTrip.style.${s}`)} body={tr(`listing.privateTrip.styleBody.${s}`)} selected={f.style === s} onPress={() => set('style', s)} />
+              <OptionCard key={s} title={tr(`listing.privateTrip.style.${s}`)} body={tr(`listing.privateTrip.styleBody.${s}`)} selected={f.style === s} onPress={() => set('style', s)} />
             ))}
             <ChoiceChips<string> label={tr('listing.privateTrip.stay')} value={f.accommodation || 'none'} onPick={(v) => set('accommodation', v === 'none' ? '' : v)} options={[['none', tr('listing.privateTrip.noPreference')], ...TRIP_STAYS.map((s, i) => [s, tr(`listing.privateTrip.stays.${i}`)] as [string, string])]} />
             <Text variant="label" weight="semibold" tone="muted">{tr('listing.privateTrip.doWhat')}</Text>
@@ -192,7 +192,7 @@ function Chip({ on, label, onPress, dark }: { on: boolean; label: string; onPres
   const bg = on ? (dark ? t.picked.fill : t.colors.highlight) : t.colors.surface;
   const fg = on ? (dark ? t.picked.ink : t.colors.onHighlight) : t.colors.text;
   return (
-    <Pressable onPress={() => { lightTap(); onPress(); }} accessibilityRole={dark ? 'checkbox' : 'radio'} accessibilityState={dark ? { checked: on } : { selected: on }} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: bg, borderWidth: 1, borderColor: on ? bg : t.colors.border }}>
+    <Pressable onPress={() => { lightTap(); onPress(); }} accessibilityRole={dark ? 'checkbox' : 'radio'} accessibilityState={dark ? { checked: on } : { selected: on }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: bg, borderWidth: 1, borderColor: on ? bg : t.colors.border }}>
       <Text variant="label" weight="semibold" style={{ color: fg }}>{label}</Text>
     </Pressable>
   );

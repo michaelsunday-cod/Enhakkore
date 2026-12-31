@@ -1,16 +1,13 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { errorMessage } from '@/core/errors';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
-import { usePullRefresh } from '@/ui/usePullRefresh';
-import { kickoff, useMatch } from './data';
-import { StatusPill, Teams } from './parts';
+import { Button, Card, Text, useTheme } from '@/ui';
+import { DetailFrame } from './clubsParts';
+import { kickoff, matchPhase, scoreLine, useMatch } from './data';
+import { StatusPill } from './parts';
 import { usePredictionsChat } from './PredictionsScreen';
+import { Scoreboard } from './Scoreboard';
 import { Loader } from '@/ui/Loader';
-import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * One match: the score (live while it is played), and each of the team's
@@ -21,26 +18,16 @@ export function MatchScreen({ id }: { id: string }) {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
   const query = useMatch(id);
-  const pull = usePullRefresh(query.refetch);
   const chat = usePredictionsChat();
   const locale = i18n.language === 'sw' ? 'sw-TZ' : 'en-GB';
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/predictions'));
-  const data = query.data;
+  const match = query.data?.match;
+  const phase = match ? matchPhase(match) : 'scheduled';
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="prediction-match">
-      <OfflineBanner />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[4], paddingVertical: t.space[2] }}>
-        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={tr('common.back')} hitSlop={10}>
-          <Ionicons name="chevron-back" size={26} color={t.colors.text} />
-        </Pressable>
-        <Text variant="heading" weight="bold" style={{ flex: 1 }} numberOfLines={1}>
-          {data ? `${data.match.home.name} – ${data.match.away.name}` : tr('football.title')}
-        </Text>
-      </View>
-      {!data ? (
+    <DetailFrame title={match?.league.name ?? tr('football.title')} onRefresh={query.refetch} testID="prediction-match">
+      {!query.data || !match ? (
         query.isError ? (
-          <Card style={{ margin: t.space[4] }}>
+          <Card>
             <Text>{errorMessage(query.error)}</Text>
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
@@ -48,16 +35,18 @@ export function MatchScreen({ id }: { id: string }) {
           <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )
       ) : (
-        <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}>
-          <Card>
-            <Text variant="caption" tone="muted">{[data.match.league.name, data.match.league.round].filter(Boolean).join(' · ')}</Text>
-            <Teams match={data.match} large />
-            <Text tone="muted">{`🕒 ${kickoff(data.match.kickoffAt, locale)}`}</Text>
-            {data.match.venue ? <Text tone="muted">{`🏟️ ${data.match.venue}`}</Text> : null}
-          </Card>
-
+        <>
+          <Scoreboard
+            live={phase === 'live'}
+            top={phase === 'live' ? tr('predictions.liveNow') : phase === 'finished' ? tr('predictions.fullTime') : kickoff(match.kickoffAt, locale)}
+            home={match.home}
+            away={match.away}
+            score={scoreLine(match)}
+            foot={[match.league.round, phase === 'scheduled' ? null : kickoff(match.kickoffAt, locale), match.venue]}
+            label={`${match.home.name} ${scoreLine(match) ?? '–'} ${match.away.name}`}
+          />
           <Text variant="heading" weight="bold" accessibilityRole="header">{tr('predictions.ourPredictions')}</Text>
-          {data.selections.map((s) => (
+          {query.data.selections.map((s) => (
             <Card key={s.id}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space[2] }}>
                 <View style={{ flex: 1 }}>
@@ -69,11 +58,10 @@ export function MatchScreen({ id }: { id: string }) {
               {s.analysis ? <Text style={{ lineHeight: 21 }}>{s.analysis}</Text> : null}
             </Card>
           ))}
-
           <Text variant="caption" tone="muted">{tr('predictions.disclaimer')}</Text>
-          <Button label={tr('predictions.discuss')} variant="secondary" loading={chat.busy} onPress={() => void chat.open()} />
-        </ScrollView>
+          <Button label={tr('predictions.discuss')} icon="message-circle" variant="secondary" loading={chat.busy} onPress={() => void chat.open()} />
+        </>
       )}
-    </SafeAreaView>
+    </DetailFrame>
   );
 }

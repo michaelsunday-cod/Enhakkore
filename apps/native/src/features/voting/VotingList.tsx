@@ -1,16 +1,16 @@
 import { useDockSpace } from '@/ui/dock';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Button, Card, Text, useTheme, statusColours, type StatusTone } from '@/ui';
+import { Button, Card, Icon, Text, useTheme, statusColours, type StatusTone } from '@/ui';
 import { Chips } from '../explore/Chips';
 import { FILTERS, sectionsFor, shortDate, useVotingList, type CampaignCard, type FilterKey, type Phase } from './data';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { usePullRefresh } from '@/ui/usePullRefresh';
 
 const PHASE_TONE: Partial<Record<Phase, StatusTone>> = { OPEN: 'info', PAUSED: 'muted', UPCOMING: 'muted' };
 
@@ -30,13 +30,14 @@ export function VotingList({ header, q, country }: { header: ReactElement; q: st
   const [filter, setFilter] = useState<FilterKey>('all');
   const [category, setCategory] = useState('');
   const list = useVotingList(q, country, category);
+  const pull = usePullRefresh(list.refetch);
   const data = list.data;
   const sections = sectionsFor(data, filter);
 
   return (
     <ScrollView
       contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[10] + dock }}
-      refreshControl={<PullRefresh refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={t.colors.primary} />}
+      refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
       keyboardShouldPersistTaps="handled"
       testID="voting-list"
     >
@@ -77,22 +78,22 @@ function CampaignRow({ c }: { c: CampaignCard }) {
   const when = c.phase === 'UPCOMING' ? tr('voting.opens', { when: shortDate(c.opensAt) }) : c.phase === 'CLOSED' ? tr('voting.closed', { when: shortDate(c.closesAt) }) : tr('voting.closes', { when: shortDate(c.closesAt) });
   return (
     <Pressable onPress={() => router.push(`/voting/${c.slug}` as never)} accessibilityRole="link" accessibilityLabel={c.title} testID={`voting-card-${c.slug}`} style={({ pressed }) => ({ borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.9 : 1 })}>
-      <View style={{ aspectRatio: 2.2, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
-        {c.coverImage ? <Image source={{ uri: sized(c.coverImage, 430) }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={150} recyclingKey={c.id} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 40 }}>🗳️</Text>}
-        <View style={{ position: 'absolute', left: 10, top: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.bg }}>
-          <Text variant="caption" weight="bold" style={{ color: colors.fg }}>{tr(`voting.phase.${c.phase}`)}</Text>
+      <View style={{ flexDirection: 'row', gap: 12, padding: 12 }}>
+        <View style={{ width: 84, height: 84, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
+          {c.coverImage ? <Image source={{ uri: sized(c.coverImage, 84) }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={150} recyclingKey={c.id} accessibilityIgnoresInvertColors /> : <Icon name="trophy" size={28} color={t.colors.textMuted} />}
         </View>
-      </View>
-      <View style={{ padding: t.space[3], gap: 4 }}>
-        <Text variant="caption" weight="bold" tone="muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }} numberOfLines={1}>{[c.category, c.country?.name].filter(Boolean).join(' · ')}</Text>
-        <Text weight="bold" numberOfLines={2}>{c.title}</Text>
-        <Text variant="caption" tone="muted" numberOfLines={1}>{tr('voting.by', { name: c.organiserName })}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
-          <Ionicons name="time-outline" size={14} color={t.colors.textMuted} />
-          <Text variant="caption" style={{ flex: 1 }} numberOfLines={1}>{when}</Text>
-          <Text variant="caption" tone="muted">{tr('voting.candidates', { count: c.candidates })}</Text>
-          <Text variant="caption" weight="bold" style={{ color: t.colors.primary }}>{c.phase === 'OPEN' ? tr('voting.vote') : tr('voting.view')}</Text>
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <Text weight="bold" numberOfLines={2}>{c.title}</Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>{tr('voting.by', { name: c.organiserName })}</Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>{[c.category, c.country?.name, tr('voting.candidates', { count: c.candidates })].filter(Boolean).join(', ')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 2 }}>
+            <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.bg }}>
+              <Text variant="caption" weight="bold" style={{ color: colors.fg }}>{tr(`voting.phase.${c.phase}`)}</Text>
+            </View>
+            <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{when}</Text>
+          </View>
         </View>
+        <Icon name="chevron-right" size={18} color={t.colors.textMuted} style={{ alignSelf: 'center' }} />
       </View>
     </Pressable>
   );

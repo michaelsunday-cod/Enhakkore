@@ -122,8 +122,8 @@ export function peopleCount(detail: ActivityDetail | undefined): number {
   return detail.participants.length + detail.sessions.reduce((n, s) => n + s.registered.length, 0);
 }
 
-/** "@asha" when there is a username, otherwise the name. */
-export const who = (p: Pick<Person, 'name' | 'username'>) => (p.username ? `@${p.username}` : p.name);
+/** The username when there is one, otherwise the name. */
+export const who = (p: Pick<Person, 'name' | 'username'>) => p.username || p.name;
 
 /** The edit form: what changed only, as the server expects (capacity null = no limit). */
 export interface ActivityEdit { title: string; summary: string; description: string; meetingPoint: string; capacity: number | null; notice: string }

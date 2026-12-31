@@ -14,6 +14,8 @@ export interface RailItem {
   /** The day it happens (or closes), for the badge. */
   date?: string | null;
   line?: string;
+  /** Where it is, on its own (event posters). */
+  place?: string;
   lineIcon?: IconName;
   count?: string;
   /** What opening it leads to, or that it is full or closed. */
@@ -42,6 +44,12 @@ function day(iso: string, locale: string): { month: string; day: string; time: s
     time: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone }),
   };
 }
+/** "Sat 14 Mar, 19:00" */
+export function longDay(iso: string, locale: string): string | null {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone })}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone })}`;
+}
 export const useLocale = () => (useTranslation().i18n.language === 'sw' ? 'sw-TZ' : 'en-GB');
 
 /** An Explore card as a picture card. Only what the server sent. */
@@ -59,6 +67,7 @@ export function useRailItem() {
       date: c.startsAt,
       line: [when?.time, where].filter(Boolean).join(', '),
       lineIcon: c.global ? 'globe' : 'map-pin',
+      place: where || undefined,
       count: c.count > 0 ? `${c.count.toLocaleString()} ${c.countLabel}` : undefined,
       action: over ?? (c.type === 'EVENT' ? tr('voting.view') : tr('community.join')),
       quiet: !!over,
@@ -138,25 +147,31 @@ export function RailCard({ item, width }: { item: RailItem; width: number }) {
   );
 }
 
+/** A row's name, with "View all" at its end. */
+export function RailHead({ icon, title, onAll, testID }: { icon: IconName; title: string; onAll?: () => void; testID: string }) {
+  const { t: tr } = useTranslation();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: EDGE, minHeight: 44 }}>
+      <Icon name={icon} size={22} />
+      <Text weight="bold" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, fontSize: 19, lineHeight: 25 }}>{title}</Text>
+      {onAll ? (
+        <PressableScale onPress={onAll} accessibilityRole="button" accessibilityLabel={`${tr('explore.viewAll')}, ${title}`} testID={`${testID}-all`} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}>
+          <Text variant="label" weight="semibold">{tr('explore.viewAll')}</Text>
+          <Icon name="arrow-right" size={17} />
+        </PressableScale>
+      ) : null}
+    </View>
+  );
+}
+
 /** A named row: two cards and a third of the next, with everything behind "View all". */
 export function RailRow({ icon, title, items, onAll, testID }: { icon: IconName; title: string; items: RailItem[]; onAll?: () => void; testID: string }) {
-  const t = useTheme();
-  const { t: tr } = useTranslation();
   const screen = useWindowDimensions().width;
   const width = railCardWidth(screen);
   if (!items.length) return null;
   return (
     <View testID={testID} style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: EDGE, minHeight: 44 }}>
-        <Icon name={icon} size={22} />
-        <Text weight="bold" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, fontSize: 19, lineHeight: 25 }}>{title}</Text>
-        {onAll ? (
-          <PressableScale onPress={onAll} accessibilityRole="button" accessibilityLabel={`${tr('explore.viewAll')}, ${title}`} testID={`${testID}-all`} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}>
-            <Text variant="label" weight="semibold">{tr('explore.viewAll')}</Text>
-            <Icon name="arrow-right" size={17} />
-          </PressableScale>
-        ) : null}
-      </View>
+      <RailHead icon={icon} title={title} onAll={onAll} testID={testID} />
       <SideStretch>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={width + GAP} snapToAlignment="start" contentContainerStyle={{ paddingHorizontal: EDGE, gap: GAP }}>
         {items.map((item) => <RailCard key={item.key} item={item} width={width} />)}

@@ -1,14 +1,25 @@
 import { ApiError } from '@enhakkore/api-client';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '@/core/api';
 import { openLink } from '@/core/links';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Finish, Screen, Text, TextField, useTheme } from '@/ui';
+import { BackButton, Button, Chip, Finish, Screen, Text, TextField, useTheme } from '@/ui';
+import { BlockTitle } from '../experiences/TabTopBar';
 import { tripWhatsApp, useSite } from '../travel/data';
+
+/** Quick picks that write their word into the skills field, which stays free to type in. */
+const SKILL_IDEAS = ['teaching', 'firstAid', 'photography', 'cooking', 'driving'] as const;
+
+const wordsOf = (text: string) => text.split(',').map((x) => x.trim()).filter(Boolean);
+/** The skills text with one skill added, or taken out when it is already there. */
+export function withSkill(text: string, skill: string): string {
+  const list = wordsOf(text);
+  const same = (x: string) => x.toLowerCase() === skill.toLowerCase();
+  return (list.some(same) ? list.filter((x) => !same(x)) : [...list, skill]).join(', ');
+}
 
 /**
  * Volunteer with WSC: the same form as the website's Impact page. It sends a
@@ -66,9 +77,7 @@ export function VolunteerScreen() {
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-      <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={tr('common.back')} hitSlop={10}>
-        <Ionicons name="chevron-back" size={26} color={t.colors.text} />
-      </Pressable>
+      <BackButton onPress={back} />
       <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{tr('volunteer.title')}</Text>
     </View>
   );
@@ -92,11 +101,23 @@ export function VolunteerScreen() {
     <Screen keyboard>
       {header}
       <Text tone="muted">{tr('volunteer.intro')}</Text>
-      <TextField label={tr('volunteer.name')} value={name} onChangeText={setName} error={fields.name} autoComplete="name" textContentType="name" />
-      <TextField label={tr('volunteer.phone')} value={phone} onChangeText={setPhone} error={fields.phone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
-      <TextField label={tr('volunteer.email')} value={email} onChangeText={setEmail} error={fields.email} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
-      <TextField label={tr('volunteer.skills')} value={skills} onChangeText={setSkills} placeholder={tr('volunteer.skillsPlaceholder')} />
-      <TextField label={tr('volunteer.message')} value={message} onChangeText={setMessage} error={fields.message} placeholder={tr('volunteer.messagePlaceholder')} multiline style={{ minHeight: 110, textAlignVertical: 'top' }} />
+      <View style={{ gap: t.space[3], marginTop: t.space[2] }}>
+        <BlockTitle>{tr('volunteer.howHelp')}</BlockTitle>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+          {SKILL_IDEAS.map((key) => {
+            const word = tr(`volunteer.skillIdeas.${key}`);
+            return <Chip key={key} label={word} selected={wordsOf(skills).some((x) => x.toLowerCase() === word.toLowerCase())} onPress={() => setSkills((text) => withSkill(text, word))} accessibilityRole="checkbox" haptic="light" testID={`volunteer-skill-${key}`} />;
+          })}
+        </View>
+        <TextField label={tr('volunteer.skills')} value={skills} onChangeText={setSkills} placeholder={tr('volunteer.skillsPlaceholder')} />
+        <TextField label={tr('volunteer.message')} value={message} onChangeText={setMessage} error={fields.message} placeholder={tr('volunteer.messagePlaceholder')} multiline style={{ minHeight: 110, textAlignVertical: 'top' }} />
+      </View>
+      <View style={{ gap: t.space[3], marginTop: t.space[2] }}>
+        <BlockTitle>{tr('listing.privateTrip.reach')}</BlockTitle>
+        <TextField label={tr('volunteer.name')} value={name} onChangeText={setName} error={fields.name} autoComplete="name" textContentType="name" />
+        <TextField label={tr('volunteer.phone')} value={phone} onChangeText={setPhone} error={fields.phone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
+        <TextField label={tr('volunteer.email')} value={email} onChangeText={setEmail} error={fields.email} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" />
+      </View>
       {error ? <Text style={{ color: t.colors.danger }}>{error}</Text> : null}
       <Button label={tr('volunteer.send')} loading={sending} onPress={() => void send()} testID="volunteer-send" />
       {wa ? <Button label={tr('volunteer.orWhatsApp')} variant="ghost" onPress={() => void openLink(wa, router)} /> : null}

@@ -243,8 +243,8 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
                     <Pressable onPress={() => { const p = memberPath(m.username); if (p) router.push(p as never); }} accessibilityRole="button" accessibilityLabel={m.name} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
                       <Avatar name={m.name} uri={absolute(m.avatarUrl)} size={40} />
                       <View style={{ flex: 1 }}>
-                        <Text weight="semibold" numberOfLines={1}>{m.name}</Text>
-                        <Text variant="caption" tone="muted" numberOfLines={1}>{[m.username ? `@${m.username}` : null, roleLabel].filter(Boolean).join(' · ')}</Text>
+                        <Text weight="semibold" numberOfLines={1}>{m.username || m.name}</Text>
+                        <Text variant="caption" tone="muted" numberOfLines={1}>{[m.username ? m.name : null, roleLabel].filter(Boolean).join(' · ')}</Text>
                       </View>
                     </Pressable>
                     {options.length > 0 ? (

@@ -293,10 +293,10 @@ function Matches({ cards, onChange, onNote }: { cards: NearbyCard[]; onChange: (
             <Avatar name={card.name} uri={card.avatarUrl} size={48} />
             <View style={{ flex: 1 }}>
               <Text variant="label" numberOfLines={1}>
-                {card.name}
+                {card.username || card.name}
               </Text>
               <Text variant="caption" tone="muted" numberOfLines={1}>
-                {card.username ? `@${card.username} · ` : ''}
+                {card.username ? `${card.name} · ` : ''}
                 {t(bandKey(card.band))}
               </Text>
             </View>

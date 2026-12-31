@@ -183,6 +183,20 @@ export function share(results: Results, candidateId: string): { votes: number; p
   return { votes, pct: results.total > 0 ? Math.round((votes / results.total) * 100) : 0 };
 }
 
+/**
+ * First to last by the server's published totals, with each candidate's place;
+ * candidates with the same votes share one. Null when results are hidden or
+ * nobody has voted: the list then stays in the organiser's order, with no places.
+ */
+export function standing(list: Candidate[], results: Results): { order: Candidate[]; place: Map<string, number>; most: number } | null {
+  if (results.state === 'HIDDEN' || results.total <= 0) return null;
+  const votes = (c: Candidate) => results.counts[c.id] ?? 0;
+  const order = [...list].sort((a, b) => votes(b) - votes(a));
+  const place = new Map<string, number>();
+  order.forEach((c, i) => place.set(c.id, i > 0 && votes(order[i - 1]!) === votes(c) ? place.get(order[i - 1]!.id)! : i + 1));
+  return { order, place, most: order[0] ? votes(order[0]) : 0 };
+}
+
 export function shortDate(iso: string): string {
   try {
     return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

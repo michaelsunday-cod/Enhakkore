@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ThemeColors } from '@enhakkore/design-tokens';
 import { themeChoices, type ThemeChoice } from '@enhakkore/design-tokens/redesign';
 import { themeInfo, type ThemeId } from '@enhakkore/shared';
@@ -71,11 +70,38 @@ function ThemeTile({ id, on, label, note, onPress }: { id: ThemeId; on: boolean;
   );
 }
 
-const MODE_ICON: Record<ThemeChoice, 'sunny-outline' | 'moon-outline' | 'phone-portrait-outline'> = { light: 'sunny-outline', dark: 'moon-outline', system: 'phone-portrait-outline' };
+/** Light, Dark or Phone as a small screen; Phone is half of each. */
+function ModeTile({ mode, theme, on, label, onPress }: { mode: ThemeChoice; theme: ThemeId; on: boolean; label: string; onPress: () => void }) {
+  const t = useTheme();
+  const halves: Mode[] = mode === 'system' ? ['light', 'dark'] : [mode];
+  return (
+    <PressableScale
+      testID={`theme-${mode}`}
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: on, selected: on }}
+      haptic={on ? false : 'selection'}
+      onPress={() => { if (!on) onPress(); }}
+      containerStyle={{ flex: 1, minWidth: 0 }}
+      style={{ alignItems: 'center', gap: t.space[1] }}
+    >
+      {/* The ring keeps its room, so nothing moves when the choice does. */}
+      <View style={{ width: '100%', padding: 3, borderRadius: 16, borderWidth: 2, borderColor: on ? t.colors.text : 'transparent' }}>
+        <View testID={`mode-preview-${mode}`} style={{ height: 112, flexDirection: 'row', borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.borderStrong }}>
+          {halves.map((m) => <Half key={m} colors={buildTheme(theme, m).colors} />)}
+        </View>
+      </View>
+      <View style={{ minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {on ? <Icon name="check" size={16} strokeWidth={2.6} /> : null}
+        <Text variant="label" weight={on ? 'bold' : 'medium'} tone={on ? 'default' : 'muted'} numberOfLines={1}>{label}</Text>
+      </View>
+    </PressableScale>
+  );
+}
 
 /**
  * Settings, Appearance. The colour themes an administrator has switched on,
- * each as a small screen in its real colours, then Light, Dark or System in the
+ * each as a small screen in its real colours, then Light, Dark or Phone in the
  * chosen theme. Both apply at once. The theme is also saved to the account, for
  * the website and other phones; light or dark belongs to this phone.
  */
@@ -121,26 +147,10 @@ export function AppearanceCard() {
           <Text tone="muted" style={{ flex: 1 }}>{tr('settings.theme.onlyDark', { theme: nameOf(chosen) })}</Text>
         </View>
       ) : (
-        <View accessibilityRole="radiogroup" accessibilityLabel={tr('settings.theme.mode')} style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, backgroundColor: t.colors.surfaceRaised }}>
-          {themeChoices.map((key: ThemeChoice) => {
-            const on = key === mode;
-            return (
-              <PressableScale
-                key={key}
-                testID={`theme-${key}`}
-                accessibilityRole="radio"
-                accessibilityLabel={tr(`settings.theme.modes.${key}`)}
-                accessibilityState={{ checked: on, selected: on }}
-                haptic={on ? false : 'selection'}
-                onPress={() => { if (!on) chooseTheme(key); }}
-                containerStyle={{ flex: 1 }}
-                style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, backgroundColor: on ? t.colors.surface : 'transparent', borderWidth: 1, borderColor: on ? t.colors.border : 'transparent' }}
-              >
-                <Ionicons name={MODE_ICON[key]} size={18} color={on ? t.colors.text : t.colors.textMuted} />
-                <Text variant="label" weight="semibold" style={{ color: on ? t.colors.text : t.colors.textMuted }}>{tr(`settings.theme.modes.${key}`)}</Text>
-              </PressableScale>
-            );
-          })}
+        <View accessibilityRole="radiogroup" accessibilityLabel={tr('settings.theme.mode')} style={{ flexDirection: 'row', gap: t.space[2], marginHorizontal: -5 }}>
+          {themeChoices.map((key: ThemeChoice) => (
+            <ModeTile key={key} mode={key} theme={chosen} on={key === mode} label={tr(`settings.theme.modes.${key}`)} onPress={() => chooseTheme(key)} />
+          ))}
         </View>
       )}
     </Card>

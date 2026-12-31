@@ -3,7 +3,7 @@ import en from '../src/core/i18n/locales/en.json';
 import sw from '../src/core/i18n/locales/sw.json';
 import { ApiError } from '@enhakkore/api-client';
 import { api } from '../src/core/api';
-import { FRIENDS_TABS, canOpenChat, followLabelKey, friendState, loadMember, memberPath, personLine } from '../src/features/members/data';
+import { FRIENDS_TABS, canOpenChat, followLabelKey, friendState, loadMember, memberPath, personLine, personTitle } from '../src/features/members/data';
 
 const base: Relationship = { following: false, followsYou: false, friend: false, friendRequest: null, blocked: false, canMessage: false, conversation: null } as Relationship;
 
@@ -36,10 +36,12 @@ describe('member profile', () => {
     expect(Object.keys(sw.member).sort()).toEqual(Object.keys(en.member).sort());
   });
 
-  test('second line shows username and place', () => {
-    expect(personLine({ username: 'amani', city: 'Arusha', country: 'TZ' })).toBe('@amani · Arusha');
-    expect(personLine({ username: null, city: null, country: 'TZ' })).toBe('TZ');
-    expect(personLine({ username: null, city: null })).toBe('');
+  test('the username stands first, without the @, with the name and place beneath', () => {
+    expect(personTitle({ username: 'amani', name: 'Amani Juma' })).toBe('amani');
+    expect(personTitle({ username: null, name: 'Amani Juma' })).toBe('Amani Juma');
+    expect(personLine({ username: 'amani', name: 'Amani Juma', city: 'Arusha', country: 'TZ' })).toBe('Amani Juma · Arusha');
+    expect(personLine({ username: null, name: 'Amani Juma', city: null, country: 'TZ' })).toBe('TZ');
+    expect(personLine({ username: null, name: 'Amani Juma', city: null })).toBe('');
   });
 
   test('a member id (from follower notifications) falls back to the signed-in lookup', async () => {

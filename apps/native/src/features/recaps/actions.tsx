@@ -34,7 +34,7 @@ export function useRecapActions(recap: Recap, onRemoved?: () => void) {
   const [canRestore, setCanRestore] = useState(!!recap.canRestore);
   const reasons = useReportReasons();
   const webUrl = `${WEBSITE_URL}${recap.href ?? `/recaps/${recap.id}`}`;
-  const who = recap.author.username ? `@${recap.author.username}` : recap.author.name;
+  const who = recap.author.username ?? recap.author.name;
 
   const react = async (emoji: RecapReaction) => {
     const before = state;

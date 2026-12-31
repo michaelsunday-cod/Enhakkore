@@ -10,6 +10,7 @@ import { TripScreen } from '@/features/travel/TripScreen';
  */
 const mockTrip = jest.fn();
 jest.mock('@/core/api', () => ({ api: { travel: { trip: () => mockTrip() }, site: () => Promise.resolve({}) } }));
+jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status: 'signedOut', user: null }) }));
 jest.mock('expo-router', () => {
   const router = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
   return { router, useRouter: () => router };

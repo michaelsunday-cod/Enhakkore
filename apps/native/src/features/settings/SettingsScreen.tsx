@@ -1,24 +1,26 @@
 import type { ReactNode } from 'react';
 import type { PrivacySwitches } from '@enhakkore/api-client';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { api } from '@/core/api';
 import { APP_BUILD, APP_VERSION } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { Button, Card, Screen, Switch, Text, useTheme, useToast } from '@/ui';
+import { MenuRow, RowGroup } from '@/features/account/MenuRow';
+import { Button, Screen, Switch, Text, useTheme, useToast } from '@/ui';
+import { BackButton } from '@/ui/AccountButton';
 import { StepUpCancelled } from '@enhakkore/shared';
 import { AppearanceCard } from './AppearanceCard';
 import { deviceKind, versionLabel } from './data';
+import { LanguageRows } from './LanguageRows';
 import { useStepUp } from './StepUpSheet';
 import { Loader } from '@/ui/Loader';
 
 /**
- * Settings, as on the website's Settings page: privacy switches, blocked
- * members, signed-in devices and changing the password (its own screen).
- * Language, notifications and Nearby have their own places in My Account.
+ * Settings, as on the website's Settings page: the look, the language, privacy
+ * switches, blocked members, signed-in devices and changing the password (its own
+ * screen). Notifications and Nearby have their own places in My Account.
  */
 /** A labelled group of settings, as in My Account: a short heading, then its cards. */
 function Group({ k, children }: { k: 'look' | 'safety' | 'signin' | 'about'; children: ReactNode }) {
@@ -74,9 +76,9 @@ export function SettingsScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/me'));
   const switchRow = (key: keyof PrivacySwitches) => (
-    <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2] }}>
+    <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3], paddingHorizontal: t.space[4] }}>
       <View style={{ flex: 1 }}>
-        <Text weight="semibold">{tr(`settings.${key}.label`)}</Text>
+        <Text weight="medium">{tr(`settings.${key}.label`)}</Text>
         <Text variant="caption" tone="muted">{tr(`settings.${key}.body`)}</Text>
       </View>
       <Switch
@@ -88,77 +90,75 @@ export function SettingsScreen() {
       />
     </View>
   );
+  /** Loading, or why it could not load, in the place of the rows. */
+  const waiting = (query: { isError: boolean; error: unknown }) => (
+    <View style={{ minHeight: 54, justifyContent: 'center', paddingHorizontal: t.space[4] }}>
+      {query.isError ? <Text tone="muted">{errorMessage(query.error)}</Text> : <Loader color={t.colors.primary} />}
+    </View>
+  );
+  /** A person or a device, what is known about it, and what can be done. */
+  const personRow = (key: string, title: string, sub: string | null, action: ReactNode) => (
+    <View key={key} style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: t.space[2], paddingHorizontal: t.space[4] }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text weight="medium">{title}</Text>
+        {sub ? <Text variant="caption" tone="muted">{sub}</Text> : null}
+      </View>
+      {action}
+    </View>
+  );
   const others = (devices.data?.items ?? []).filter((d) => !d.current);
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={tr('common.back')} hitSlop={10}>
-          <Ionicons name="chevron-back" size={26} color={t.colors.text} />
-        </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+        <BackButton onPress={back} />
         <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{tr('settings.title')}</Text>
       </View>
 
       <Group k="look">
         <AppearanceCard />
+        <LanguageRows />
       </Group>
 
       <Group k="safety">
-
-      <Card>
-        <Text variant="heading" weight="bold">{tr('settings.privacy')}</Text>
-        {privacy.isPending ? <Loader color={t.colors.primary} /> : privacy.isError ? <Text tone="muted">{errorMessage(privacy.error)}</Text> : (['readReceipts', 'friendLocation'] as const).map(switchRow)}
-        <Pressable onPress={() => router.push('/account/privacy' as never)} accessibilityRole="link" hitSlop={6}>
-          <Text variant="caption" weight="semibold" style={{ color: t.colors.primary }}>{tr('settings.profilePrivacy')}</Text>
-        </Pressable>
-      </Card>
-
-      <Card>
-        <Text variant="heading" weight="bold">{tr('settings.blocked')}</Text>
-        {blocked.isPending ? (
-          <Loader color={t.colors.primary} />
-        ) : !blocked.data?.length ? (
-          <Text tone="muted">{tr('settings.noBlocked')}</Text>
-        ) : (
-          blocked.data.map((b) => (
-            <View key={b.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-              <Text style={{ flex: 1 }}>{b.name}</Text>
-              <Button label={tr('settings.unblock')} variant="ghost" full={false} onPress={() => void run(() => api.settings.unblock(b.userId), 'blocked')} />
-            </View>
-          ))
-        )}
-      </Card>
+        <RowGroup>
+          {privacy.isPending || privacy.isError ? waiting(privacy) : (['readReceipts', 'friendLocation'] as const).map(switchRow)}
+          <MenuRow icon="shield-check" label={tr('me.items.privacy.label')} onPress={() => router.push('/account/privacy' as never)} testID="settings-profile-privacy" />
+        </RowGroup>
+        <Text variant="label" tone="muted" accessibilityRole="header" style={{ marginTop: t.space[2] }}>{tr('settings.blocked')}</Text>
+        <RowGroup testID="settings-blocked">
+          {!blocked.data
+            ? waiting(blocked)
+            : !blocked.data.length
+              ? personRow('none', tr('settings.noBlocked'), null, null)
+              : blocked.data.map((b) => personRow(b.userId, b.name, null, <Button label={tr('settings.unblock')} variant="ghost" full={false} onPress={() => void run(() => api.settings.unblock(b.userId), 'blocked')} />))}
+        </RowGroup>
       </Group>
 
       <Group k="signin">
-      <Card>
-        <Text variant="heading" weight="bold">{tr('settings.security')}</Text>
-        <Text tone="muted">{tr('settings.passwordBody')}</Text>
-        <Button label={tr('settings.changePassword')} variant="secondary" onPress={() => router.push('/account/password' as never)} testID="settings-change-password" />
-      </Card>
-
-      <Card>
-        <Text variant="heading" weight="bold">{tr('settings.devices')}</Text>
-        {devices.isPending ? (
-          <Loader color={t.colors.primary} />
-        ) : (
-          (devices.data?.items ?? []).map((d) => (
-            <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: 4 }}>
-              <View style={{ flex: 1 }}>
-                <Text weight="semibold">{`${tr(`settings.device.${deviceKind(d.userAgent)}`)}${d.current ? ` · ${tr('settings.thisDevice')}` : ''}`}</Text>
-                <Text variant="caption" tone="muted">{tr('settings.lastActive', { when: new Date(d.lastSeenAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}</Text>
-              </View>
-              {!d.current ? <Button label={tr('settings.signOutDevice')} variant="dangerOutline" full={false} onPress={() => void signOut(d.id)} /> : null}
-            </View>
-          ))
-        )}
-        {others.length > 1 ? <Button label={tr('settings.signOutOthers')} variant="danger" onPress={() => void signOut('others')} testID="settings-sign-out-others" /> : null}
-      </Card>
-
+        <RowGroup>
+          <MenuRow icon="lock" label={tr('settings.changePassword')} onPress={() => router.push('/account/password' as never)} testID="settings-change-password" />
+        </RowGroup>
+        <Text variant="label" tone="muted" accessibilityRole="header" style={{ marginTop: t.space[2] }}>{tr('settings.devices')}</Text>
+        <RowGroup testID="settings-devices">
+          {!devices.data
+            ? waiting(devices)
+            : (devices.data.items ?? []).map((d) =>
+                personRow(
+                  d.id,
+                  `${tr(`settings.device.${deviceKind(d.userAgent)}`)}${d.current ? ` · ${tr('settings.thisDevice')}` : ''}`,
+                  tr('settings.lastActive', { when: new Date(d.lastSeenAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }),
+                  !d.current ? <Button label={tr('settings.signOutDevice')} variant="dangerOutline" size="sm" full={false} onPress={() => void signOut(d.id)} /> : null,
+                ),
+              )}
+          {others.length > 1 ? <MenuRow icon="log-out" label={tr('settings.signOutOthers')} danger end={null} onPress={() => void signOut('others')} testID="settings-sign-out-others" /> : null}
+        </RowGroup>
       </Group>
 
       <Group k="about">
-        <Button label={tr('settings.policies')} variant="secondary" icon="external-link" iconPosition="end" onPress={() => router.push('/legal')} />
+        <RowGroup>
+          <MenuRow icon="info" label={tr('settings.policies')} onPress={() => router.push('/legal')} testID="settings-policies" />
+        </RowGroup>
         <Text variant="caption" tone="muted" style={{ textAlign: 'center' }} testID="settings-version">
           {versionLabel(tr, APP_VERSION, APP_BUILD)}
         </Text>

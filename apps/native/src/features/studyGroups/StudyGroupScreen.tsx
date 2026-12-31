@@ -13,7 +13,7 @@ import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, Icon, OfflineBanner, Text, useTheme, type IconName } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { ReportLink } from '../happenings/parts';
@@ -141,13 +141,13 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
         {cover ? <Image source={{ uri: cover }} style={{ width: '100%', aspectRatio: 2, backgroundColor: t.colors.surface }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
         <View style={{ padding: t.space[4], gap: t.space[3] }}>
           <View style={{ gap: 4 }}>
-            <Text variant="title" accessibilityRole="header">{c.accessType === 'PRIVATE' ? '🔒 ' : ''}{c.name}</Text>
-            {subjectLine(c) ? <Text weight="semibold">📚 {subjectLine(c)}</Text> : null}
-            {place ? <Text tone="muted">🏫 {place}</Text> : null}
+            <Text variant="title" accessibilityRole="header">{c.name}</Text>
+            {subjectLine(c) ? <Line icon="landmark" text={subjectLine(c)!} /> : null}
+            {place ? <Line icon="map-pin" text={place} /> : null}
             <Text tone="muted">
               {[mode ? tr(mode) : null, tr('studyGroups.members', { count: c.memberCount ?? 0 }), c.accessType === 'PRIVATE' ? tr('studyGroups.private') : c.accessType === 'APPROVAL' ? tr('studyGroups.approval') : null].filter(Boolean).join(' · ')}
             </Text>
-            {c.schedule ? <Text tone="muted">🗓️ {c.schedule}</Text> : null}
+            {c.schedule ? <Line icon="calendar-days" text={c.schedule} /> : null}
           </View>
 
           {/* Join, or the member's actions */}
@@ -201,12 +201,12 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
                 sessions.data.items.map((s) => (
                   <Card key={s.id} style={{ gap: 6 }}>
                     <Text weight="semibold">{s.title}</Text>
-                    <Text tone="muted">🕒 {sessionWhen(s, locale)} · {tr(sessionModeKey(s.mode))}</Text>
-                    {s.location ? <Text tone="muted">📍 {s.location}</Text> : null}
+                    <Line icon="clock" text={`${sessionWhen(s, locale)} · ${tr(sessionModeKey(s.mode))}`} />
+                    {s.location ? <Line icon="map-pin" text={s.location} /> : null}
                     {s.description ? <Text>{s.description}</Text> : null}
                     {s.link ? (
                       <Pressable onPress={() => void openLink(s.link!, router)} accessibilityRole="link">
-                        <Text style={{ color: t.colors.primary, textDecorationLine: 'underline' }}>🔗 {tr('studyGroups.joinOnline')}</Text>
+                        <Text style={{ color: t.colors.primary, textDecorationLine: 'underline' }}>{tr('studyGroups.joinOnline')}</Text>
                       </Pressable>
                     ) : null}
                     <Text tone="muted" variant="caption">{tr('studyGroups.goingCount', { going: s.going, maybe: s.maybe })}</Text>
@@ -246,7 +246,8 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
                 resources.data.items.map((r) => (
                   <Card key={r.id} style={{ gap: 4 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-                      <Text style={{ flex: 1 }} weight="semibold">{r.kind === 'NOTE' ? '📝' : r.kind === 'FILE' ? '📎' : '🔗'} {r.title}</Text>
+                      <Icon name={r.kind === 'NOTE' ? 'square-pen' : r.kind === 'FILE' ? 'paperclip' : 'external-link'} size={18} />
+                      <Text style={{ flex: 1 }} weight="semibold">{r.title}</Text>
                       {r.mine || canManage(role) ? (
                         <Pressable onPress={() => removeResource(r)} accessibilityRole="button" accessibilityLabel={tr('studyGroups.removeResource')} hitSlop={8}>
                           <Ionicons name="trash-outline" size={18} color={t.colors.danger} />
@@ -270,7 +271,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
             <Section title={tr('studyGroups.announcements')}>
               {data.announcements.map((a) => (
                 <Card key={a.id} style={{ gap: 4 }}>
-                  <Text weight="semibold">📢 {a.title}</Text>
+                  <Text weight="semibold">{a.title}</Text>
                   <Text>{a.body}</Text>
                   <Text tone="faint" variant="caption">{new Date(a.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
                 </Card>
@@ -396,5 +397,16 @@ function AddResource({ slug, onAdded }: { slug: string; onAdded: () => void }) {
         <Button label={tr('common.cancel')} variant="ghost" full={false} onPress={reset} />
       </View>
     </Card>
+  );
+}
+
+/** A fact with its line icon: when, where, what. */
+function Line({ icon, text }: { icon: IconName; text: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+      <Icon name={icon} size={16} color={t.colors.textMuted} />
+      <Text tone="muted" style={{ flex: 1 }}>{text}</Text>
+    </View>
   );
 }

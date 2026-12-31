@@ -44,7 +44,8 @@ export function ActivityRecaps({ activityId, title, empty }: { activityId: strin
   const can = useQuery({ queryKey: ['recaps', 'eligibility', activityId], queryFn: () => api.recaps.eligibility(activityId) });
   const action = can.data?.canPost ? (
     <Button
-      label={`📸 ${tr('recaps.share')}`}
+      label={tr('recaps.share')}
+      icon="camera"
       onPress={() => router.push(`/recaps/new?activity=${encodeURIComponent(activityId)}${title ? `&title=${encodeURIComponent(title)}` : ''}` as never)}
       testID="recap-start"
     />

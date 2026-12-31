@@ -1,14 +1,14 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { CURRENCIES, type HostField } from '@enhakkore/shared';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
-import { Button, Text, useTheme } from '@/ui';
+import { Button, Icon, Text, useTheme } from '@/ui';
 import { findUsernames, useManagedGroups } from './data';
 import { addMinutes, validTime, whereFilled, whereLayout, type BuilderConfig, type City, type ConfigOption, type Country, type Form, type HostDestination, type WhereField } from './form';
-import { Chip, DayStrip, Field, Input, Label, Pill, Pills, RadioCard, Segment, Sheet, Stepper, ToggleRow, niceDate } from './parts';
+import { Chip, DayStrip, Field, Input, Label, Pill, Pills, RadioCard, Segment, Sheet, Stepper, ToggleRow, niceDate, tap } from './parts';
 import { Loader } from '@/ui/Loader';
+import { kindIcon } from './icons';
 
 export type SetForm = <K extends keyof Form>(key: K, value: Form[K]) => void;
 export type Patch = (p: Partial<Form>) => void;
@@ -227,7 +227,7 @@ export function WhereSheet({ visible, f, set, patch, errors, onClose, isTrip, ki
           {cityName ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.colors.primary }}>
-                <Ionicons name="location" size={14} color={t.colors.onPrimary} />
+                <Icon name="map-pin" size={14} color={t.colors.onPrimary} />
                 <Text weight="semibold" style={{ color: t.colors.onPrimary }}>{cityName}</Text>
               </View>
               <Pressable onPress={() => patch({ cityId: '', cityName: '' })} accessibilityRole="button">
@@ -239,13 +239,13 @@ export function WhereSheet({ visible, f, set, patch, errors, onClose, isTrip, ki
               <Input value={q} onChangeText={setQ} editable={!!country} placeholder={country ? tr('host.where.searchCity', { country: country.name }) : tr('host.where.countryFirst')} accessibilityLabel={tr('host.where.searchCityLabel')} testID="host-city-search" />
               {cityHits.map((c) => (
                 <Pressable key={c.id} onPress={() => { patch({ cityId: c.id, cityName: c.name }); setQ(''); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
-                  <Ionicons name="business-outline" size={16} color={t.colors.textMuted} />
+                  <Icon name="building-2" size={16} color={t.colors.textMuted} />
                   <Text weight="semibold">{c.name}</Text>
                 </Pressable>
               ))}
               {q.trim().length >= 2 ? (
                 <Pressable onPress={() => { set('venue', q.trim()); setQ(''); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46 }}>
-                  <Ionicons name="add-circle-outline" size={16} color={t.colors.textMuted} />
+                  <Icon name="circle-plus" size={16} color={t.colors.textMuted} />
                   <Text weight="semibold">{tr('host.where.useAsVenue', { q: q.trim() })}</Text>
                 </Pressable>
               ) : null}
@@ -287,7 +287,7 @@ export function WhereSheet({ visible, f, set, patch, errors, onClose, isTrip, ki
             );
             const privateBox = (
               <View key="private" style={{ gap: 8, padding: t.space[4], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border }}>
-                <Field label={`🔒 ${tr('host.where.private')}`} hint={tr('host.where.privateHint')}>
+                <Field label={tr('host.where.private')} hint={tr('host.where.privateHint')}>
                   <Input value={f.privateLocation} onChangeText={(v) => set('privateLocation', v)} maxLength={300} placeholder={tr('host.where.privatePlaceholder')} testID="host-private-location" />
                 </Field>
               </View>
@@ -337,7 +337,7 @@ export function JoinSheet({ visible, f, set, errors, onClose, isTrip, option, pa
               <Label>{tr('host.join.currency')}</Label>
               <Pressable onPress={() => setCurOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={tr('host.join.currency')} style={{ minHeight: 48, minWidth: 88, borderRadius: 12, borderWidth: 1, borderColor: t.colors.borderStrong, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4, backgroundColor: t.colors.surface }}>
                 <Text weight="bold">{f.currency}</Text>
-                <Ionicons name="chevron-down" size={14} color={t.colors.text} />
+                <Icon name="chevron-down" size={14} color={t.colors.text} />
               </Pressable>
             </View>
             <View style={{ flex: 1 }}>
@@ -462,14 +462,14 @@ export function HostSheet({ visible, f, set, errors, onClose, isTrip }: Common &
         <View style={{ gap: 8 }}>
           <Label hint={tr('host.hostBy.coHostsHint')} error={errors['host.coHostUsernames']}>{tr('host.hostBy.coHosts')}</Label>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {f.coHosts.map((u) => <Chip key={u} label={`@${u}`} onRemove={() => set('coHosts', f.coHosts.filter((x) => x !== u))} />)}
+            {f.coHosts.map((u) => <Chip key={u} label={u} onRemove={() => set('coHosts', f.coHosts.filter((x) => x !== u))} />)}
           </View>
           {f.coHosts.length < 5 ? (
             <>
               <Input value={q} onChangeText={setQ} autoCapitalize="none" autoCorrect={false} placeholder={tr('host.hostBy.search')} accessibilityLabel={tr('host.hostBy.search')} onSubmitEditing={() => { if (q.trim().length >= 2) add(q); }} testID="host-cohost-search" />
               {found.map((p) => (
                 <Pressable key={p.username} onPress={() => add(p.username)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
-                  <Text weight="semibold">@{p.username}</Text>
+                  <Text weight="bold">{p.username}</Text>
                   <Text variant="caption" tone="muted">{p.firstName}</Text>
                 </Pressable>
               ))}
@@ -623,7 +623,7 @@ export function MoreSheet({ visible, f, set, onClose, isTrip }: Common & { isTri
     setTag('');
   };
   return (
-    <Sheet visible={visible} title={tr('host.rows.more')} onClose={onClose} footer={<Done onPress={onClose} />} testID="host-more-sheet">
+    <Sheet visible={visible} title={tr('host.moreRow')} onClose={onClose} footer={<Done onPress={onClose} />} testID="host-more-sheet">
       <Field label={tr('host.more.requirements')} hint={tr('host.optional')}>
         <Input value={f.requirements} onChangeText={(v) => set('requirements', v)} maxLength={1000} multiline placeholder={tr('host.more.requirementsPlaceholder')} />
       </Field>
@@ -665,29 +665,29 @@ export function KindSheet({ visible, options, current, onPick, onClose }: { visi
   );
 }
 
+/** Kinds as calm rows: a line icon, the name, a few words. The chosen one has a tick. */
 export function KindGrid({ options, current, onPick }: { options: ConfigOption[]; current?: string; onPick: (o: ConfigOption) => void }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      {options.map((o) => {
-        const on = o.key === current;
-        return (
-          <Pressable
-            key={o.key}
-            onPress={() => onPick(o)}
-            accessibilityRole="button"
-            accessibilityLabel={o.label}
-            testID={`host-kind-${o.key}`}
-            style={({ pressed }) => ({ width: '47.5%', minHeight: 104, padding: t.space[3], borderRadius: 16, justifyContent: 'space-between', borderWidth: 1.5, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.surfaceRaised : t.colors.surface, transform: [{ scale: pressed ? 0.98 : 1 }] })}
-          >
-            <Text style={{ fontSize: 26 }}>{o.icon}</Text>
-            <View>
-              <Text weight="bold" numberOfLines={1}>{o.label}</Text>
-              {o.blurb ? <Text variant="caption" tone="muted" numberOfLines={2}>{o.blurb}</Text> : null}
-            </View>
-          </Pressable>
-        );
-      })}
+    <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, overflow: 'hidden', backgroundColor: t.colors.surface }}>
+      {options.map((o, i) => (
+        <Pressable
+          key={o.key}
+          onPress={() => { tap(); onPick(o); }}
+          accessibilityRole="button"
+          accessibilityState={current === undefined ? undefined : { selected: o.key === current }}
+          accessibilityLabel={o.label}
+          testID={`host-kind-${o.key}`}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 64, paddingHorizontal: t.space[4], paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: t.colors.border, backgroundColor: pressed ? t.colors.surfaceRaised : undefined })}
+        >
+          <Icon name={kindIcon(o)} size={24} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text weight="bold" numberOfLines={1}>{o.label}</Text>
+            {o.blurb ? <Text variant="caption" tone="muted" numberOfLines={2}>{o.blurb}</Text> : null}
+          </View>
+          {o.key === current ? <Icon name="check" size={20} strokeWidth={2.5} /> : <Icon name="chevron-right" size={18} color={t.colors.textMuted} />}
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -702,14 +702,14 @@ export function GalleryStrip({ urls, onRemove, onAdd, busy }: { urls: string[]; 
       {urls.map((u) => (
         <View key={u} style={{ width: 76, height: 76, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
           <Image source={{ uri: u }} style={{ width: '100%', height: '100%' }} contentFit="cover" accessibilityIgnoresInvertColors />
-          <Pressable onPress={() => onRemove(u)} accessibilityRole="button" accessibilityLabel={tr('host.removePhoto')} hitSlop={6} style={{ position: 'absolute', right: 4, top: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="close" size={13} color="#fff" />
+          <Pressable onPress={() => onRemove(u)} accessibilityRole="button" accessibilityLabel={tr('host.removePhoto')} hitSlop={6} style={{ position: 'absolute', right: 4, top: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: t.colors.scrim, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="x" size={13} color={t.colors.onImage} />
           </Pressable>
         </View>
       ))}
       {urls.length < 12 ? (
         <Pressable onPress={onAdd} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('host.addPhotos')} testID="host-gallery-add" style={{ width: 76, height: 76, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: t.colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
-          {busy ? <Loader color={t.colors.primary} /> : <Ionicons name="images-outline" size={22} color={t.colors.textMuted} />}
+          {busy ? <Loader color={t.colors.primary} /> : <Icon name="images" size={22} color={t.colors.textMuted} />}
         </Pressable>
       ) : null}
     </View>

@@ -1,3 +1,4 @@
+import type { IconName } from '@/ui';
 import { hostDecision, localToUtc, missingDetails, toMinor, type HostContext, type HostDecision, type HostField, type HostOption } from '@enhakkore/shared';
 
 /**
@@ -127,19 +128,26 @@ export const EMPTY = {
 export type Form = typeof EMPTY;
 
 /** The six first choices, as on the website. Admin-added kinds fall in by destination. */
-export const GROUPS: { key: string; icon: string; keys?: string[]; destination?: Destination }[] = [
-  { key: 'sports', icon: '🏃', keys: ['sports', 'running', 'football', 'basketball', 'tennis', 'hiking', 'cycling'] },
-  { key: 'activities', icon: '🎨', destination: 'ACTIVITY' },
-  { key: 'meetups', icon: '🤝', keys: ['meetup'] },
-  { key: 'nightlife', icon: '🌙', keys: ['nightlife'] },
-  { key: 'events', icon: '🎤', destination: 'EVENT' },
-  { key: 'travel', icon: '🧳', destination: 'TRAVEL' },
+export const GROUPS: { key: string; icon: IconName; keys?: string[]; destination?: Destination }[] = [
+  { key: 'sports', icon: 'dumbbell', keys: ['sports', 'running', 'football', 'basketball', 'tennis', 'hiking', 'cycling'] },
+  { key: 'activities', icon: 'sparkles', destination: 'ACTIVITY' },
+  { key: 'meetups', icon: 'users', keys: ['meetup'] },
+  { key: 'nightlife', icon: 'moon', keys: ['nightlife'] },
+  { key: 'events', icon: 'calendar-days', destination: 'EVENT' },
+  { key: 'travel', icon: 'plane', destination: 'TRAVEL' },
 ];
 
 export function groupOf(o: Pick<HostOption, 'key' | 'destination'>): string {
   const explicit = GROUPS.find((g) => g.keys?.includes(o.key));
   if (explicit) return explicit.key;
   return o.destination === 'EVENT' ? 'events' : o.destination === 'TRAVEL' ? 'travel' : 'activities';
+}
+
+/** The kinds beside this one, for the chips in the builder: the chosen kind and up to `most` from its group. */
+export function siblings(options: ConfigOption[], current: ConfigOption, most = 5): ConfigOption[] {
+  const near = optionsIn(options, groupOf(current));
+  const first = near.slice(0, most);
+  return first.some((o) => o.key === current.key) ? first : [current, ...first.slice(0, most - 1)];
 }
 
 export function optionsIn(options: ConfigOption[], group: string): ConfigOption[] {

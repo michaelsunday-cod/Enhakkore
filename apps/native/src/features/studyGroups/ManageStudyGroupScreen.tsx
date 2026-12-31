@@ -193,7 +193,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
           <Section title={tr('listing.manageGroup.invites')}>
             <Text variant="caption" tone="muted">{tr('listing.manageGroup.invitesHelp')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-              <Button label={`🔗 ${tr('listing.manageGroup.invite7')}`} full={false} onPress={() => void newInvite(false)} loading={busy === 'invite7'} />
+              <Button label={tr('listing.manageGroup.invite7')} full={false} onPress={() => void newInvite(false)} loading={busy === 'invite7'} />
               <Button label={tr('listing.manageGroup.invite1')} variant="secondary" full={false} onPress={() => void newInvite(true)} loading={busy === 'invite1'} />
             </View>
             {(invites.data?.items ?? []).slice(0, 10).map((inv) => (
@@ -216,7 +216,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
           {admin ? (
             <Section title={tr('listing.manageGroup.access')}>
               {(['open', 'approval', 'private'] as StudyAccess[]).map((a) => (
-                <OptionCard key={a} icon={a === 'open' ? '🌍' : a === 'approval' ? '✋' : '🔒'} title={tr(`listing.access.${a}`)} body={tr(`listing.access.${a}Body`)} selected={access === a} onPress={() => changeAccess(a)} />
+                <OptionCard key={a} icon={a === 'open' ? 'globe' : a === 'approval' ? 'user-plus' : 'lock'} title={tr(`listing.access.${a}`)} body={tr(`listing.access.${a}Body`)} selected={access === a} onPress={() => changeAccess(a)} />
               ))}
               {access === 'private' ? (
                 <View style={{ gap: t.space[2], padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>

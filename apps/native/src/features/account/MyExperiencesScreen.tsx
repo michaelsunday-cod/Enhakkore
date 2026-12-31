@@ -14,11 +14,11 @@ const KIND_ICON: Record<string, 'calendar-outline' | 'walk-outline' | 'game-cont
  * My experiences: everything the member signed up for, joined or published,
  * from the same list as the website. Each row opens its page in the app.
  */
-export function MyExperiencesScreen() {
+export function MyExperiencesScreen({ tab: first = 'upcoming' }: { tab?: ExperienceTab } = {}) {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
   const query = useMyExperiences();
-  const [tab, setTab] = useState<ExperienceTab>('upcoming');
+  const [tab, setTab] = useState<ExperienceTab>(first);
   const data = query.data;
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
   const status = (s: string) => tr(`acct.status.${s}`, { defaultValue: plainStatus(s) });

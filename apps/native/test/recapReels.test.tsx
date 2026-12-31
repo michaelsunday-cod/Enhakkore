@@ -3,7 +3,7 @@ import type { Recap } from '@enhakkore/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { BackHandler } from 'react-native';
+import { BackHandler, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { initI18n } from '@/core/i18n';
@@ -83,6 +83,29 @@ test('no recaps yet is said plainly', async () => {
   mockList.mockResolvedValue({ items: [], hasMore: false, next: null });
   await show(<RecapFeed />);
   expect(await screen.findByTestId('recaps-empty')).toBeTruthy();
+});
+
+test('the username is plain and bold with the name under it; without one, just the name', async () => {
+  const view = await show(<RecapReel recap={recap('r1')} width={360} height={560} />);
+  expect(screen.getByText('runner')).toBeTruthy();
+  expect(screen.getByTestId('reel-name').props.children).toBe('Sample Runner');
+  expect(screen.queryByText(/@/)).toBeNull();
+  await view.unmount();
+  await show(<RecapReel recap={recap('r1', { author: { name: 'Sample Runner', username: null, avatarUrl: null } })} width={360} height={560} />);
+  expect(screen.getAllByText('Sample Runner')).toHaveLength(1);
+});
+
+test('one recap on its own fills the page; with more, the next one shows below', async () => {
+  const heights = async () => {
+    await show(<RecapFeed />);
+    await fireEvent(screen.getByTestId('recap-feed'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 900 } } });
+    return StyleSheet.flatten((await screen.findAllByTestId('recap-reel'))[0].props.style).height as number;
+  };
+  const many = await heights();
+  await screen.unmount();
+  client.clear();
+  mockList.mockResolvedValue({ items: [recap('r1')], hasMore: false, next: null });
+  expect(await heights()).toBeGreaterThan(many);
 });
 
 describe('full screen', () => {

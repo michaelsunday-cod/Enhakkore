@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { Text, useTheme, statusColours } from '@/ui';
+import { leading } from './clubs';
 import { matchPhase, scoreLine, statusKey, statusTone } from './data';
 
 const TONES = { won: 'success', lost: 'danger', neutral: 'muted', pending: 'muted' } as const;
@@ -27,17 +28,18 @@ function Crest({ uri }: { uri: string | null }) {
   );
 }
 
-/** Home and away with crests, and the score or the live marker. */
-export function Teams({ match, large }: { match: PredictionMatch; large?: boolean }) {
+/** Home and away with crests, the side in front in bold, and the score or the live marker. */
+export function Teams({ match }: { match: PredictionMatch }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const phase = matchPhase(match);
   const score = scoreLine(match);
+  const ahead = phase === 'scheduled' ? null : leading(match.score);
   const team = (name: string, logo: string | null, side: 'home' | 'away') => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
       <Crest uri={logo} />
-      <Text variant={large ? 'heading' : 'body'} weight="semibold" style={{ flex: 1 }} numberOfLines={1}>{name}</Text>
-      {score ? <Text variant={large ? 'heading' : 'body'} weight="bold">{String(side === 'home' ? match.score.home : match.score.away)}</Text> : null}
+      <Text weight={ahead === side ? 'bold' : 'regular'} style={{ flex: 1 }} numberOfLines={1}>{name}</Text>
+      {score ? <Text weight="bold">{String(side === 'home' ? match.score.home : match.score.away)}</Text> : null}
     </View>
   );
   return (

@@ -8,7 +8,7 @@ import { Pressable, ScrollView, Share, View } from 'react-native';
 import { client } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Card, Text, useTheme } from '@/ui';
+import { Button, Card, Icon, Text, useTheme } from '@/ui';
 import { Field, Input, Pill, Pills, Segment, Stepper, ToggleRow } from '../host/parts';
 import { absolute } from '../impact/data';
 import { fixturesKey, go, isLocked, longWhen, openCommunities, openSubjectChat, shortWhen, tournamentKey, useFixtures, useGamingHub, useHubGames, useLeaderboard, useTournament, useTournaments, type TournamentDetail } from './data';
@@ -34,7 +34,7 @@ export function UnlockGate({ title, testID, children }: { title: string; testID:
   return (
     <GamingPage title={title} testID={`${testID}-locked`} refresh={hub.refetch}>
       <Hero style={{ alignItems: 'center', paddingVertical: t.space[6] }}>
-        <Text style={{ fontSize: 40 }}>🔒</Text>
+        <Icon name="lock" size={36} color={t.colors.onImage} />
         <HeroText variant="heading" weight="bold" center>{tr('gaming.unlock.soon', { title })}</HeroText>
         <HeroText center muted>{tr('gaming.unlock.note', { title, threshold: u!.threshold.toLocaleString() })}</HeroText>
         <View style={{ width: '80%', height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginTop: t.space[2] }}>
@@ -315,7 +315,8 @@ function ChatPanel({ id }: { id: string }) {
       <HeroText variant="heading" weight="bold">{tr('gaming.tchat.title')}</HeroText>
       <HeroText muted>{tr('gaming.tchat.note')}</HeroText>
       <Button
-        label={`💬 ${tr('gaming.tchat.open')}`}
+        label={tr('gaming.tchat.open')}
+        icon="message-circle"
         loading={busy}
         onPress={() =>
           void run(async () => {
@@ -353,7 +354,7 @@ function InviteFriends({ slug }: { slug: string }) {
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
           {friends.data.map((r) => (
-            <Pill key={r.member.id} label={r.member.username ? `@${r.member.username}` : r.member.name} on={chosen.includes(r.member.id)} onPress={() => setChosen((l) => (l.includes(r.member.id) ? l.filter((x) => x !== r.member.id) : [...l, r.member.id]))} />
+            <Pill key={r.member.id} label={r.member.username || r.member.name} on={chosen.includes(r.member.id)} onPress={() => setChosen((l) => (l.includes(r.member.id) ? l.filter((x) => x !== r.member.id) : [...l, r.member.id]))} />
           ))}
         </View>
       )}

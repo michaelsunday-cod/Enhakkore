@@ -1,10 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
-import { Button, Card, Screen, Text, useTheme } from '@/ui';
+import { BackButton, Button, FactRow, Screen, Text, useTheme } from '@/ui';
+import { BlockTitle } from '../experiences/TabTopBar';
 import { tripWhatsApp, useSite } from '../travel/data';
 import { donationAccounts, useProjects } from './data';
 import { Loader } from '@/ui/Loader';
@@ -31,24 +32,21 @@ export function DonateScreen({ projectSlug }: { projectSlug?: string }) {
   return (
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={tr('common.back')} hitSlop={10}>
-          <Ionicons name="chevron-back" size={26} color={t.colors.text} />
-        </Pressable>
+        <BackButton onPress={back} />
         <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{tr('donate.title')}</Text>
       </View>
       {settings?.impact?.donationIntro ? <Text tone="muted">{settings.impact.donationIntro}</Text> : null}
       {project ? <Text weight="semibold">{tr('donate.givingTo', { title: project.title })}</Text> : null}
 
       {settings && !settings.impact?.donationAccountConfirmed ? (
-        <View style={{ borderRadius: 12, padding: t.space[4], gap: 4, backgroundColor: t.colors.goldSoft }}>
+        <View style={{ borderRadius: 14, padding: t.space[4], gap: t.space[2], backgroundColor: t.colors.surfaceRaised }}>
           <Text weight="bold">{tr('donate.beforeTitle')}</Text>
           <Text>{tr('donate.beforeBody')}</Text>
           {askWa ? <Button label={tr('donate.askFirst')} variant="secondary" onPress={() => void openLink(askWa, router)} /> : null}
         </View>
       ) : null}
 
-      <Card>
-        <Text variant="caption" weight="bold" tone="muted">{tr('donate.step1').toUpperCase()}</Text>
+      <Step title={tr('donate.step1')}>
         {site.isPending ? (
           <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         ) : site.isError && !site.data ? (
@@ -72,25 +70,27 @@ export function DonateScreen({ projectSlug }: { projectSlug?: string }) {
           ))
         )}
         <Text variant="caption" tone="muted">{tr('donate.noCards')}</Text>
-      </Card>
+      </Step>
 
-      <Card>
-        <Text variant="caption" weight="bold" tone="muted">{tr('donate.step2').toUpperCase()}</Text>
+      <Step title={tr('donate.step2')}>
         <Text>{tr('donate.confirmBody')}</Text>
         {confirmWa ? <Button label={tr('donate.sendConfirmation')} onPress={() => void openLink(confirmWa, router)} testID="donate-confirm" /> : null}
-      </Card>
+      </Step>
 
-      {settings?.impact?.donationUse ? (
-        <Card>
-          <Text weight="bold">{tr('donate.whereTitle')}</Text>
-          <Text tone="muted">{settings.impact.donationUse}</Text>
-        </Card>
-      ) : null}
-      <Card>
-        <Text weight="bold">{tr('donate.whoTitle')}</Text>
-        <Text tone="muted">{tr('donate.whoBody')}</Text>
-      </Card>
+      {settings?.impact?.donationUse ? <FactRow icon="hand-heart" title={tr('donate.whereTitle')} sub={settings.impact.donationUse} /> : null}
+      <FactRow icon="landmark" title={tr('donate.whoTitle')} sub={tr('donate.whoBody')} />
     </Screen>
+  );
+}
+
+/** One step: its name, then what to do. */
+function Step({ title, children }: { title: string; children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={{ borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: t.space[3] }}>
+      <BlockTitle>{title}</BlockTitle>
+      {children}
+    </View>
   );
 }
 
@@ -100,7 +100,7 @@ function Detail({ label, value, mono }: { label: string; value: string; mono?: b
   const { t: tr } = useTranslation();
   return (
     <View style={{ borderRadius: 12, padding: t.space[3], backgroundColor: t.colors.surfaceRaised }}>
-      <Text variant="caption" weight="bold" tone="muted">{label.toUpperCase()}</Text>
+      <Text variant="caption" weight="semibold" tone="muted">{label}</Text>
       <Text variant="heading" weight="bold" selectable style={mono ? { fontVariant: ['tabular-nums'], letterSpacing: 0.5 } : undefined}>{value}</Text>
       <Text variant="caption" tone="muted">{tr('donate.holdToCopy')}</Text>
     </View>

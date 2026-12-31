@@ -193,7 +193,7 @@ export function SessionScreen({ slug }: { slug: string }) {
                 <Text tone="muted">{tr('gaming.session.notTaking')}</Text>
               )}
               {status === 'signedIn' && (s.mine || s.joinedByMe) && s.id && s.status !== 'CANCELLED' ? (
-                <Button label={`💬 ${tr('gaming.session.chat')}`} variant="secondary" onPress={() => void openSubjectChat('GAMING_SESSION', s.id!).catch((e) => setNote({ text: failMessage(e), tone: 'error' }))} />
+                <Button label={tr('gaming.session.chat')} icon="message-circle" variant="secondary" onPress={() => void openSubjectChat('GAMING_SESSION', s.id!).catch((e) => setNote({ text: failMessage(e), tone: 'error' }))} />
               ) : null}
               {players.length ? (
                 <Card>

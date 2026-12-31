@@ -1,48 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Text, useTheme } from '@/ui';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Icon, Sheet as AppSheet, Text, useTheme, type IconName } from '@/ui';
 import { lightTap } from '@/ui/motion';
 
 /**
  * Small building blocks shared by the listing screens (activities, events,
  * places, communities, study groups, private trips): a bottom sheet, pill
- * tabs in navy and gold, and tap-to-pick chips. No plain form stacks.
+ * tabs and tap-to-pick chips. No plain form stacks.
  */
 
-/** A bottom sheet with a grab handle, a title and a close button. */
+/** The app's own sheet, with an optional line under its title. */
 export function Sheet({ visible, title, subtitle, onClose, children, footer, testID }: { visible: boolean; title: string; subtitle?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; testID?: string }) {
   const t = useTheme();
-  const { t: tr } = useTranslation();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: 'rgba(7,9,15,0.55)' }}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('common.close')} />
-        <KeyboardAvoidingView behavior="padding" style={{ maxHeight: '92%' }}>
-          <SafeAreaView edges={['bottom']} style={{ backgroundColor: t.colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' }} testID={testID}>
-            <View style={{ alignItems: 'center', paddingTop: 10 }}>
-              <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: t.colors.borderStrong }} />
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space[3], paddingHorizontal: t.space[4], paddingTop: t.space[3], paddingBottom: t.space[2] }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text variant="heading" weight="bold" accessibilityRole="header">{title}</Text>
-                {subtitle ? <Text variant="caption" tone="muted">{subtitle}</Text> : null}
-              </View>
-              <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('common.close')} hitSlop={10} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceRaised }}>
-                <Ionicons name="close" size={20} color={t.colors.text} />
-              </Pressable>
-            </View>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[2], gap: t.space[3] }}>
-              {children}
-            </ScrollView>
-            {footer ? <View style={{ paddingHorizontal: t.space[4], paddingBottom: t.space[3], paddingTop: t.space[2], borderTopWidth: 1, borderTopColor: t.colors.border }}>{footer}</View> : null}
-          </SafeAreaView>
-        </KeyboardAvoidingView>
+    <AppSheet visible={visible} title={title} onClose={onClose} footer={footer} keyboard testID={testID}>
+      <View style={{ gap: t.space[3] }}>
+        {subtitle ? <Text variant="caption" tone="muted">{subtitle}</Text> : null}
+        {children}
       </View>
-    </Modal>
+    </AppSheet>
   );
 }
 
@@ -103,7 +80,7 @@ export function ChoiceChips<K extends string>({ options, value, onPick, label, w
 }
 
 /** A big tappable option card (title, help line), for "who can join" style choices. */
-export function OptionCard({ title, body, selected, onPress, icon }: { title: string; body?: string; selected: boolean; onPress: () => void; icon?: string }) {
+export function OptionCard({ title, body, selected, onPress, icon }: { title: string; body?: string; selected: boolean; onPress: () => void; icon?: IconName }) {
   const t = useTheme();
   return (
     <Pressable
@@ -115,7 +92,7 @@ export function OptionCard({ title, body, selected, onPress, icon }: { title: st
       accessibilityState={{ selected }}
       style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[4], borderRadius: 16, borderWidth: selected ? 2 : 1, borderColor: selected ? t.colors.highlight : t.colors.border, backgroundColor: selected ? t.colors.accent : t.colors.surface }}
     >
-      {icon ? <Text variant="heading">{icon}</Text> : null}
+      {icon ? <Icon name={icon} size={24} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight="bold">{title}</Text>
         {body ? <Text variant="caption" tone="muted">{body}</Text> : null}

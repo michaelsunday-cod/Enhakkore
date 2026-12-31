@@ -21,10 +21,13 @@ const ground = () => screen.getByTestId('s').props.style.backgroundColor;
 const checked = () => (['light', 'dark', 'system'] as const).filter((k) => screen.getByTestId(`theme-${k}`).props.accessibilityState.checked);
 
 describe('the choice', () => {
-  it('starts as System, applies at once, and is still there after the app restarts', async () => {
-    expect(savedTheme()).toBe('system');
+  it('starts as Light whatever the phone says, applies at once, and is still there after the app restarts', async () => {
+    expect(savedTheme()).toBe('light');
+    applySavedTheme();
+    expect(native).toHaveBeenLastCalledWith('light');
     const first = await render(<Page />);
-    expect(checked()).toEqual(['system']);
+    expect(checked()).toEqual(['light']);
+    expect(ground()).toBe(palettes.light.surface);
     await fireEvent.press(screen.getByTestId('theme-dark'));
     expect(checked()).toEqual(['dark']);
     expect(ground()).toBe(palettes.dark.surface);
@@ -41,10 +44,11 @@ describe('the choice', () => {
     await fireEvent.press(screen.getByTestId('theme-system'));
     expect(native).toHaveBeenLastCalledWith('auto');
     expect(savedTheme()).toBe('system');
+    expect(store.getString('settings.theme')).toBe('system');
   });
 
-  it('anything unknown in storage follows the phone', () => {
-    for (const bad of ['', 'blue', 'DARK', '{}']) { store.set('settings.theme', bad); expect(savedTheme()).toBe('system'); }
+  it('anything unknown in storage is Light', () => {
+    for (const bad of ['', 'blue', 'DARK', '{}']) { store.set('settings.theme', bad); expect(savedTheme()).toBe('light'); }
   });
 
   it('works when the phone will not save, until the app closes', async () => {
