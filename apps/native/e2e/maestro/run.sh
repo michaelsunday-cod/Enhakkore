@@ -59,7 +59,7 @@ run() {
   [ "$status" -eq 0 ] || failed=1
 }
 run signed-out 0 4
-run signed-in 12 10
+run signed-in 12 14
 # What the app said it did must be what the server has.
 echo "on the server after signing in:" >> "$OUT/details.txt"
 data check >> "$OUT/details.txt" 2>&1 || { echo "A change did not reach the server"; failed=1; }

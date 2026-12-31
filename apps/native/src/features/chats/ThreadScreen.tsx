@@ -184,7 +184,17 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   // A photo from the gallery is looked at first, with room for a message; only Send uploads it.
   const choosePhoto = async () => {
     if (uploading) return;
-    const asset = await pickPhoto();
+    let asset: PickedPhoto | null;
+    try {
+      asset = await pickPhoto();
+    } catch (error) {
+      // The gallery did not open or its answer could not be read: say so, and offer it again.
+      askFirst(tr('chats.photoFailed'), errorMessage(error), [
+        { text: tr('common.cancel'), style: 'cancel' },
+        { text: tr('common.retry'), onPress: () => void choosePhoto() },
+      ]);
+      return;
+    }
     if (!asset) return;
     setPhotoProblem(null);
     setPicked(asset);

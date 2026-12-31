@@ -1,7 +1,7 @@
 /* Buttons, cards and links that led nowhere, to the wrong place, or said nothing when they failed. */
 import { ApiError } from '@enhakkore/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initI18n } from '@/core/i18n';
@@ -133,6 +133,22 @@ describe('requests that can be taken back', () => {
     expect(await screen.findByText(question)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ask-0'));
     await waitFor(() => expect(mockCalls).toHaveBeenCalledWith('activities.leave', 'walk'));
+  });
+
+  it('"You are going" shows only once the server says so; a refusal leaves Join', async () => {
+    mockAnswers['activities.get'] = activity('NONE');
+    let refuse: (e: Error) => void = () => undefined;
+    mockAnswers['activities.join'] = () => new Promise((_, reject) => { refuse = reject; });
+    await show(<ActivityScreen slug="walk" />);
+    await fireEvent.press(await screen.findByTestId('activity-join'));
+    await waitFor(() => expect(mockCalls).toHaveBeenCalledWith('activities.join', 'walk'));
+    expect(screen.queryByText("You're going")).toBeNull();
+    await act(async () => refuse(new ApiError(409, 'closed', 'Joining is closed.')));
+    expect(await screen.findByText('Joining is closed.')).toBeTruthy();
+    expect(screen.queryByText("You're going")).toBeNull();
+    mockAnswers['activities.join'] = () => { mockAnswers['activities.get'] = activity('APPROVED'); return { status: 'APPROVED' }; };
+    await fireEvent.press(screen.getByTestId('activity-join'));
+    expect(await screen.findByText("You're going")).toBeTruthy();
   });
 
   it('a community', async () => {

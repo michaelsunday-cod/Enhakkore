@@ -80,8 +80,14 @@ async function check() {
     return !row || !['ACTIVE', 'PENDING'].includes(row.status);
   };
   const asked = await db.activityParticipant.findFirst({ where: { userId: me.id, activity: { slug: 'sample-sunset-walk' } } });
+  // The photo sent in the trip chat: one message, and its file opens from the server.
+  const photos = await db.message.findMany({ where: { userId: me.id, kind: 'IMAGE' } });
+  const file = photos.length === 1 ? JSON.parse(photos[0].attachments)[0] : null;
+  const opened = file ? await fetch(`http://localhost:4000${new URL(file).pathname}`).catch(() => null) : null;
   const results = {
     'message stored in the trip chat': (await db.message.count({ where: { userId: me.id, body: 'I will be there', conversation: { tripDateId: { not: null } } } })) === 1,
+    'photo sent once, with its words': photos.length === 1 && photos[0].body === 'The view from the top',
+    'the photo opens from the server': !!opened?.ok && (opened.headers.get('content-type') ?? '').startsWith('image/'),
     'friend removed': (await db.connection.count({ where: { addresseeId: me.id, status: 'ACCEPTED' } })) === 0,
     'activity request taken back': !asked || !['REQUESTED', 'APPROVED', 'CONFIRMED', 'WAITLISTED'].includes(asked.status),
     'community request taken back': await left('sample-readers'),

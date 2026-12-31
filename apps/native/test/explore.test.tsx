@@ -195,6 +195,21 @@ describe('Explore', () => {
     expect(within(screen.getByTestId('explore-empty')).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Create & Host', 'See all countries']);
   });
 
+  test.each([
+    ['no activities, some events', [], ['e1'], true, true],
+    ['some activities, no events', ['a1'], [], false, false],
+    ['neither', [], [], true, false],
+    ['both', ['a1'], ['e1'], false, true],
+  ])('the empty panel and the Events row do not depend on each other: %s', async (_name, activities, events, panel, row) => {
+    mockList.mockImplementation(async (q: Record<string, unknown>) => page(q.tab === 'events' ? events.map((id) => card(id, { type: 'EVENT', title: 'Jazz night' })) : q.view ? [] : activities.map((id) => card(id))));
+    await show();
+    if (panel) expect(await screen.findByTestId('explore-empty')).toBeTruthy();
+    if (row) expect(await screen.findByText('Jazz night')).toBeTruthy();
+    if (activities.length) expect(await screen.findByText('Morning run a1')).toBeTruthy();
+    if (!panel) expect(screen.queryByTestId('explore-empty')).toBeNull();
+    if (!row) expect(screen.queryByText('Jazz night')).toBeNull();
+  });
+
   test('times are shown in Tanzania time', () => {
     expect(formatWhen('2026-12-12T04:00:00.000Z')).toMatch(/07:00/);
     expect(formatWhen('not a date')).toBe('');

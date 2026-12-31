@@ -88,6 +88,68 @@ appId: com.enhakkore.app
     visible: ".*I will be there.*"
     timeout: 20000
 - takeScreenshot: 14-trip-chat
+# A photo: leaving the gallery changes nothing, a photo that cannot be sent waits with its
+# words, and trying again sends it once.
+- addMedia:
+    - "sample-photo.jpg"
+- tapOn:
+    id: "chat-photo"
+- extendedWaitUntil:
+    visible: ".*[Pp]hoto taken on.*"
+    timeout: 30000
+- takeScreenshot: 21-gallery
+- pressKey: Back
+- extendedWaitUntil:
+    visible:
+      id: "chat-input"
+    timeout: 20000
+- assertNotVisible:
+    id: "chat-photo-preview"
+- tapOn:
+    id: "chat-photo"
+- extendedWaitUntil:
+    visible: ".*[Pp]hoto taken on.*"
+    timeout: 30000
+- tapOn: ".*[Pp]hoto taken on.*"
+- extendedWaitUntil:
+    visible:
+      id: "chat-photo-preview"
+    timeout: 30000
+- tapOn:
+    id: "chat-photo-caption"
+- inputText: "The view from the top"
+- takeScreenshot: 22-photo-preview
+- setAirplaneMode: enabled
+- tapOn:
+    id: "chat-photo-send"
+- extendedWaitUntil:
+    visible:
+      id: "chat-photo-problem"
+    timeout: 60000
+- assertVisible: "The view from the top"
+- takeScreenshot: 23-photo-not-sent
+- setAirplaneMode: disabled
+# The connection takes a moment to come back.
+- repeat:
+    while:
+      visible:
+        id: "chat-photo-preview"
+    times: 8
+    commands:
+      - tapOn:
+          id: "chat-photo-send"
+          optional: true
+      - extendedWaitUntil:
+          notVisible:
+            id: "chat-photo-preview"
+          timeout: 10000
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: "chat-photo-image"
+    timeout: 30000
+- assertVisible: ".*The view from the top.*"
+- takeScreenshot: 24-photo-sent
 # A friend can be removed, after a question.
 - openLink: "enhakkore://account/friends"
 - extendedWaitUntil:

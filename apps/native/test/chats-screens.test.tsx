@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { initI18n } from '@/core/i18n';
 import { memoryStore, setStoreForTests } from '@/core/storage/store';
 import { canOpenMember } from '@/features/chats/ChatSheet';
@@ -146,6 +146,22 @@ describe('the inbox', () => {
     await waitFor(() => expect(mockChats.respond).toHaveBeenCalledWith('r1', true));
   });
 
+  it('accepting waits for the server, and a refusal leaves the request to answer again', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    let refuse: (e: Error) => void = () => undefined;
+    mockChats.respond.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+    await show(<InboxScreen open="requests" />);
+    await fireEvent.press(await screen.findByText('Accept'));
+    await waitFor(() => expect(mockChats.respond).toHaveBeenCalledTimes(1));
+    expect(mockPush).not.toHaveBeenCalled();
+    await act(async () => refuse(new Error('down')));
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
+    await fireEvent.press(await screen.findByText('Accept'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/chats/direct/r1'));
+    alert.mockRestore();
+  });
+
   it('an empty tab says so with one thing to do; a search with no match can be cleared', async () => {
     await show(<InboxScreen />);
     await screen.findByTestId('chat-row-d-d1');
@@ -246,6 +262,48 @@ describe('a private chat', () => {
     await fireEvent.press(screen.getByTestId('chat-photo-sheet-close'));
     await act(async () => done({ url: PHOTO }));
     expect(mockChats.sendDirect).not.toHaveBeenCalled();
+  });
+
+  it('leaving the gallery without a photo changes nothing', async () => {
+    await open();
+    mockPick.mockResolvedValue(null);
+    await fireEvent.changeText(screen.getByTestId('chat-input'), 'Look');
+    await fireEvent.press(screen.getByTestId('chat-photo'));
+    await waitFor(() => expect(mockPick).toHaveBeenCalled());
+    expect(screen.queryByTestId('chat-photo-preview')).toBeNull();
+    expect(screen.getByTestId('chat-input')).toHaveProp('value', 'Look');
+    expect(mockUpload).not.toHaveBeenCalled();
+  });
+
+  it('a gallery that does not open says so and can be tried again', async () => {
+    await open();
+    mockPick.mockRejectedValueOnce(new Error('refused')).mockResolvedValue({ uri: 'file:///pick.heic', width: 400, height: 300 });
+    await fireEvent.press(screen.getByTestId('chat-photo'));
+    expect(await screen.findByText('Photo not sent')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(await screen.findByTestId('chat-photo-preview')).toBeTruthy();
+    expect(mockPick).toHaveBeenCalledTimes(2);
+  });
+
+  it('while a photo uploads Send waits, then the photo is in the chat', async () => {
+    await open();
+    mockPick.mockResolvedValue({ uri: 'file:///pick.heic', width: 400, height: 300 });
+    let done: (x: { url: string }) => void = () => undefined;
+    mockUpload.mockImplementation(() => new Promise((resolve) => { done = resolve; }));
+    mockChats.sendDirect.mockImplementation(async (_id: string, input: { body: string; clientId: string }) => ({ ...line('m9', 9, { authorId: 'me', mine: true, body: input.body, kind: 'IMAGE', attachments: [PHOTO] }), clientId: input.clientId }));
+    const before = screen.getAllByTestId('chat-photo-image').length;
+    await fireEvent.press(screen.getByTestId('chat-photo'));
+    await fireEvent.changeText(await screen.findByTestId('chat-photo-caption'), 'From the top');
+    await fireEvent.press(screen.getByTestId('chat-photo-send'));
+    await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('chat-photo-send')).toHaveProp('accessibilityState', expect.objectContaining({ busy: true, disabled: true }));
+    await fireEvent.press(screen.getByTestId('chat-photo-send'));
+    expect(mockUpload).toHaveBeenCalledTimes(1);
+    expect(mockChats.sendDirect).not.toHaveBeenCalled();
+    await act(async () => done({ url: PHOTO }));
+    await waitFor(() => expect(mockChats.sendDirect).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('From the top')).toBeTruthy();
+    expect(screen.getAllByTestId('chat-photo-image')).toHaveLength(before + 1);
   });
 
   it('a closed chat offers no reply and no type field', async () => {
