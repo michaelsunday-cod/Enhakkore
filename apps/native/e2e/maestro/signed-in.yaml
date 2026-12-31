@@ -89,9 +89,7 @@ appId: com.enhakkore.app
     timeout: 20000
 - takeScreenshot: 14-trip-chat
 # A photo: leaving the gallery changes nothing, a photo that cannot be sent waits with its
-# words, and trying again sends it once.
-- addMedia:
-    - "sample-photo.jpg"
+# words, and trying again sends it once. run.sh has put the photo in the gallery.
 - tapOn:
     id: "chat-photo"
 - extendedWaitUntil:

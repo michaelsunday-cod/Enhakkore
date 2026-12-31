@@ -30,6 +30,18 @@ echo "network: test server $([ "$server" = 0 ] && echo reachable || echo unreach
 [ "$server" = 0 ] && [ "$outside" != 0 ] || { echo "The emulator is not cut off as it should be"; exit 1; }
 data() { (cd apps/api && node ../native/e2e/maestro/test-data.cjs "$1"); }
 data add || { echo "The made-up people could not be added"; exit 1; }
+# The photo signed-in.yaml sends. The gallery lists it only once Android has read it in,
+# which can take longer than a flow would wait.
+photo=/sdcard/Pictures/sample-photo.jpg
+adb shell mkdir -p /sdcard/Pictures && adb push "$FLOWS/sample-photo.jpg" "$photo" > /dev/null || exit 1
+listed=0
+for _ in $(seq 30); do
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$photo" > /dev/null 2>&1
+  adb shell content query --uri content://media/external/images/media --projection _display_name 2>/dev/null | grep -q sample-photo.jpg && { listed=1; break; }
+  sleep 2
+done
+[ "$listed" = 1 ] || { echo "The gallery never listed the photo"; exit 1; }
+echo "gallery: sample photo listed" | tee -a "$OUT/details.txt"
 adb logcat -c || true
 failed=0
 # run <flow> <first digit of its screenshots> <how many there must be>
