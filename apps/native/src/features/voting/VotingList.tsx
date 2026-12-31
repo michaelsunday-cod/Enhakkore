@@ -1,3 +1,4 @@
+import { useDockSpace } from '@/ui/dock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
@@ -23,6 +24,7 @@ export function usePhaseColors() {
  * the background. No vote counts or rankings here: only campaign facts.
  */
 export function VotingList({ header, q, country }: { header: ReactElement; q: string; country: string }) {
+  const dock = useDockSpace();
   const t = useTheme();
   const { t: tr } = useTranslation();
   const [filter, setFilter] = useState<FilterKey>('all');
@@ -33,7 +35,7 @@ export function VotingList({ header, q, country }: { header: ReactElement; q: st
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[10] }}
+      contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[10] + dock }}
       refreshControl={<PullRefresh refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={t.colors.primary} />}
       keyboardShouldPersistTaps="handled"
       testID="voting-list"

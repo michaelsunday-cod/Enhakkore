@@ -1,3 +1,4 @@
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 /* The agreed Explore top row (logo, Create, Search, account), underlined tabs, country in Filters, and the theme fade. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -19,7 +20,7 @@ jest.mock('@/core/api', () => ({
 }));
 jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status: 'signedOut', user: null }) }));
 const mockPush = jest.fn();
-jest.mock('expo-router', () => { const router = { push: (...a: unknown[]) => mockPush(...a), back: jest.fn(), replace: jest.fn(), canGoBack: () => false }; return { router, useRouter: () => router }; });
+jest.mock('expo-router', () => { const { useEffect } = jest.requireActual('react'); const router = { push: (...a: unknown[]) => mockPush(...a), back: jest.fn(), replace: jest.fn(), canGoBack: () => false }; return { router, useRouter: () => router, useFocusEffect: (run: () => void) => useEffect(run, [run]) }; });
 let mockReduce = false;
 jest.mock('@/ui/motion', () => ({ ...jest.requireActual('@/ui/motion'), useReducedMotion: () => mockReduce }));
 
@@ -40,19 +41,31 @@ afterEach(async () => {
 
 async function showExplore() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await render(<QueryClientProvider client={client}><ExploreScreen /></QueryClientProvider>);
+  await render(<GestureHandlerRootView><QueryClientProvider client={client}><ExploreScreen /></QueryClientProvider></GestureHandlerRootView>);
 }
 
 describe('Explore top row (agreed mockup)', () => {
-  it('shows the Enhakkore logo with Create, Search and the account, and no big title or country button in it', async () => {
+  it('holds the logo, the search, Football, Create and the account, with no app name written out', async () => {
     await showExplore();
-    expect(screen.getByTestId('explore-brand')).toHaveTextContent('Enhakkore');
-    expect(screen.getByTestId('explore-create')).toBeTruthy();
-    expect(screen.getByTestId('explore-search-button')).toBeTruthy();
-    expect(screen.getByTestId('account-button')).toBeTruthy();
-    // Country and search are not in the first row any more.
+    expect(screen.getByTestId('explore-mark')).toBeTruthy();
+    expect(screen.queryByText('Enhakkore')).toBeNull();
+    for (const id of ['explore-search-button', 'explore-football', 'explore-create', 'account-button']) expect(screen.getByTestId(id)).toBeTruthy();
     expect(screen.queryByTestId('explore-country')).toBeNull();
     expect(screen.queryByTestId('explore-search')).toBeNull();
+  });
+
+  it('Football opens the page that was the Predictions tab', async () => {
+    await showExplore();
+    await fireEvent.press(screen.getByLabelText('Football'));
+    expect(mockPush).toHaveBeenCalledWith('/predictions');
+  });
+
+  it('on Recaps only the search, Create and the account can be used', async () => {
+    await showExplore();
+    await fireEvent.press(screen.getByTestId('explore-tab-recaps'));
+    expect(screen.queryByRole('button', { name: 'Football' })).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Explore' })).toBeNull();
+    for (const id of ['explore-search-button', 'explore-create', 'account-button']) expect(screen.getByTestId(id)).toBeOnTheScreen();
   });
 
   it('the profile icon opens your account', async () => {
@@ -80,17 +93,18 @@ describe('Explore top row (agreed mockup)', () => {
     expect(screen.queryByText(/run/)).toBeNull();
   });
 
-  it('Activities, Communities and Events are underlined tabs', async () => {
+  it('Recaps, Activities, Communities and Events in that order, open on Activities', async () => {
     await showExplore();
-    const on = StyleSheet.flatten(screen.getByTestId('explore-tab-activities').props.style);
-    const off = StyleSheet.flatten(screen.getByTestId('explore-tab-events').props.style);
-    expect(on.borderBottomWidth).toBe(3);
-    expect(on.borderColor).not.toBe('transparent');
-    expect(off.borderColor).toBe('transparent');
+    expect(screen.getAllByRole('tab').map((x) => x.props.accessibilityLabel)).toEqual(['Recaps', 'Activities', 'Communities', 'Events']);
+    expect(screen.getByRole('tab', { name: 'Activities' })).toBeSelected();
+    await fireEvent.press(screen.getByTestId('explore-tab-events'));
+    expect(screen.getByRole('tab', { name: 'Events' })).toBeSelected();
+    expect(screen.getByRole('tab', { name: 'Activities' })).not.toBeSelected();
   });
 
   it('the country is chosen from Filters', async () => {
     await showExplore();
+    await fireEvent.press(screen.getByTestId('explore-search-button'));
     await fireEvent.press(screen.getByTestId('explore-filters'));
     expect(screen.getByTestId('explore-country')).toBeTruthy();
     expect(screen.getByLabelText(/Country: Tanzania/)).toBeTruthy();

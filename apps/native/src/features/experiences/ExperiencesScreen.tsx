@@ -1,3 +1,4 @@
+import { useDockSpace } from '@/ui/dock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { PlaceSection } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
@@ -33,6 +34,7 @@ const ICON: Record<PlaceSection, { name: ComponentProps<typeof Ionicons>['name']
 export const openPlace = (slug: string, tab?: 'media') => router.push({ pathname: '/experiences/places/[slug]', params: tab ? { slug, tab } : { slug } });
 
 export function ExperiencesScreen() {
+  const dock = useDockSpace();
   const t = useTheme();
   const { t: tr } = useTranslation();
   const { width } = useWindowDimensions();
@@ -197,7 +199,7 @@ export function ExperiencesScreen() {
         keyExtractor={(p) => p.id}
         numColumns={2}
         columnWrapperStyle={{ gap: t.space[3] }}
-        contentContainerStyle={{ padding: t.space[4], gap: t.space[3] }}
+        contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[4] + dock }}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         renderItem={({ item }) => <Tile place={item} width={tileWidth} />}

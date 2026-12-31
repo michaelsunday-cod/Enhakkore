@@ -1,4 +1,5 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -65,6 +66,7 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
       {/* Every Reanimated animation follows the phone's reduce-motion setting. */}
       <ReducedMotionConfig mode={ReduceMotion.System} />
@@ -103,6 +105,7 @@ export default function RootLayout() {
       ) : null}
       </KeyboardProvider>
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -186,6 +189,8 @@ function RootNavigator() {
           <Stack.Screen name="communities/[slug]" />
           <Stack.Screen name="communities/[slug]/manage" />
           <Stack.Screen name="members/[username]" />
+          {/* A recap grows out of its card, so the page under it stays in sight. */}
+          <Stack.Screen name="recaps/watch" options={{ presentation: 'transparentModal', animation: 'none', gestureEnabled: false, contentStyle: { backgroundColor: 'transparent' }, ...stackStatusBar('light') }} />
           <Stack.Screen name="recaps/new" />
           <Stack.Screen name="recaps/[id]" />
           <Stack.Screen name="study-groups/index" />
@@ -197,6 +202,7 @@ function RootNavigator() {
           <Stack.Screen name="impact/[slug]" />
           <Stack.Screen name="impact/volunteer" />
           <Stack.Screen name="impact/donate" />
+          <Stack.Screen name="predictions/index" />
           <Stack.Screen name="predictions/match/[id]" />
           <Stack.Screen name="clubs/league/[slug]" />
           <Stack.Screen name="clubs/team/[id]" />

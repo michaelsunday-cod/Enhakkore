@@ -1,3 +1,4 @@
+import { pageStretch } from '@/ui/PullRefresh';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -104,7 +105,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
       <OfflineBanner />
       {header}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
+        <ScrollView refreshControl={pageStretch()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
           <HeaderPanel style={{ borderRadius: 16, padding: t.space[5], gap: t.space[2] }}>
             <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
             <Text variant="title" weight="bold" style={{ color: 'white' }}>{tr('listing.privateTrip.hero')}</Text>

@@ -35,7 +35,7 @@ export function MatchScreen({ id }: { id: string }) {
           <Ionicons name="chevron-back" size={26} color={t.colors.text} />
         </Pressable>
         <Text variant="heading" weight="bold" style={{ flex: 1 }} numberOfLines={1}>
-          {data ? `${data.match.home.name} – ${data.match.away.name}` : tr('tabs.predictions')}
+          {data ? `${data.match.home.name} – ${data.match.away.name}` : tr('football.title')}
         </Text>
       </View>
       {!data ? (

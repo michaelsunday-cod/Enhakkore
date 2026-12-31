@@ -52,6 +52,21 @@
     "invite.gone",
     "invite.goneBody",
     "invite.goneSignedOut",
-    "invite.offline"
+    "invite.offline",
+    "explore.viewAll",
+    "explore.aroundYou",
+    "explore.voteNow",
+    "explore.aroundWorld",
+    "explore.comingSoon",
+    "explore.moreToJoin",
+    "explore.yours",
+    "explore.popular",
+    "explore.searchShort",
+    "football.title",
+    "recaps.next",
+    "recaps.reactMore",
+    "recaps.send",
+    "recaps.part",
+    "recaps.watch"
   ]
 }

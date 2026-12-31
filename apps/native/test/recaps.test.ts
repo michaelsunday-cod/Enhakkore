@@ -1,3 +1,4 @@
+import pending from '@/core/i18n/sw-pending.json';
 import type { Recap, RecapPage } from '@enhakkore/api-client';
 import en from '../src/core/i18n/locales/en.json';
 import sw from '../src/core/i18n/locales/sw.json';
@@ -64,7 +65,9 @@ describe('recaps', () => {
   });
 
   test('every recap text exists in English and Swahili', () => {
-    expect(Object.keys(sw.recaps).sort()).toEqual(Object.keys(en.recaps).sort());
+    // Less the ones waiting for the owner's Swahili.
+    const waiting = pending.keys.filter((k) => k.startsWith('recaps.')).map((k) => k.slice(7));
+    expect(Object.keys(sw.recaps).sort()).toEqual(Object.keys(en.recaps).filter((k) => !waiting.includes(k)).sort());
     expect(Object.keys(sw.recaps.ago).sort()).toEqual(Object.keys(en.recaps.ago).sort());
   });
 });

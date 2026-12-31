@@ -6,7 +6,11 @@ import { act, render, screen } from '@testing-library/react-native';
 import { Platform, ScrollView, Text } from 'react-native';
 import { Loader } from '../src/ui/Loader';
 import * as motionModule from '../src/ui/motion';
-import { PullRefresh } from '../src/ui/PullRefresh';
+import { PULL_REST, PullRefresh, pageStretch } from '../src/ui/PullRefresh';
+import type { ReactElement } from 'react';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { getAnimatedStyle } from 'react-native-reanimated';
 
 // The drawing itself happens natively, so the tests watch what it is asked to draw.
 jest.mock('@enhakkore/shared', () => {
@@ -124,11 +128,51 @@ describe('PullRefresh', () => {
     expect(drawn.mock.calls.length).toBe(calls);
   });
 
-  test('Android: the logo sits on the disc only while it reloads', async () => {
+  const pull = async (far: number) => {
+    await act(async () => fireGestureHandler(getByGestureTestId('pull') as never, [{ state: State.BEGAN, translationY: 0 }, { state: State.ACTIVE, translationY: 0 }, { translationY: far / 2 }, { translationY: far }, { state: State.END, translationY: far, velocityY: 0 }] as never));
+  };
+  const android = (ui: ReactElement) => render(<GestureHandlerRootView>{ui}</GestureHandlerRootView>);
+
+  test('Android: no disc over a still page; the logo waits above it, and the page itself opens the gap while it reloads', async () => {
     Platform.OS = 'android';
-    await render(<PullRefresh refreshing={false} tintColor="#123456" progressBackgroundColor="#EEEEEE"><Text>Page</Text></PullRefresh>);
+    jest.useFakeTimers();
+    const onRefresh = jest.fn();
+    const view = await android(page(false, onRefresh));
+    const at = () => (getAnimatedStyle(screen.getByTestId('pull-refresh-page', hidden) as never) as { transform: { translateY: number }[] }).transform[0].translateY;
+    const now = (refreshing: boolean) => view.rerender(<GestureHandlerRootView>{page(refreshing, onRefresh)}</GestureHandlerRootView>);
+    expect(screen.getByTestId('pull-refresh-logo', hidden)).toBeTruthy();
+    // A reload in the background does not move the page.
+    await now(true);
+    await pass(900);
+    expect(at()).toBe(0);
+    await now(false);
+    await pull(420);
+    await now(true);
+    await pass(1500);
+    expect(at()).toBeCloseTo(PULL_REST, 0);
+    await now(false);
+    for (let i = 0; i < 3; i++) await pass(1000);
+    expect(at()).toBeCloseTo(0, 0);
+  });
+
+  test('Android: a page with nothing to reload stretches, with no logo; iPhones need nothing for it', async () => {
+    expect(pageStretch()).toBeUndefined();
+    Platform.OS = 'android';
+    await android(<ScrollView refreshControl={pageStretch()}><Text>Page</Text></ScrollView>);
+    expect(screen.getByTestId('pull-refresh-page', hidden)).toBeTruthy();
     expect(screen.queryByTestId('pull-refresh-logo', hidden)).toBeNull();
-    await screen.rerender(<PullRefresh refreshing progressViewOffset={10} tintColor="#123456" progressBackgroundColor="#EEEEEE"><Text>Page</Text></PullRefresh>);
-    expect(screen.getByTestId('pull-refresh-logo', hidden)).toHaveStyle({ top: 34, height: 40 });
+  });
+
+  test('Android: pulled far and let go, it reloads once; a small pull only springs back', async () => {
+    Platform.OS = 'android';
+    jest.useFakeTimers();
+    const onRefresh = jest.fn();
+    await android(page(false, onRefresh));
+    await pull(40);
+    await pass(1500);
+    expect(onRefresh).not.toHaveBeenCalled();
+    await pull(420);
+    await pass(1500);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 });

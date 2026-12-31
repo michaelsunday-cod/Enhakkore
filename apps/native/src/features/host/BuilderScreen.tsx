@@ -1,3 +1,4 @@
+import { pageStretch } from '@/ui/PullRefresh';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiError } from '@enhakkore/api-client';
 import { formatMoney, missingDetails, type Money } from '@enhakkore/shared';
@@ -336,7 +337,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   if (!option) {
     return (
       <Shell onBack={() => router.back()} title={tr('host.title')}>
-        <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}>
+        <ScrollView refreshControl={pageStretch()} contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}>
           <Text tone="muted">{tr('host.pickKind')}</Text>
           <KindPicker options={options} onPick={(o) => { setF(chooseKind(fRef.current, o, options)); dirty.current = true; }} />
         </ScrollView>
@@ -370,7 +371,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }}>
+        <ScrollView refreshControl={pageStretch()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }}>
           {/* Cover */}
           <Pressable onPress={() => void pickCover()} accessibilityRole="button" accessibilityLabel={f.coverImage ? tr('host.changeCover') : tr('host.addCover')} testID="host-cover" style={{ marginHorizontal: t.space[4], aspectRatio: 16 / 9, borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
             {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : null}

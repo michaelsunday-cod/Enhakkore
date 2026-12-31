@@ -1,3 +1,4 @@
+import { pageStretch } from '@/ui/PullRefresh';
 import { ApiError } from '@enhakkore/api-client';
 import { formatMoney } from '@enhakkore/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -93,7 +94,7 @@ export function TripApplyScreen({ slug }: { slug: string }) {
         </View>
       </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
+        <ScrollView refreshControl={pageStretch()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
           {!trip ? (
             query.isError ? (
               <Card>

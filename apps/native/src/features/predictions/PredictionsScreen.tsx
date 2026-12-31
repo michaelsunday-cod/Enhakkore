@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
-import { AccountButton } from '@/ui/AccountButton';
+import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Segmented } from '../explore/Chips';
 import { ClubsView } from './ClubsView';
@@ -38,25 +38,25 @@ export function PredictionsScreen() {
   // Title and the Predictions | Teams & Clubs switch, the same in both sections.
   const top = (
     <View style={{ gap: t.space[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1] }}>
+        <BackButton />
         <View style={{ flex: 1 }}>
-          <Text variant="title" accessibilityRole="header">{tr('tabs.predictions')}</Text>
+          <Text variant="title" accessibilityRole="header">{tr('football.title')}</Text>
           <Text tone="muted">{section === 'clubs' ? tr('clubs.subtitle') : tr('predictions.subtitle')}</Text>
         </View>
-        <AccountButton />
       </View>
       <Segmented
         items={[['predictions', tr('predictions.section')], ['clubs', tr('clubs.title')]]}
         selected={section}
         onSelect={setSection}
-        label={tr('tabs.predictions')}
+        label={tr('football.title')}
       />
     </View>
   );
 
   if (section === 'clubs')
     return (
-      <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }}>
         <OfflineBanner />
         <ClubsView header={top} />
       </SafeAreaView>
@@ -99,7 +99,7 @@ export function PredictionsScreen() {
     );
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <OfflineBanner />
       <FlatList
         data={list}

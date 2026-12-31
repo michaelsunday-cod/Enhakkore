@@ -1,3 +1,4 @@
+import { useDockSpace } from '@/ui/dock';
 import type { TripListing } from '@enhakkore/api-client';
 import { sized } from '@/core/images';
 import { router } from 'expo-router';
@@ -22,6 +23,7 @@ import { PullRefresh } from '@/ui/PullRefresh';
  * itself; nothing is estimated here.
  */
 export function TravelScreen() {
+  const dock = useDockSpace();
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
   const [tab, setTab] = useState<TravelTab>('upcoming');
@@ -80,7 +82,7 @@ export function TravelScreen() {
       <FlatList
         data={list}
         keyExtractor={(trip) => trip.slug}
-        contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}
+        contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[4] + dock }}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={footer}

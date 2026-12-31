@@ -1,3 +1,4 @@
+import { pageStretch } from '@/ui/PullRefresh';
 import { BRAND_GROUND, ONBOARDING_INTERESTS } from '@enhakkore/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -61,7 +62,7 @@ function GetStarted() {
 
   return (
     <View style={{ flex: 1, backgroundColor: BRAND_GROUND }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: theme.space[5] }} showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={pageStretch()} contentContainerStyle={{ paddingBottom: theme.space[5] }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingTop: insets.top + theme.space[4], paddingBottom: theme.space[6], paddingHorizontal: theme.space[4], alignItems: 'center' }}>
           <WelcomeGround />
           {/* The picture melts into the black the rest of the page stands on. */}

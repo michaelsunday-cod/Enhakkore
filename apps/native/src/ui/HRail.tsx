@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useEffect, useRef, useState, type ComponentRef
 import { ScrollView, type LayoutChangeEvent, type LayoutRectangle, type ScrollViewProps } from 'react-native';
 import { useGutter } from './layout';
 import { useReducedMotion } from './motion';
+import { SideStretch } from './SideStretch';
 import { useTheme } from './theme';
 
 /** What a ref on HRail points at: its ScrollView. */
@@ -89,6 +90,7 @@ export const HRail = forwardRef<HRailHandle, HRailProps>(function HRail(
   }, [spanX, spanWidth, viewport, content, gutter, reduce]);
 
   return (
+    <SideStretch>
     <ScrollView
       ref={attach}
       horizontal
@@ -114,6 +116,7 @@ export const HRail = forwardRef<HRailHandle, HRailProps>(function HRail(
     >
       {children}
     </ScrollView>
+    </SideStretch>
   );
 });
 

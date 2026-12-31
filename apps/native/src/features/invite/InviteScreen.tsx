@@ -1,3 +1,4 @@
+import { pageStretch } from '@/ui/PullRefresh';
 import { ApiError } from '@enhakkore/api-client';
 import { BRAND_GROUND, appRouteFor, formatInZone, formatMoney, inviteAnswer, inviteCalls, inviteCard, inviteFaces, invitedPage, type InviteCard, type InviteTarget, type Money } from '@enhakkore/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -223,7 +224,7 @@ function Ground({ picture, children }: { picture: string | null; children: React
           <GradientFill stops={[{ offset: 0, color: BRAND_GROUND, opacity: 0.15 }, { offset: 0.24, color: BRAND_GROUND, opacity: 0.3 }, { offset: 0.44, color: BRAND_GROUND, opacity: 0.72 }, { offset: 1, color: BRAND_GROUND, opacity: 0.82 }]} />
         </Animated.View>
       ) : null}
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: uri ? 'flex-end' : 'center', alignItems: 'center', paddingTop: uri ? height * 0.3 : insets.top + t.space[6], paddingBottom: insets.bottom + t.space[4], paddingHorizontal: t.space[5] }}>
+      <ScrollView refreshControl={pageStretch()} contentContainerStyle={{ flexGrow: 1, justifyContent: uri ? 'flex-end' : 'center', alignItems: 'center', paddingTop: uri ? height * 0.3 : insets.top + t.space[6], paddingBottom: insets.bottom + t.space[4], paddingHorizontal: t.space[5] }}>
         <Animated.View entering={reduce ? undefined : FadeInUp.duration(380)} style={{ width: '100%', maxWidth: 440, alignItems: 'center', gap: t.space[2] }}>
           {uri ? null : <View style={{ marginBottom: t.space[5] }}><BrandMark size={88} /></View>}
           {children}

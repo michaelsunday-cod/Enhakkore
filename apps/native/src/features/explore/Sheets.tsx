@@ -86,15 +86,15 @@ export interface FilterValues {
   city: string;
   from: string;
   past: boolean;
-  /** What the list shows: '' is the usual list (Discover, or All events); else 'upcoming', 'recaps' or 'voting'. */
+  /** What the list shows: '' is the usual list (Discover, or All events); else 'upcoming' or 'voting'. */
   show: string;
 }
 
 export const NO_FILTERS: FilterValues = { city: '', from: '', past: false, show: '' };
 
 /** The "Show" choices for a tab, first one the default. Communities have none. */
-export function showOptions(tab: 'activities' | 'communities' | 'events', tr: (k: string) => string, searching = false): { key: string; label: string }[] {
-  if (tab === 'activities') return [{ key: '', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }, ...(searching ? [] : [{ key: 'recaps', label: tr('recaps.title') }])];
+export function showOptions(tab: 'activities' | 'communities' | 'events', tr: (k: string) => string): { key: string; label: string }[] {
+  if (tab === 'activities') return [{ key: '', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }];
   if (tab === 'events') return [{ key: '', label: tr('voting.allEvents') }, { key: 'voting', label: tr('voting.tab') }];
   return [];
 }
@@ -127,7 +127,6 @@ export function FiltersSheet({
   values,
   onApply,
   onClose,
-  searching = false,
 }: {
   visible: boolean;
   tab: 'activities' | 'communities' | 'events';
@@ -139,8 +138,6 @@ export function FiltersSheet({
   values: FilterValues;
   onApply: (values: FilterValues) => void;
   onClose: () => void;
-  /** Inside search: Recaps cannot be searched, so it is not offered. */
-  searching?: boolean;
 }) {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
@@ -153,9 +150,7 @@ export function FiltersSheet({
     () => [{ key: '', label: tr('explore.anyDate') }, ...Array.from({ length: 14 }, (_, i) => ({ key: isoDay(i), label: dayLabel(isoDay(i), tr, i18n.language) }))],
     [tr, i18n.language],
   );
-  const shows = showOptions(tab, tr, searching);
-  // Recaps are a feed of past moments: city and date do not apply to them.
-  const recaps = tab === 'activities' && draft.show === 'recaps';
+  const shows = showOptions(tab, tr);
   const heading = (text: string) => (
     <Text variant="label" tone="muted" accessibilityRole="header">
       {text}
@@ -188,17 +183,15 @@ export function FiltersSheet({
             </Pressable>
           </View>
         ) : null}
-        {recaps ? null : (
-          <View style={{ gap: t.space[2] }} testID="filters-city">
-            {heading(tr('explore.city'))}
-            {countryChosen ? (
-              <Chips label={tr('explore.city')} selected={draft.city} onSelect={(city) => setDraft({ ...draft, city })} items={[{ key: '', label: tr('explore.allCities') }, ...cities.map((c) => ({ key: c.name, label: c.name, count: c.count }))]} />
-            ) : (
-              <Text tone="muted">{tr('explore.pickCountryFirst')}</Text>
-            )}
-          </View>
-        )}
-        {tab !== 'communities' && !recaps ? (
+        <View style={{ gap: t.space[2] }} testID="filters-city">
+          {heading(tr('explore.city'))}
+          {countryChosen ? (
+            <Chips label={tr('explore.city')} selected={draft.city} onSelect={(city) => setDraft({ ...draft, city })} items={[{ key: '', label: tr('explore.allCities') }, ...cities.map((c) => ({ key: c.name, label: c.name, count: c.count }))]} />
+          ) : (
+            <Text tone="muted">{tr('explore.pickCountryFirst')}</Text>
+          )}
+        </View>
+        {tab !== 'communities' ? (
           <View style={{ gap: t.space[2] }} testID="filters-date">
             {heading(tr('explore.fromDate'))}
             <Chips label={tr('explore.fromDate')} selected={draft.from} onSelect={(from) => setDraft({ ...draft, from })} items={days} />

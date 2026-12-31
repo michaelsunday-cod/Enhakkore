@@ -16,7 +16,7 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { passWhen } from '../bookings/data';
 import { bundleUsable, isRepeat, offlineCheck, saveBundle, saveQueue, savedBundle, savedQueue, toBase64Url, toneForResult } from './logic';
 import { Loader } from '@/ui/Loader';
-import { PullRefresh } from '@/ui/PullRefresh';
+import { PullRefresh, pageStretch } from '@/ui/PullRefresh';
 
 interface Shown {
   result: ScanResult;
@@ -242,7 +242,7 @@ function ScanView({ listing }: { listing: ScannableListing }) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }} keyboardShouldPersistTaps="handled" testID="scan-view">
+      <ScrollView refreshControl={pageStretch()} contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }} keyboardShouldPersistTaps="handled" testID="scan-view">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3] }}>
           <Text tone="muted" style={{ flex: 1 }} testID="scan-counts">
             {counts ? tr('scanner.counts', { done: counts.checkedIn, total: counts.total }) : ' '}

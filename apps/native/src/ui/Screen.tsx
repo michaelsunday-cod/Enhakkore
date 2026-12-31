@@ -6,7 +6,7 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { OfflineBanner } from './Banner';
 import { GutterContext, gutterFor } from './layout';
 import { useTheme } from './theme';
-import { PullRefresh, type PullRefreshProps } from './PullRefresh';
+import { PullRefresh, pageStretch, type PullRefreshProps } from './PullRefresh';
 
 /**
  * 'scroll': the content scrolls, padded by the gutter (the default).
@@ -99,7 +99,8 @@ export function Screen({
     const scrollProps = {
       testID,
       keyboardShouldPersistTaps: 'handled' as const,
-      refreshControl,
+      // Nothing to reload: the page still gives at its ends.
+      refreshControl: refreshControl ?? pageStretch(),
       contentContainerStyle: [padded, { flexGrow: 1 }, column],
     };
     // On phones the focused field is kept 24 points clear of the keyboard. Browsers already

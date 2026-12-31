@@ -293,7 +293,16 @@
     "save": "Save {{title}}",
     "unsave": "Remove {{title}} from saved",
     "emptyTitleIn": "No {{what}} in {{where}} yet.",
-    "recentSearches": "Recent searches"
+    "recentSearches": "Recent searches",
+    "viewAll": "View all",
+    "aroundYou": "Around you",
+    "voteNow": "Vote now",
+    "aroundWorld": "Around the world",
+    "comingSoon": "Coming soon",
+    "moreToJoin": "More to join",
+    "yours": "Yours",
+    "popular": "Popular",
+    "searchShort": "Search"
   },
   "chats": {
     "title": "Chats",
@@ -1318,7 +1327,12 @@
     "restoreTitle": "Put this recap back?",
     "restoreBody": "Members will be able to see it again.",
     "restored": "Put back. Members can see it again.",
-    "hiddenByModerator": "Hidden from members by a moderator."
+    "hiddenByModerator": "Hidden from members by a moderator.",
+    "next": "Next: {{title}}",
+    "reactMore": "Choose a reaction",
+    "send": "Send",
+    "part": "Part {{n}} of {{total}}",
+    "watch": "Open {{name}}’s recap"
   },
   "studyGroups": {
     "title": "Study groups",
@@ -2285,5 +2299,8 @@
     "goneBody": "It may have ended, or part of the link is missing. Ask the person who sent it for a new one.",
     "goneSignedOut": "It may have ended, or it is only for some members. If you have an account, sign in and open it again.",
     "offline": "We could not open the invitation"
+  },
+  "football": {
+    "title": "Football"
   }
 }

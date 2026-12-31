@@ -1,3 +1,4 @@
+import { pageStretch } from '@/ui/PullRefresh';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NiaResult, SaveType } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -144,7 +145,7 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView ref={scroll} contentContainerStyle={{ padding: t.space[3], gap: t.space[3] }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
+        <ScrollView refreshControl={pageStretch()} ref={scroll} contentContainerStyle={{ padding: t.space[3], gap: t.space[3] }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
           {config.isError ? (
             <Card>
               <Text>{errorMessage(config.error)}</Text>

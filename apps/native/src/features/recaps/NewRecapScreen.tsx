@@ -1,3 +1,4 @@
+import { pageStretch } from '@/ui/PullRefresh';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -126,7 +127,7 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
         <Card style={{ margin: t.space[4] }}><Text>{can.data?.reason ?? (can.error ? errorMessage(can.error) : tr('recaps.compose.notAllowed'))}</Text></Card>
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}>
+          <ScrollView refreshControl={pageStretch()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
               {items.map((i) => (
                 <View key={i.local} style={{ width: 96, height: 96, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' }}>

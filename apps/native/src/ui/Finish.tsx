@@ -1,3 +1,4 @@
+import { pageStretch } from './PullRefresh';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -103,7 +104,7 @@ export function Finish({ outcome, title, body, facts = [], children, primary, ot
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID={testID}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.layout.gutter, paddingVertical: t.space[6], gap: t.space[6], maxWidth: t.layout.maxContent }]}>
+      <ScrollView refreshControl={pageStretch()} contentContainerStyle={[styles.content, { paddingHorizontal: t.layout.gutter, paddingVertical: t.space[6], gap: t.space[6], maxWidth: t.layout.maxContent }]}>
         <Animated.View aria-hidden testID={`${testID}-${outcome}`} style={[styles.circle, { backgroundColor: done ? t.colors.success : t.colors.surfaceRaised }, circleStyle]}>
           {done ? (
             <View style={{ width: TICK, height: TICK }}>

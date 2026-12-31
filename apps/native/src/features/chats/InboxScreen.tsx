@@ -1,3 +1,4 @@
+import { useDockSpace } from '@/ui/dock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -30,6 +31,7 @@ const PREFETCH_TOP = 6;
  * newest first, updated live.
  */
 export function InboxScreen() {
+  const dock = useDockSpace();
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
   const qc = useQueryClient();
@@ -135,7 +137,7 @@ export function InboxScreen() {
         <FlatList
           data={rows}
           keyExtractor={(r) => r.key}
-          contentContainerStyle={{ padding: t.space[4], gap: t.space[1], flexGrow: 1 }}
+          contentContainerStyle={{ padding: t.space[4], gap: t.space[1], flexGrow: 1, paddingBottom: t.space[4] + dock }}
           refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
           ListHeaderComponent={
             <View style={{ gap: t.space[3] }}>

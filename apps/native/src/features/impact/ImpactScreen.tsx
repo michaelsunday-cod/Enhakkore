@@ -1,3 +1,4 @@
+import { useDockSpace } from '@/ui/dock';
 import type { ImpactProject } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
@@ -26,6 +27,7 @@ const WSC_INSTAGRAM = 'https://www.instagram.com/_wsc2022';
  * website on iPhone (see openDonate); Volunteer is a form in the app.
  */
 export function ImpactScreen() {
+  const dock = useDockSpace();
   const t = useTheme();
   const { t: tr } = useTranslation();
   const projects = useProjects();
@@ -83,7 +85,7 @@ export function ImpactScreen() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <OfflineBanner />
-      <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[5], paddingBottom: t.space[8] }} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} testID="impact-list">
+      <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[5], paddingBottom: t.space[8] + dock }} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} testID="impact-list">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text variant="title" accessibilityRole="header">{tr('tabs.impact')}</Text>

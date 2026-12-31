@@ -20,6 +20,7 @@ import type { IconName } from '../src/ui/Icon';
 import { REGISTRY } from '../src/ui/icons/registry';
 import * as motionModule from '../src/ui/motion';
 import * as tabBarModule from '../src/ui/TabBar';
+import { DOCK } from '../src/ui/dock';
 import { TAB_LABEL_MAX_SCALE, TabBar, tabIcon } from '../src/ui/TabBar';
 import { ToastProvider } from '../src/ui/Toast';
 import { buildTheme } from '../src/ui/theme';
@@ -75,16 +76,15 @@ const hidden = { includeHiddenElements: true };
 const setWindow = (width: number, fontScale = 1) =>
   Dimensions.set({ window: { ...phoneWindow, width, fontScale }, screen: { ...phoneScreen, width, fontScale } });
 
-/** The six tabs as app/(tabs)/_layout.tsx declares them. */
+/** The five tabs as app/(tabs)/_layout.tsx declares them. */
 const TABS: { name: string; label: string; icon: IconName }[] = [
   { name: 'index', label: 'tabs.explore', icon: 'compass' },
   { name: 'experiences', label: 'tabs.experiences', icon: 'map-pin' },
   { name: 'chats', label: 'tabs.chats', icon: 'message-circle' },
   { name: 'travel', label: 'tabs.travel', icon: 'plane' },
   { name: 'impact', label: 'tabs.impact', icon: 'hand-heart' },
-  { name: 'predictions', label: 'tabs.predictions', icon: 'target' },
 ];
-const ENGLISH = ['Explore', 'Experiences', 'Chats', 'Travel', 'Impact', 'Predictions'];
+const ENGLISH = ['Explore', 'Experiences', 'Chats', 'Travel', 'Impact'];
 const ROUTES = TABS.map(({ name }) => ({ key: `${name}-1`, name }));
 const INSETS = { top: 0, right: 0, bottom: 34, left: 0 };
 type Options = Partial<BottomTabNavigationOptions>;
@@ -130,24 +130,25 @@ const tabNames = () => screen.getAllByRole('tab').map((tab) => tab.props.accessi
 const pill = () => screen.getByTestId('tab-indicator', hidden);
 
 describe('TabBar', () => {
-  test('six tabs in order, each a tab named by its translated label, with testID tab-<route>', async () => {
+  test('five tabs in order, each a tab named by its translated label, with testID tab-<route>', async () => {
     await mountBar();
     expect(tabNames()).toEqual(ENGLISH);
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.testID)).toEqual(['tab-index', 'tab-experiences', 'tab-chats', 'tab-travel', 'tab-impact', 'tab-predictions']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.testID)).toEqual(['tab-index', 'tab-experiences', 'tab-chats', 'tab-travel', 'tab-impact']);
     for (const name of ENGLISH) expect(screen.getByText(name)).toBeOnTheScreen();
     // A tab list is a container, not one accessibility element, so role queries skip it.
     expect(screen.getByTestId('tab-list').props.accessibilityRole).toBe('tablist');
   });
 
-  test('in the page flow on midnight with a hairline on top: 64 high plus the bottom safe area', async () => {
+  test('a rounded dock that floats over the page, clear of the phone\'s bottom edge, and takes no touches around itself', async () => {
     await mountBar();
     const bar = screen.getByTestId('tab-bar');
-    expect(bar).toHaveStyle({ height: theme.layout.tabBarHeight + INSETS.bottom, paddingBottom: INSETS.bottom, backgroundColor: c.tabBar, borderTopWidth: 1, borderTopColor: c.border });
-    expect(flat(bar.props.style).position).toBeUndefined();
-    expect(screen.getByTestId('tab-list')).toHaveStyle({ maxWidth: theme.layout.maxContent, flexDirection: 'row' });
+    expect(bar).toHaveStyle({ position: 'absolute', bottom: 0, height: DOCK.height + INSETS.bottom, paddingBottom: INSETS.bottom });
+    expect(flat(bar.props.style).backgroundColor).toBeUndefined();
+    expect(bar.props.pointerEvents).toBe('box-none');
+    expect(screen.getByTestId('tab-dock')).toHaveStyle({ backgroundColor: c.tabBar, borderRadius: 24, maxWidth: theme.layout.maxContent });
   });
 
-  test('the chosen tab follows the route: selected, gold, and drawn with the thicker stroke', async () => {
+  test('the chosen tab follows the route: selected, gold, filled in, and drawn with the thicker stroke', async () => {
     // The drawings are function components; typed as plain functions so jest can watch two of them.
     const drawings = REGISTRY as unknown as Record<IconName, (props: { size: number; color: string; strokeWidth: number }) => ReactNode>;
     const compass = jest.spyOn(drawings, 'compass');
@@ -160,7 +161,7 @@ describe('TabBar', () => {
     expect(screen.getByRole('tab', { name: 'Explore' })).not.toBeSelected();
     expect(screen.getByText('Chats')).toHaveStyle({ color: c.tabActive });
     expect(screen.getByText('Explore')).toHaveStyle({ color: c.tabInactive });
-    expect(chats.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ size: theme.layout.icon.lg, color: c.tabActive, strokeWidth: theme.layout.icon.strokeActive }));
+    expect(chats.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ size: theme.layout.icon.lg, color: c.tabActive, fill: c.tabActive, strokeWidth: theme.layout.icon.strokeActive }));
     expect(compass.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ size: theme.layout.icon.lg, color: c.tabInactive, strokeWidth: theme.layout.icon.stroke }));
 
     await view.rerender(bar(4));
@@ -204,47 +205,45 @@ describe('TabBar', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  test('the soft gold pill sits behind the chosen icon and springs to a newly chosen tab', async () => {
+  // 530 points shared by five tabs, the long name taking 1.3 shares: 100, 130, 100, 100, 100.
+  test('the soft pill sits behind the whole chosen tab and springs to a newly chosen one', async () => {
     jest.useFakeTimers();
     await mountBar();
-    // 360 points across six tabs: 60 each, so the pill is 52 wide and 4 in from its tab's edge.
-    await fireEvent(screen.getByTestId('tab-list'), 'layout', laidOut(360));
+    await fireEvent(screen.getByTestId('tab-list'), 'layout', laidOut(530));
     expect(isHiddenFromAccessibility(pill())).toBe(true);
-    expect(pill()).toHaveStyle({ width: 52, height: 32, top: theme.space[2], borderRadius: theme.radius.pill, backgroundColor: c.goldSoft });
+    expect(pill()).toHaveStyle({ top: 0, bottom: 0, backgroundColor: c.goldSoft });
     await advance(16);
-    expectAnimated(pill()).toHaveAnimatedStyle({ transform: [{ translateX: 4 }] });
+    expectAnimated(pill()).toHaveAnimatedStyle({ width: 100, transform: [{ translateX: 0 }] });
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Travel' }));
     await advance(60);
     const midway = animatedNow(pill()).transform![0].translateX!;
-    expect(midway).toBeGreaterThan(4);
-    expect(midway).toBeLessThan(184);
+    expect(midway).toBeGreaterThan(0);
+    expect(midway).toBeLessThan(330);
     await advance(600);
-    expectAnimated(pill()).toHaveAnimatedStyle({ transform: [{ translateX: 3 * 60 + 4 }] });
+    expectAnimated(pill()).toHaveAnimatedStyle({ width: 100, transform: [{ translateX: 330 }] });
   });
 
   test('with reduced motion the pill jumps straight to the new tab', async () => {
     jest.useFakeTimers();
     reduceMotion();
     await mountBar();
-    await fireEvent(screen.getByTestId('tab-list'), 'layout', laidOut(360));
-    await fireEvent.press(screen.getByRole('tab', { name: 'Predictions' }));
+    await fireEvent(screen.getByTestId('tab-list'), 'layout', laidOut(530));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Experiences' }));
     await advance(16);
-    expectAnimated(pill()).toHaveAnimatedStyle({ transform: [{ translateX: 5 * 60 + 4 }] });
-    expect(screen.getByRole('tab', { name: 'Predictions' })).toBeSelected();
+    expectAnimated(pill()).toHaveAnimatedStyle({ width: 130, transform: [{ translateX: 100 }] });
+    expect(screen.getByRole('tab', { name: 'Experiences' })).toBeSelected();
   });
 
   test('a new width alone moves the pill without a glide', async () => {
     jest.useFakeTimers();
     await mountBar({ initial: 2 });
-    await fireEvent(screen.getByTestId('tab-list'), 'layout', laidOut(360));
+    await fireEvent(screen.getByTestId('tab-list'), 'layout', laidOut(530));
     await advance(16);
-    expectAnimated(pill()).toHaveAnimatedStyle({ transform: [{ translateX: 2 * 60 + 4 }] });
-    await fireEvent(screen.getByTestId('tab-list'), 'layout', laidOut(720));
+    expectAnimated(pill()).toHaveAnimatedStyle({ transform: [{ translateX: 230 }] });
+    await fireEvent(screen.getByTestId('tab-list'), 'layout', laidOut(1060));
     await advance(16);
-    // 120-point tabs: the full 56-point pill, 32 in from the edge of the third tab.
-    expectAnimated(pill()).toHaveAnimatedStyle({ transform: [{ translateX: 2 * 120 + 32 }] });
-    expect(pill()).toHaveStyle({ width: 56 });
+    expectAnimated(pill()).toHaveAnimatedStyle({ width: 200, transform: [{ translateX: 460 }] });
   });
 
   test('labels are 11 points and never shrink below 10 to fit', async () => {
@@ -262,7 +261,7 @@ describe('TabBar', () => {
   test('on phones narrower than 375 the labels are 10 points', async () => {
     setWindow(360);
     await mountBar();
-    const label = screen.getByText('Predictions');
+    const label = screen.getByText('Experiences');
     expect(label).toHaveStyle({ fontSize: typeScale.tabLabel.minSize });
     expect(label.props.minimumFontScale).toBe(1);
   });
@@ -336,14 +335,13 @@ const TAB_ROUTES = {
   '(tabs)/chats': stub('Chats'),
   '(tabs)/travel': stub('Travel'),
   '(tabs)/impact': stub('Impact'),
-  '(tabs)/predictions': stub('Predictions'),
 };
 
 describe('tabs layout', () => {
-  test('the same six routes in the same order, with English names; Explore first and chosen', async () => {
+  test('the same five routes in the same order, with English names; Explore first and chosen', async () => {
     await renderRouter(TAB_ROUTES, { initialUrl: '/' });
     expect(tabNames()).toEqual(ENGLISH);
-    expect(screen.getAllByRole('tab').map((tab) => tab.props.testID)).toEqual(['tab-index', 'tab-experiences', 'tab-chats', 'tab-travel', 'tab-impact', 'tab-predictions']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.props.testID)).toEqual(['tab-index', 'tab-experiences', 'tab-chats', 'tab-travel', 'tab-impact']);
     expect(screen.getByRole('tab', { name: 'Explore' })).toBeSelected();
     expect(screen.getByText('Explore screen')).toBeOnTheScreen();
   });
@@ -355,10 +353,6 @@ describe('tabs layout', () => {
     expect(screen.getByRole('tab', { name: 'Travel' })).toBeSelected();
     expect(screen.getByRole('tab', { name: 'Explore' })).not.toBeSelected();
     expect(screen.getByText('Travel screen')).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Predictions' }));
-    expect(app.getPathname()).toBe('/predictions');
-    expect(screen.getByRole('tab', { name: 'Predictions' })).toBeSelected();
   });
 
   test('a link straight to a tab opens with that tab chosen', async () => {
@@ -371,7 +365,7 @@ describe('tabs layout', () => {
     initI18n('sw');
     try {
       await renderRouter(TAB_ROUTES, { initialUrl: '/' });
-      expect(tabNames()).toEqual(['Gundua', 'Matukio', 'Gumzo', 'Safari', 'Athari', 'Utabiri']);
+      expect(tabNames()).toEqual(['Gundua', 'Matukio', 'Gumzo', 'Safari', 'Athari']);
     } finally {
       // Switching back re-renders the mounted tabs, so let React finish that inside act().
       await act(async () => {
@@ -385,7 +379,7 @@ describe('tabs layout', () => {
     await renderRouter(TAB_ROUTES, { initialUrl: '/' });
     const props = bar.mock.calls.at(-1)![0];
     const options = Object.values(props.descriptors).map((d) => d.options);
-    expect(options).toHaveLength(6);
+    expect(options).toHaveLength(5);
     for (const o of options) {
       expect(o).toEqual(expect.objectContaining({ headerShown: false, animation: 'fade', tabBarHideOnKeyboard: true }));
       expect(o.transitionSpec).toEqual(expect.objectContaining({ animation: 'timing', config: expect.objectContaining({ duration: theme.motion.duration.page }) }));
@@ -403,7 +397,7 @@ describe('tabs layout', () => {
   test('toasts float just above the bar while the tabs are on screen', async () => {
     await renderRouter(TAB_ROUTES, { initialUrl: '/', wrapper: ({ children }: { children: ReactNode }) => <ToastProvider>{children}</ToastProvider> });
     // Safe area 0 (test default) + the bar + 12 points of air.
-    expect(screen.getByTestId('toast-host', hidden)).toHaveStyle({ bottom: theme.layout.tabBarHeight + 12 });
+    expect(screen.getByTestId('toast-host', hidden)).toHaveStyle({ bottom: DOCK.height + DOCK.gap + 12 });
   });
 });
 

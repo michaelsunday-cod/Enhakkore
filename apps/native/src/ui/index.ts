@@ -72,7 +72,11 @@ export { ActionSheet, type SheetAction } from './ActionSheet';
 export { Logo, BrandMark, Wordmark } from './Logo';
 export { BrandIntro, INTRO_GLIDE, INTRO_MARK, INTRO_PLAY } from './BrandIntro';
 export { Loader, type LoaderProps } from './Loader';
-export { PullRefresh, type PullRefreshProps } from './PullRefresh';
+export { PullRefresh, pageStretch, type PullRefreshProps } from './PullRefresh';
+export { SectionPager, pageAfter, type SectionPagerProps } from './SectionPager';
+export { SectionTabs } from './SectionTabs';
+export { SideStretch } from './SideStretch';
+export { DOCK, dockBottom, useDockSpace } from './dock';
 
 // The phone's clock and signs, following the app's theme.
 export { IntroShowing, barStyleFor, stackStatusBar, useBarStyle, type BarStyle } from './statusBar';

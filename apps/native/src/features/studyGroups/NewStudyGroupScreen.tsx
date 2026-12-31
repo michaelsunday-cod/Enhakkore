@@ -1,3 +1,4 @@
+import { pageStretch } from '@/ui/PullRefresh';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -113,7 +114,7 @@ export function NewStudyGroupScreen() {
         ))}
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
+        <ScrollView refreshControl={pageStretch()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
           <HeaderPanel style={{ borderRadius: 16, padding: t.space[5], gap: t.space[2] }}>
             <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr(`listing.newGroup.kicker.${step}`).toUpperCase()}</Text>
             <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr(`listing.newGroup.title.${step}`)}</Text>
