@@ -24,7 +24,8 @@ jest.mock('@/core/api', () => ({ get api() { return { chats: mockChats }; } }));
 
 const mockPick = jest.fn();
 const mockUpload = jest.fn();
-jest.mock('@/features/chats/pickPhoto', () => ({ pickPhoto: (...a: unknown[]) => mockPick(...a), preparePhoto: async (asset: { uri: string }) => asset.uri }));
+const mockPrepare = jest.fn();
+jest.mock('@/features/chats/pickPhoto', () => ({ pickPhoto: (...a: unknown[]) => mockPick(...a), preparePhoto: (...a: unknown[]) => mockPrepare(...a) }));
 jest.mock('@/core/upload', () => ({ uploadFile: (...a: unknown[]) => mockUpload(...a) }));
 
 const PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/enhakkore/chat-media/abc.jpg';
@@ -45,6 +46,7 @@ beforeAll(() => initI18n('en'));
 beforeEach(() => {
   setStoreForTests(memoryStore());
   jest.clearAllMocks();
+  mockPrepare.mockImplementation(async (asset: { uri: string }) => asset.uri);
   mockChats.direct.mockImplementation(async (box: string) => ({ items: box === 'requests' ? [summary('r1', { requestStatus: 'PENDING', incomingRequest: true })] : [summary('d1', { unread: 3, lastMessage: { mine: false, preview: '[voice]', createdAt: at(5) } })], counts: { requests: 1, unread: 3 } }));
   mockChats.groups.mockResolvedValue({ items: [groupRow()] });
 });
@@ -261,6 +263,25 @@ describe('a private chat', () => {
     await fireEvent.press(screen.getByTestId('chat-photo-send'));
     await waitFor(() => expect(mockChats.sendDirect).toHaveBeenCalledWith('d1', expect.objectContaining({ body: 'Look at this', attachments: [PHOTO] })));
     expect(screen.getByTestId('chat-input')).toHaveProp('value', '');
+  });
+
+  it('a chosen photo is made ready at once, without being uploaded; one that failed is made ready again on the next Send', async () => {
+    mockChats.directThread.mockResolvedValue(thread([line('m1', 1)]));
+    mockPick.mockResolvedValue({ uri: 'file:///pick.jpg', width: 1200, height: 800 });
+    mockPrepare.mockRejectedValueOnce(new Error('no room'));
+    await show(<ThreadScreen kind="direct" id="d1" />);
+    await fireEvent.press(await screen.findByTestId('chat-photo'));
+    await screen.findByTestId('chat-photo-preview');
+    expect(mockPrepare).toHaveBeenCalledTimes(1);
+    expect(mockUpload).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('chat-photo-send'));
+    await screen.findByTestId('chat-photo-problem');
+    expect(mockUpload).not.toHaveBeenCalled();
+    mockUpload.mockResolvedValue({ url: PHOTO, bytes: 9 });
+    mockChats.sendDirect.mockResolvedValue(line('m2', 2, { authorId: 'me', mine: true, kind: 'IMAGE', attachments: [PHOTO] }));
+    await fireEvent.press(screen.getByTestId('chat-photo-send'));
+    await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(1));
+    expect(mockPrepare).toHaveBeenCalledTimes(2);
   });
 
   it('a photo closed while it uploads is not sent', async () => {

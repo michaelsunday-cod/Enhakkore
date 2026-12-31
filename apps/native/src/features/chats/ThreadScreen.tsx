@@ -181,6 +181,16 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     setReplying(null);
   };
 
+  /** The photo made smaller on the phone while its owner looks at it, so Send only has to upload. */
+  const readied = useRef<{ photo: PickedPhoto; file: Promise<string> } | null>(null);
+  const makeReady = (photo: PickedPhoto) => {
+    const file = preparePhoto(photo);
+    // A problem is told when Send is tapped, not before.
+    file.catch(() => undefined);
+    readied.current = { photo, file };
+    return file;
+  };
+
   // A photo from the gallery is looked at first, with room for a message; only Send uploads it.
   const choosePhoto = async () => {
     if (uploading) return;
@@ -197,6 +207,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     }
     if (!asset) return;
     setPhotoProblem(null);
+    makeReady(asset);
     setPicked(asset);
   };
   /** Which try is running: closing the sheet moves it on, so a photo taken back is never sent. */
@@ -212,7 +223,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     setUploading(true);
     setPhotoProblem(null);
     try {
-      const uri = await preparePhoto(picked);
+      const uri = await (readied.current?.photo === picked ? readied.current.file : makeReady(picked));
       if (run !== photoTry.current) return;
       const stored = await uploadFile('CHAT_MEDIA', { uri, type: 'image/jpeg', name: 'photo.jpg', size: 0 });
       if (run !== photoTry.current) return;
@@ -222,6 +233,8 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
       closePhoto();
     } catch (error) {
       if (run !== photoTry.current) return;
+      // The next try starts from the photo itself.
+      readied.current = null;
       setPhotoProblem(errorMessage(error));
       setUploading(false);
     }
