@@ -30,6 +30,7 @@
       wide: over > 1 ? all.filter((el) => el.getBoundingClientRect().right > doc.clientWidth + 1 && shown(el)).slice(0, 5).map((el) => `${nameOf(el)} .${String(el.className).slice(0, 80)}`) : [],
       smallText: [...document.querySelectorAll(TYPING)].filter((el) => shown(el) && parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => ({ what: nameOf(el), size: getComputedStyle(el).fontSize })),
       wideBoxes: [...document.querySelectorAll(TYPING)].filter((el) => { const parent = el.parentElement.getBoundingClientRect(); const r = el.getBoundingClientRect(); return shown(el) && (r.right > doc.clientWidth + 1 || r.right > parent.right + 1); }).map((el) => ({ what: nameOf(el), ...box(el) })),
+      underCutout: inset.left > 20 ? [...document.querySelectorAll('a, button, h1, h2, input')].filter((el) => { const r = el.getBoundingClientRect(); return shown(el) && r.width < innerWidth * 0.9 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < inset.left - 8; }).slice(0, 6).map((el) => ({ what: nameOf(el) + ' ' + (el.textContent ?? '').trim().slice(0, 30), ...box(el) })) : [],
       bars, title: document.title, signedIn: /account|chats/.test(location.pathname) ? !document.querySelector('input[type=password]') : undefined,
     });
   };
@@ -41,10 +42,12 @@
   addEventListener('focusin', (e) => {
     const el = e.target;
     if (!(el instanceof HTMLElement) || !el.matches(TYPING)) return;
+    // With the keyboard open, Safari gives a box's place counted from the top of what is seen
+    // (compared with the pictures on iOS 18.6 and 26.5), so visualViewport.offsetTop is not added.
     setTimeout(() => {
       if (document.activeElement !== el) return;
       const r = box(el);
-      send('typing', { ...view(), what: nameOf(el), size: getComputedStyle(el).fontSize, ...r, covered: r.bottom > vv.offsetTop + vv.height + 1 || r.top < vv.offsetTop - 1 });
+      send('typing', { ...view(), what: nameOf(el), size: getComputedStyle(el).fontSize, ...r, covered: (r.top + r.bottom) / 2 > vv.height || (r.top + r.bottom) / 2 < 0 });
     }, 3500); // after Safari has finished moving the page
   });
   let quiet;

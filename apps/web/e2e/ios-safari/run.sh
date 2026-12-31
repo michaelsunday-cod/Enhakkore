@@ -25,7 +25,13 @@ print("phone:", *[(d["name"], r.split(".")[-1]) for r, ds in json.load(sys.stdin
 
 status=0 results=""
 step() { local name=$1; shift; if "$@"; then results+="ok   $name"$'\n'; else results+="FAIL $name"$'\n'; status=1; return 1; fi; }
-flow() { (cd "$OUT" && maestro --device "$PHONE" test "${@:2}" "$HERE/$1.yaml"); }
+# Tried once more only when the test tool itself did not start in time; a failed step is never retried.
+flow() {
+  (cd "$OUT" && maestro --device "$PHONE" test "${@:2}" "$HERE/$1.yaml" 2>&1) | tee "$OUT/flow.log"; local r=${PIPESTATUS[0]}
+  if [ "$r" -ne 0 ] && grep -q "driver not ready in time" "$OUT/flow.log"; then echo "The test tool did not start; trying again"
+    (cd "$OUT" && maestro --device "$PHONE" test "${@:2}" "$HERE/$1.yaml"); r=$?; fi
+  return "$r"
+}
 shot() { xcrun simctl io "$PHONE" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
 # page <path> <picture>: opens it, and waits until it has been measured.
 page() {
