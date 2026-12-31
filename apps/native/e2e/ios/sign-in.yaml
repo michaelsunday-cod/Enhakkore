@@ -13,8 +13,9 @@ appId: com.enhakkore.app
 - tapOn:
     id: "sign-in-email"
 - inputText: "photo.check@example.com"
-- tapOn:
-    id: "sign-in-password"
+# The keyboard's Next key, because on a small iPhone a tap on the password box can land on the keyboard.
+- pressKey: Enter
+- evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
 - inputText: "photo-check-123"
 - pressKey: Enter
 # iPhone may offer to save the password.

@@ -40,6 +40,12 @@ appId: com.enhakkore.app
     timeout: 20000
 # A trip's chat: the message box stays above the keyboard, and a message is sent.
 - openLink: "enhakkore://chats"
+# iPhone may ask before a link opens the app.
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
 - extendedWaitUntil:
     visible:
       id: "chats-tab-activities"
@@ -106,6 +112,11 @@ appId: com.enhakkore.app
 - takeScreenshot: 35-photo-sent
 # A friend can be removed, after a question.
 - openLink: "enhakkore://account/friends"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
 - extendedWaitUntil:
     visible:
       id: "friends-remove-.*"
@@ -125,6 +136,11 @@ appId: com.enhakkore.app
     timeout: 20000
 # Requests to join an activity and a community can be taken back.
 - openLink: "enhakkore://activities/sample-sunset-walk"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
 - extendedWaitUntil:
     visible:
       id: "activity-withdraw"
@@ -141,6 +157,11 @@ appId: com.enhakkore.app
       id: "activity-withdraw"
     timeout: 20000
 - openLink: "enhakkore://communities/sample-readers"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
 - extendedWaitUntil:
     visible:
       id: "community-withdraw"
@@ -157,6 +178,11 @@ appId: com.enhakkore.app
     timeout: 20000
 # A gaming invitation opens from its notification, and accepting it opens its chat.
 - openLink: "enhakkore://account/notifications"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
 - extendedWaitUntil:
     visible: ".*Juma invited you to play.*"
     timeout: 30000
