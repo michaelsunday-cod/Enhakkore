@@ -371,9 +371,6 @@
       "activities": {
         "title": "No activity or event chats yet",
         "body": "Join an activity or register for an event, and its group chat appears here. Each one has its own chat."
-      },
-      "all": {
-        "title": "No chats yet"
       }
     },
     "activities": "Activities & Events",
@@ -425,7 +422,6 @@
     "membersTitle": "Members",
     "allMembers": "See all {{count}}",
     "seePage": "See the page",
-    "all": "All",
     "people": "People",
     "tripsEvents": "Trips & events",
     "requestsLine_one": "{{count}} message request",

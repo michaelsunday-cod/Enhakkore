@@ -51,14 +51,14 @@ beforeEach(() => {
 afterEach(() => { client.clear(); setStoreForTests(null); });
 
 describe('the inbox', () => {
-  it('has the logo, search, new chat and account, and four filters, with a dot where something is unread', async () => {
+  it('has the logo, search, new chat and account, and three filters without All, with a dot where something is unread', async () => {
     await show(<InboxScreen />);
     await screen.findByTestId('chat-row-d-d1');
     expect(within(screen.getByTestId('chats-top-bar')).getByRole('header', { name: 'Chats' })).toBeTruthy();
     expect(screen.queryByText('Chats')).toBeNull();
     for (const id of ['chats-search', 'chats-new', 'account-button']) expect(screen.getByTestId(id)).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((x) => x.props.testID)).toEqual(['chats-tab-all', 'chats-tab-personal', 'chats-tab-groups', 'chats-tab-activities']);
-    expect(screen.getByTestId('chats-tab-all')).toBeSelected();
+    expect(screen.getAllByRole('tab').map((x) => x.props.testID)).toEqual(['chats-tab-personal', 'chats-tab-groups', 'chats-tab-activities']);
+    expect(screen.getByTestId('chats-tab-personal')).toBeSelected();
     expect(screen.getByTestId('chats-tab-personal-dot')).toBeTruthy();
     expect(screen.getByTestId('chats-tab-personal')).toHaveProp('accessibilityLabel', 'People, 1 unread');
     expect(screen.queryByTestId('chats-tab-groups-dot')).toBeNull();
@@ -91,15 +91,26 @@ describe('the inbox', () => {
     }
   });
 
-  it('All shows every kind of chat together, newest first, and unread is blue', async () => {
+  it('opens on people only, a dot shows what is unread elsewhere, and unread is blue', async () => {
     await show(<InboxScreen />);
     await screen.findByTestId('chat-row-d-d1');
-    await screen.findByTestId('chat-row-g-ACTIVITY-a1');
+    expect(await screen.findByTestId('chats-tab-activities-dot')).toBeTruthy();
+    expect(screen.queryByTestId('chat-row-g-ACTIVITY-a1')).toBeNull();
     const c = buildTheme('monochrome', 'light').colors;
     expect(StyleSheet.flatten(within(screen.getByTestId('chat-row-d-d1')).getByText('3').props.style).color).toBe(c.onLink);
     expect(StyleSheet.flatten(screen.getByTestId('chats-tab-personal-dot').props.style).backgroundColor).toBe(c.link);
+  });
+
+  it('searching looks through every chat, and choosing a filter goes back to it', async () => {
+    await show(<InboxScreen />);
+    await screen.findByTestId('chats-tab-activities-dot');
+    await fireEvent.changeText(screen.getByTestId('chats-search'), 'morning');
+    expect(screen.getByTestId('chat-row-g-ACTIVITY-a1')).toBeTruthy();
+    expect(screen.queryByTestId('chat-row-d-d1')).toBeNull();
+    expect(screen.getByTestId('chats-tab-personal')).not.toBeSelected();
     await fireEvent.press(screen.getByTestId('chats-tab-personal'));
-    expect(screen.queryByTestId('chat-row-g-ACTIVITY-a1')).toBeNull();
+    expect(screen.getByTestId('chats-search')).toHaveProp('value', '');
+    expect(screen.getByTestId('chat-row-d-d1')).toBeTruthy();
   });
 
   it('requests are one line, only while there are any; Decline is red', async () => {
@@ -133,6 +144,7 @@ describe('the inbox', () => {
     mockChats.groups.mockRejectedValue(new Error('down'));
     await show(<InboxScreen />);
     await screen.findByTestId('chat-row-d-d1');
+    await fireEvent.changeText(screen.getByTestId('chats-search'), 'person');
     expect(await screen.findByTestId('chats-some-missing')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('chats-tab-groups'));
     expect(await screen.findByTestId('chats-error')).toBeTruthy();

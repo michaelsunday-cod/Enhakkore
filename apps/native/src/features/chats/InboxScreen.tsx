@@ -23,7 +23,7 @@ import { prefetchThread } from './useThread';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
 
-const FILTERS = ['all', 'personal', 'groups', 'activities'] as const;
+const FILTERS = ['personal', 'groups', 'activities'] as const;
 type Filter = (typeof FILTERS)[number];
 /** What a link may open: a filter, or the message requests. */
 export const INBOX_TABS = [...FILTERS, 'requests'] as const;
@@ -33,9 +33,10 @@ type Tab = (typeof INBOX_TABS)[number];
 const PREFETCH_TOP = 6;
 
 /**
- * Every chat in one list, newest first and updated live, which People, Communities
- * (community and group chats) and Trips & events (one chat per activity, event or trip)
- * narrow down. Message requests are one line above it, only while there are any.
+ * The chats in three lists, newest first and updated live: People, Communities (community
+ * and group chats) and Trips & events (one chat per activity, event or trip). It opens on
+ * People, and searching looks through all three at once. Message requests are one line above
+ * the people, only while there are any.
  */
 export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: () => void } = {}) {
   const dock = useDockSpace();
@@ -44,7 +45,7 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
   const qc = useQueryClient();
   const inbox = useInbox();
   const pull = usePullRefresh(inbox.refresh);
-  const [tab, setFilter] = useState<Filter>(asked && asked !== 'requests' ? asked : 'all');
+  const [tab, setFilter] = useState<Filter>(asked && asked !== 'requests' ? asked : 'personal');
   const [asking, setAsking] = useState(asked === 'requests');
   // A link can ask for one tab. It is used once, so the same link works again later.
   useEffect(() => {
@@ -58,12 +59,13 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
   const [busy, setBusy] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
+  const needle = search.trim().toLowerCase();
+  const shown = needle ? 'all' : tab;
   const rows = useMemo(() => {
-    const list = inbox[tab];
-    const needle = search.trim().toLowerCase();
+    const list = inbox[shown];
     return needle ? list.filter((r) => r.title.toLowerCase().includes(needle)) : list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, inbox.all, inbox.personal, inbox.groups, inbox.activities, search]);
+  }, [shown, inbox.all, inbox.personal, inbox.groups, inbox.activities, needle]);
 
   const open = async (row: InboxRow) => {
     if (row.kind === 'direct' && row.id) return router.push(`/chats/direct/${row.id}`);
@@ -126,11 +128,10 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
     }, [asking]),
   );
 
-  const problem = inbox.failedFor(tab);
+  const problem = inbox.failedFor(shown);
   const friends = { label: tr('chats.findFriends'), onPress: () => router.push('/account/friends') };
   const explore = { label: tr('chats.findJoin'), onPress: () => router.navigate('/') };
   const empty = {
-    all: { icon: 'message-circle', body: tr('chats.findFriendsBody'), action: friends },
     personal: { icon: 'message-circle', body: tr('chats.findFriendsBody'), action: friends },
     groups: { icon: 'users', body: tr('chats.empty.groups.body'), action: explore },
     activities: { icon: 'calendar-days', body: tr('chats.empty.activities.body'), action: explore },
@@ -166,7 +167,7 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
     );
   }
 
-  const missing = tab === 'all' && rows.length > 0 && !!problem;
+  const missing = rows.length > 0 && !!problem;
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <OfflineBanner />
@@ -205,10 +206,12 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
       </View>
       <Filters
         label={tr('chats.title')}
-        selected={tab}
-        onSelect={setFilter}
+        selected={needle ? null : tab}
+        onSelect={(key) => {
+          setSearch('');
+          setFilter(key);
+        }}
         items={[
-          { key: 'all', text: tr('chats.all'), count: 0 },
           { key: 'personal', text: tr('chats.people'), count: unreadOf(inbox.personal) },
           { key: 'groups', text: tr('chats.communities'), count: unreadOf(inbox.groups) },
           { key: 'activities', text: tr('chats.tripsEvents'), count: unreadOf(inbox.activities) },
@@ -224,7 +227,7 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
           ListHeaderComponent={
             <View style={{ paddingVertical: t.space[1] }}>
               <PushPrompt />
-              {inbox.requests.length && !search && (tab === 'all' || tab === 'personal') ? <RequestsLine rows={inbox.requests} onPress={() => setAsking(true)} /> : null}
+              {inbox.requests.length && !needle && tab === 'personal' ? <RequestsLine rows={inbox.requests} onPress={() => setAsking(true)} /> : null}
               {missing ? (
                 <View testID="chats-some-missing" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: t.space[2] }}>
                   <Text variant="label" tone="muted" style={{ flex: 1 }}>{tr('chats.someMissing')}</Text>
@@ -234,11 +237,11 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
             </View>
           }
           ListEmptyComponent={
-            inbox.waitingFor(tab) && !problem ? (
+            inbox.waitingFor(shown) && !problem ? (
               <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
             ) : problem ? (
               <EmptyState icon="wifi-off" title={errorMessage(problem)} action={{ label: tr('common.retry'), variant: 'secondary', onPress: () => void inbox.refresh() }} alert testID="chats-error" />
-            ) : search ? (
+            ) : needle ? (
               <EmptyState icon="search" title={tr('chats.noMatch')} action={{ label: tr('common.clear'), variant: 'secondary', onPress: () => setSearch('') }} testID="chats-no-match" />
             ) : (
               <EmptyState icon={empty[tab].icon} title={tr(`chats.empty.${tab}.title`)} body={empty[tab].body} action={empty[tab].action} testID="chats-empty" />
@@ -264,12 +267,12 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
   );
 }
 
-/** The four kinds of chat in one track, each as wide as its words; a blue dot says there is something unread. */
-function Filters({ items, selected, onSelect, label }: { items: { key: Filter; text: string; count: number }[]; selected: Filter; onSelect: (key: Filter) => void; label: string }) {
+/** The three kinds of chat in one track, each as wide as its words; a blue dot says there is something unread. None is chosen while searching. */
+function Filters({ items, selected, onSelect, label }: { items: { key: Filter; text: string; count: number }[]; selected: Filter | null; onSelect: (key: Filter) => void; label: string }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const dark = t.name === 'dark';
-  // On a small phone the four names only fit with smaller words and less room around them.
+  // On a small phone the names only fit with smaller words and less room around them.
   const tight = useWindowDimensions().width < 360;
   return (
     <View accessibilityRole="tablist" accessibilityLabel={label} style={{ flexDirection: 'row', marginHorizontal: t.space[4], marginTop: t.space[3], marginBottom: t.space[2], padding: 3, borderRadius: 14, backgroundColor: dark ? t.colors.surface : t.colors.surfaceRaised }}>
@@ -287,7 +290,7 @@ function Filters({ items, selected, onSelect, label }: { items: { key: Filter; t
             accessibilityState={{ selected: on }}
             accessibilityLabel={count ? `${text}, ${tr('chats.unread', { count })}` : text}
             testID={`chats-tab-${key}`}
-            style={{ minHeight: 40, flexGrow: 1, flexShrink: key === 'all' ? 0 : 1, minWidth: 0, paddingHorizontal: tight ? 5 : 8, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? t.colors.border : 'transparent', backgroundColor: on ? (dark ? t.colors.surfaceRaised : t.colors.surface) : 'transparent' }}
+            style={{ minHeight: 40, flexGrow: 1, flexShrink: 1, minWidth: 0, paddingHorizontal: tight ? 5 : 8, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? t.colors.border : 'transparent', backgroundColor: on ? (dark ? t.colors.surfaceRaised : t.colors.surface) : 'transparent' }}
           >
             <Text variant="label" weight={on ? 'bold' : 'semibold'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15} style={[{ color: on ? t.colors.text : t.colors.textMuted }, tight ? { fontSize: 12, letterSpacing: -0.2 } : null]}>{text}</Text>
             {count ? <View testID={`chats-tab-${key}-dot`} style={{ position: 'absolute', top: 5, right: 5, width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.link }} /> : null}
