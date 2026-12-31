@@ -1,0 +1,128 @@
+# Maestro proof of concept: opens the phone app signed out on an Android emulator,
+# looks at sign-in, create account and the terms, and goes back. Nothing is typed or sent.
+#
+# The app talks to a throwaway API started in this job (SQLite, starter content).
+# No live API, no secrets, no real accounts. android-check.yml is separate and unchanged.
+#
+# Runs when its own files change on a branch, never on main; run it again from the
+# run's page. Evidence: the "maestro-check" artifact.
+
+name: Maestro check
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - '.github/workflows/maestro-check.yml'
+      - 'apps/native/e2e/maestro/**'
+
+concurrency:
+  group: maestro-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Signed-out check on an Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Inside the emulator, 10.0.2.2 is this machine (where the test API runs).
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:4000/api
+      # The administrator of the throwaway API. It exists only inside this job.
+      OWNER_EMAIL: check.owner@example.com
+      OWNER_PASSWORD: throwaway-check-only
+      # No anonymous usage reports from Maestro.
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+    steps:
+      - uses: actions/checkout@v5
+
+      # The emulator image, the Android build and two node_modules folders need
+      # more room than a fresh runner leaves; these preinstalled tools are unused.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Start a throwaway API with a test account
+        run: bash apps/native/e2e/start-api.sh
+
+      - name: Install the app
+        working-directory: apps/native
+        run: npm ci
+
+      # Settings shows this label, so the screenshots say which build they are.
+      - name: Name the build
+        run: echo "APP_BUILD=maestro ${{ github.run_number }} (${GITHUB_SHA::7})" >> "$GITHUB_ENV"
+
+      - name: Generate the Android project
+        working-directory: apps/native
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+
+      # Release builds only speak HTTPS; this emulator build must also reach the
+      # test API over plain HTTP. Phone builds (android-preview.yml) are unchanged.
+      - name: Let the emulator build reach the test API
+        run: python3 apps/native/e2e/emulator/allow-local-api.py apps/native/android/app/src/main/AndroidManifest.xml
+
+      # The same release build as a phone gets, for the emulator's processor.
+      - name: Build for the emulator
+        working-directory: apps/native/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        env:
+          GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+
+      # One fixed version, checked before it runs.
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o /tmp/maestro.zip "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  /tmp/maestro.zip" | sha256sum -c -
+          unzip -q /tmp/maestro.zip -d "$HOME/maestro-cli"
+          echo "$HOME/maestro-cli/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the app on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash apps/native/e2e/maestro/run.sh
+
+      - name: Details
+        if: always()
+        run: cat maestro-check/details.txt maestro-check/api-requests.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-check
+          path: maestro-check
+          retention-days: 14

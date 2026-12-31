@@ -1,0 +1,65 @@
+# Maestro check: the app opened by someone who is not signed in. Nothing is typed,
+# submitted or changed. Runs against the throwaway API of .github/workflows/maestro-check.yml.
+appId: com.enhakkore.app
+---
+- launchApp:
+    clearState: true
+- startRecording: signed-out
+# The opening plays first. A slow emulator may show "... isn't responding" for its
+# own home screen on top of the app: answer "Wait" and keep waiting.
+- repeat:
+    while:
+      notVisible:
+        id: "sign-in-email"
+    times: 12
+    commands:
+      - runFlow:
+          when:
+            visible: ".*isn.t responding.*"
+          commands:
+            - tapOn: "Wait"
+      - extendedWaitUntil:
+          visible:
+            id: "sign-in-email"
+          timeout: 10000
+          optional: true
+- assertVisible:
+    id: "sign-in-headline"
+- assertVisible:
+    id: "sign-in-password"
+- takeScreenshot: 01-sign-in
+# Create account opens. Nothing is filled in.
+- scrollUntilVisible:
+    element: "Create account"
+    direction: DOWN
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Your name"
+    timeout: 20000
+- takeScreenshot: 02-create-account
+# A policy can be read before joining.
+- scrollUntilVisible:
+    element: "Read the Terms"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Read the Terms"
+- extendedWaitUntil:
+    visible: "Platform terms and conditions"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Version .*"
+    timeout: 30000
+- assertNotVisible: "This policy couldn't load.*"
+- takeScreenshot: 03-terms
+# Back twice: to the form, then to sign-in.
+- pressKey: Back
+- extendedWaitUntil:
+    visible: "Read the Terms"
+    timeout: 20000
+- pressKey: Back
+- extendedWaitUntil:
+    visible:
+      id: "sign-in-email"
+    timeout: 20000
+- takeScreenshot: 04-back-at-sign-in
+- stopRecording
