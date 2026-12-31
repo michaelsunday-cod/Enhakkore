@@ -29,7 +29,7 @@ const state = (over: Partial<ThemeState> = {}): ThemeState => ({ enabled: ALL, d
 const without = (id: ThemeId) => ALL.filter((x) => x !== id);
 const offline = new TypeError('Network request failed');
 const switchedOff = new ApiError(409, 'theme_unavailable', 'Not available');
-const CHARCOAL = '#141414';
+const CHARCOAL = '#1B1C1E';
 
 let store: KeyValueStore;
 beforeAll(() => initI18n('en'));

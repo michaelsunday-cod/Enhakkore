@@ -12,6 +12,7 @@ import { errorMessage } from '@/core/errors';
 import { sized } from '@/core/images';
 import { tokenStore } from '@/core/session/tokenStore';
 import { Banner, Button, Text, useTheme } from '@/ui';
+import { askFirst } from '@/ui/useConfirm';
 import { DayStrip, Field, Input, Pills, Segment, Sheet, Stepper, ToggleRow, tap } from '../host/parts';
 import { nextDays } from '../host/form';
 import { absolute } from '../impact/data';
@@ -139,7 +140,7 @@ function ManageActivity({ id }: { id: string }) {
     setMessage(null);
     if (spec.reason) return setLifecycle({ spec, reason: '' });
     if (spec.confirm) {
-      return Alert.alert(tr(`acct.manage.action.${spec.action}`), tr(`acct.manage.confirm.${spec.action}`), [
+      return askFirst(tr(`acct.manage.action.${spec.action}`), tr(`acct.manage.confirm.${spec.action}`), [
         { text: tr('common.cancel'), style: 'cancel' },
         { text: tr(`acct.manage.action.${spec.action}`), style: spec.tone === 'danger' ? 'destructive' : 'default', onPress: () => void doAction(spec) },
       ]);
@@ -256,7 +257,7 @@ function ManageActivity({ id }: { id: string }) {
                 lines={[s.meetingPoint ?? a.meetingPoint, tr('acct.manage.sessionCounts', { registered: s.registered.length, capacity: s.capacity ? ` / ${s.capacity}` : '', attended: s.registered.filter((r) => r.attended).length }), s.notice]}
                 right={<StatusPill label={tr(`acct.manage.session.${s.status}`, { defaultValue: plainStatus(s.status) })} tone={s.status === 'CANCELLED' ? 'danger' : s.status === 'CHANGED' ? 'default' : 'muted'} />}
               >
-                {s.status !== 'CANCELLED' && future ? <Button label={tr('acct.manage.cancelDate')} variant="ghost" onPress={() => { opening(); setCancelling({ sessionId: s.id, note: '' }); }} /> : null}
+                {s.status !== 'CANCELLED' && future ? <Button label={tr('acct.manage.cancelDate')} variant="dangerText" onPress={() => { opening(); setCancelling({ sessionId: s.id, note: '' }); }} /> : null}
               </RowCard>
             );
           })}

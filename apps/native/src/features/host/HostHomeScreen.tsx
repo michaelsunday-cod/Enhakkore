@@ -17,6 +17,7 @@ import { Sheet, tap } from './parts';
 import { KindGrid } from './sheets';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 const STATUS_TONE: Record<string, 'success' | 'default' | 'muted' | 'danger'> = {
   PUBLISHED: 'success',
@@ -56,7 +57,7 @@ export function HostHomeScreen() {
     router.push({ pathname: '/host/new', params: { kind } } as never);
   };
   const remove = (d: Draft) => {
-    Alert.alert(tr('host.home.deleteTitle'), tr('host.home.deleteBody', { title: d.title || tr('host.untitled') }), [
+    askFirst(tr('host.home.deleteTitle'), tr('host.home.deleteBody', { title: d.title || tr('host.untitled') }), [
       { text: tr('common.cancel'), style: 'cancel' },
       {
         text: tr('host.home.delete'),
@@ -131,7 +132,7 @@ export function HostHomeScreen() {
               <Text weight="semibold" numberOfLines={1}>{local.f.title || tr('host.untitled')}</Text>
               <Text variant="caption" tone="muted">{tr('host.home.localCopy')}</Text>
             </View>
-            <IconButton icon="x" size="sm" label={tr('host.home.delete')} onPress={() => { writeLocalCopy(null); router.replace('/host' as never); }} testID="host-local-delete" />
+            <IconButton danger icon="x" size="sm" label={tr('host.home.delete')} onPress={() => { writeLocalCopy(null); router.replace('/host' as never); }} testID="host-local-delete" />
           </Pressable>
         ) : null}
 
@@ -149,7 +150,7 @@ export function HostHomeScreen() {
                     <Text weight="semibold" numberOfLines={1}>{d.title || tr('host.untitled')}</Text>
                     <Text variant="caption" tone="muted" numberOfLines={1}>{[opt?.label, tr('host.home.edited', { when: new Date(d.updatedAt).toLocaleDateString() })].filter(Boolean).join(', ')}</Text>
                   </View>
-                  <IconButton icon="trash-2" size="sm" label={tr('host.home.delete')} onPress={() => remove(d)} testID={`host-draft-delete-${d.id}`} />
+                  <IconButton danger icon="trash-2" size="sm" label={tr('host.home.delete')} onPress={() => remove(d)} testID={`host-draft-delete-${d.id}`} />
                 </Pressable>
               );
             })}

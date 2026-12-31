@@ -190,6 +190,9 @@ describe('Explore', () => {
     mockList.mockResolvedValue(page([]));
     await show();
     expect(await screen.findByTestId('explore-empty')).toHaveTextContent(/No activities in Tanzania yet\./);
+    // The way out is one large button; the other countries come second.
+    expect(screen.getByTestId('explore-empty')).toHaveTextContent(/Start something and people close by can join\./);
+    expect(within(screen.getByTestId('explore-empty')).getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Create & Host', 'See all countries']);
   });
 
   test('times are shown in Tanzania time', () => {

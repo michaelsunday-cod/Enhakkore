@@ -403,7 +403,7 @@ describe('FavouriteButton', () => {
     expect(Haptics.selectionAsync).not.toHaveBeenCalled();
   });
 
-  test('an outline heart and a filled gold one; 48 points to the finger at both sizes', async () => {
+  test('an outline heart and a filled pink one; 48 points to the finger at both sizes', async () => {
     const { seen, restore } = recordDrawings(['heart']);
     try {
       await render(
@@ -418,9 +418,9 @@ describe('FavouriteButton', () => {
     expect(seen).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ color: c.text, fill: 'none', size: layout.icon.md }),
-        expect.objectContaining({ color: c.gold, fill: c.gold, size: layout.icon.md }),
+        expect.objectContaining({ color: c.like, fill: c.like, size: layout.icon.md }),
         expect.objectContaining({ color: c.onImage, fill: 'none', size: layout.icon.sm }),
-        expect.objectContaining({ color: c.gold, fill: c.gold, size: layout.icon.sm }),
+        expect.objectContaining({ color: c.likeOnImage, fill: c.likeOnImage, size: layout.icon.sm }),
       ]),
     );
     expect(screen.getByTestId('fav')).toHaveProp('hitSlop', 4);

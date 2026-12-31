@@ -84,7 +84,7 @@ export function StepUpSheet({ pending, onDone }: { pending: StepUpPrompt | null;
       footer={
         <View style={{ flexDirection: 'row', gap: t.space[2] }}>
           <View style={{ flex: 1 }}>
-            <Button label={tr('common.cancel')} variant="secondary" onPress={() => close(null)} testID="step-up-cancel" />
+            <Button label={tr('common.cancel')} variant="dangerText" onPress={() => close(null)} testID="step-up-cancel" />
           </View>
           <View style={{ flex: 1 }}>
             <Button label={tr('settings.stepUp.confirm')} onPress={submit} disabled={!ready} testID="step-up-confirm" />

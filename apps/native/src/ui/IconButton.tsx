@@ -4,7 +4,7 @@ import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 import { useTheme, type Theme } from './theme';
 
-export type IconButtonVariant = 'plain' | 'filled' | 'overlay' | 'gold';
+export type IconButtonVariant = 'plain' | 'filled' | 'overlay' | 'gold' | 'success';
 export type IconButtonSize = 'sm' | 'md' | 'lg';
 
 export interface IconButtonProps {
@@ -15,7 +15,7 @@ export interface IconButtonProps {
   /**
    * 'plain' (default): only the icon. 'filled': a midnight circle with a hairline ring.
    * 'overlay': an obsidian scrim circle with an ivory icon, for buttons over photos.
-   * 'gold': a gold circle for a main action.
+   * 'gold': a gold circle for a main action. 'success': a green circle, only for saying yes (accept a friend).
    */
   variant?: IconButtonVariant;
   /** The circle: sm 36, md 40 (default), lg 48. The touch area is at least 48 at every size. */
@@ -28,6 +28,8 @@ export interface IconButtonProps {
   badge?: number | boolean;
   /** A toggle that is on (gold). Leave it out for a plain action. */
   selected?: boolean;
+  /** Red: deletes, removes or ends something. */
+  danger?: boolean;
   disabled?: boolean;
   /** Tap back from the phone when the press lands. Off by default. */
   haptic?: 'selection' | 'light' | false;
@@ -54,12 +56,13 @@ export interface IconButtonLook {
 export function iconButtonLook(t: Theme, variant: IconButtonVariant, selected?: boolean, disabled?: boolean): IconButtonLook {
   const c = t.colors;
   if (disabled) {
-    if (variant === 'gold') return { fill: c.surfaceRaised, ink: c.textFaint };
+    if (variant === 'gold' || variant === 'success') return { fill: c.surfaceRaised, ink: c.textFaint };
     if (variant === 'filled') return { fill: c.surface, ring: c.border, ink: c.textFaint };
     if (variant === 'overlay') return { fill: c.scrim, ink: c.textFaint };
     return { ink: c.textFaint };
   }
   if (variant === 'gold') return { fill: c.gold, ink: c.onGold };
+  if (variant === 'success') return { fill: c.success, ink: c.onStatus };
   if (variant === 'overlay') return { fill: c.scrim, ink: selected ? c.headerAccent : c.onImage };
   if (variant === 'filled') return selected ? { fill: c.goldSoft, ring: c.highlightText, ink: c.highlightText } : { fill: c.surface, ring: c.border, ink: c.text };
   return { ink: selected ? c.highlightText : c.text };
@@ -74,6 +77,7 @@ export function IconButton({
   size = 'md',
   badge,
   selected,
+  danger,
   disabled,
   haptic = false,
   accessibilityHint,
@@ -114,7 +118,7 @@ export function IconButton({
         borderColor: look.ring,
       }}
     >
-      <Icon name={icon} size={glyph} color={look.ink} strokeWidth={selected ? t.layout.icon.strokeActive : undefined} />
+      <Icon name={icon} size={glyph} color={danger && !disabled ? t.colors.danger : look.ink} strokeWidth={selected ? t.layout.icon.strokeActive : undefined} />
       <CountBadge badge={badge} ring={t.colors.background} testID={testID ? `${testID}-badge` : undefined} style={{ position: 'absolute', top: corner, right: corner }} />
     </PressableScale>
   );

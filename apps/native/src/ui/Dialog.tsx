@@ -161,7 +161,7 @@ export interface DialogAction {
   label: string;
   onPress: () => void;
   /** Default: the first action 'primary', the others 'ghost'. Use 'danger' for a destructive choice. */
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerText';
   disabled?: boolean;
   loading?: boolean;
   /** Default `${testID}-action-${index}` when the dialog has a testID. */

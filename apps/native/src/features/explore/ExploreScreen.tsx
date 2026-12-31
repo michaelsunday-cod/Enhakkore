@@ -199,9 +199,9 @@ function Rows({ tab, main, country, onCountry, refetch, children }: { tab: Explo
         <Card testID="explore-empty" style={side}>
           <Icon name={tab === 'events' ? 'ticket' : tab === 'communities' ? 'users' : 'calendar'} size={28} />
           <Text weight="bold">{country ? tr('explore.emptyTitleIn', { what: tr(`explore.noun.${tab}`, { count: 2 }), where }) : tr('explore.emptyTitle', { what: tr(`explore.noun.${tab}`, { count: 2 }) })}</Text>
-          <Text tone="muted">{country ? tr('explore.emptyBodyCountry') : tr('explore.emptyBody')}</Text>
-          {country ? <Button label={tr('explore.seeAllCountries')} onPress={() => onCountry('')} /> : null}
-          <Button label={tr('host.banner.title')} variant="secondary" icon="plus" onPress={() => router.push('/host' as never)} testID="explore-empty-create" />
+          <Text tone="muted">{tab === 'activities' ? tr('explore.emptyStart') : country ? tr('explore.emptyBodyCountry') : tr('explore.emptyBody')}</Text>
+          <Button label={tr('host.banner.title')} size="lg" icon="plus" onPress={() => router.push('/host' as never)} testID="explore-empty-create" />
+          {country ? <Button label={tr('explore.seeAllCountries')} variant="secondary" onPress={() => onCountry('')} /> : null}
         </Card>
       )}
       {children}

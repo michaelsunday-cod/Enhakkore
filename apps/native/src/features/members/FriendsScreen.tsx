@@ -120,7 +120,7 @@ export function FriendsScreen({ open, onOpened }: { open?: FriendsTab; onOpened?
             friends.data!.friends.map((f) => (
               <Person key={f.id} p={f.member} extra={f.distance ? tr('friends.distance', { band: f.distance }) : null}>
                 <Button label={tr('member.message')} variant="secondary" full={false} loading={busy === f.id} onPress={() => void message(f.id, f.member.id)} />
-                <IconButton icon="user-minus" label={tr('friends.removeName', { name: personTitle(f.member) })} disabled={!!busy} onPress={() => void remove(f.id, personTitle(f.member))} testID={`friends-remove-${f.id}`} />
+                <IconButton icon="user-minus" danger label={tr('friends.removeName', { name: personTitle(f.member) })} disabled={!!busy} onPress={() => void remove(f.id, personTitle(f.member))} testID={`friends-remove-${f.id}`} />
               </Person>
             ))
           ) : (
@@ -133,15 +133,15 @@ export function FriendsScreen({ open, onOpened }: { open?: FriendsTab; onOpened?
               {friends.data!.incoming.map((f) => (
                 <Person key={f.id} p={f.member}>
                   <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                    <Button label={tr('friends.accept')} full={false} disabled={!!busy} loading={busy === f.id} onPress={() => void run(f.id, () => api.members.acceptFriend(f.id), tr('member.nowFriends'))} testID="friends-accept" />
-                    <Button label={tr('friends.decline')} variant="ghost" full={false} disabled={!!busy} onPress={() => void run(f.id, () => api.members.declineFriend(f.id))} />
+                    <Button label={tr('friends.accept')} variant="success" full={false} disabled={!!busy} loading={busy === f.id} onPress={() => void run(f.id, () => api.members.acceptFriend(f.id), tr('member.nowFriends'))} testID="friends-accept" />
+                    <Button label={tr('friends.decline')} variant="dangerOutline" full={false} disabled={!!busy} onPress={() => void run(f.id, () => api.members.declineFriend(f.id))} />
                   </View>
                 </Person>
               ))}
               {friends.data!.outgoing.length ? <Text weight="bold" accessibilityRole="header" style={{ marginTop: t.space[3] }}>{tr('friends.outgoing')}</Text> : null}
               {friends.data!.outgoing.map((f) => (
                 <Person key={f.id} p={f.member}>
-                  <Button label={tr('friends.cancel')} variant="ghost" full={false} disabled={!!busy} loading={busy === f.id} onPress={() => void run(f.id, () => api.members.removeFriend(f.id))} />
+                  <Button label={tr('friends.cancel')} variant="dangerText" full={false} disabled={!!busy} loading={busy === f.id} onPress={() => void run(f.id, () => api.members.removeFriend(f.id))} />
                 </Person>
               ))}
             </>

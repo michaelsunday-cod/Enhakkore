@@ -72,11 +72,11 @@ export function GameInviteScreen({ id }: { id: string }) {
                 {x.conversationId ? <Button label={tr('gamingInvite.chat')} icon="message-circle" onPress={() => go(paths.chat(x.conversationId!))} testID="gaming-invite-chat" /> : null}
                 {answer ? (
                   <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                    {x.myResponse === 'DECLINED' ? null : <Button grow label={tr('gamingInvite.decline')} variant="secondary" disabled={busy} onPress={() => void act('decline')} testID="gaming-invite-decline" />}
-                    <Button grow label={tr('gamingInvite.accept')} loading={busy} onPress={() => void act('accept')} testID="gaming-invite-accept" />
+                    {x.myResponse === 'DECLINED' ? null : <Button grow label={tr('gamingInvite.decline')} variant="dangerOutline" disabled={busy} onPress={() => void act('decline')} testID="gaming-invite-decline" />}
+                    <Button grow label={tr('gamingInvite.accept')} variant="success" loading={busy} onPress={() => void act('accept')} testID="gaming-invite-accept" />
                   </View>
                 ) : null}
-                {x.isRequester && (open || x.status === 'FULL') ? <Button label={tr('gamingInvite.cancel')} variant="secondary" disabled={busy} onPress={() => void cancel()} testID="gaming-invite-cancel" /> : null}
+                {x.isRequester && (open || x.status === 'FULL') ? <Button label={tr('gamingInvite.cancel')} variant="dangerOutline" disabled={busy} onPress={() => void cancel()} testID="gaming-invite-cancel" /> : null}
                 <Text variant="caption" tone="muted">{tr('gamingInvite.safety')}</Text>
               </>
             );

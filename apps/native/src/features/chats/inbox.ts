@@ -132,16 +132,23 @@ export function useInbox() {
     [qc],
   );
 
+  const personal = (direct.data?.items ?? []).filter((d) => d.requestStatus !== 'PENDING' || !d.incomingRequest).map(directRow).sort(byRecent);
+  const communities = (groups.data?.items ?? []).map(groupRow).filter(isCommunityChat).sort(byRecent);
+  // One row per activity, event or trip (never combined), most recent first.
+  const activities = [...(groups.data?.items ?? []).map(groupRow).filter((r) => !isCommunityChat(r)), ...(trips.data?.items ?? []).map(tripRow)].sort(byRecent);
+  // What each list still waits for, and why it could not be read: "nothing yet" is only said once that is known.
+  const from = { all: [direct, groups, trips], personal: [direct], groups: [groups], activities: [groups, trips], requests: [requests] };
+  type List = keyof typeof from;
+
   return {
-    personal: (direct.data?.items ?? []).filter((d) => d.requestStatus !== 'PENDING' || !d.incomingRequest).map(directRow).sort(byRecent),
-    groups: (groups.data?.items ?? []).map(groupRow).filter(isCommunityChat).sort(byRecent),
-    // One row per activity, event or trip (never combined), most recent first.
-    activities: [...(groups.data?.items ?? []).map(groupRow).filter((r) => !isCommunityChat(r)), ...(trips.data?.items ?? []).map(tripRow)].sort(byRecent),
+    all: [...personal, ...communities, ...activities].sort(byRecent),
+    personal,
+    groups: communities,
+    activities,
     requests: (requests.data?.items ?? []).map(directRow),
-    loading: (direct.isPending || groups.isPending) && !direct.data && !groups.data,
-    error: direct.error ?? groups.error ?? null,
-    // Trip chats failing to load is only said where they are listed.
-    tripsError: trips.error ?? null,
+    waitingFor: (list: List) => from[list].some((q) => q.isPending),
+    /** Only what has nothing saved to show: a failed refresh keeps the list that is there. */
+    failedFor: (list: List) => from[list].find((q) => q.isError && !q.data)?.error ?? null,
     refreshing: direct.isFetching || groups.isFetching || trips.isFetching || requests.isFetching,
     refresh: () => Promise.all([direct.refetch(), requests.refetch(), groups.refetch(), trips.refetch()]),
   };

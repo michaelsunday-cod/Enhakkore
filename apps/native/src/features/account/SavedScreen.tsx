@@ -9,6 +9,7 @@ import { client } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { sized } from '@/core/images';
 import { Button, Text, useTheme } from '@/ui';
+import { askFirst } from '@/ui/useConfirm';
 import { Input, Sheet, tap } from '../host/parts';
 import { absolute } from '../impact/data';
 import { appPathFor, inList, inTab, savedKey, savedTabs, useSaved, useWishlists, wishlistTiles, wishlistsKey, withoutItem, type ListChoice, type SavedItem, type SavedTab } from './records';
@@ -67,7 +68,7 @@ export function SavedScreen() {
 
   const remove = () => {
     if (!current) return;
-    Alert.alert(tr('acct.saved.deleteTitle'), tr('acct.saved.deleteBody', { name: current.name, count: current.count }), [
+    askFirst(tr('acct.saved.deleteTitle'), tr('acct.saved.deleteBody', { name: current.name, count: current.count }), [
       { text: tr('common.cancel'), style: 'cancel' },
       {
         text: tr('acct.saved.delete'),
@@ -192,7 +193,7 @@ function SavedCard({ item, onUnsave }: { item: SavedItem; onUnsave: () => void }
         </View>
       </Pressable>
       <Pressable onPress={onUnsave} accessibilityRole="button" accessibilityLabel={tr('acct.saved.remove', { title: item.title })} testID={`unsave-${item.itemId}`} hitSlop={6} style={{ position: 'absolute', top: 8, right: 8, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}>
-        <Ionicons name="heart" size={20} color={t.onWhite} />
+        <Ionicons name="heart" size={20} color={t.colors.likeOnImage} />
       </Pressable>
     </View>
   );

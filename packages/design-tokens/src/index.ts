@@ -177,6 +177,15 @@ export interface ThemeColors {
   scrimSoft: string;
   /** Text and icons over photos (on a scrim). */
   onImage: string;
+  /** A heart that is on (liked, saved): always a pink, in every theme. */
+  like: string;
+  /** The same over photos and dark veils. */
+  likeOnImage: string;
+  /** What is unread, and links: a fill with onLink, or words on the normal surfaces. */
+  link: string;
+  onLink: string;
+  /** The ground of what stands in front of the page: sheets, dialogs, messages. */
+  sheet: string;
   /** Loading placeholders. */
   skeleton: string;
   skeletonHighlight: string;
@@ -230,6 +239,11 @@ const midnightHorizon: ThemeColors = {
   onImage: horizon.ivory,
   skeleton: horizon.slate,
   skeletonHighlight: horizon.slateHigh,
+  like: '#FF6B98',
+  likeOnImage: '#FF4F81',
+  link: horizon.gold,
+  onLink: horizon.obsidian,
+  sheet: horizon.slate,
 };
 
 export const themes: Record<ThemeName, ThemeColors> = {

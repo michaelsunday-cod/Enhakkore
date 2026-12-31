@@ -86,7 +86,7 @@ export function ReportSheet({
               {problem}
             </Text>
           ) : null}
-          <Button label={tr('report.send')} onPress={() => void send()} disabled={!reason} loading={busy} testID="report-send" />
+          <Button variant="danger" label={tr('report.send')} onPress={() => void send()} disabled={!reason} loading={busy} testID="report-send" />
         </>
       }
     >
@@ -113,7 +113,7 @@ export function ReportSheet({
                   paddingVertical: t.space[2],
                   borderRadius: t.radius.field,
                   borderWidth: 1,
-                  borderColor: on ? t.colors.focus : t.colors.border,
+                  borderColor: on ? t.colors.highlightText : t.colors.border,
                   backgroundColor: on ? t.colors.goldSoft : t.colors.surface,
                 }}
               >
@@ -123,12 +123,12 @@ export function ReportSheet({
                     height: RADIO,
                     borderRadius: RADIO / 2,
                     borderWidth: 2,
-                    borderColor: on ? t.colors.focus : t.colors.borderControl,
+                    borderColor: on ? t.colors.highlightText : t.colors.borderControl,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  {on ? <View style={{ width: RADIO_DOT, height: RADIO_DOT, borderRadius: RADIO_DOT / 2, backgroundColor: t.colors.focus }} /> : null}
+                  {on ? <View style={{ width: RADIO_DOT, height: RADIO_DOT, borderRadius: RADIO_DOT / 2, backgroundColor: t.colors.highlightText }} /> : null}
                 </View>
                 <Text style={{ flex: 1 }}>{r.label}</Text>
               </PressableScale>

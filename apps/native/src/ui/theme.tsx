@@ -17,8 +17,6 @@ export interface Theme {
   /** Light or dark, as it is being drawn. */
   name: ThemeName;
   colors: ThemeColors;
-  /** The accent on a white circle over a photo (a saved heart). */
-  onWhite: string;
   /** The one chosen out of several (a day, a filter): fill, words and outline. */
   picked: { fill: string; ink: string; /** The bigger word or number in it. */ strong: string; line: string };
   space: typeof space;
@@ -45,11 +43,9 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME, wanted: ThemeName = 'lig
     const c = (colourThemes[id] as Partial<Record<ThemeName, ThemeColors>>)[mode]!;
     // Midnight Horizon marks its choice with gold words on the panel; the other themes fill it.
     const picked = id === 'midnight-horizon' ? { fill: c.header, ink: c.headerAccent, strong: c.onImage, line: c.header } : { fill: c.gold, ink: c.onGold, strong: c.onGold, line: c.gold };
-    // Midnight's gold is too pale on white.
-    const onWhite = id === 'midnight-horizon' ? c.onGold : (colourThemes[id] as { light: ThemeColors }).light.highlightText;
     // Monochrome is flat: white cards and hairlines, no shadows (approved 30 December 2026).
     const flat = id === 'monochrome';
-    theme = { id, name: mode, colors: c, picked, onWhite, panel: flat ? c.surface : c.surfaceRaised, space, radius, fonts, type, layout, motion, elevation: flat ? { raised: {}, overlay: {} } : elevation, category: categoryColours(id, mode), touchTarget };
+    theme = { id, name: mode, colors: c, picked, panel: c.sheet, space, radius, fonts, type, layout, motion, elevation: flat ? { raised: {}, overlay: {} } : elevation, category: categoryColours(id, mode), touchTarget };
     built.set(key, theme);
   }
   return theme;

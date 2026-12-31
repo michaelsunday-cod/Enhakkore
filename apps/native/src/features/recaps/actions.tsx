@@ -7,6 +7,7 @@ import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { ReportSheet } from '@/ui/ReportSheet';
+import { askFirst } from '@/ui/useConfirm';
 import { CHAT_REPORT_REASONS } from '../chats/safety';
 import { agoParts, toggleReaction } from './data';
 
@@ -52,7 +53,7 @@ export function useRecapActions(recap: Recap, onRemoved?: () => void) {
   };
   const share = () => void Share.share({ message: `${tr('recaps.shareText', { name: who, title: recap.activity.title })}\n${webUrl}`, url: webUrl, title: recap.activity.title });
   const remove = () =>
-    Alert.alert(tr('recaps.removeTitle'), tr('recaps.removeBody'), [
+    askFirst(tr('recaps.removeTitle'), tr('recaps.removeBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       {
         text: tr('recaps.remove'),
@@ -92,8 +93,8 @@ export function useRecapActions(recap: Recap, onRemoved?: () => void) {
     canRestore
       ? restore()
       : recap.canReport
-        ? Alert.alert(tr('report.menu'), undefined, [
-            { text: tr('happening.report'), onPress: () => setReporting(true) },
+        ? askFirst(tr('report.menu'), undefined, [
+            { text: tr('happening.report'), style: 'destructive' as const, onPress: () => setReporting(true) },
             ...(recap.canDelete ? [{ text: tr('recaps.remove'), style: 'destructive' as const, onPress: remove }] : []),
             { text: tr('common.cancel'), style: 'cancel' as const },
           ])

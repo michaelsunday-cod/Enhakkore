@@ -3,7 +3,6 @@ import { ApiError } from '@enhakkore/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
-import { Alert } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initI18n } from '@/core/i18n';
 import { memoryStore, setStoreForTests } from '@/core/storage/store';
@@ -52,7 +51,6 @@ async function show(node: ReactElement) {
   await render(<GestureHandlerRootView><QueryClientProvider client={client}><ConfirmProvider>{node}</ConfirmProvider></QueryClientProvider></GestureHandlerRootView>);
 }
 /** Presses the last button of the phone's own question, the one that says yes. */
-const sayYes = () => jest.spyOn(Alert, 'alert').mockImplementation((_t, _b, buttons) => void buttons?.[buttons.length - 1]?.onPress?.());
 
 beforeAll(() => initI18n('en'));
 beforeEach(() => {
@@ -80,9 +78,9 @@ describe('chats', () => {
     await show(<InboxScreen />);
     await fireEvent.press(await screen.findByTestId('chats-tab-groups'));
     await waitFor(() => expect(mockCalls).toHaveBeenCalledWith('chats.tripGroups'));
-    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    expect(screen.queryByText('Trips broke.')).toBeNull();
     await fireEvent.press(screen.getByTestId('chats-tab-activities'));
-    expect(await screen.findByText(/Something went wrong/)).toBeTruthy();
+    expect(await screen.findByText('Trips broke.')).toBeTruthy();
   });
 
   it('a message in a trip chat is sent to that trip’s chat', async () => {
@@ -130,20 +128,55 @@ describe('requests that can be taken back', () => {
 
   it.each([['REQUESTED', 'Cancel your request to join?'], ['WAITLIST', 'Leave the waiting list?']])('an activity: %s', async (state, question) => {
     mockAnswers['activities.get'] = activity(state);
-    const ask = sayYes();
     await show(<ActivityScreen slug="walk" />);
     await fireEvent.press(await screen.findByTestId('activity-withdraw'));
-    expect(ask).toHaveBeenCalledWith(question, undefined, expect.anything());
+    expect(await screen.findByText(question)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ask-0'));
     await waitFor(() => expect(mockCalls).toHaveBeenCalledWith('activities.leave', 'walk'));
   });
 
   it('a community', async () => {
     mockAnswers['communities.get'] = { community: { id: 'c1', slug: 'runners', name: 'Runners', kind: 'COMMUNITY', image: null, logo: null, description: null, rules: null, chatEnabled: true, scope: 'CITY', accessType: 'REQUEST', groups: 0, members: 4 }, parent: null, club: null, groups: [], announcements: [], team: [], activities: [], viewer: { isMember: false, status: 'PENDING', role: null, inParent: false, canManage: false, canModerate: false, isStaff: false } };
-    const ask = sayYes();
     await show(<CommunityScreen slug="runners" />);
     await fireEvent.press(await screen.findByTestId('community-withdraw'));
-    expect(ask).toHaveBeenCalledWith('Cancel your request to join?', undefined, expect.anything());
+    expect(await screen.findByText('Cancel your request to join?')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ask-0'));
     await waitFor(() => expect(mockCalls).toHaveBeenCalledWith('communities.leave', 'runners'));
+  });
+});
+
+describe('a community’s groups and members each say what is true', () => {
+  const community = (groups: unknown[]) => ({ community: { id: 'c1', slug: 'runners', name: 'Runners', kind: 'COMMUNITY', image: null, logo: null, description: null, rules: null, chatEnabled: true, scope: 'CITY', accessType: 'PUBLIC', groups: groups.length, members: 4 }, parent: null, club: null, groups, announcements: [], team: [], activities: [], viewer: { isMember: true, status: 'ACTIVE', role: 'MEMBER', inParent: false, canManage: false, canModerate: false, isStaff: false } });
+  const group = { id: 'g1', slug: 'dawn', name: 'Dawn runners', href: '/experiences/communities/dawn', logo: null, image: null, official: false, summary: null, institution: null, members: 3, accessType: 'PUBLIC', mine: false, scope: 'CITY' };
+  beforeEach(() => mockGet.mockRejectedValue(new ApiError(404, 'not_found', 'Not found.')));
+
+  it('no groups yet: says so, with nothing to search', async () => {
+    mockAnswers['communities.get'] = community([]);
+    await show(<CommunityScreen slug="runners" />);
+    expect(await screen.findByTestId('community-groups-none')).toHaveTextContent(/No groups yet/);
+    expect(screen.queryByTestId('community-groups-search')).toBeNull();
+  });
+
+  it('no group with that name: repeats the words and clears them', async () => {
+    mockAnswers['communities.get'] = community([group]);
+    await show(<CommunityScreen slug="runners" />);
+    await fireEvent.changeText(await screen.findByTestId('community-groups-search'), 'chess');
+    expect(screen.getByTestId('community-groups-no-match')).toHaveTextContent(/No group matches “chess”/);
+    await fireEvent.press(screen.getByText('Clear'));
+    expect(screen.getByText('Dawn runners')).toBeTruthy();
+  });
+
+  it('members that could not load offer another try, then a search that finds nobody says so', async () => {
+    mockAnswers['communities.get'] = community([group]);
+    mockAnswers['communities.people'] = () => { throw new ApiError(500, 'server', 'Members broke.'); };
+    await show(<CommunityScreen slug="runners" />);
+    await fireEvent.press(await screen.findByTestId('community-tab-members'));
+    expect(await screen.findByTestId('community-members-error')).toHaveTextContent(/Members could not load/);
+    mockAnswers['communities.people'] = { items: [{ id: 'u2', name: 'Asha', username: 'asha', avatarUrl: null, role: 'MEMBER', city: null }] };
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(await screen.findByText('Asha')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('community-members-search'), 'zed');
+    expect(screen.getByTestId('community-members-no-match')).toHaveTextContent(/No member matches “zed”/);
   });
 });
 

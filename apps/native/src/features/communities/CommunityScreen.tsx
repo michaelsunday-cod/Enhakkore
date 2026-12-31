@@ -7,13 +7,13 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, Share, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Share, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, Icon, OfflineBanner, Text, useTheme, StatusShade, type IconName } from '@/ui';
+import { Button, Card, EmptyState, ErrorState, Icon, OfflineBanner, Text, useTheme, StatusShade, type IconName } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
@@ -23,6 +23,7 @@ import { appPathFor } from '../explore/appPath';
 import { PrivateJoinSheet } from './PrivateJoinSheet';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 type Group = CommunityDetail['groups'][number];
 
@@ -124,7 +125,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
 
   const pending = data.viewer?.status === 'PENDING';
   const leave = () =>
-    Alert.alert(tr(pending ? 'happening.cancelRequestTitle' : isGroup ? 'community.leaveGroup' : 'community.leaveCommunity'), undefined, [
+    askFirst(tr(pending ? 'happening.cancelRequestTitle' : isGroup ? 'community.leaveGroup' : 'community.leaveCommunity'), undefined, [
       { text: tr('common.cancel'), style: 'cancel' },
       {
         text: tr(pending ? 'happening.cancelRequest' : 'community.leave'),
@@ -340,6 +341,8 @@ function Groups({ groups, filter, onFilter, joining, onJoin, onOpen }: { groups:
   const t = useTheme();
   const { t: tr } = useTranslation();
   const { topic, local } = useMemo(() => sortGroups(groups, filter), [groups, filter]);
+  // None yet and none with that name are different things, and each says which.
+  if (!groups.length) return <EmptyState icon="users" title={tr('community.noGroupsYet')} body={tr('community.noGroupsYetBody')} compact testID="community-groups-none" />;
   const section = (title: string, list: Group[]) =>
     list.length ? (
       <View style={{ gap: t.space[2] }}>
@@ -355,11 +358,12 @@ function Groups({ groups, filter, onFilter, joining, onJoin, onOpen }: { groups:
         placeholder={tr('community.findGroup')}
         placeholderTextColor={t.colors.textFaint}
         accessibilityLabel={tr('community.findGroup')}
+        testID="community-groups-search"
         style={{ minHeight: 44, borderRadius: 22, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, paddingHorizontal: t.space[4], color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 }}
       />
       {section(tr('community.groupsTitle'), topic)}
       {section(tr('community.localGroups'), local)}
-      {!topic.length && !local.length ? <Empty title={tr('community.noGroups')} body={tr('community.noGroupsBody')} /> : null}
+      {!topic.length && !local.length ? <EmptyState icon="search" title={tr('community.noGroupMatch', { words: filter.trim() })} action={{ label: tr('common.clear'), variant: 'secondary', onPress: () => onFilter('') }} compact testID="community-groups-no-match" /> : null}
     </View>
   );
 }
@@ -396,7 +400,8 @@ function Members({ slug }: { slug: string }) {
   const [q, setQ] = useState('');
   const people = useQuery({ queryKey: ['community', slug, 'people'], queryFn: () => api.communities.people(slug) });
   if (people.isPending) return <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
-  if (people.isError) return <Text tone="muted">{errorMessage(people.error)}</Text>;
+  if (people.isError && !people.data) return <ErrorState title={tr('community.membersFailed')} body={errorMessage(people.error)} onRetry={() => void people.refetch()} retrying={people.isFetching} compact testID="community-members-error" />;
+  if (!people.data.items.length) return <EmptyState icon="users" title={tr('community.noMembers')} compact testID="community-members-none" />;
   const needle = q.trim().replace(/^@/, '').toLowerCase();
   const list = people.data.items.filter((p) => !needle || `${p.name} ${p.username ?? ''}`.toLowerCase().includes(needle));
   return (
@@ -407,10 +412,11 @@ function Members({ slug }: { slug: string }) {
         placeholder={tr('community.findMember')}
         placeholderTextColor={t.colors.textFaint}
         accessibilityLabel={tr('community.findMember')}
+        testID="community-members-search"
         style={{ minHeight: 44, borderRadius: 22, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, paddingHorizontal: t.space[4], color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 }}
       />
       {list.map((p) => <PersonRow key={p.id} name={p.name} username={p.username} avatarUrl={p.avatarUrl} role={p.role} city={p.city ?? null} />)}
-      {!list.length ? <Text tone="muted">{tr('community.noMembers')}</Text> : null}
+      {!list.length ? <EmptyState icon="search" title={tr('community.noMemberMatch', { words: q.trim() })} action={{ label: tr('common.clear'), variant: 'secondary', onPress: () => setQ('') }} compact testID="community-members-no-match" /> : null}
     </View>
   );
 }

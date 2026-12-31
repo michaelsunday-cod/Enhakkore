@@ -9,13 +9,13 @@ const all = Object.entries(colourThemes).flatMap(([id, modes]) => Object.entries
 
 /** Words: 4.5:1. Outlines and marks: 3:1. */
 const WORDS: [keyof ThemeColors, keyof ThemeColors][] = [
-  ...(['text', 'textMuted', 'textFaint', 'highlightText', 'danger', 'success', 'warning', 'info'] as const).flatMap((t) => (['background', 'surface', 'surfaceRaised'] as const).map((s) => [t, s] as [keyof ThemeColors, keyof ThemeColors])),
+  ...(['text', 'textMuted', 'textFaint', 'highlightText', 'danger', 'success', 'warning', 'info', 'link'] as const).flatMap((t) => (['background', 'surface', 'surfaceRaised', 'sheet'] as const).map((s) => [t, s] as [keyof ThemeColors, keyof ThemeColors])),
   ['text', 'surfaceField'], ['textInverse', 'surfaceInverse'], ['onPrimary', 'primary'], ['onAccent', 'accent'], ['onHeader', 'header'], ['headerAccent', 'header'],
   ['tabActive', 'tabBar'], ['tabInactive', 'tabBar'], ['onGold', 'gold'], ['onGold', 'goldPressed'], ['onHighlight', 'highlight'], ['highlightText', 'goldSoft'],
   ['success', 'successSurface'], ['warning', 'warningSurface'], ['danger', 'dangerSurface'], ['info', 'infoSurface'],
-  ['onStatus', 'success'], ['onStatus', 'warning'], ['onStatus', 'danger'], ['onStatus', 'info'],
+  ['onStatus', 'success'], ['onStatus', 'warning'], ['onStatus', 'danger'], ['onStatus', 'info'], ['onLink', 'link'],
 ];
-const MARKS: [keyof ThemeColors, keyof ThemeColors][] = (['borderControl', 'borderStrong', 'focus'] as const).flatMap((t) => (['background', 'surface', 'surfaceRaised'] as const).map((s) => [t, s] as [keyof ThemeColors, keyof ThemeColors]));
+const MARKS: [keyof ThemeColors, keyof ThemeColors][] = (['borderControl', 'borderStrong', 'focus', 'like'] as const).flatMap((t) => (['background', 'surface', 'surfaceRaised', 'sheet'] as const).map((s) => [t, s] as [keyof ThemeColors, keyof ThemeColors]));
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 const spread = (hex: string) => Math.max(...rgb(hex)) - Math.min(...rgb(hex));
@@ -52,13 +52,20 @@ describe('Monochrome', () => {
   test('is the default', () => assert.equal(DEFAULT_THEME, 'monochrome'));
   test('light is a very light grey page with white cards and near-black words; dark is charcoal with lifted cards and white words', () => {
     assert.deepEqual([light.background, light.surface, light.text], ['#F6F6F6', '#FFFFFF', '#0A0A0A']);
-    assert.deepEqual([dark.background, dark.surface, dark.text], ['#141414', '#1F1F1F', '#FFFFFF']);
+    assert.deepEqual([dark.background, dark.surface, dark.text], ['#1B1C1E', '#292A2E', '#FFFFFF']);
     assert.ok(contrastRatio(dark.surface, dark.background) > 1.05);
   });
-  // No accent colour: only red, green and the warning colour carry meaning.
-  test('has no colour except red, green and the warning colour', () => {
-    const coloured = ['danger', 'dangerSurface', 'success', 'successSurface', 'warning', 'warningSurface'];
-    for (const c of [light, dark]) for (const [role, value] of Object.entries(c)) if (value.startsWith('#') && !coloured.includes(role)) assert.equal(spread(value), 0, `${role} ${value}`);
+  test('in the dark, the page, cards, sheets and raised parts are four steps that can be told apart', () => {
+    const steps = [dark.background, dark.surface, dark.sheet, dark.surfaceRaised];
+    for (let i = 1; i < steps.length; i++) assert.ok(contrastRatio(steps[i], steps[i - 1]) > 1.08, `${steps[i - 1]} to ${steps[i]}`);
+    assert.ok(contrastRatio(dark.background, '#000000') > 1.2, 'the page is charcoal, not black');
+  });
+  // Red, green and the warning colour carry meaning, a heart is pink, and one blue marks unread, links and typing.
+  // The dark greys lean a little to blue; that is not a colour.
+  test('has no colour except those with a meaning, the pink heart and one blue', () => {
+    const coloured = ['danger', 'dangerSurface', 'success', 'successSurface', 'warning', 'warningSurface', 'like', 'likeOnImage', 'link', 'focus'];
+    for (const c of [light, dark]) for (const [role, value] of Object.entries(c)) if (value.startsWith('#') && !coloured.includes(role)) assert.ok(spread(value) <= (c === light ? 0 : 11), `${role} ${value}`);
+    assert.deepEqual([light.focus, dark.focus], [light.link, dark.link]);
   });
   test('accent roles are black on white and white on charcoal', () => {
     for (const role of ['gold', 'highlight', 'highlightText', 'tabActive'] as const) {
@@ -66,8 +73,8 @@ describe('Monochrome', () => {
       assert.equal(dark[role], '#FFFFFF', role);
     }
   });
-  test('main buttons and the focus ring stay black and white', () => {
-    assert.deepEqual([light.primary, light.focus, dark.primary, dark.focus], ['#0A0A0A', '#0A0A0A', '#FFFFFF', '#FFFFFF']);
+  test('main buttons stay black and white', () => {
+    assert.deepEqual([light.primary, dark.primary], ['#0A0A0A', '#FFFFFF']);
   });
 });
 
@@ -79,6 +86,12 @@ for (const { id, mode, colors } of all) {
         .filter((x) => x.r < x.min)
         .map((x) => `${x.a} ${colors[x.a]} on ${x.b} ${colors[x.b]} is ${x.r.toFixed(2)}, needs ${x.min}`);
       assert.deepEqual(low, []);
+    });
+    test('a heart that is on is pink: more red than blue, and more blue than green', () => {
+      for (const heart of [colors.like, colors.likeOnImage]) {
+        const [r, g, b] = rgb(heart);
+        assert.ok(r > b * 1.3 && b > g * 1.2, heart);
+      }
     });
     test('danger is red and success is green', () => {
       const [r, g, b] = rgb(colors.danger);

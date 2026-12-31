@@ -219,7 +219,7 @@ export function Empty({ icon, text, action, onAction }: { icon: keyof typeof Ion
       <Text tone="muted" center>
         {text}
       </Text>
-      {action && onAction ? <Button label={action} variant="secondary" full={false} onPress={onAction} /> : null}
+      {action && onAction ? <View><Button label={action} variant="secondary" full={false} onPress={onAction} /></View> : null}
     </View>
   );
 }

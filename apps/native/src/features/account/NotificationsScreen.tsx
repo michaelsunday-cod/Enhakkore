@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, FlatList, Linking, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, Linking, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -20,6 +20,7 @@ import { NOTIFICATION_TABS, channelsOf, countFor, iconFor, notificationsKey, use
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 /**
  * Notifications, as on the website's /account/notifications: tabs, mark read,
@@ -57,7 +58,7 @@ export function NotificationsScreen() {
   };
 
   const actions = (item: NotificationItem) =>
-    Alert.alert(item.title, undefined, [
+    askFirst(item.title, undefined, [
       { text: item.read ? t('notifications.markUnread') : t('notifications.markRead'), onPress: () => void run(() => api.me.markRead([item.id], !item.read)) },
       { text: item.archived ? t('notifications.unarchive') : t('notifications.archive'), onPress: () => void run(() => api.me.archiveNotifications([item.id], !item.archived)) },
       {
@@ -186,9 +187,9 @@ export function NotificationsScreen() {
             {tab === 'archived' && items.length ? (
               <Button
                 label={t('notifications.deleteArchived')}
-                variant="secondary"
+                variant="dangerOutline"
                 onPress={() =>
-                  Alert.alert(t('notifications.deleteArchived'), t('notifications.deleteArchivedConfirm'), [
+                  askFirst(t('notifications.deleteArchived'), t('notifications.deleteArchivedConfirm'), [
                     { text: t('common.cancel'), style: 'cancel' },
                     { text: t('notifications.delete'), style: 'destructive', onPress: () => void run(() => api.me.deleteNotifications(items.map((i) => i.id))) },
                   ])

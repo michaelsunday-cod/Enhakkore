@@ -685,7 +685,7 @@ describe('ReportSheet', () => {
     expect(screen.queryByTestId('report-also-block')).toBeNull();
   });
 
-  test('choosing a reason checks it in gold, then Send sends its English text and closes', async () => {
+  test('choosing a reason checks it in gold, then a red Send sends its English text and closes', async () => {
     const onSubmit = jest.fn(async () => undefined);
     const onClose = jest.fn();
     await render(sheet({ onSubmit, onClose }));
@@ -698,7 +698,7 @@ describe('ReportSheet', () => {
 
     const send = screen.getByTestId('report-send');
     expect(send).toBeEnabled();
-    expect(boxOf('report-send')).toHaveStyle({ backgroundColor: c.gold });
+    expect(boxOf('report-send')).toHaveStyle({ backgroundColor: c.danger });
     await fireEvent.press(send);
     expect(onSubmit).toHaveBeenCalledWith('Harassment', false);
     expect(onClose).toHaveBeenCalledTimes(1);

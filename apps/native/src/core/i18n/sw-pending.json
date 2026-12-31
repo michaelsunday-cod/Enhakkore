@@ -189,6 +189,23 @@
     "gamingInvite.cancelDone",
     "gamingInvite.safety",
     "gamingInvite.missing",
-    "chats.badge.TRIP"
+    "chats.badge.TRIP",
+    "chats.all",
+    "chats.people",
+    "chats.tripsEvents",
+    "chats.requestsLine_one",
+    "chats.requestsLine_other",
+    "chats.requestsTitle",
+    "chats.requestsNote",
+    "chats.empty.all.title",
+    "chats.someMissing",
+    "chats.sendPhoto",
+    "chats.photoMessage",
+    "explore.emptyStart",
+    "community.noGroupsYet",
+    "community.noGroupsYetBody",
+    "community.noGroupMatch",
+    "community.noMemberMatch",
+    "community.membersFailed"
   ]
 }

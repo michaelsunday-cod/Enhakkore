@@ -19,6 +19,7 @@ import { openPath } from './parts';
 import { APPLICATION_STEPS, canSendReceipt, hasPendingReceipt, parseAmount, receiptProblem, stepReached, suggestedAmount } from './receipt';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 const money = (amount: number, currency: string) => formatMoney({ amount, currency });
 const OTHER = 'Other';
@@ -45,7 +46,7 @@ export function TripBookingScreen({ reference }: { reference: string }) {
   };
 
   const withdraw = () =>
-    Alert.alert(tr('bookings.trip.withdrawTitle'), tr('bookings.trip.withdrawBody'), [
+    askFirst(tr('bookings.trip.withdrawTitle'), tr('bookings.trip.withdrawBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       {
         text: tr('bookings.trip.withdraw'),
@@ -151,7 +152,7 @@ export function TripBookingScreen({ reference }: { reference: string }) {
               ) : null}
 
               {['APPLIED', 'PENDING_PAYMENT'].includes(b.status) ? (
-                <Button label={tr('bookings.trip.withdraw')} variant="ghost" loading={withdrawing} onPress={withdraw} />
+                <Button label={tr('bookings.trip.withdraw')} variant="dangerText" loading={withdrawing} onPress={withdraw} />
               ) : null}
             </>
           )}

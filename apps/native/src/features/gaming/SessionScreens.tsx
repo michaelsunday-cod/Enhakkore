@@ -177,7 +177,7 @@ export function SessionScreen({ slug }: { slug: string }) {
                   <Button label={tr('gaming.session.cancel')} variant="danger" disabled={busy} onPress={async () => (await confirm(tr('gaming.session.cancelAsk'), tr('gaming.session.cancel'), tr('common.back'), true)) && void run(() => client.post(path('cancel'))).then(reload)} />
                 ) : null
               ) : s.joinedByMe ? (
-                <Button label={tr('gaming.session.leave')} variant="secondary" disabled={busy} onPress={() => void run(() => client.post(path('leave'))).then(reload)} />
+                <Button label={tr('gaming.session.leave')} variant="dangerOutline" disabled={busy} onPress={() => void run(() => client.post(path('leave'))).then(reload)} />
               ) : s.status === 'OPEN' ? (
                 <Button
                   label={tr('gaming.session.join')}

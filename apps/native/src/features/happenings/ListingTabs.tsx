@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
 import { Button, Text, useTheme, HeaderPanel } from '@/ui';
@@ -26,6 +26,7 @@ import {
   type PersonAction,
 } from './listing';
 import { Loader } from '@/ui/Loader';
+import { askFirst } from '@/ui/useConfirm';
 
 /**
  * The panels behind the section tabs on activity and event pages, as on the
@@ -64,13 +65,13 @@ export function PeoplePanel({ kind, subjectId, access }: { kind: ListingKind; su
   };
   const ask = (person: ListingPerson) => {
     const options = personActions(person, access, data);
-    Alert.alert(person.name, undefined, [
+    askFirst(person.name, undefined, [
       ...options.map((action) => ({
         text: tr(`listing.people.action.${action}`),
         style: action === 'remove' ? ('destructive' as const) : ('default' as const),
         onPress: () =>
           action === 'remove'
-            ? Alert.alert(tr('listing.people.removeTitle', { name: person.name }), tr('listing.people.removeBody'), [
+            ? askFirst(tr('listing.people.removeTitle', { name: person.name }), tr('listing.people.removeBody'), [
                 { text: tr('common.cancel'), style: 'cancel' },
                 { text: tr('listing.people.action.remove'), style: 'destructive', onPress: () => void run(person, 'remove') },
               ])

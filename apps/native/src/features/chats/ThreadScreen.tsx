@@ -28,23 +28,17 @@ import { isCommunityChat, previewKindOf } from './inbox';
 import { MessageMenu, type MessageAction } from './MessageMenu';
 import { CHAT_REPORT_REASONS, canBlockAuthor, canReply, canReport } from './safety';
 import { WeavePattern } from './WeavePattern';
+import { pickPhoto, preparePhoto } from './pickPhoto';
+import { PhotoSheet, type PickedPhoto } from './PhotoSheet';
 import { type ThreadKind, infoKey, useThread } from './useThread';
 import { memberPath } from '../members/data';
-import { resizeFor } from '../recaps/compose';
 import { Loader } from '@/ui/Loader';
+import { askFirst } from '@/ui/useConfirm';
 
 export { Bubble };
 
 /** What the server sends about a group beyond the shared type: who is in it (already filtered for this viewer) and when it starts. */
 type GroupInfo = GroupDetails & { members?: ChatMember[]; startsAt?: string | null; lifecycle?: string | null };
-
-/** Photos leave the phone as JPEG, at most 2048 px on the long side: HEIC is accepted and the upload stays light. */
-async function preparePhoto(asset: { uri: string; width: number; height: number }): Promise<string> {
-  const { manipulateAsync, SaveFormat } = await import('expo-image-manipulator');
-  const resize = resizeFor(asset.width, asset.height);
-  const out = await manipulateAsync(asset.uri, resize ? [{ resize }] : [], { compress: 0.85, format: SaveFormat.JPEG });
-  return out.uri;
-}
 
 /**
  * One conversation: a private chat or a group/community/activity chat. Opens
@@ -75,6 +69,8 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   /** What is being reported: one message, or (private chats) the whole conversation. */
   const [reporting, setReporting] = useState<{ message: ChatMessage | null } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [picked, setPicked] = useState<PickedPhoto | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
   /** The photo open full screen. */
   const [viewing, setViewing] = useState<string | null>(null);
 
@@ -112,7 +108,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   };
 
   const onFailed = (m: ChatMessage) =>
-    Alert.alert(tr('chats.notSent'), chat.error ? errorMessage(chat.error) : tr('chats.notSentBody'), [
+    askFirst(tr('chats.notSent'), chat.error ? errorMessage(chat.error) : tr('chats.notSentBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('chats.delete'), style: 'destructive', onPress: () => chat.discard(m.clientId!) },
       { text: tr('chats.retry'), onPress: () => chat.retry(m.clientId!) },
@@ -185,23 +181,38 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     setReplying(null);
   };
 
-  // A photo from the gallery: uploaded first (as on the website), then sent with whatever is typed as its caption.
-  const pickPhoto = async () => {
+  // A photo from the gallery is looked at first, with room for a message; only Send uploads it.
+  const choosePhoto = async () => {
     if (uploading) return;
-    const ImagePicker = await import('expo-image-picker');
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: false, quality: 1 });
-    const asset = result.canceled ? null : result.assets?.[0];
+    const asset = await pickPhoto();
     if (!asset) return;
+    setPhotoProblem(null);
+    setPicked(asset);
+  };
+  /** Which try is running: closing the sheet moves it on, so a photo taken back is never sent. */
+  const photoTry = useRef(0);
+  const closePhoto = () => {
+    photoTry.current += 1;
+    setUploading(false);
+    setPicked(null);
+  };
+  const sendPhoto = async (caption: string) => {
+    if (!picked || uploading) return;
+    const run = ++photoTry.current;
     setUploading(true);
+    setPhotoProblem(null);
     try {
-      const uri = await preparePhoto(asset);
+      const uri = await preparePhoto(picked);
+      if (run !== photoTry.current) return;
       const stored = await uploadFile('CHAT_MEDIA', { uri, type: 'image/jpeg', name: 'photo.jpg', size: 0 });
-      chat.sendPhoto(stored.url, draft.trim() || tr('chats.photo'), quoted());
+      if (run !== photoTry.current) return;
+      chat.sendPhoto(stored.url, caption.trim() || tr('chats.photo'), quoted());
       setDraft('');
       setReplying(null);
+      closePhoto();
     } catch (error) {
-      Alert.alert(tr('chats.photoFailed'), errorMessage(error));
-    } finally {
+      if (run !== photoTry.current) return;
+      setPhotoProblem(errorMessage(error));
       setUploading(false);
     }
   };
@@ -335,10 +346,10 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             <Text center>{tr('chats.requestBanner', { name: title })}</Text>
             <View style={{ flexDirection: 'row', gap: t.space[2] }}>
               <View style={{ flex: 1 }}>
-                <Button label={tr('chats.accept')} onPress={() => void answer(true)} loading={answering} />
+                <Button label={tr('chats.accept')} variant="success" onPress={() => void answer(true)} loading={answering} />
               </View>
               <View style={{ flex: 1 }}>
-                <Button label={tr('chats.decline')} variant="secondary" onPress={() => void answer(false)} disabled={answering} />
+                <Button label={tr('chats.decline')} variant="dangerOutline" onPress={() => void answer(false)} disabled={answering} />
               </View>
             </View>
           </View>
@@ -361,15 +372,14 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[1], paddingHorizontal: t.space[2], paddingVertical: t.space[2] }}>
               <Pressable
-                onPress={() => void pickPhoto()}
+                onPress={() => void choosePhoto()}
                 disabled={uploading}
                 accessibilityRole="button"
-                accessibilityLabel={uploading ? tr('chats.uploadingPhoto') : tr('chats.addPhoto')}
-                accessibilityState={{ busy: uploading, disabled: uploading }}
+                accessibilityLabel={tr('chats.addPhoto')}
                 testID="chat-photo"
                 style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
               >
-                {uploading ? <Loader size="small" color={t.colors.primary} /> : <Icon name="plus" size={26} />}
+                <Icon name="plus" size={26} />
               </Pressable>
               <TextInput
                 ref={field}
@@ -396,6 +406,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
       </KeyboardAvoidingView>
 
       <PhotoViewer uri={viewing} onClose={() => setViewing(null)} />
+      <PhotoSheet photo={picked} words={draft} sending={uploading} problem={photoProblem} onSend={(caption) => void sendPhoto(caption)} onClose={closePhoto} />
 
       <MessageMenu
         visible={!!held}

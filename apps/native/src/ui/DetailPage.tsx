@@ -19,7 +19,7 @@ export function HeroButton({ icon, label, onPress, on, testID }: { icon: IconNam
   const t = useTheme();
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { selected: on }} hitSlop={4} testID={testID} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.scrim }}>
-      <Icon name={icon} size={21} color={t.colors.onImage} filled={on} />
+      <Icon name={icon} size={21} color={on && icon === 'heart' ? t.colors.likeOnImage : t.colors.onImage} filled={on} />
     </PressableScale>
   );
 }
@@ -114,7 +114,7 @@ export function QuickTiles({ items, testID }: { items: { key: string; icon: Icon
         const ink = x.tone === 'danger' ? t.colors.danger : t.colors.text;
         return (
           <PressableScale key={x.key} onPress={x.onPress} accessibilityRole="button" accessibilityLabel={x.label} accessibilityState={x.on === undefined ? undefined : { selected: x.on }} testID={x.testID} style={{ flex: 1, minWidth: 0, minHeight: 68, borderRadius: 14, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}>
-            <Icon name={x.icon} size={22} color={ink} filled={x.on} />
+            <Icon name={x.icon} size={22} color={x.on && x.icon === 'heart' ? t.colors.like : ink} filled={x.on} />
             <Text variant="caption" weight="semibold" numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ color: ink }}>{x.label}</Text>
           </PressableScale>
         );

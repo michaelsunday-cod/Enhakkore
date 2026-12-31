@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Linking, ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
@@ -20,6 +20,7 @@ import { memberPath } from '../members/data';
 import { ActivityRecaps } from '../recaps/RecapsSection';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 /**
  * Activity details, as on the website: picture and title, then the section
@@ -95,7 +96,7 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
   // A place, a request and a spot on the waiting list all end the same way, each in its own words.
   const leaving = state === 'requested' ? ['cancelRequestTitle', 'cancelRequest', 'requestCancelled'] : state === 'waitlist' ? ['leaveWaitlistTitle', 'leaveWaitlist', 'waitlistLeft'] : ['leaveTitle', 'leave', 'left'];
   const leave = () =>
-    Alert.alert(tr(`happening.${leaving[0]}`), undefined, [
+    askFirst(tr(`happening.${leaving[0]}`), undefined, [
       { text: tr('common.cancel'), style: 'cancel' },
       {
         text: tr(`happening.${leaving[1]}`),

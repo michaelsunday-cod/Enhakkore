@@ -4,11 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { client } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { useSession } from '@/core/session/SessionProvider';
 import { Button, Card, Text, useTheme } from '@/ui';
+import { askFirst } from '@/ui/useConfirm';
 import { Field, Input, Pill, Pills, RadioCard, Segment, Sheet, ToggleRow } from '../host/parts';
 import { go, groupKey, useGroup, useGroups, useGuildDirectory, useHubGames, useMyMatches, type FoundPlayer, type GroupDetail, type GuildFilters } from './data';
 import { guildDetailsOk, guildEvidenceOk, joinState, localIso, monthValue, parseUsernames, paths, qs } from './logic';
@@ -241,18 +242,18 @@ export function GroupScreen({ slug, invite: inviteParam }: { slug: string; invit
                     {v?.role !== 'OWNER' ? (
                       <Button
                         label={tr('gaming.group.leave')}
-                        variant="ghost"
+                        variant="dangerOutline"
                         disabled={busy}
                         onPress={async () => (await confirm(tr('gaming.group.leaveAsk', { name: g.name }), tr('gaming.group.leave'), tr('common.cancel'), true)) && run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/leave`), tr('gaming.group.left')).then(reload)}
                       />
                     ) : null}
                   </>
                 ) : null}
-                {state === 'acceptInvite' || state === 'inviteLink' ? <Button label={tr(state === 'acceptInvite' ? 'gaming.group.acceptInvite' : 'gaming.group.joinWithLink')} loading={busy} onPress={() => void joinWithTransfer()} testID="gaming-group-join" /> : null}
+                {state === 'acceptInvite' || state === 'inviteLink' ? <Button label={tr(state === 'acceptInvite' ? 'gaming.group.acceptInvite' : 'gaming.group.joinWithLink')} variant={state === 'acceptInvite' ? 'success' : 'primary'} loading={busy} onPress={() => void joinWithTransfer()} testID="gaming-group-join" /> : null}
                 {state === 'pending' ? (
                   <Card>
                     <Text>{tr(isGuild ? 'gaming.group.pendingLeader' : 'gaming.group.pendingOwner')}</Text>
-                    <Button label={tr('gaming.group.withdraw')} variant="secondary" disabled={busy} onPress={() => run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/leave`), tr('gaming.group.withdrawn')).then(reload)} />
+                    <Button label={tr('gaming.group.withdraw')} variant="dangerOutline" disabled={busy} onPress={() => run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/leave`), tr('gaming.group.withdrawn')).then(reload)} />
                   </Card>
                 ) : null}
                 {state === 'join' || state === 'apply' || state === 'notRecruiting' ? (
@@ -272,8 +273,8 @@ export function GroupScreen({ slug, invite: inviteParam }: { slug: string; invit
                   {d.requests.map((r) => (
                     <View key={r.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
                       <Text weight="semibold" style={{ flex: 1 }}>{r.name}</Text>
-                      <Pill label={tr('gaming.group.accept')} on onPress={() => void run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/members/${r.userId}`, { action: 'approve' }), tr('gaming.group.isIn', { name: r.name })).then(reload)} />
-                      <Pill label={tr('gaming.group.decline')} on={false} onPress={() => void run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/members/${r.userId}`, { action: 'decline' })).then(reload)} />
+                      <Pill yes label={tr('gaming.group.accept')} on={false} onPress={() => void run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/members/${r.userId}`, { action: 'approve' }), tr('gaming.group.isIn', { name: r.name })).then(reload)} />
+                      <Pill danger label={tr('gaming.group.decline')} on={false} onPress={() => void run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/members/${r.userId}`, { action: 'decline' })).then(reload)} />
                     </View>
                   ))}
                 </Card>
@@ -346,7 +347,7 @@ function MembersPanel({ d, busy, run, reload }: { d: GroupDetail; busy: boolean;
         },
       });
     options.push({ text: tr('common.cancel'), style: 'cancel' });
-    Alert.alert(m.name, m.roleLabel, options);
+    askFirst(m.name, m.roleLabel, options);
   };
 
   return (
@@ -479,7 +480,7 @@ function RecruitPanel({ d, onChange }: { d: GroupDetail; onChange: () => Promise
               <Avatar uri={p.avatarUrl} name={p.name} size={32} />
               <Text style={{ flex: 1 }} numberOfLines={1}>{p.name}</Text>
               <Text variant="caption" tone="muted">{tr('gaming.recruit.waiting')}</Text>
-              <Pill label={tr('common.cancel')} on={false} onPress={() => void run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/members/${p.userId}`, { action: 'uninvite' }), tr('gaming.recruit.cancelled')).then(onChange)} />
+              <Pill danger label={tr('common.cancel')} on={false} onPress={() => void run(() => client.post(`/gaming/groups/${encodeURIComponent(slug)}/members/${p.userId}`, { action: 'uninvite' }), tr('gaming.recruit.cancelled')).then(onChange)} />
             </View>
           ))
         )

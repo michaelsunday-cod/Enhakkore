@@ -318,7 +318,8 @@
     "moreToJoin": "More to join",
     "yours": "Yours",
     "popular": "Popular",
-    "searchShort": "Search"
+    "searchShort": "Search",
+    "emptyStart": "Start something and people close by can join."
   },
   "chats": {
     "title": "Chats",
@@ -370,6 +371,9 @@
       "activities": {
         "title": "No activity or event chats yet",
         "body": "Join an activity or register for an event, and its group chat appears here. Each one has its own chat."
+      },
+      "all": {
+        "title": "No chats yet"
       }
     },
     "activities": "Activities & Events",
@@ -420,7 +424,17 @@
     "shared": "Shared in this chat",
     "membersTitle": "Members",
     "allMembers": "See all {{count}}",
-    "seePage": "See the page"
+    "seePage": "See the page",
+    "all": "All",
+    "people": "People",
+    "tripsEvents": "Trips & events",
+    "requestsLine_one": "{{count}} message request",
+    "requestsLine_other": "{{count}} message requests",
+    "requestsTitle": "Message requests",
+    "requestsNote": "They cannot see that you read this. If you decline, they are not told.",
+    "someMissing": "Some chats could not load.",
+    "sendPhoto": "Send photo",
+    "photoMessage": "Add a message"
   },
   "xp": {
     "whereTo": "Where to?",
@@ -1235,7 +1249,12 @@
     "joinedCount_other": "{{count}} joined",
     "findMember": "Find a member",
     "noMembers": "No members to show.",
-    "manage": "Manage community"
+    "manage": "Manage community",
+    "noGroupsYet": "No groups yet",
+    "noGroupsYetBody": "When this community adds a group, you will see it here.",
+    "noGroupMatch": "No group matches “{{words}}”",
+    "noMemberMatch": "No member matches “{{words}}”",
+    "membersFailed": "Members could not load"
   },
   "happening": {
     "about": "About",

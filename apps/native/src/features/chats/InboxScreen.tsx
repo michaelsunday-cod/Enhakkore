@@ -1,15 +1,16 @@
 import { useDockSpace } from '@/ui/dock';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, BackHandler, FlatList, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { plainName } from '@/core/names';
-import { ActionSheet, Button, EmptyState, Icon, OfflineBanner, Text, useTheme, type IconName } from '@/ui';
+import { ActionSheet, Button, EmptyState, Icon, IconButton, OfflineBanner, Text, useTheme, type IconName } from '@/ui';
+import { selection } from '@/ui/haptics';
 import { LandingMark } from '@/ui/Logo';
 import { PushPrompt } from '../account/PushPrompt';
 import { Avatar } from './Avatar';
@@ -22,16 +23,19 @@ import { prefetchThread } from './useThread';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
 
-export const INBOX_TABS = ['personal', 'groups', 'activities', 'requests'] as const;
+const FILTERS = ['all', 'personal', 'groups', 'activities'] as const;
+type Filter = (typeof FILTERS)[number];
+/** What a link may open: a filter, or the message requests. */
+export const INBOX_TABS = [...FILTERS, 'requests'] as const;
 type Tab = (typeof INBOX_TABS)[number];
 
 /** How many of the newest chats in each list are loaded ahead of a tap. */
 const PREFETCH_TOP = 6;
 
 /**
- * Chats, as on the website: Personal, Communities (community and group chats),
- * Activities & Events (one chat per activity or event) and message Requests,
- * newest first, updated live.
+ * Every chat in one list, newest first and updated live, which People, Communities
+ * (community and group chats) and Trips & events (one chat per activity, event or trip)
+ * narrow down. Message requests are one line above it, only while there are any.
  */
 export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: () => void } = {}) {
   const dock = useDockSpace();
@@ -40,11 +44,13 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
   const qc = useQueryClient();
   const inbox = useInbox();
   const pull = usePullRefresh(inbox.refresh);
-  const [tab, setTab] = useState<Tab>(asked ?? 'personal');
+  const [tab, setFilter] = useState<Filter>(asked && asked !== 'requests' ? asked : 'all');
+  const [asking, setAsking] = useState(asked === 'requests');
   // A link can ask for one tab. It is used once, so the same link works again later.
   useEffect(() => {
     if (!asked) return;
-    setTab(asked);
+    setAsking(asked === 'requests');
+    if (asked !== 'requests') setFilter(asked);
     onOpened?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
@@ -53,10 +59,11 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
   const [starting, setStarting] = useState(false);
 
   const rows = useMemo(() => {
-    const list = tab === 'personal' ? inbox.personal : tab === 'groups' ? inbox.groups : tab === 'activities' ? inbox.activities : inbox.requests;
+    const list = inbox[tab];
     const needle = search.trim().toLowerCase();
     return needle ? list.filter((r) => r.title.toLowerCase().includes(needle)) : list;
-  }, [tab, inbox.personal, inbox.groups, inbox.activities, inbox.requests, search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, inbox.all, inbox.personal, inbox.groups, inbox.activities, search]);
 
   const open = async (row: InboxRow) => {
     if (row.kind === 'direct' && row.id) return router.push(`/chats/direct/${row.id}`);
@@ -107,17 +114,59 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
     return () => clearTimeout(timer);
   }, [inbox.personal, inbox.groups, inbox.activities, meId, qc]);
 
-  const counts = { personal: unreadOf(inbox.personal), groups: unreadOf(inbox.groups), activities: unreadOf(inbox.activities), requests: inbox.requests.length };
-  const failed = (!!inbox.error || (tab === 'activities' && !!inbox.tripsError)) && rows.length === 0;
+  // On the requests, the phone's back button returns to the chats.
+  useFocusEffect(
+    useCallback(() => {
+      if (!asking) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        setAsking(false);
+        return true;
+      });
+      return () => sub.remove();
+    }, [asking]),
+  );
+
+  const problem = inbox.failedFor(tab);
   const friends = { label: tr('chats.findFriends'), onPress: () => router.push('/account/friends') };
   const explore = { label: tr('chats.findJoin'), onPress: () => router.navigate('/') };
   const empty = {
+    all: { icon: 'message-circle', body: tr('chats.findFriendsBody'), action: friends },
     personal: { icon: 'message-circle', body: tr('chats.findFriendsBody'), action: friends },
     groups: { icon: 'users', body: tr('chats.empty.groups.body'), action: explore },
     activities: { icon: 'calendar-days', body: tr('chats.empty.activities.body'), action: explore },
-    requests: { icon: 'mail', body: tr('chats.empty.requests.body'), action: friends },
   } as const;
 
+  if (asking) {
+    const trouble = inbox.failedFor('requests');
+    return (
+      <SafeAreaView edges={['top']} testID="chats-requests" style={{ flex: 1, backgroundColor: t.colors.background }}>
+        <OfflineBanner />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[1], paddingHorizontal: t.space[2], paddingVertical: t.space[1] }}>
+          <IconButton icon="chevron-left" size="lg" label={tr('common.back')} onPress={() => setAsking(false)} testID="chats-requests-back" />
+          <Text variant="heading" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{tr('chats.requestsTitle')}</Text>
+        </View>
+        <FlatList
+          data={inbox.requests}
+          keyExtractor={(r) => r.key}
+          contentContainerStyle={{ paddingHorizontal: t.space[4], flexGrow: 1, paddingBottom: t.space[4] + dock }}
+          refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
+          ListHeaderComponent={inbox.requests.length ? <Text tone="muted" style={{ paddingBottom: t.space[2] }}>{tr('chats.requestsNote')}</Text> : undefined}
+          ListEmptyComponent={
+            trouble ? (
+              <EmptyState icon="wifi-off" title={errorMessage(trouble)} action={{ label: tr('common.retry'), variant: 'secondary', onPress: () => void inbox.refresh() }} alert testID="chats-error" />
+            ) : inbox.waitingFor('requests') ? (
+              <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+            ) : (
+              <EmptyState icon="mail" title={tr('chats.empty.requests.title')} body={tr('chats.empty.requests.body')} testID="chats-empty" />
+            )
+          }
+          renderItem={({ item }) => <Row row={item} locale={i18n.language} busy={busy === item.key} onPress={() => void open(item)} request={{ accept: () => void answer(item, true), decline: () => void answer(item, false) }} />}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const missing = tab === 'all' && rows.length > 0 && !!problem;
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <OfflineBanner />
@@ -154,20 +203,17 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
           <Ionicons name="person-circle-outline" size={28} color={t.colors.text} />
         </Pressable>
       </View>
-      <ScrollTabs
+      <Filters
         label={tr('chats.title')}
         selected={tab}
-        onSelect={setTab}
+        onSelect={setFilter}
         items={[
-          { key: 'personal', text: tr('chats.personal'), count: counts.personal },
-          { key: 'groups', text: tr('chats.communities'), count: counts.groups },
-          { key: 'activities', text: tr('chats.activities'), count: counts.activities },
-          { key: 'requests', text: tr('chats.requests'), count: counts.requests },
+          { key: 'all', text: tr('chats.all'), count: 0 },
+          { key: 'personal', text: tr('chats.people'), count: unreadOf(inbox.personal) },
+          { key: 'groups', text: tr('chats.communities'), count: unreadOf(inbox.groups) },
+          { key: 'activities', text: tr('chats.tripsEvents'), count: unreadOf(inbox.activities) },
         ]}
       />
-      {inbox.loading ? (
-        <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
-      ) : (
         <FlatList
           data={rows}
           keyExtractor={(r) => r.key}
@@ -175,10 +221,23 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingHorizontal: t.space[4], flexGrow: 1, paddingBottom: t.space[4] + dock }}
           refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
-          ListHeaderComponent={<View style={{ paddingVertical: t.space[1] }}><PushPrompt /></View>}
+          ListHeaderComponent={
+            <View style={{ paddingVertical: t.space[1] }}>
+              <PushPrompt />
+              {inbox.requests.length && !search && (tab === 'all' || tab === 'personal') ? <RequestsLine rows={inbox.requests} onPress={() => setAsking(true)} /> : null}
+              {missing ? (
+                <View testID="chats-some-missing" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: t.space[2] }}>
+                  <Text variant="label" tone="muted" style={{ flex: 1 }}>{tr('chats.someMissing')}</Text>
+                  <Button label={tr('common.retry')} variant="secondary" size="sm" full={false} onPress={() => void inbox.refresh()} />
+                </View>
+              ) : null}
+            </View>
+          }
           ListEmptyComponent={
-            failed ? (
-              <EmptyState icon="wifi-off" title={errorMessage(inbox.error)} action={{ label: tr('common.retry'), variant: 'secondary', onPress: () => void inbox.refresh() }} alert testID="chats-error" />
+            inbox.waitingFor(tab) && !problem ? (
+              <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+            ) : problem ? (
+              <EmptyState icon="wifi-off" title={errorMessage(problem)} action={{ label: tr('common.retry'), variant: 'secondary', onPress: () => void inbox.refresh() }} alert testID="chats-error" />
             ) : search ? (
               <EmptyState icon="search" title={tr('chats.noMatch')} action={{ label: tr('common.clear'), variant: 'secondary', onPress: () => setSearch('') }} testID="chats-no-match" />
             ) : (
@@ -186,16 +245,9 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
             )
           }
           renderItem={({ item }) => (
-            <Row
-              row={item}
-              locale={i18n.language}
-              busy={busy === item.key}
-              onPress={() => void open(item)}
-              request={tab === 'requests' ? { accept: () => void answer(item, true), decline: () => void answer(item, false) } : undefined}
-            />
+            <Row row={item} locale={i18n.language} busy={busy === item.key} onPress={() => void open(item)} />
           )}
         />
-      )}
       <ActionSheet
         visible={starting}
         title={tr('chats.new')}
@@ -212,40 +264,57 @@ export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: 
   );
 }
 
-/** Four pills that scroll sideways on small phones, so no word is ever cut; the chosen one moves into view. */
-function ScrollTabs({ items, selected, onSelect, label }: { items: { key: Tab; text: string; count: number }[]; selected: Tab; onSelect: (key: Tab) => void; label: string }) {
+/** The four kinds of chat in one track, each as wide as its words; a blue dot says there is something unread. */
+function Filters({ items, selected, onSelect, label }: { items: { key: Filter; text: string; count: number }[]; selected: Filter; onSelect: (key: Filter) => void; label: string }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
-  const row = useRef<ComponentRef<typeof ScrollView>>(null);
-  const starts = useRef<Partial<Record<Tab, number>>>({});
+  const dark = t.name === 'dark';
+  // On a small phone the four names only fit with smaller words and less room around them.
+  const tight = useWindowDimensions().width < 360;
   return (
-    <ScrollView ref={row} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" accessibilityRole="tablist" accessibilityLabel={label} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: t.space[2], paddingHorizontal: t.space[4], paddingTop: t.space[3], paddingBottom: t.space[2] }}>
+    <View accessibilityRole="tablist" accessibilityLabel={label} style={{ flexDirection: 'row', marginHorizontal: t.space[4], marginTop: t.space[3], marginBottom: t.space[2], padding: 3, borderRadius: 14, backgroundColor: dark ? t.colors.surface : t.colors.surfaceRaised }}>
       {items.map(({ key, text, count }) => {
         const on = key === selected;
         return (
           <Pressable
             key={key}
-            onLayout={(e) => { starts.current[key] = e.nativeEvent.layout.x; }}
             onPress={() => {
+              if (!on) selection();
               onSelect(key);
-              row.current?.scrollTo?.({ x: Math.max(0, (starts.current[key] ?? 0) - t.space[10]), animated: true });
             }}
+            hitSlop={{ top: 4, bottom: 4 }}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={count ? `${text}, ${key === 'requests' ? count : tr('chats.unread', { count })}` : text}
+            accessibilityLabel={count ? `${text}, ${tr('chats.unread', { count })}` : text}
             testID={`chats-tab-${key}`}
-            style={{ minHeight: 44, flexShrink: 0, flexDirection: 'row', gap: 7, paddingHorizontal: t.space[4], borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.colors.primary : t.colors.surface, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border }}
+            style={{ minHeight: 40, flexGrow: 1, flexShrink: key === 'all' ? 0 : 1, minWidth: 0, paddingHorizontal: tight ? 5 : 8, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? t.colors.border : 'transparent', backgroundColor: on ? (dark ? t.colors.surfaceRaised : t.colors.surface) : 'transparent' }}
           >
-            <Text variant="label" weight="semibold" style={{ color: on ? t.colors.onPrimary : t.colors.text }}>{text}</Text>
-            {count ? (
-              <View testID={`chats-tab-${key}-count`} style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.colors.onPrimary : t.colors.primary }}>
-                <Text variant="micro" weight="bold" tabular maxFontSizeMultiplier={1.1} style={{ lineHeight: 15, color: on ? t.colors.primary : t.colors.onPrimary }}>{count > 99 ? '99+' : count}</Text>
-              </View>
-            ) : null}
+            <Text variant="label" weight={on ? 'bold' : 'semibold'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15} style={[{ color: on ? t.colors.text : t.colors.textMuted }, tight ? { fontSize: 12, letterSpacing: -0.2 } : null]}>{text}</Text>
+            {count ? <View testID={`chats-tab-${key}-dot`} style={{ position: 'absolute', top: 5, right: 5, width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.link }} /> : null}
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
+  );
+}
+
+/** "2 message requests" with the faces of who asked: one line, only while there are any. */
+function RequestsLine({ rows, onPress }: { rows: InboxRow[]; onPress: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useTranslation();
+  const words = tr('chats.requestsLine', { count: rows.length });
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={words} testID="chats-requests-line" style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border, opacity: pressed ? 0.6 : 1 })}>
+      <View aria-hidden style={{ flexDirection: 'row' }}>
+        {rows.slice(0, 2).map((r, n) => (
+          <View key={r.key} style={{ marginLeft: n ? -8 : 0, borderRadius: 16, borderWidth: 2, borderColor: t.colors.background }}>
+            <Avatar name={r.title} uri={r.image} size={28} />
+          </View>
+        ))}
+      </View>
+      <Text weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{words}</Text>
+      <Icon name="chevron-right" size={18} color={t.colors.textMuted} />
+    </Pressable>
   );
 }
 
@@ -298,8 +367,8 @@ function Row({ row, onPress, busy, locale, request }: { row: InboxRow; onPress: 
           {busy ? (
             <Loader size="small" color={t.colors.primary} />
           ) : unread ? (
-            <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: row.muted ? t.colors.textFaint : t.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-              <Text variant="micro" weight="bold" tabular maxFontSizeMultiplier={1.1} style={{ lineHeight: 16, color: row.muted ? t.colors.background : t.colors.onPrimary }}>{row.unread > 99 ? '99+' : row.unread}</Text>
+            <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: row.muted ? t.colors.textFaint : t.colors.link, alignItems: 'center', justifyContent: 'center' }}>
+              <Text variant="micro" weight="bold" tabular maxFontSizeMultiplier={1.1} style={{ lineHeight: 16, color: row.muted ? t.colors.background : t.colors.onLink }}>{row.unread > 99 ? '99+' : row.unread}</Text>
             </View>
           ) : null}
         </View>
@@ -307,10 +376,10 @@ function Row({ row, onPress, busy, locale, request }: { row: InboxRow; onPress: 
       {request ? (
         <View style={{ flexDirection: 'row', gap: t.space[2], paddingLeft: 52 + t.space[3], paddingBottom: t.space[3] }}>
           <View style={{ flex: 1 }}>
-            <Button label={tr('chats.accept')} onPress={request.accept} disabled={busy} />
+            <Button label={tr('chats.accept')} variant="success" onPress={request.accept} disabled={busy} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label={tr('chats.decline')} variant="secondary" onPress={request.decline} disabled={busy} />
+            <Button label={tr('chats.decline')} variant="dangerOutline" onPress={request.decline} disabled={busy} />
           </View>
         </View>
       ) : null}

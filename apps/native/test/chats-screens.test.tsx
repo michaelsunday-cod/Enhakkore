@@ -22,6 +22,11 @@ jest.mock('@/features/account/PushPrompt', () => ({ PushPrompt: () => null }));
 const mockChats = { direct: jest.fn(), groups: jest.fn(), tripGroups: jest.fn(async () => ({ items: [] as object[] })), directThread: jest.fn(), group: jest.fn(), groupHistory: jest.fn(), sendDirect: jest.fn(), sendGroup: jest.fn(), markRead: jest.fn(async () => ({})), respond: jest.fn(async () => ({})), block: jest.fn(async () => ({})), reportDirect: jest.fn(), reportGroup: jest.fn(), openGroup: jest.fn() };
 jest.mock('@/core/api', () => ({ get api() { return { chats: mockChats }; } }));
 
+const mockPick = jest.fn();
+const mockUpload = jest.fn();
+jest.mock('@/features/chats/pickPhoto', () => ({ pickPhoto: (...a: unknown[]) => mockPick(...a), preparePhoto: async (asset: { uri: string }) => asset.uri }));
+jest.mock('@/core/upload', () => ({ uploadFile: (...a: unknown[]) => mockUpload(...a) }));
+
 const PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/enhakkore/chat-media/abc.jpg';
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 9, minute)).toISOString();
 const person = { id: 'u2', name: 'Test Person', username: 'tester', avatarUrl: null, available: true };
@@ -46,16 +51,17 @@ beforeEach(() => {
 afterEach(() => { client.clear(); setStoreForTests(null); });
 
 describe('the inbox', () => {
-  it('has the logo, search, new chat and account, and four pills with their counts', async () => {
+  it('has the logo, search, new chat and account, and four filters, with a dot where something is unread', async () => {
     await show(<InboxScreen />);
     await screen.findByTestId('chat-row-d-d1');
     expect(within(screen.getByTestId('chats-top-bar')).getByRole('header', { name: 'Chats' })).toBeTruthy();
     expect(screen.queryByText('Chats')).toBeNull();
     for (const id of ['chats-search', 'chats-new', 'account-button']) expect(screen.getByTestId(id)).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((x) => x.props.testID)).toEqual(['chats-tab-personal', 'chats-tab-groups', 'chats-tab-activities', 'chats-tab-requests']);
-    expect(screen.getByTestId('chats-tab-personal-count')).toHaveTextContent('1');
-    expect(screen.queryByTestId('chats-tab-groups-count')).toBeNull();
-    expect(screen.getByTestId('chats-tab-requests-count')).toHaveTextContent('1');
+    expect(screen.getAllByRole('tab').map((x) => x.props.testID)).toEqual(['chats-tab-all', 'chats-tab-personal', 'chats-tab-groups', 'chats-tab-activities']);
+    expect(screen.getByTestId('chats-tab-all')).toBeSelected();
+    expect(screen.getByTestId('chats-tab-personal-dot')).toBeTruthy();
+    expect(screen.getByTestId('chats-tab-personal')).toHaveProp('accessibilityLabel', 'People, 1 unread');
+    expect(screen.queryByTestId('chats-tab-groups-dot')).toBeNull();
   });
 
   it('shows a voice message as an icon and words, with what is unread', async () => {
@@ -85,9 +91,57 @@ describe('the inbox', () => {
     }
   });
 
+  it('All shows every kind of chat together, newest first, and unread is blue', async () => {
+    await show(<InboxScreen />);
+    await screen.findByTestId('chat-row-d-d1');
+    await screen.findByTestId('chat-row-g-ACTIVITY-a1');
+    const c = buildTheme('monochrome', 'light').colors;
+    expect(StyleSheet.flatten(within(screen.getByTestId('chat-row-d-d1')).getByText('3').props.style).color).toBe(c.onLink);
+    expect(StyleSheet.flatten(screen.getByTestId('chats-tab-personal-dot').props.style).backgroundColor).toBe(c.link);
+    await fireEvent.press(screen.getByTestId('chats-tab-personal'));
+    expect(screen.queryByTestId('chat-row-g-ACTIVITY-a1')).toBeNull();
+  });
+
+  it('requests are one line, only while there are any; Decline is red', async () => {
+    await show(<InboxScreen />);
+    expect(await screen.findByTestId('chats-requests-line')).toHaveProp('accessibilityLabel', '1 message request');
+    expect(screen.queryByText('Accept')).toBeNull();
+    // They are from people, so they are not shown over communities or trips.
+    await fireEvent.press(screen.getByTestId('chats-tab-groups'));
+    expect(screen.queryByTestId('chats-requests-line')).toBeNull();
+    await fireEvent.press(screen.getByTestId('chats-tab-personal'));
+    await fireEvent.press(screen.getByTestId('chats-requests-line'));
+    expect(StyleSheet.flatten((await screen.findByText('Decline')).props.style).color).toBe(buildTheme('monochrome', 'light').colors.danger);
+    await fireEvent.press(screen.getByTestId('chats-requests-back'));
+    expect(await screen.findByTestId('chat-row-d-d1')).toBeTruthy();
+    client.clear();
+    await screen.unmount();
+    const before = mockChats.direct.getMockImplementation()!;
+    mockChats.direct.mockImplementation(async (box: string) => (box === 'requests' ? { items: [] } : before(box)));
+    await show(<InboxScreen />);
+    await screen.findByTestId('chat-row-d-d1');
+    expect(screen.queryByTestId('chats-requests-line')).toBeNull();
+  });
+
+  it('a link to the requests opens them', async () => {
+    await show(<InboxScreen open="requests" />);
+    expect(await screen.findByTestId('chats-requests')).toBeTruthy();
+    expect(await screen.findByText('Accept')).toBeTruthy();
+  });
+
+  it('chats that could not load are never called "none yet"', async () => {
+    mockChats.groups.mockRejectedValue(new Error('down'));
+    await show(<InboxScreen />);
+    await screen.findByTestId('chat-row-d-d1');
+    expect(await screen.findByTestId('chats-some-missing')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('chats-tab-groups'));
+    expect(await screen.findByTestId('chats-error')).toBeTruthy();
+    expect(screen.queryByTestId('chats-empty')).toBeNull();
+  });
+
   it('a request can be accepted from the list', async () => {
     await show(<InboxScreen />);
-    await fireEvent.press(screen.getByTestId('chats-tab-requests'));
+    await fireEvent.press(await screen.findByTestId('chats-requests-line'));
     await fireEvent.press(await screen.findByText('Accept'));
     await waitFor(() => expect(mockChats.respond).toHaveBeenCalledWith('r1', true));
   });
@@ -96,7 +150,7 @@ describe('the inbox', () => {
     await show(<InboxScreen />);
     await screen.findByTestId('chat-row-d-d1');
     await fireEvent.press(screen.getByTestId('chats-tab-groups'));
-    expect(screen.getByText('No group chats yet')).toBeTruthy();
+    expect(await screen.findByText('No group chats yet')).toBeTruthy();
     await fireEvent.press(screen.getByText('Find something to join'));
     expect(mockPush).toHaveBeenLastCalledWith('/');
     await fireEvent.press(screen.getByTestId('chats-tab-personal'));
@@ -158,6 +212,40 @@ describe('a private chat', () => {
     await fireEvent.press(screen.getByTestId('chat-send'));
     await waitFor(() => expect(mockChats.sendDirect).toHaveBeenCalledWith('d1', expect.objectContaining({ body: 'On my way', replyToId: 'm1' })));
     expect(screen.queryByTestId('chat-replying')).toBeNull();
+  });
+
+  it('a chosen photo is shown first; only Send uploads it, with the words typed there', async () => {
+    await open();
+    mockPick.mockResolvedValue({ uri: 'file:///pick.heic', width: 400, height: 300 });
+    mockUpload.mockRejectedValueOnce(new Error('No signal')).mockResolvedValue({ url: PHOTO });
+    mockChats.sendDirect.mockImplementation(async (_id: string, input: { body: string; clientId: string }) => ({ ...line('m9', 9, { authorId: 'me', mine: true, body: input.body, kind: 'IMAGE', attachments: [PHOTO] }), clientId: input.clientId }));
+    await fireEvent.changeText(screen.getByTestId('chat-input'), 'Look');
+    await fireEvent.press(screen.getByTestId('chat-photo'));
+    expect(await screen.findByTestId('chat-photo-preview')).toBeTruthy();
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(screen.getByTestId('chat-photo-caption')).toHaveProp('value', 'Look');
+    await fireEvent.changeText(screen.getByTestId('chat-photo-caption'), 'Look at this');
+    // It fails: the photo and the words are still there to try again.
+    await fireEvent.press(screen.getByTestId('chat-photo-send'));
+    expect(await screen.findByTestId('chat-photo-problem')).toBeTruthy();
+    expect(screen.getByTestId('chat-photo-caption')).toHaveProp('value', 'Look at this');
+    expect(mockChats.sendDirect).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('chat-photo-send'));
+    await waitFor(() => expect(mockChats.sendDirect).toHaveBeenCalledWith('d1', expect.objectContaining({ body: 'Look at this', attachments: [PHOTO] })));
+    expect(screen.getByTestId('chat-input')).toHaveProp('value', '');
+  });
+
+  it('a photo closed while it uploads is not sent', async () => {
+    await open();
+    mockPick.mockResolvedValue({ uri: 'file:///pick.heic', width: 400, height: 300 });
+    let done: (x: { url: string }) => void = () => undefined;
+    mockUpload.mockImplementation(() => new Promise((resolve) => { done = resolve; }));
+    await fireEvent.press(screen.getByTestId('chat-photo'));
+    await fireEvent.press(await screen.findByTestId('chat-photo-send'));
+    await waitFor(() => expect(mockUpload).toHaveBeenCalled());
+    await fireEvent.press(screen.getByTestId('chat-photo-sheet-close'));
+    await act(async () => done({ url: PHOTO }));
+    expect(mockChats.sendDirect).not.toHaveBeenCalled();
   });
 
   it('a closed chat offers no reply and no type field', async () => {

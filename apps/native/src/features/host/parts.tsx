@@ -85,7 +85,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 
 /** One choice in a wrapping row; the selected one in navy. */
-export function Pill({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
+export function Pill({ label, on, danger, yes, onPress, testID }: { label: string; on: boolean; /** Red outline and words: declines or cancels. */ danger?: boolean; /** Green: says yes to someone (accepts a request). */ yes?: boolean; onPress: () => void; testID?: string }) {
   const t = useTheme();
   return (
     <Pressable
@@ -97,9 +97,9 @@ export function Pill({ label, on, onPress, testID }: { label: string; on: boolea
       accessibilityState={{ selected: on }}
       accessibilityLabel={label}
       testID={testID}
-      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: on ? t.colors.primary : t.colors.surface, opacity: pressed ? 0.85 : 1 })}
+      style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: danger ? t.colors.danger : yes ? t.colors.success : on ? t.colors.primary : t.colors.border, backgroundColor: yes ? t.colors.success : on && !danger ? t.colors.primary : t.colors.surface, opacity: pressed ? 0.85 : 1 })}
     >
-      <Text variant="label" weight="semibold" style={{ color: on ? t.colors.onPrimary : t.colors.text }}>
+      <Text variant="label" weight="semibold" style={{ color: danger ? t.colors.danger : yes ? t.colors.onStatus : on ? t.colors.onPrimary : t.colors.text }}>
         {label}
       </Text>
     </Pressable>

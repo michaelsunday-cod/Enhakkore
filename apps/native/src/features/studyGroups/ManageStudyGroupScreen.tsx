@@ -5,7 +5,7 @@ import { ApiError } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, Share, View } from 'react-native';
+import { Pressable, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -32,6 +32,7 @@ import {
 } from './data';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 /**
  * Managing a study group from the phone, for its admin and moderators, with
@@ -97,7 +98,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
       await Share.share({ message: tr('listing.manageGroup.inviteMessage', { name: c.name, link: inviteLink(r.link) }), url: inviteLink(r.link) });
     });
   const revoke = (id: string) =>
-    Alert.alert(tr('listing.manageGroup.revokeTitle'), tr('listing.manageGroup.revokeBody'), [
+    askFirst(tr('listing.manageGroup.revokeTitle'), tr('listing.manageGroup.revokeBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('listing.manageGroup.revoke'), style: 'destructive', onPress: () => void run(`rev:${id}`, async () => { await studyManage.revokeInvite(slug, id); await invites.refetch(); }, tr('listing.manageGroup.revoked')) },
     ]);
@@ -116,7 +117,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
     }, tr('listing.manageGroup.accessChanged'));
   };
   const cancel = (s: StudySession) =>
-    Alert.alert(tr('listing.manageGroup.cancelTitle'), s.title, [
+    askFirst(tr('listing.manageGroup.cancelTitle'), s.title, [
       { text: tr('common.back'), style: 'cancel' },
       { text: tr('listing.manageGroup.cancelSession'), style: 'destructive', onPress: () => void run(`ses:${s.id}`, async () => { await studyManage.cancelSession(slug, s.id); await sessions.refetch(); }, tr('listing.manageGroup.sessionCancelled')) },
     ]);
@@ -180,8 +181,8 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
                     </View>
                     {r.message ? <Text>“{r.message}”</Text> : null}
                     <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                      <Button label={tr('manage.accept')} full={false} onPress={() => void answer(r, true)} loading={busy === `req:${r.userId}`} />
-                      <Button label={tr('manage.decline')} variant="secondary" full={false} onPress={() => void answer(r, false)} disabled={busy === `req:${r.userId}`} />
+                      <Button label={tr('manage.accept')} variant="success" full={false} onPress={() => void answer(r, true)} loading={busy === `req:${r.userId}`} />
+                      <Button label={tr('manage.decline')} variant="dangerOutline" full={false} onPress={() => void answer(r, false)} disabled={busy === `req:${r.userId}`} />
                     </View>
                   </View>
                 ))
@@ -224,7 +225,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
                   <TextField label={tr('listing.manageGroup.newPassword')} value={password} onChangeText={setPassword} secret maxLength={100} autoComplete="new-password" showLabel={tr('listing.show')} hideLabel={tr('listing.hide')} hint={tr('listing.newGroup.passwordHint')} />
                   <View style={{ flexDirection: 'row', gap: t.space[2] }}>
                     <Button label={tr('listing.manageGroup.setPassword')} full={false} disabled={password.length < 6} onPress={() => void savePassword(password)} loading={busy === 'password'} />
-                    {invites.data?.hasPassword ? <Button label={tr('listing.manageGroup.removePassword')} variant="secondary" full={false} onPress={() => void savePassword(null)} disabled={busy === 'password'} /> : null}
+                    {invites.data?.hasPassword ? <Button label={tr('listing.manageGroup.removePassword')} variant="dangerOutline" full={false} onPress={() => void savePassword(null)} disabled={busy === 'password'} /> : null}
                   </View>
                 </View>
               ) : null}

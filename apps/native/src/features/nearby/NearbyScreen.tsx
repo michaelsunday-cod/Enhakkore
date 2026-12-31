@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { memberPath } from '../members/data';
@@ -13,6 +13,7 @@ import { BackButton } from '@/ui/AccountButton';
 import { REPORT_REASONS, SWITCHES, bandKey, radiusKey, statusOf } from './data';
 import { NEARBY_KEY, useNearby } from './useNearby';
 import { Loader } from '@/ui/Loader';
+import { askFirst } from '@/ui/useConfirm';
 
 type Note = { tone: 'info' | 'danger'; text: string } | null;
 
@@ -53,7 +54,7 @@ export function NearbyScreen() {
     });
 
   const turnOff = () =>
-    Alert.alert(t('nearby.turnOffTitle'), t('nearby.turnOffConfirm'), [
+    askFirst(t('nearby.turnOffTitle'), t('nearby.turnOffConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('nearby.turnOff'),
@@ -260,7 +261,7 @@ function Matches({ cards, onChange, onNote }: { cards: NearbyCard[]; onChange: (
     }
   };
   const block = (card: NearbyCard) =>
-    Alert.alert(t('nearby.block'), t('nearby.blockConfirm', { name: card.name }), [
+    askFirst(t('nearby.block'), t('nearby.blockConfirm', { name: card.name }), [
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('nearby.block'), style: 'destructive', onPress: () => void act(() => api.nearby.block(card.userId), t('nearby.blocked', { name: card.name }), true, card) },
     ]);
@@ -313,8 +314,8 @@ function Matches({ cards, onChange, onNote }: { cards: NearbyCard[]; onChange: (
             ) : null}
             <Button label={t('nearby.connect')} variant="secondary" full={false} onPress={() => void act(() => api.nearby.follow(card.userId), t('nearby.following', { name: card.name }), false, card)} />
             <Button label={t('nearby.dismiss')} variant="secondary" full={false} onPress={() => void act(() => api.nearby.dismiss(card.matchId), null, true, card)} />
-            <Button label={t('nearby.block')} variant="secondary" full={false} onPress={() => block(card)} />
-            <Button label={t('nearby.report')} variant="secondary" full={false} onPress={() => report(card)} />
+            <Button label={t('nearby.block')} variant="dangerOutline" full={false} onPress={() => block(card)} />
+            <Button label={t('nearby.report')} variant="dangerOutline" full={false} onPress={() => report(card)} />
           </View>
         </Card>
       ))}

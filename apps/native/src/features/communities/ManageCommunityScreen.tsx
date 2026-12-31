@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -21,6 +21,7 @@ import { GroupLook } from './GroupLook';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 /**
  * Managing a community or group from the phone, for its owner, admins and
@@ -89,7 +90,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
   const changeRole = (m: ManagedMember) => {
     const options = roleChangesFor(me, m);
     if (options.length === 0) return;
-    Alert.alert(m.name, tr(`community.role.${m.role}`, { defaultValue: tr('manage.member') }), [
+    askFirst(m.name, tr(`community.role.${m.role}`, { defaultValue: tr('manage.member') }), [
       ...options.map((role) => ({
         text: tr(`manage.to.${role}`),
         style: role === 'REMOVE' ? ('destructive' as const) : ('default' as const),
@@ -104,7 +105,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
       await members.refetch();
     }, role === 'REMOVE' ? tr('manage.removed', { name: m.name }) : tr('manage.roleChanged', { name: m.name, role: tr(`manage.roleName.${role}`) }));
   const confirmRemove = (m: ManagedMember) =>
-    Alert.alert(tr('manage.removeTitle', { name: m.name }), tr('manage.removeBody'), [
+    askFirst(tr('manage.removeTitle', { name: m.name }), tr('manage.removeBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('manage.to.REMOVE'), style: 'destructive', onPress: () => void setRole(m, 'REMOVE') },
     ]);
@@ -177,8 +178,8 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
                     </View>
                     {r.message ? <Text>“{r.message}”</Text> : null}
                     <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                      <Button label={tr('manage.accept')} full={false} onPress={() => void answer(r, true)} loading={busy === `req:${r.userId}`} />
-                      <Button label={tr('manage.decline')} variant="secondary" full={false} onPress={() => void answer(r, false)} disabled={busy === `req:${r.userId}`} />
+                      <Button label={tr('manage.accept')} variant="success" full={false} onPress={() => void answer(r, true)} loading={busy === `req:${r.userId}`} />
+                      <Button label={tr('manage.decline')} variant="dangerOutline" full={false} onPress={() => void answer(r, false)} disabled={busy === `req:${r.userId}`} />
                     </View>
                   </Card>
                 ))

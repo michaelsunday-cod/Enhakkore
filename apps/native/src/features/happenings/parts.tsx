@@ -91,7 +91,7 @@ export function ReportLink({ targetType, targetId, name }: { targetType: ReportT
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
-        <Text tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('happening.report')}</Text>
+        <Text tone="danger" style={{ textDecorationLine: 'underline' }}>{tr('happening.report')}</Text>
       </Pressable>
       <ReportSheet
         visible={open}

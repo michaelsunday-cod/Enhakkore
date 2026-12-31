@@ -155,7 +155,7 @@ export function InterestsPicker() {
       {sheet && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
           <button type="button" aria-label="Close" onClick={() => setOpen(null)} className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
-          <div className="relative max-h-[80svh] w-full max-w-xl overflow-y-auto rounded-t-[1.75rem] bg-[#141414] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 ring-1 ring-white/10 sm:rounded-[1.75rem]">
+          <div className="relative max-h-[80svh] w-full max-w-xl overflow-y-auto rounded-t-[1.75rem] bg-[#1B1C1E] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 ring-1 ring-white/10 sm:rounded-[1.75rem]">
             <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25 sm:hidden" />
             <div className="mt-3 flex items-center gap-3">
               <span aria-hidden className="text-2xl">{sheet.icon}</span>

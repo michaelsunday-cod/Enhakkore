@@ -108,12 +108,12 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
                           <Text variant="caption" tone="faint">{ago(c.createdAt)}</Text>
                           {c.canDelete ? (
                             <Pressable onPress={() => void remove(c.id)} accessibilityRole="button" hitSlop={8}>
-                              <Text variant="caption" tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('recaps.removeComment')}</Text>
+                              <Text variant="caption" tone="danger" style={{ textDecorationLine: 'underline' }}>{tr('recaps.removeComment')}</Text>
                             </Pressable>
                           ) : null}
                           {c.canReport ? (
                             <Pressable onPress={() => setReporting(c.id)} accessibilityRole="button" hitSlop={8} testID="recap-comment-report">
-                              <Text variant="caption" tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('happening.report')}</Text>
+                              <Text variant="caption" tone="danger" style={{ textDecorationLine: 'underline' }}>{tr('happening.report')}</Text>
                             </Pressable>
                           ) : null}
                         </View>

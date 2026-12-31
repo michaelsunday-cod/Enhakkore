@@ -81,7 +81,7 @@ export function HeldPostsScreen() {
                   <Button label={tr('heldPosts.view')} size="sm" full={false} onPress={() => open(post.publishedLink)} testID={`held-view-${post.id}`} />
                 ) : null}
                 {post.canWithdraw ? (
-                  <Button label={tr('heldPosts.withdraw')} size="sm" variant="secondary" full={false} loading={withdraw.isPending && withdraw.variables === post.id} onPress={() => void askWithdraw(post)} testID={`held-withdraw-${post.id}`} />
+                  <Button label={tr('heldPosts.withdraw')} size="sm" variant="dangerOutline" full={false} loading={withdraw.isPending && withdraw.variables === post.id} onPress={() => void askWithdraw(post)} testID={`held-withdraw-${post.id}`} />
                 ) : null}
               </View>
             </View>

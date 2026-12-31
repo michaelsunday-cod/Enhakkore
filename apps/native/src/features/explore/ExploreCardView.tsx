@@ -111,7 +111,7 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
           style={{ position: 'absolute', right: 6, top: 6, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
           testID="explore-save"
         >
-          <Ionicons name={saved ? 'heart' : 'heart-outline'} size={22} color={saved ? t.colors.highlightText : t.colors.textMuted} />
+          <Ionicons name={saved ? 'heart' : 'heart-outline'} size={22} color={saved ? t.colors.like : t.colors.textMuted} />
         </Pressable>
       ) : null}
     </Animated.View>

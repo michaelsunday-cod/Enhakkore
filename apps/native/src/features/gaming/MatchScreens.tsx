@@ -85,8 +85,8 @@ export function MatchScreen({ id }: { id: string }) {
                     <Card>
                       <Text>{x.proposedAt ? tr('gaming.match.proposed', { when: shortWhen(x.proposedAt, i18n.language) }) : tr('gaming.match.acceptToChat')}</Text>
                       <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                        <View style={{ flex: 1 }}><Button label={tr('gaming.group.decline')} variant="secondary" disabled={busy} onPress={() => void act('respond', { accept: false }, tr('gaming.match.declinedDone'))} /></View>
-                        <View style={{ flex: 1 }}><Button label={tr('gaming.group.accept')} loading={busy} onPress={() => void act('respond', { accept: true }, tr('gaming.match.acceptedDone'))} testID="gaming-match-accept" /></View>
+                        <View style={{ flex: 1 }}><Button label={tr('gaming.group.decline')} variant="dangerOutline" disabled={busy} onPress={() => void act('respond', { accept: false }, tr('gaming.match.declinedDone'))} /></View>
+                        <View style={{ flex: 1 }}><Button label={tr('gaming.group.accept')} variant="success" loading={busy} onPress={() => void act('respond', { accept: true }, tr('gaming.match.acceptedDone'))} testID="gaming-match-accept" /></View>
                       </View>
                     </Card>
                   ) : null}
@@ -135,7 +135,7 @@ export function MatchScreen({ id }: { id: string }) {
                             <View style={{ gap: t.space[2] }}>
                               <Text>{tr('gaming.match.reported', { side: sideName(x.reportedSide), home: x.reportedHomeScore, away: x.reportedAwayScore, first: m.home?.name ?? '' })}</Text>
                               <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-                                <View style={{ flex: 1 }}><Button label={tr('gaming.match.confirm')} loading={busy} onPress={() => void act('confirm', { agree: true }, tr('gaming.match.confirmed'))} /></View>
+                                <View style={{ flex: 1 }}><Button label={tr('gaming.match.confirm')} variant="success" loading={busy} onPress={() => void act('confirm', { agree: true }, tr('gaming.match.confirmed'))} /></View>
                                 <View style={{ flex: 1 }}><Button label={tr('gaming.match.dispute')} variant="secondary" onPress={() => setDispute(true)} /></View>
                               </View>
                             </View>
@@ -163,7 +163,7 @@ export function MatchScreen({ id }: { id: string }) {
                           ) : null}
                         </Card>
                       ) : null}
-                      <Button label={tr('gaming.match.cancel')} variant="ghost" disabled={busy} onPress={async () => (await confirm(tr('gaming.match.cancelAsk'), tr('gaming.match.cancel'), tr('common.back'), true)) && void act('cancel', {}, tr('gaming.match.cancelled'))} />
+                      <Button label={tr('gaming.match.cancel')} variant="dangerText" disabled={busy} onPress={async () => (await confirm(tr('gaming.match.cancelAsk'), tr('gaming.match.cancel'), tr('common.back'), true)) && void act('cancel', {}, tr('gaming.match.cancelled'))} />
                     </>
                   ) : null}
                 </>

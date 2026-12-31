@@ -211,7 +211,7 @@ export function MemberScreen({ username }: { username: string }) {
                   {friendState(r) === 'friends' ? (
                     <IconButton icon="users" label={tr('friends.removeName', { name: handle })} variant="filled" selected disabled={busy} onPress={() => void unfriend()} testID="member-friend" />
                   ) : friendState(r) === 'accept' ? (
-                    <IconButton icon="user-plus" label={tr('member.acceptFriend')} variant="filled" badge={1} disabled={busy} onPress={() => void run(() => api.members.acceptFriend(r.friendRequest!.id), tr('member.nowFriends'))} testID="member-friend" />
+                    <IconButton icon="user-plus" label={tr('member.acceptFriend')} variant="success" badge={1} disabled={busy} onPress={() => void run(() => api.members.acceptFriend(r.friendRequest!.id), tr('member.nowFriends'))} testID="member-friend" />
                   ) : friendState(r) === 'sent' ? (
                     <IconButton icon="clock" label={tr('member.requestSent')} variant="filled" disabled onPress={() => undefined} testID="member-friend" />
                   ) : (

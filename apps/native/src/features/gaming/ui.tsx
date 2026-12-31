@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -18,6 +18,7 @@ import { validTime } from '../host/form';
 import { absolute } from '../impact/data';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 /** Shared look for the app's Gaming Hub screens: night header tiles, gold accents, chips and sheets. */
 
@@ -285,7 +286,7 @@ export function SignInNote({ text }: { text: string }) {
 /** Ask before something that cannot be undone. */
 export function confirm(title: string, ok: string, cancel: string, destructive = false): Promise<boolean> {
   return new Promise((resolve) =>
-    Alert.alert(title, undefined, [
+    askFirst(title, undefined, [
       { text: cancel, style: 'cancel', onPress: () => resolve(false) },
       { text: ok, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
     ], { cancelable: true, onDismiss: () => resolve(false) }),

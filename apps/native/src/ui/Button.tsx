@@ -8,7 +8,7 @@ import { Text } from './Text';
 import { useTheme, type Theme } from './theme';
 import { Loader } from './Loader';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dangerOutline' | 'success' | 'waiting';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dangerOutline' | 'dangerText' | 'success' | 'waiting';
 export type ButtonSize = 'lg' | 'md' | 'sm';
 export type ButtonShape = 'rounded' | 'pill';
 
@@ -17,9 +17,11 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
   /**
    * 'primary' (default): gold, the screen's main action. 'secondary': slate with an outline.
    * 'outline': a gold outline with gold words ("Get involved"). 'ghost': words only. 'danger': red, for
-   * deleting and signing out. 'dangerOutline': the same, quieter, where it repeats in a list.
-   * 'success': green, for a state the server has confirmed that can still be pressed ("Joined"), never for an
-   * action still to take. 'waiting': grey with a clock, while someone else has yet to answer.
+   * deleting and signing out. 'dangerOutline': the same, quieter: declining, leaving, or where it repeats in a
+   * list. 'dangerText': red words only, for cancelling.
+   * 'success': green, only for saying yes to someone or something (Accept, Confirm the score) and for a yes
+   * the server has confirmed that can still be pressed ("Joined", "Going"). Join, Continue, Send and Save stay
+   * primary. 'waiting': grey with a clock, while someone else has yet to answer.
    */
   variant?: ButtonVariant;
   /** Height: lg 52, md 48 (default), sm 40. A small button's touch area still reaches 48. */
@@ -79,7 +81,7 @@ export function buttonLook(t: Theme, variant: ButtonVariant, state: { pressed?: 
   if (variant === 'waiting') return { fill: c.surfaceRaised, ink: c.textMuted, border: c.surfaceRaised, borderWidth: 1 };
   if (state.disabled) {
     // Every variant rests quietly on slate with faint words; a ghost keeps no fill.
-    return variant === 'ghost'
+    return variant === 'ghost' || variant === 'dangerText'
       ? { fill: 'transparent', ink: c.textFaint, border: 'transparent', borderWidth: 1 }
       : { fill: c.surfaceRaised, ink: c.textFaint, border: c.border, borderWidth: 1 };
   }
@@ -99,6 +101,8 @@ export function buttonLook(t: Theme, variant: ButtonVariant, state: { pressed?: 
       return { fill: c.danger, ink: c.onStatus, border: c.danger, borderWidth: 1 };
     case 'dangerOutline':
       return { fill: pressed ? c.dangerSurface : 'transparent', ink: c.danger, border: c.danger, borderWidth: 1 };
+    case 'dangerText':
+      return { fill: 'transparent', ink: c.danger, border: 'transparent', borderWidth: 1 };
   }
 }
 

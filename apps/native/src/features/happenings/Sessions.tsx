@@ -61,7 +61,7 @@ export function Sessions({ slug, locale }: { slug: string; locale: string }) {
               ) : null}
             </View>
             {button === 'cancelled' ? null : button === 'registered' ? (
-              <Button label={tr('listing.sessions.going')} variant="secondary" full={false} loading={busy === s.id} onPress={() => void act(s, false)} accessibilityHint={tr('listing.sessions.cancelHint')} />
+              <Button label={tr('listing.sessions.going')} variant="success" full={false} loading={busy === s.id} onPress={() => void act(s, false)} accessibilityHint={tr('listing.sessions.cancelHint')} />
             ) : (
               <Button label={tr(button === 'full' ? 'listing.sessions.full' : 'listing.sessions.register')} full={false} disabled={button === 'full'} loading={busy === s.id} onPress={() => void act(s, true)} />
             )}

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -15,6 +15,7 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { niaConfigKey, niaListKey } from './data';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 /**
  * Nia's saved conversations: reopen, rename, delete one or all, and switch
@@ -45,13 +46,13 @@ export function NiaHistoryScreen() {
   };
 
   const remove = (c: NiaConversationSummary) =>
-    Alert.alert(tr('nia.deleteOne'), c.title, [
+    askFirst(tr('nia.deleteOne'), c.title, [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('nia.delete'), style: 'destructive', onPress: () => void run(() => api.nia.remove(c.id)) },
     ]);
 
   const clearAll = () =>
-    Alert.alert(tr('nia.clearTitle'), tr('nia.clearBody'), [
+    askFirst(tr('nia.clearTitle'), tr('nia.clearBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('nia.clear'), style: 'destructive', onPress: () => void run(() => api.nia.clear(), tr('nia.cleared')) },
     ]);
@@ -60,7 +61,7 @@ export function NiaHistoryScreen() {
     if (on) return void run(() => api.nia.setHistory(true), tr('nia.historyOn'));
     const count = list.data?.items.length ?? 0;
     if (count === 0) return void run(() => api.nia.setHistory(false), tr('nia.historyOff'));
-    Alert.alert(tr('nia.historyOffTitle'), tr('nia.historyOffBody'), [
+    askFirst(tr('nia.historyOffTitle'), tr('nia.historyOffBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('nia.keepChats'), onPress: () => void run(() => api.nia.setHistory(false, false), tr('nia.historyOff')) },
       { text: tr('nia.deleteChats'), style: 'destructive', onPress: () => void run(() => api.nia.setHistory(false, true), tr('nia.historyOff')) },
@@ -147,7 +148,7 @@ function RenameModal({ conversation, onClose, onSave }: { conversation: NiaConve
             style={{ borderWidth: 1, borderColor: t.colors.border, borderRadius: 12, padding: t.space[3], color: t.colors.text, backgroundColor: t.colors.background }}
           />
           <Button label={tr('common.save')} onPress={() => onSave(clean)} disabled={!clean} full />
-          <Button label={tr('common.cancel')} variant="ghost" onPress={onClose} full />
+          <Button label={tr('common.cancel')} variant="dangerText" onPress={onClose} full />
         </Card>
       </KeyboardAvoidingView>
     </Modal>

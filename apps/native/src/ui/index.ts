@@ -66,7 +66,7 @@ export { Dialog, DialogFrame, OverlayScrim, useOverlayMotion, DIALOG_RADIUS, typ
 export { Confirmation, type ConfirmationProps, type ConfirmationAction } from './Confirmation';
 /** The full-screen end of something that matters, only after the server has answered. */
 export { Finish, type FinishProps, type FinishFact, type FinishAction } from './Finish';
-export { ConfirmProvider, useConfirm, type Confirm, type ConfirmOptions } from './useConfirm';
+export { ConfirmProvider, askFirst, useConfirm, type Confirm, type ConfirmOptions } from './useConfirm';
 export { ToastProvider, useToast, useToastInset, ToastOutlet, TOAST_DURATION, type ToastApi, type ToastOptions, type ToastAction, type ToastTone } from './Toast';
 export { ReportSheet, type ReportReason } from './ReportSheet';
 export { ActionSheet, type SheetAction } from './ActionSheet';

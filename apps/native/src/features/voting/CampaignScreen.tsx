@@ -260,7 +260,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
         testID="voting-confirm-sheet"
         footer={
           <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-            <View style={{ flex: 1 }}><Button label={tr('common.cancel')} variant="secondary" onPress={() => setConfirm(null)} disabled={busy} /></View>
+            <View style={{ flex: 1 }}><Button label={tr('common.cancel')} variant="dangerText" onPress={() => setConfirm(null)} disabled={busy} /></View>
             <View style={{ flex: 1 }}><Button label={busy ? tr('voting.submitting') : tr('voting.confirm')} onPress={() => void submit()} loading={busy} testID="voting-confirm" /></View>
           </View>
         }

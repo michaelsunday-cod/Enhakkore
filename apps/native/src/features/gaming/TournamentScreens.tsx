@@ -264,7 +264,7 @@ function JoinPanel({ d }: { d: TournamentDetail }) {
             <Text variant="caption" tone="muted">{tr('gaming.tjoin.codeNote')}</Text>
           </View>
         ) : null}
-        <Button label={tr('gaming.tjoin.withdraw')} variant="ghost" disabled={busy} onPress={async () => (await confirm(tr('gaming.tjoin.withdrawAsk'), tr('gaming.tjoin.withdraw'), tr('common.back'), true)) && void run(() => client.post(`/community/tournaments/${encodeURIComponent(x.slug)}/withdraw`, {})).then(reload)} />
+        <Button label={tr('gaming.tjoin.withdraw')} variant="dangerText" disabled={busy} onPress={async () => (await confirm(tr('gaming.tjoin.withdrawAsk'), tr('gaming.tjoin.withdraw'), tr('common.back'), true)) && void run(() => client.post(`/community/tournaments/${encodeURIComponent(x.slug)}/withdraw`, {})).then(reload)} />
         <ActionNote note={note} />
       </Card>
     );
@@ -393,7 +393,7 @@ function Fixtures({ slug, title }: { slug: string; title: string }) {
             <Pill label={data.matches.length ? tr('gaming.fixtures.again') : tr('gaming.fixtures.make')} on onPress={() => void generate()} />
             <Pill label={tr('gaming.fixtures.close')} on={false} onPress={() => void setStatus('REGISTRATION_CLOSED', tr('gaming.fixtures.closed'))} />
             <Pill label={tr('gaming.fixtures.reopen')} on={false} onPress={() => void setStatus('REGISTRATION_OPEN', tr('gaming.fixtures.reopened'))} />
-            <Pill label={tr('gaming.fixtures.cancel')} on={false} onPress={async () => (await confirm(tr('gaming.fixtures.cancelAsk', { title }), tr('gaming.fixtures.cancel'), tr('common.back'), true)) && void setStatus('CANCELLED', tr('gaming.fixtures.cancelled'))} />
+            <Pill danger label={tr('gaming.fixtures.cancel')} on={false} onPress={async () => (await confirm(tr('gaming.fixtures.cancelAsk', { title }), tr('gaming.fixtures.cancel'), tr('common.back'), true)) && void setStatus('CANCELLED', tr('gaming.fixtures.cancelled'))} />
           </View>
         </Card>
       ) : null}

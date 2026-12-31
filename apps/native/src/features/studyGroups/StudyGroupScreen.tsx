@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Modal, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -22,6 +22,7 @@ import { RSVP_OPTIONS, canManage, cleanUrl, joinAction, modeKey, sessionModeKey,
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
+import { askFirst } from '@/ui/useConfirm';
 
 /**
  * A study group, as on the website: what it studies, where and when it meets,
@@ -107,7 +108,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
     });
 
   const leave = () =>
-    Alert.alert(tr('studyGroups.leaveTitle', { name: c.name }), tr('studyGroups.leaveBody'), [
+    askFirst(tr('studyGroups.leaveTitle', { name: c.name }), tr('studyGroups.leaveBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('studyGroups.leave'), style: 'destructive', onPress: () => void run('leave', async () => { await api.studyGroups.leave(slug); await refresh(); setNote(tr('studyGroups.left')); }) },
     ]);
@@ -119,7 +120,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
     });
 
   const removeResource = (r: StudyResource) =>
-    Alert.alert(tr('studyGroups.removeResource'), r.title, [
+    askFirst(tr('studyGroups.removeResource'), r.title, [
       { text: tr('common.cancel'), style: 'cancel' },
       { text: tr('studyGroups.remove'), style: 'destructive', onPress: () => void run(`res:${r.id}`, async () => { await api.studyGroups.removeResource(slug, r.id); await resources.refetch(); }) },
     ]);
@@ -287,7 +288,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
             </Section>
           ) : null}
 
-          {action === 'member' && role !== 'ADMIN' ? <Button label={tr('studyGroups.leave')} variant="ghost" onPress={leave} loading={busy === 'leave'} /> : null}
+          {action === 'member' && role !== 'ADMIN' ? <Button label={tr('studyGroups.leave')} variant="dangerOutline" onPress={leave} loading={busy === 'leave'} /> : null}
           <ReportLink targetType="COMMUNITY" targetId={c.id} name={c.name} />
         </View>
       </ScrollView>
@@ -330,7 +331,7 @@ function PasswordModal({ visible, busy, error, onClose, onSubmit }: { visible: b
           />
           {error ? <Text tone="danger">{error}</Text> : null}
           <Button label={tr('studyGroups.join')} onPress={() => onSubmit(pw)} disabled={!pw} loading={busy} full />
-          <Button label={tr('common.cancel')} variant="ghost" onPress={() => { setPw(''); onClose(); }} full />
+          <Button label={tr('common.cancel')} variant="dangerText" onPress={() => { setPw(''); onClose(); }} full />
         </Card>
       </KeyboardAvoidingView>
     </Modal>
@@ -394,7 +395,7 @@ function AddResource({ slug, onAdded }: { slug: string; onAdded: () => void }) {
       {error ? <Text tone="danger">{error}</Text> : null}
       <View style={{ flexDirection: 'row', gap: t.space[2] }}>
         <Button label={tr('studyGroups.share')} full={false} onPress={() => void submit()} loading={busy} />
-        <Button label={tr('common.cancel')} variant="ghost" full={false} onPress={reset} />
+        <Button label={tr('common.cancel')} variant="dangerText" full={false} onPress={reset} />
       </View>
     </Card>
   );

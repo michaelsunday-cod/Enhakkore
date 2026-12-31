@@ -25,6 +25,8 @@ export function EventPoster({ item, width, height, testID = 'explore-event-card'
   const white = t.colors.onImage;
   const when = item.date ? longDay(item.date, locale) : null;
   const small = width < 270;
+  // Without a picture a dark page needs a lighter card with an edge, or the card disappears into it.
+  const bare = t.name === 'dark' ? 0.3 : 0.9;
   return (
     <View style={{ width, height }}>
       <PressableScale
@@ -33,10 +35,10 @@ export function EventPoster({ item, width, height, testID = 'explore-event-card'
         accessibilityLabel={[item.title, when, item.place, item.count, item.quiet ? item.action : null].filter(Boolean).join('. ')}
         testID={testID}
         scaleTo={t.motion.scale.card}
-        style={{ width, height, borderRadius: 26, overflow: 'hidden' }}
+        style={{ width, height, borderRadius: 26, overflow: 'hidden', borderWidth: item.image ? 0 : 1, borderColor: t.colors.border }}
       >
         <ImageWithFallback uri={item.image} width={width} radius={0} fallback="gradient" recyclingKey={item.key} style={{ height }}>
-          <GradientFill stops={[{ offset: 0, color: t.colors.scrim, opacity: item.image ? 0.2 : 0.9 }, { offset: 0.3, color: t.colors.scrim, opacity: item.image ? 0 : 0.9 }, { offset: 0.62, color: t.colors.scrim, opacity: 0.85 }, { offset: 1, color: t.colors.scrim, opacity: 1.25 }]} />
+          <GradientFill stops={[{ offset: 0, color: t.colors.scrim, opacity: item.image ? 0.2 : bare }, { offset: 0.3, color: t.colors.scrim, opacity: item.image ? 0 : bare }, { offset: 0.62, color: t.colors.scrim, opacity: 0.85 }, { offset: 1, color: t.colors.scrim, opacity: 1.25 }]} />
           <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: small ? 14 : 20, paddingBottom: small ? 16 : 22, gap: small ? 4 : 6 }}>
             <Text weight="bold" numberOfLines={3} maxFontSizeMultiplier={1.2} style={{ textAlign: 'center', color: white, fontSize: small ? 20 : 27, lineHeight: small ? 24 : 32 }}>{item.title}</Text>
             {when ? <Text weight="semibold" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ textAlign: 'center', color: white, fontSize: small ? 13 : 15 }}>{when}</Text> : null}
