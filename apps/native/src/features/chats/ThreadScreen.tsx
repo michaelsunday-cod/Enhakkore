@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
-import { ActivityIndicator, Alert, FlatList, Modal, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, FlatList, Modal, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -22,6 +22,7 @@ import { CHAT_REPORT_REASONS, canBlockAuthor, canReport } from './safety';
 import { type ThreadKind, infoKey, useThread } from './useThread';
 import { memberPath } from '../members/data';
 import { resizeFor } from '../recaps/compose';
+import { Loader } from '@/ui/Loader';
 
 /** Photos leave the phone as JPEG, at most 2048 px on the long side: HEIC is accepted and the upload stays light. */
 async function preparePhoto(asset: { uri: string; width: number; height: number }): Promise<string> {
@@ -197,7 +198,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
           ) : null}
         </View>
         </Pressable>
-        {chat.refreshing && chat.messages.length ? <ActivityIndicator size="small" color={t.colors.primary} accessibilityLabel={tr('chats.updating')} /> : null}
+        {chat.refreshing && chat.messages.length ? <Loader size="small" color={t.colors.primary} accessibilityLabel={tr('chats.updating')} /> : null}
         {direct ? (
           <Pressable onPress={onThreadMenu} accessibilityRole="button" accessibilityLabel={tr('report.menu')} hitSlop={8} testID="chat-menu" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="ellipsis-vertical" size={20} color={t.colors.text} />
@@ -209,7 +210,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
         {chat.loading ? (
           // Fills the space so the type bar stays at the bottom while the chat loads.
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+            <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
           </View>
         ) : data.length === 0 ? (
           // Outside the list: an inverted list flips (and on Android mirrors) what it shows when empty.
@@ -230,7 +231,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             contentContainerStyle={{ padding: t.space[3], gap: 6, flexGrow: 1 }}
             onEndReached={() => void chat.loadOlder()}
             onEndReachedThreshold={0.3}
-            ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={t.colors.primary} /> : undefined}
+            ListFooterComponent={chat.loadingOlder ? <Loader color={t.colors.primary} /> : undefined}
             renderItem={({ item, index }) => {
               const older = data[index + 1];
               const showName = kind === 'group' && !item.mine && older?.authorId !== item.authorId;
@@ -278,7 +279,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
               testID="chat-photo"
               style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, opacity: pressed ? 0.8 : 1 })}
             >
-              {uploading ? <ActivityIndicator size="small" color={t.colors.primary} /> : <Ionicons name="image-outline" size={22} color={t.colors.text} />}
+              {uploading ? <Loader size="small" color={t.colors.primary} /> : <Ionicons name="image-outline" size={22} color={t.colors.text} />}
             </Pressable>
             <TextInput
               value={draft}

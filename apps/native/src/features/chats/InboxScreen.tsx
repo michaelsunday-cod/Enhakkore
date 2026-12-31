@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api';
@@ -16,6 +16,8 @@ import { type InboxRow, useInbox } from './inbox';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { useSession } from '@/core/session/SessionProvider';
 import { prefetchThread } from './useThread';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 type Tab = 'personal' | 'groups' | 'activities' | 'requests';
 
@@ -128,13 +130,13 @@ export function InboxScreen() {
         />
       </View>
       {inbox.loading ? (
-        <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+        <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
       ) : (
         <FlatList
           data={rows}
           keyExtractor={(r) => r.key}
           contentContainerStyle={{ padding: t.space[4], gap: t.space[1], flexGrow: 1 }}
-          refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
+          refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
           ListHeaderComponent={
             <View style={{ gap: t.space[3] }}>
               <PushPrompt />
@@ -227,7 +229,7 @@ function Row({ row, onPress, busy, locale, request }: { row: InboxRow; onPress: 
             <Text variant="caption" tone={unread ? 'default' : 'muted'} weight={unread ? 'semibold' : undefined} numberOfLines={1} style={{ flex: 1 }}>
               {preview}
             </Text>
-            {busy ? <ActivityIndicator size="small" color={t.colors.primary} /> : null}
+            {busy ? <Loader size="small" color={t.colors.primary} /> : null}
             {unread ? (
               <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: row.muted ? t.colors.textFaint : t.colors.highlight, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 11, color: t.colors.onHighlight }} weight="bold">

@@ -2,11 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { uploadFile } from '@/core/upload';
 import { Text, useTheme } from '@/ui';
 import { saveLook } from './data';
+import { Loader } from '@/ui/Loader';
 
 /** One photo from the library as a small JPEG (2048 px on the long side), uploaded; null if cancelled. */
 export async function pickPhoto(onProgress?: (p: number) => void): Promise<string | null> {
@@ -54,7 +55,7 @@ export function GroupLook({ slug, cover, logo, onSaved }: { slug: string; cover:
     <Pressable onPress={() => void change(which)} disabled={!!busy} accessibilityRole="button" accessibilityLabel={tr(which === 'cover' ? 'listing.look.cover' : 'listing.look.logo')} style={[{ overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceRaised, borderWidth: 1, borderColor: t.colors.border }, style]}>
       {uri ? <Image source={{ uri }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(7,9,15,0.6)' }}>
-        {busy === which ? <ActivityIndicator color="white" size="small" /> : <Ionicons name="camera-outline" size={16} color="white" />}
+        {busy === which ? <Loader color="white" size="small" /> : <Ionicons name="camera-outline" size={16} color="white" />}
         <Text variant="caption" weight="bold" style={{ color: 'white' }}>{tr(which === 'cover' ? 'listing.look.cover' : 'listing.look.logo')}</Text>
       </View>
     </Pressable>

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -14,6 +14,7 @@ import { Button, Card, OfflineBanner, Switch, Text, TextField, useTheme } from '
 import { BackButton } from '@/ui/AccountButton';
 import { applyProblem, existingReference, maxTravellers, openDepartures, tierOptions, totals, unitPrice } from './apply';
 import { tripDates, useTrip } from './data';
+import { Loader } from '@/ui/Loader';
 
 /**
  * Join Trip: choose a date and price, name the travellers, leave a phone
@@ -100,7 +101,7 @@ export function TripApplyScreen({ slug }: { slug: string }) {
                 <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
               </Card>
             ) : (
-              <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+              <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
             )
           ) : !open.length ? (
             <Card>

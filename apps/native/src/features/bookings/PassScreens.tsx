@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -15,6 +15,8 @@ import { absolute } from '../impact/data';
 import { PASS_TABS, type PassTab, passWhen, passesFor, toneFor } from './data';
 import { QrCode } from './QrCode';
 import { BookingCard, TabbedList } from './parts';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 const PASSES_KEY = ['bookings', 'passes'] as const;
 
@@ -63,7 +65,7 @@ export function PassScreen({ reference }: { reference: string }) {
         <BackButton />
         <Text variant="title" accessibilityRole="header">{tr('bookings.passes.one')}</Text>
       </View>
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
         {!p ? (
           query.isError ? (
             <Card>
@@ -71,7 +73,7 @@ export function PassScreen({ reference }: { reference: string }) {
               <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
             </Card>
           ) : (
-            <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+            <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
           )
         ) : (
           <Card style={{ padding: 0, overflow: 'hidden' }}>

@@ -80,7 +80,7 @@ export default function SignInScreen() {
         >
           <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: theme.space[4], paddingVertical: theme.space[6] }}>
             <View accessible accessibilityRole="image" accessibilityLabel={t('common.appName')}>
-              <BrandMarkIn size={104} />
+              <BrandMarkIn size={104} color={BRAND_ON_GROUND} />
             </View>
             <Animated.View style={heroIn}>
               <Text variant="display" center accessibilityRole="header" testID="sign-in-headline" style={{ color: BRAND_ON_GROUND, fontSize: 36, lineHeight: 40, letterSpacing: -1, maxWidth: 320 }}>

@@ -43,9 +43,11 @@ export default function RootLayout() {
   const [storeReady, setStoreReady] = useState(false);
   // The opening animation plays once per start, over the app while it loads.
   const [intro, setIntro] = useState(true);
+  // The clock and signs change as soon as the page shows through it.
+  const [covered, setCovered] = useState(true);
   // The sign-in page, Get started and an invitation are black in every theme, like the opening, so their clock and signs stay light.
   const segments: string[] = useSegments();
-  const blackPage = intro || (segments[0] === '(auth)' && segments.length === 1) || segments[0] === 'onboarding' || segments[0] === 'invite';
+  const blackPage = covered || (segments[0] === '(auth)' && segments.length === 1) || segments[0] === 'onboarding' || segments[0] === 'invite';
 
   useEffect(() => wireAppLifecycle(), []);
 
@@ -90,7 +92,13 @@ export default function RootLayout() {
       {/* The opening belongs to the logo and the launch screen, which are black and white in every theme. */}
       {intro ? (
         <ThemeProvider fixed={{ id: 'monochrome', mode: 'dark' }}>
-          <BrandIntro onDone={() => setIntro(false)} />
+          <BrandIntro
+            onReveal={() => setCovered(false)}
+            onDone={() => {
+              setCovered(false);
+              setIntro(false);
+            }}
+          />
         </ThemeProvider>
       ) : null}
       </KeyboardProvider>

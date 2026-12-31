@@ -1,5 +1,6 @@
 'use client';
 
+import { WeaveLoader } from '@/components/brand/WeaveLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, getToken } from '@/lib/api';
 import { holdReauthToken, registerReauthAsker } from '@/lib/reauth';
@@ -207,7 +208,7 @@ export function ReauthSheetHost() {
             data-testid="reauth-confirm"
             className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#d4b07a] font-bold text-[#0b0d14] transition-opacity disabled:opacity-40"
           >
-            {busy && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-[#0b0d14]/30 border-t-[#0b0d14]" />}
+            {busy && <WeaveLoader size={18} />}
             {busy ? 'Checking…' : needCode ? 'Confirm' : 'Continue'}
           </button>
         </div>

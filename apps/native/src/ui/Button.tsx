@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, type GestureResponderEvent, type PressableProps } from 'react-native';
+import { type GestureResponderEvent, type PressableProps } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Icon, type IconName } from './Icon';
 import { spring, timing, useReducedMotion } from './motion';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 import { useTheme, type Theme } from './theme';
+import { Loader } from './Loader';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dangerOutline' | 'success' | 'waiting';
 export type ButtonSize = 'lg' | 'md' | 'sm';
@@ -150,7 +151,7 @@ export function Button({
   const glyph = success ? (
     <SuccessTick size={box.icon} color={look.ink} />
   ) : loading ? (
-    <ActivityIndicator size="small" color={look.ink} />
+    <Loader size="small" color={look.ink} />
   ) : mark ? (
     <Icon name={mark} size={box.icon} color={look.ink} strokeWidth={t.layout.icon.strokeActive} />
   ) : null;

@@ -45,7 +45,7 @@ const ROOT = path.resolve(__dirname, '..');
 const UI = path.join(ROOT, 'src', 'ui');
 
 /** Modules the barrel leaves out on purpose (src/ui/index.ts says why); icons/names reaches screens through Icon. */
-const NOT_IN_BARREL = ['CrashScreen', 'fonts', 'TabIcons', 'index', 'icons/registry', 'icons/names'];
+const NOT_IN_BARREL = ['CrashScreen', 'fonts', 'introLanding', 'TabIcons', 'index', 'icons/registry', 'icons/names'];
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

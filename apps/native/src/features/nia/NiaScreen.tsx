@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -17,6 +17,7 @@ import { absoluteLink } from '../account/data';
 import { enhakkorePath, openAppPath } from '../explore/appPath';
 import { absolute } from '../impact/data';
 import { NIA_SUGGESTIONS, type NiaBubble, bubblesFrom, niaAvailable, niaConfigKey, niaListKey, questionsLeft, recentTurns, resultTypeKey } from './data';
+import { Loader } from '@/ui/Loader';
 
 let seq = 0;
 const nextKey = () => `b${Date.now()}-${seq++}`;
@@ -150,7 +151,7 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
               <Button label={tr('common.retry')} variant="secondary" onPress={() => void config.refetch()} />
             </Card>
           ) : !cfg || loadingOld ? (
-            <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+            <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
           ) : !available ? (
             <Card><Text>{tr('nia.off')}</Text></Card>
           ) : bubbles.length === 0 ? (
@@ -217,7 +218,7 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
           )}
           {sending ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
-              <ActivityIndicator color={t.colors.primary} />
+              <Loader color={t.colors.primary} />
               <Text tone="muted">{tr('nia.thinking')}</Text>
             </View>
           ) : null}

@@ -952,17 +952,13 @@ input[type='search'] {
 .enh-intro {
   position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
   background: var(--brand-ground); color: var(--brand-on-ground); cursor: pointer;
-  animation: enh-intro-out 0.3s cubic-bezier(.4,0,.2,1) 1.5s forwards;
+  animation: enh-intro-out 0.42s cubic-bezier(.3,0,.3,1) 1.05s forwards;
 }
 html[data-intro='off'] .enh-intro { display: none; }
 @media (prefers-reduced-motion: reduce) { .enh-intro { display: none; } }
 .enh-intro.is-skipped { animation: enh-intro-out 0.25s ease forwards; }
-.enh-intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; animation: enh-intro-grow 0.3s cubic-bezier(.4,0,.2,1) 1.5s forwards; }
-.enh-intro-word { display: flex; margin-top: 14px; font-weight: 750; font-size: 34px; letter-spacing: -.03em; }
-.enh-intro-word span { opacity: 0; transform: translateY(12px); animation: enh-intro-letter .35s cubic-bezier(.2,.8,.2,1) forwards; }
+.enh-intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; }
 .enh-intro-skip { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 13px; opacity: .72; }
-@keyframes enh-intro-letter { to { opacity: 1; transform: none; } }
-@keyframes enh-intro-grow { to { transform: scale(1.08); } }
 @keyframes enh-intro-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 
 /* The black of the icon, the opening, sign-in and Get started, the same in every theme. Kept as
@@ -971,16 +967,24 @@ html[data-intro='off'] .enh-intro { display: none; }
 :root { --brand-ground: #0A0A0A; --brand-on-ground: #FFFFFF; }
 .brand-ground { background: var(--brand-ground); color: var(--brand-on-ground); }
 
-/* The mark gathering, once: the tree opens from the ground up, two people walk in, the third hops up. */
-.mark-play { overflow: visible; }
-.mark-play .mark-tree { transform-origin: 50px 54px; animation: mark-open .5s cubic-bezier(.2,.9,.25,1.1) both; }
-.mark-play .mark-left { --from: -34px; animation: mark-in .42s cubic-bezier(.2,1.2,.4,1) .2s both; }
-.mark-play .mark-right { --from: 34px; animation: mark-in .42s cubic-bezier(.2,1.2,.4,1) .28s both; }
-.mark-play .mark-middle { animation: mark-hop .5s cubic-bezier(.2,1.5,.45,1) .42s both; }
-@keyframes mark-open { from { transform: scale(.12, .05); opacity: 0; } }
-@keyframes mark-in { from { transform: translateX(var(--from)); opacity: 0; } }
-@keyframes mark-hop { from { transform: translateY(42px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .mark-play > * { animation: none !important; } }
+/* The mark weaving itself, once (WeavingMark in BrandMark.tsx). Each thread is 100 long: it grows from a
+   point two thirds along towards both ends. Where it passes over a neighbour it is drawn again on a slightly
+   wider line of the ground, which leaves the logo's gap. */
+.weave-in { overflow: visible; }
+.weave-in > g { transform-origin: 50px 43.5526px; animation: weave-turn 1s cubic-bezier(.22,.8,.36,1) both; }
+.weave-in path { stroke-linecap: round; }
+.weave-line { stroke-width: 12.74; stroke-dasharray: 100 200; animation: weave-grow .87s cubic-bezier(.37,0,.63,1) both, weave-thick .78s cubic-bezier(.37,0,.63,1) .16s both; }
+.weave-in .weave-gap, .weave-in .weave-over { stroke-linecap: butt; }
+.weave-gap { stroke: var(--brand-ground); stroke-width: 20.74; stroke-dasharray: 0 17 28 200; animation: weave-gap .37s linear .27s both, weave-gap-thick .78s cubic-bezier(.37,0,.63,1) .16s both; }
+.weave-over { stroke-width: 12.74; stroke-dasharray: 0 13 36 200; animation: weave-over .37s linear .27s both, weave-thick .78s cubic-bezier(.37,0,.63,1) .16s both; }
+@keyframes weave-turn { from { transform: rotate(-120deg); opacity: 0; } 12% { opacity: 1; } }
+@keyframes weave-grow { from { stroke-dasharray: .1 200; stroke-dashoffset: -62; } to { stroke-dasharray: 100 200; stroke-dashoffset: 0; } }
+@keyframes weave-thick { from { stroke-width: 1.6; } }
+@keyframes weave-gap-thick { from { stroke-width: 9.6; } }
+@keyframes weave-gap { from { stroke-dasharray: 0 45 0 200; } }
+@keyframes weave-over { from { stroke-dasharray: 0 49 0 200; } }
+@media (prefers-reduced-motion: reduce) { .weave-in > g, .weave-in path { animation: none; } .weave-load { animation: weave-fade 2.2s ease-in-out infinite; } }
+@keyframes weave-fade { 50% { opacity: .4; } }
 
 /* Get started: the ring of people (WelcomeRing.tsx). It moves with transforms only. */
 .welcome-cluster { transition: transform 1.5s cubic-bezier(.16,.8,.24,1), opacity .5s; }

@@ -1,11 +1,12 @@
 import { layout } from '@enhakkore/design-tokens';
 import type { ReactElement, ReactNode } from 'react';
-import { Platform, RefreshControl, ScrollView, View, useWindowDimensions, type RefreshControlProps, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, View, useWindowDimensions, type RefreshControlProps, type ViewStyle } from 'react-native';
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { OfflineBanner } from './Banner';
 import { GutterContext, gutterFor } from './layout';
 import { useTheme } from './theme';
+import { PullRefresh, type PullRefreshProps } from './PullRefresh';
 
 /**
  * 'scroll': the content scrolls, padded by the gutter (the default).
@@ -49,14 +50,14 @@ export interface ScreenProps {
 }
 
 /**
- * Pull to refresh in the app's colours: an ivory spinner (on a slate disc on Android).
+ * Pull to refresh with the logo (see PullRefresh).
  * For lists: `<FlatList refreshControl={useRefreshControl(usePullRefresh(refetch))} />`.
  */
-export function useRefreshControl(refresh: ScreenRefresh | undefined): ReactElement<RefreshControlProps> | undefined {
+export function useRefreshControl(refresh: ScreenRefresh | undefined): ReactElement<PullRefreshProps> | undefined {
   const t = useTheme();
   if (!refresh) return undefined;
   return (
-    <RefreshControl
+    <PullRefresh
       refreshing={refresh.refreshing}
       onRefresh={refresh.onRefresh}
       tintColor={t.colors.primary}

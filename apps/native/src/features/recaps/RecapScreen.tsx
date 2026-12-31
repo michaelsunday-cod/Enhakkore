@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -17,6 +17,8 @@ import { memberPath } from '../members/data';
 import { RecapCard, useAgo, useReportReasons } from './RecapCard';
 import { ReportSheet } from '@/ui/ReportSheet';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /** One recap with its comments (read, write, remove your own). `activity` comes from the link that opened it. */
 export function RecapScreen({ id, activity }: { id: string; activity?: string }) {
@@ -74,7 +76,7 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
         <Text variant="title" accessibilityRole="header">{tr('recaps.one')}</Text>
       </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[3] }} keyboardShouldPersistTaps="handled">
+        <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[3] }} keyboardShouldPersistTaps="handled">
           {recap.data ? (
             <RecapCard recap={recap.data} onOpen={() => undefined} onRemoved={() => router.back()} />
           ) : recap.isError ? (
@@ -82,13 +84,13 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
               <Text>{errorMessage(recap.error)}</Text>
             </Card>
           ) : (
-            <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+            <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
           )}
           {recap.data ? (
             <View style={{ gap: t.space[2] }} testID="recap-comment-list">
               <Text weight="bold" accessibilityRole="header">{tr('recaps.comments')}</Text>
               {!comments.data ? (
-                <ActivityIndicator color={t.colors.primary} />
+                <Loader color={t.colors.primary} />
               ) : comments.data.length ? (
                 comments.data.map((c) => {
                   const profile = memberPath(c.author.username);

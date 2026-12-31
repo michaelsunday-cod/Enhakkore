@@ -3,12 +3,12 @@ import type { ExploreCard, ExploreTab } from '@enhakkore/api-client';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openAppPath } from './appPath';
 import { useSession } from '@/core/session/SessionProvider';
 import { Button, Card, IconButton, OfflineBanner, SearchField, Text, useTheme } from '@/ui';
-import { BrandMark } from '@/ui/Logo';
+import { LandingMark } from '@/ui/Logo';
 import { Chips, UnderlineTabs } from './Chips';
 import { ExploreCardView } from './ExploreCardView';
 import { CountrySheet, FiltersSheet, NO_FILTERS, dayLabel, filtersFor, showOptions, type FilterValues } from './Sheets';
@@ -16,6 +16,8 @@ import { SAVE_TYPE, clearRecentSearches, flag, recentSearches, rememberCountry, 
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { RecapFeed } from '../recaps/RecapFeed';
 import { VotingList } from '../voting/VotingList';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /** Typing pauses this long before results update (fast enough to feel live, slow enough not to flood the server). */
 export const SEARCH_DEBOUNCE_MS = 350;
@@ -173,7 +175,7 @@ export function ExploreScreen() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }} testID="explore-top-bar">
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <BrandMark size={34} />
+          <LandingMark size={34} />
         </View>
         <Text variant="heading" weight="bold" accessibilityRole="header" accessibilityLabel={tr('tabs.explore')} numberOfLines={1} style={{ flexShrink: 1 }} testID="explore-brand">
           Enhakkore
@@ -277,7 +279,7 @@ export function ExploreScreen() {
       <Button label={tr('common.retry')} variant="secondary" onPress={() => void explore.refetch()} />
     </Card>
   ) : !first ? (
-    <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+    <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
   ) : (
     <Card testID="explore-empty">
       <Text weight="bold">{filters.city || country
@@ -308,8 +310,8 @@ export function ExploreScreen() {
         onEndReached={() => {
           if (!suggesting && explore.hasNextPage && !explore.isFetchingNextPage) void explore.fetchNextPage();
         }}
-        ListFooterComponent={explore.isFetchingNextPage ? <ActivityIndicator style={{ margin: t.space[4] }} color={t.colors.primary} /> : undefined}
-        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
+        ListFooterComponent={explore.isFetchingNextPage ? <Loader style={{ margin: t.space[4] }} color={t.colors.primary} /> : undefined}
+        refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         testID="explore-list"

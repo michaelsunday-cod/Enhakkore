@@ -5,7 +5,7 @@ import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -15,6 +15,8 @@ import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { passWhen } from '../bookings/data';
 import { bundleUsable, isRepeat, offlineCheck, saveBundle, saveQueue, savedBundle, savedQueue, toBase64Url, toneForResult } from './logic';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 interface Shown {
   result: ScanResult;
@@ -63,10 +65,10 @@ export function ScannerScreen() {
       {listing ? (
         <ScanView listing={listing} />
       ) : (
-        <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[8] }}>
+        <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[8] }}>
           <Text tone="muted">{tr('scanner.choose')}</Text>
           {listings.isPending ? (
-            <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+            <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
           ) : listings.isError && !listings.data ? (
             <Card>
               <Text>{errorMessage(listings.error)}</Text>

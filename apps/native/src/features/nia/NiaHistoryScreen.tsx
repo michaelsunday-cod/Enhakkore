@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -13,6 +13,8 @@ import { Button, Card, OfflineBanner, Switch, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { niaConfigKey, niaListKey } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Nia's saved conversations: reopen, rename, delete one or all, and switch
@@ -74,7 +76,7 @@ export function NiaHistoryScreen() {
         <BackButton />
         <Text variant="title" accessibilityRole="header">{tr('nia.historyTitle')}</Text>
       </View>
-      <ScrollView contentContainerStyle={{ padding: t.space[3], gap: t.space[2] }} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
+      <ScrollView contentContainerStyle={{ padding: t.space[3], gap: t.space[2] }} refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
         {config.data ? (
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -92,7 +94,7 @@ export function NiaHistoryScreen() {
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void list.refetch()} />
           </Card>
         ) : !list.data ? (
-          <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         ) : items.length === 0 ? (
           <Card><Text tone="muted">{tr('nia.noHistory')}</Text></Card>
         ) : (

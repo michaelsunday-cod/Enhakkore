@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, FlatList, Linking, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -18,6 +18,8 @@ import { Banner, Button, OfflineBanner, Switch, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { NOTIFICATION_TABS, channelsOf, countFor, iconFor, notificationsKey, useNotifications, useUnreadCounts } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Notifications, as on the website's /account/notifications: tabs, mark read,
@@ -121,7 +123,7 @@ export function NotificationsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: theme.space[5], paddingBottom: theme.space[6], flexGrow: 1 }}
         ListHeaderComponent={header}
-        refreshControl={<RefreshControl {...pull} />}
+        refreshControl={<PullRefresh {...pull} />}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
           if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
@@ -166,7 +168,7 @@ export function NotificationsScreen() {
         )}
         ListEmptyComponent={
           list.isPending ? (
-            <ActivityIndicator style={{ marginTop: theme.space[6] }} />
+            <Loader style={{ marginTop: theme.space[6] }} />
           ) : list.isError ? (
             <View style={{ gap: theme.space[3], marginTop: theme.space[4] }}>
               <Banner message={errorMessage(list.error)} tone="danger" />
@@ -180,7 +182,7 @@ export function NotificationsScreen() {
         }
         ListFooterComponent={
           <View style={{ gap: theme.space[3], paddingTop: theme.space[4] }}>
-            {list.isFetchingNextPage ? <ActivityIndicator /> : null}
+            {list.isFetchingNextPage ? <Loader /> : null}
             {tab === 'archived' && items.length ? (
               <Button
                 label={t('notifications.deleteArchived')}

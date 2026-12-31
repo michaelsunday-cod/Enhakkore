@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { api, client } from '@/core/api';
 import { errorMessage, fieldErrors } from '@/core/errors';
 import { sized } from '@/core/images';
@@ -18,6 +18,7 @@ import { Input, Pill, Sheet, tap } from '../host/parts';
 import { absolute } from '../impact/data';
 import { DobCorrection } from './DobCorrection';
 import { USERNAME, changesOf, extrasChanges, extrasFrom, formFrom, formatDobInput, interestChoices, toggleInterest, validDob, type ProfileExtras, type ProfileForm } from './data';
+import { Loader } from '@/ui/Loader';
 
 type Check = { state: 'idle' | 'checking' | 'free' | 'taken' | 'invalid'; reason?: string | null };
 type Picture = 'avatarUrl' | 'coverImage';
@@ -162,14 +163,14 @@ export function EditProfileScreen() {
         <Pressable onPress={() => void pick('coverImage')} disabled={!!uploading} accessibilityRole="button" accessibilityLabel={t('acct.profile.cover')} testID="profile-cover" style={{ height: 120, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.colors.header, alignItems: 'center', justifyContent: 'center' }}>
           {cover ? <Image source={{ uri: sized(cover, 400) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" /> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(7,9,15,0.55)' }}>
-            {uploading?.which === 'coverImage' ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="image-outline" size={16} color="#fff" />}
+            {uploading?.which === 'coverImage' ? <Loader color="#fff" size="small" /> : <Ionicons name="image-outline" size={16} color="#fff" />}
             <Text variant="caption" weight="semibold" style={{ color: '#fff' }}>{progress('coverImage') ?? t(cover ? 'acct.profile.changeCover' : 'acct.profile.addCover')}</Text>
           </View>
         </Pressable>
         <Pressable onPress={() => void pick('avatarUrl')} disabled={!!uploading} accessibilityRole="button" accessibilityLabel={t('acct.profile.photo')} testID="profile-avatar" style={{ position: 'absolute', left: 16, bottom: -36, borderRadius: 48, borderWidth: 4, borderColor: theme.colors.background }}>
           <Avatar name={form.name || user?.name || ''} uri={absolute(extras.avatarUrl || null)} size={80} />
           <View style={{ position: 'absolute', right: -2, bottom: -2, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.highlight, borderWidth: 2, borderColor: theme.colors.background }}>
-            {uploading?.which === 'avatarUrl' ? <ActivityIndicator color={theme.colors.onHighlight} size="small" /> : <Ionicons name="camera" size={15} color={theme.colors.onHighlight} />}
+            {uploading?.which === 'avatarUrl' ? <Loader color={theme.colors.onHighlight} size="small" /> : <Ionicons name="camera" size={15} color={theme.colors.onHighlight} />}
           </View>
         </Pressable>
         {extras.avatarUrl ? (

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -19,6 +19,8 @@ import { memberPath } from '../members/data';
 import { communityKey, roleChangesFor, sortMembers, useCommunity } from './data';
 import { GroupLook } from './GroupLook';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Managing a community or group from the phone, for its owner, admins and
@@ -76,7 +78,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
         <View style={{ padding: t.space[3] }}><BackButton /></View>
-        {community.isError ? <Card style={{ margin: t.space[4] }}><Text>{errorMessage(community.error)}</Text></Card> : <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} />}
+        {community.isError ? <Card style={{ margin: t.space[4] }}><Text>{errorMessage(community.error)}</Text></Card> : <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} />}
       </SafeAreaView>
     );
   }
@@ -152,7 +154,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
       {!allowed ? (
         <Card style={{ margin: t.space[4] }}><Text>{tr('manage.notAllowed')}</Text></Card>
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }} refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
           {note ? <Card><Text accessibilityLiveRegion="polite">{note}</Text></Card> : null}
 
           {!requestsHidden ? (
@@ -160,7 +162,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
               {requests.isError ? (
                 <Text tone="muted">{errorMessage(requests.error)}</Text>
               ) : !requests.data ? (
-                <ActivityIndicator color={t.colors.primary} />
+                <Loader color={t.colors.primary} />
               ) : requests.data.items.length === 0 ? (
                 <Text tone="muted">{tr('manage.noRequests')}</Text>
               ) : (
@@ -231,7 +233,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
             {members.isError ? (
               <Text tone="muted">{errorMessage(members.error)}</Text>
             ) : !members.data ? (
-              <ActivityIndicator color={t.colors.primary} />
+              <Loader color={t.colors.primary} />
             ) : (
               list.map((m) => {
                 const options = roleChangesFor(me, m);
@@ -247,7 +249,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
                     </Pressable>
                     {options.length > 0 ? (
                       busy === `role:${m.userId}` ? (
-                        <ActivityIndicator color={t.colors.primary} />
+                        <Loader color={t.colors.primary} />
                       ) : (
                         <Pressable onPress={() => changeRole(m)} accessibilityRole="button" accessibilityLabel={tr('manage.changeRole', { name: m.name })} hitSlop={8} style={{ padding: 4 }}>
                           <Ionicons name="ellipsis-horizontal" size={20} color={t.colors.textMuted} />

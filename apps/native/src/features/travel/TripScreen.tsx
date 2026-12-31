@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { resolveImage } from '@/core/images';
@@ -12,6 +12,8 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { extraDescription, tripLength, leadPrice, money, stageLabel, tripDates, tripWhatsApp, upcomingDepartures, useSite, useTrip } from './data';
 import { TripCover } from './TripCover';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * One trip, as on the website's trip page: photos, the key facts, then
@@ -53,7 +55,7 @@ export function TripScreen({ slug }: { slug: string }) {
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -86,7 +88,7 @@ export function TripScreen({ slug }: { slug: string }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="trip-page">
-      <ScrollView stickyHeaderIndices={[2]} refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 96 }}>
+      <ScrollView stickyHeaderIndices={[2]} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 96 }}>
         {/* Photos */}
         <View style={{ width, height: width * 0.66, backgroundColor: t.colors.surfaceRaised }}>
           {photos.length ? (

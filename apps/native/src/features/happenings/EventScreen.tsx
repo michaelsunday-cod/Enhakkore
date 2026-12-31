@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
@@ -19,6 +19,8 @@ import { ChatPanel, PeoplePanel, UpdatesPanel } from './ListingTabs';
 import { currentTab, eventBarState, listingTabs, tabFromParam, useChatAccess, type EventWithViewer, type ListingTab, type RegisterResult } from './listing';
 import { Fact, Hero, ReportLink, Section } from './parts';
 import { TicketNotes } from './TicketNotes';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Event details, as on the website: poster and title, then the section tabs
@@ -53,7 +55,7 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
             <Button label={tr('common.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -84,7 +86,7 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="event-page">
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 120 }}>
         <Hero image={absolute(e.poster ?? e.coverImage ?? null)} title={e.title} shareUrl={webUrl} save={{ type: 'EVENT', id: e.id }} />
         <View style={{ marginTop: -16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: t.colors.background, padding: t.space[4], paddingTop: t.space[5], gap: t.space[4] }}>
           <OfflineBanner />

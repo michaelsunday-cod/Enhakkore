@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
@@ -15,6 +15,7 @@ import { genresOf, go, isLocked, openCommunities, popularGames, useGame, useGami
 import { filterGames, paths, type GameSort } from './logic';
 import { ChipRow, FilterChip, GamingPage, Header, Loading, PickSheet, SearchBox } from './ui';
 import { CommunityRow, Empty, GameTile, GuildRow, LeaderRow, MatchRow, Section, SessionRow, TournamentRow } from './parts';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /** One of the three big tiles: Communities, Tournaments, Leaderboard (the last two locked until the threshold). */
 function Tile({ icon, title, note, onPress, locked, testID }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; note: string; onPress?: () => void; locked?: boolean; testID: string }) {
@@ -59,7 +60,7 @@ export function GamingHubScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="gaming-hub">
       <OfflineBanner />
       <Header title={tr('gaming.title')} />
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[6], paddingBottom: t.space[8] }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[6], paddingBottom: t.space[8] }}>
         <Loading query={hub}>
           {() => {
             const data = hub.data!;
@@ -174,7 +175,7 @@ export function GamingCommunitiesScreen({ initial }: { initial: CommunityFilters
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="gaming-communities">
       <OfflineBanner />
       <Header title={list.data?.game ? tr('gaming.gameCommunities', { game: list.data.game.name }) : tr('gaming.communities')} />
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[8] }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[8] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], borderRadius: 999, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[3], minHeight: 48 }}>
           <Ionicons name="search" size={18} color={t.colors.textMuted} />
           <TextInput
@@ -216,7 +217,7 @@ export function GameScreen({ slug }: { slug: string }) {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="gaming-game">
       <OfflineBanner />
       <Header title={game.data?.game.name ?? tr('gaming.game')} />
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[6], paddingBottom: t.space[8] }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[6], paddingBottom: t.space[8] }}>
         <Loading query={game}>
           {() => {
             const d = game.data!;

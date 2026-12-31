@@ -1,15 +1,34 @@
-import { MARK_CANOPY, MARK_PEOPLE, MARK_VIEWBOX } from '@enhakkore/shared';
+import { MARK_THREADS, MARK_VIEWBOX, WEAVE_LINES } from '@enhakkore/shared';
 
 /**
- * The Enhakkore mark, the meeting tree: people gathered under one shade tree and one more
- * stepping in. One colour, the words' own. The shape is shared with the app (packages/shared/src/brand).
- * `play`: the tree opens, two people walk in and the third hops up, once (.mark-play in globals.css).
+ * The Enhakkore mark, the Weave: three identical threads going over and under each other. One
+ * colour, the words' own. The shape is shared with the app (packages/shared/src/brand).
  */
-export function BrandMark({ size = 32, play = false, className = '' }: { size?: number; play?: boolean; className?: string }) {
+export function BrandMark({ size = 32, className = '' }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox={MARK_VIEWBOX} fill="currentColor" className={`${play ? 'mark-play' : ''} ${className}`} aria-hidden>
-      <path className="mark-tree" d={MARK_CANOPY} />
-      {MARK_PEOPLE.map((p) => <circle key={p.id} className={`mark-${p.id}`} cx={p.cx} cy={p.cy} r={p.r} />)}
+    <svg width={size} height={size} viewBox={MARK_VIEWBOX} fill="currentColor" className={className} aria-hidden>
+      {MARK_THREADS.map((d) => <path key={d} d={d} />)}
+    </svg>
+  );
+}
+
+/**
+ * The mark weaving itself, once: three fine lines grow, weave over and under each other and thicken in one
+ * slow turn (.weave-in in globals.css). Only for the brand's black ground: where a thread goes over another it
+ * lays down a thin edge of that black. All CSS, so it also runs before any script has loaded.
+ */
+export function WeavingMark({ size = 32, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox={MARK_VIEWBOX} fill="none" stroke="currentColor" className={`weave-in ${className}`} aria-hidden>
+      <g>
+        {WEAVE_LINES.map((d) => <path key={d} className="weave-line" pathLength={100} d={d} />)}
+        {WEAVE_LINES.map((d) => (
+          <g key={d}>
+            <path className="weave-gap" pathLength={100} d={d} />
+            <path className="weave-over" pathLength={100} d={d} />
+          </g>
+        ))}
+      </g>
     </svg>
   );
 }

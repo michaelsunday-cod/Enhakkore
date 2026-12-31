@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -14,6 +14,8 @@ import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
 import { STUDY_TABS, type StudyTab, subjectLine } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Study groups: the member's own groups (newest chat first, with unread
@@ -74,14 +76,14 @@ export function StudyGroupsScreen() {
           </Pressable>
         ) : null}
       </View>
-      <ScrollView contentContainerStyle={{ padding: t.space[3], paddingTop: 0, gap: t.space[2] }} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
+      <ScrollView contentContainerStyle={{ padding: t.space[3], paddingTop: 0, gap: t.space[2] }} refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
         {current.isError ? (
           <Card>
             <Text>{errorMessage(current.error)}</Text>
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void current.refetch()} />
           </Card>
         ) : !current.data ? (
-          <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         ) : tab === 'mine' ? (
           mine.data!.items.length === 0 ? (
             <Card style={{ gap: t.space[3] }}>

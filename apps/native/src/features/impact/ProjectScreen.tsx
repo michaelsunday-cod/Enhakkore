@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
@@ -12,6 +12,8 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { useSite } from '../travel/data';
 import { absolute, fundingOf, openDonate, isWsc, longDate, monthYear, useProject } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * One Impact project, as on the website's project page: photographs, the
@@ -48,7 +50,7 @@ export function ProjectScreen({ slug }: { slug: string }) {
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -70,7 +72,7 @@ export function ProjectScreen({ slug }: { slug: string }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="impact-page">
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 96 }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 96 }}>
         <View style={{ width, height: width * 0.66, backgroundColor: t.colors.surfaceRaised }}>
           {photos.length ? (
             <FlatList

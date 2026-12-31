@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -15,6 +15,8 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { DayStrip, Input, Pill, Sheet, tap } from '../host/parts';
 import { validTime } from '../host/form';
 import { absolute } from '../impact/data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /** Shared look for the app's Gaming Hub screens: night header tiles, gold accents, chips and sheets. */
 
@@ -45,7 +47,7 @@ export function Loading({ query, children, empty }: { query: Q; children: () => 
         </Card>
       )
     );
-  return <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
+  return <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
 }
 
 /** A gaming screen: header, offline note, pull to refresh. */
@@ -57,7 +59,7 @@ export function GamingPage({ title, testID, refresh, children, right, footer }: 
       <OfflineBanner />
       <Header title={title} right={right} />
       <ScrollView
-        refreshControl={refresh ? <RefreshControl {...pull} tintColor={t.colors.primary} /> : undefined}
+        refreshControl={refresh ? <PullRefresh {...pull} tintColor={t.colors.primary} /> : undefined}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}
       >

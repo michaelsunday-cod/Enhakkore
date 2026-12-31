@@ -2,11 +2,12 @@ import type { RecapFilter } from '@enhakkore/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from '@/core/api';
 import { Button, Text, useTheme } from '@/ui';
 import { RecapCard } from './RecapCard';
 import { flattenRecaps, useRecaps } from './data';
+import { Loader } from '@/ui/Loader';
 
 /**
  * Recaps for one activity, member or community, a few at a time. Renders
@@ -23,7 +24,7 @@ export function RecapsSection({ filter, title, showActivity = true, empty, actio
     <View style={{ gap: t.space[3] }} testID="recaps-section">
       <Text variant="heading" weight="bold" accessibilityRole="header">{title}</Text>
       {action}
-      {!recaps.data ? <ActivityIndicator color={t.colors.primary} /> : null}
+      {!recaps.data ? <Loader color={t.colors.primary} /> : null}
       {recaps.data && !items.length && empty ? <Text tone="muted">{empty}</Text> : null}
       {items.map((r) => (
         <RecapCard key={r.id} recap={r} showActivity={showActivity} />

@@ -3,11 +3,12 @@ import { CURRENCIES, type HostField } from '@enhakkore/shared';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Button, Text, useTheme } from '@/ui';
 import { findUsernames, useManagedGroups } from './data';
 import { addMinutes, validTime, whereFilled, whereLayout, type BuilderConfig, type City, type ConfigOption, type Country, type Form, type HostDestination, type WhereField } from './form';
 import { Chip, DayStrip, Field, Input, Label, Pill, Pills, RadioCard, Segment, Sheet, Stepper, ToggleRow, niceDate } from './parts';
+import { Loader } from '@/ui/Loader';
 
 export type SetForm = <K extends keyof Form>(key: K, value: Form[K]) => void;
 export type Patch = (p: Partial<Form>) => void;
@@ -708,7 +709,7 @@ export function GalleryStrip({ urls, onRemove, onAdd, busy }: { urls: string[]; 
       ))}
       {urls.length < 12 ? (
         <Pressable onPress={onAdd} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('host.addPhotos')} testID="host-gallery-add" style={{ width: 76, height: 76, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: t.colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
-          {busy ? <ActivityIndicator color={t.colors.primary} /> : <Ionicons name="images-outline" size={22} color={t.colors.textMuted} />}
+          {busy ? <Loader color={t.colors.primary} /> : <Ionicons name="images-outline" size={22} color={t.colors.textMuted} />}
         </Pressable>
       ) : null}
     </View>

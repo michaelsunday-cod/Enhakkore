@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
@@ -9,6 +9,8 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { kickoff, useMatch } from './data';
 import { StatusPill, Teams } from './parts';
 import { usePredictionsChat } from './PredictionsScreen';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * One match: the score (live while it is played), and each of the team's
@@ -43,10 +45,10 @@ export function MatchScreen({ id }: { id: string }) {
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )
       ) : (
-        <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }} refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}>
+        <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}>
           <Card>
             <Text variant="caption" tone="muted">{[data.match.league.name, data.match.league.round].filter(Boolean).join(' · ')}</Text>
             <Teams match={data.match} large />

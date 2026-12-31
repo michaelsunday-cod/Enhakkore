@@ -5,7 +5,7 @@ import { ApiError } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -30,6 +30,8 @@ import {
   studyManage,
   type StudyAccess,
 } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Managing a study group from the phone, for its admin and moderators, with
@@ -74,7 +76,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
         <View style={{ padding: t.space[3] }}><BackButton /></View>
-        {group.isError ? <Card style={{ margin: t.space[4] }}><Text>{errorMessage(group.error)}</Text></Card> : <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} />}
+        {group.isError ? <Card style={{ margin: t.space[4] }}><Text>{errorMessage(group.error)}</Text></Card> : <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} />}
       </SafeAreaView>
     );
   }
@@ -132,13 +134,13 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
       {!allowed ? (
         <Card style={{ margin: t.space[4] }}><Text>{tr('listing.manageGroup.notAllowed')}</Text></Card>
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[5], paddingBottom: t.space[8] }} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[5], paddingBottom: t.space[8] }} refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
           {note ? <Note>{note}</Note> : null}
 
           {/* Sessions */}
           <Section title={tr('studyGroups.sessions')} action={<Button label={`＋ ${tr('listing.manageGroup.plan')}`} full={false} onPress={() => setPlanning(true)} testID="plan-session" />}>
             {!sessions.data ? (
-              sessions.isError ? <Text tone="muted">{errorMessage(sessions.error)}</Text> : <ActivityIndicator color={t.colors.primary} />
+              sessions.isError ? <Text tone="muted">{errorMessage(sessions.error)}</Text> : <Loader color={t.colors.primary} />
             ) : sessions.data.items.length === 0 ? (
               <Note>{tr('studyGroups.noSessions')}</Note>
             ) : (
@@ -149,7 +151,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
                     <Text variant="caption" tone="muted">{`${sessionWhen(s, locale)} · ${tr(sessionModeKey(s.mode))}`}</Text>
                     <Text variant="caption" tone="muted">{tr('studyGroups.goingCount', { going: s.going, maybe: s.maybe })}</Text>
                   </View>
-                  {busy === `ses:${s.id}` ? <ActivityIndicator color={t.colors.primary} /> : (
+                  {busy === `ses:${s.id}` ? <Loader color={t.colors.primary} /> : (
                     <Pressable onPress={() => cancel(s)} accessibilityRole="button" accessibilityLabel={tr('listing.manageGroup.cancelSession')} hitSlop={8}>
                       <Ionicons name="close-circle-outline" size={24} color={t.colors.danger} />
                     </Pressable>
@@ -163,7 +165,7 @@ export function ManageStudyGroupScreen({ slug }: { slug: string }) {
           {!requestsHidden && (access === 'approval' || (requests.data?.items.length ?? 0) > 0) ? (
             <Section title={`${tr('manage.requests')}${requests.data?.items.length ? ` (${requests.data.items.length})` : ''}`}>
               {!requests.data ? (
-                requests.isError ? <Text tone="muted">{errorMessage(requests.error)}</Text> : <ActivityIndicator color={t.colors.primary} />
+                requests.isError ? <Text tone="muted">{errorMessage(requests.error)}</Text> : <Loader color={t.colors.primary} />
               ) : requests.data.items.length === 0 ? (
                 <Note>{tr('manage.noRequests')}</Note>
               ) : (

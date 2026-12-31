@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -14,6 +14,8 @@ import { Segmented } from '../explore/Chips';
 import { ClubsView } from './ClubsView';
 import { PREDICTION_TABS, kickoff, useCommunity, useFeed, type PredictionsTab } from './data';
 import { StatusPill, Teams } from './parts';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Predictions (store-safe): the team's football predictions by match, with
@@ -80,7 +82,7 @@ export function PredictionsScreen() {
 
   const list = feed.data?.matches ?? [];
   let empty: ReactElement;
-  if (feed.isPending) empty = <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
+  if (feed.isPending) empty = <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
   else if (feed.isError && !feed.data)
     empty = (
       <Card>
@@ -106,7 +108,7 @@ export function PredictionsScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         renderItem={({ item }) => <MatchCard match={item.match} picks={item.selections} locale={locale} />}
-        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
+        refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
         testID="predictions-list"
       />
     </SafeAreaView>

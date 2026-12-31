@@ -1,5 +1,6 @@
 'use client';
 
+import { WeaveLoader } from '@/components/brand/WeaveLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { registerEmailConfirmAsker } from '@/lib/emailGate';
@@ -174,7 +175,7 @@ export function EmailConfirmSheetHost() {
             data-testid="email-confirm-submit"
             className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#d4b07a] font-bold text-[#0b0d14] transition-opacity disabled:opacity-40"
           >
-            {busy && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-[#0b0d14]/30 border-t-[#0b0d14]" />}
+            {busy && <WeaveLoader size={18} />}
             Confirm
           </button>
         </div>

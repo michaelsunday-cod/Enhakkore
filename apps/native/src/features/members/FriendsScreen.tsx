@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -13,6 +13,8 @@ import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
 import { FRIENDS_TABS, type FriendsTab, memberPath, personLine } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Friends & followers, from the same lists the website uses (/social/friends
@@ -92,7 +94,7 @@ export function FriendsScreen() {
           );
         })}
       </ScrollView>
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[2], paddingBottom: t.space[8] }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[2], paddingBottom: t.space[8] }}>
         {note ? <Text weight="semibold" style={{ color: t.colors.primary }} accessibilityLiveRegion="polite">{note}</Text> : null}
         {loading.isError ? (
           <Card>
@@ -100,7 +102,7 @@ export function FriendsScreen() {
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void loading.refetch()} />
           </Card>
         ) : !loading.data ? (
-          <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         ) : tab === 'friends' ? (
           friends.data!.friends.length ? (
             friends.data!.friends.map((f) => (

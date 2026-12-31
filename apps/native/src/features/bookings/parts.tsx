@@ -3,7 +3,7 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
@@ -13,6 +13,8 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absoluteLink } from '../account/data';
 import { absolute } from '../impact/data';
 import type { Tone } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /** Opens a website path from a booking row: in the app when it has that screen, otherwise in the in-app browser. */
 export function openPath(path: string | null | undefined) {
@@ -66,14 +68,14 @@ export function TabbedList<T extends string>({
           );
         })}
       </ScrollView>
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[8] }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[8] }}>
         {query.isError && !query.data ? (
           <Card>
             <Text>{errorMessage(query.error)}</Text>
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
         ) : !query.data ? (
-          <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         ) : children.length ? (
           children
         ) : (

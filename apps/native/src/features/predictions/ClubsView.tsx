@@ -3,12 +3,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Chips } from '../explore/Chips';
 import { CLUBS_TABS, leagueLine, matchLeagues, useFixtures, useLeague, useLeagues, useLive, useStandings, useTeamSearch, weekDays, type ClubsTab } from './clubs';
 import { Answer, Empty, LinkRow, MatchList, Panel, Spinner, Tables, openLeague, openTeam, useLocale } from './clubsParts';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Teams & Clubs inside Predictions: a search box (teams and leagues), then
@@ -33,7 +34,7 @@ export function ClubsView({ header }: { header: ReactNode }) {
   return (
     <ScrollView
       contentContainerStyle={{ padding: t.space[4], gap: t.space[3] }}
-      refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
+      refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
       keyboardShouldPersistTaps="handled"
       testID="clubs-view"
     >

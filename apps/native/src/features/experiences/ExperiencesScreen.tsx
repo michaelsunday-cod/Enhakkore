@@ -5,7 +5,7 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, OfflineBanner, Text, useTheme, type Theme } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
@@ -13,6 +13,8 @@ import { flag, rememberCountry, savedCountry, useCountries } from '@/features/ex
 import { CountrySheet } from '@/features/explore/Sheets';
 import { SECTIONS, slugOf, toCard, usePlaces, useShowcase, youTubeThumb, type PlaceCard } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Experiences — the website's showcase of places: restaurants, stays, venues
@@ -178,7 +180,7 @@ export function ExperiencesScreen() {
       <Button label={tr('common.retry')} variant="secondary" onPress={() => void places.refetch()} />
     </Card>
   ) : !first ? (
-    <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+    <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
   ) : (
     <Card testID="xp-empty">
       <Text weight="bold">{country ? tr('xp.emptyIn', { where: countryName }) : tr('xp.empty')}</Text>
@@ -204,8 +206,8 @@ export function ExperiencesScreen() {
           if (places.hasNextPage && !places.isFetchingNextPage) void places.fetchNextPage();
         }}
         onScrollToIndexFailed={toList}
-        ListFooterComponent={places.isFetchingNextPage ? <ActivityIndicator style={{ margin: t.space[4] }} color={t.colors.primary} /> : undefined}
-        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
+        ListFooterComponent={places.isFetchingNextPage ? <Loader style={{ margin: t.space[4] }} color={t.colors.primary} /> : undefined}
+        refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
         keyboardShouldPersistTaps="handled"
         testID="xp-list"
       />

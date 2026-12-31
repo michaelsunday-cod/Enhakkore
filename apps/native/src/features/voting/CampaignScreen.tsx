@@ -6,7 +6,7 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { useSession } from '@/core/session/SessionProvider';
@@ -15,6 +15,8 @@ import { BackButton } from '@/ui/AccountButton';
 import { Sheet } from '../host/parts';
 import { filterCandidates, longDate, resultsLabel, share as shareOf, shortDate, useCampaign, useCastVote, viewerLine, voteBlock, type Candidate, type Msg } from './data';
 import { usePhaseColors } from './VotingList';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * A voting campaign: rules first, fast candidate search, profile, confirm.
@@ -52,7 +54,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -87,7 +89,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: t.space[10] }}
-        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={t.colors.primary} />}
+        refreshControl={<PullRefresh refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={t.colors.primary} />}
       >
         <View style={{ aspectRatio: 16 / 9, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
           {c.coverImage ? <Image source={{ uri: c.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 64 }}>🗳️</Text>}

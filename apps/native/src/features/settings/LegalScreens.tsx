@@ -2,11 +2,12 @@ import { LEGAL_VERSION } from '@enhakkore/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { openLink } from '@/core/links';
 import { Button, Card, Screen, Text, useTheme } from '@/ui';
 import { tripWhatsApp, useSite } from '../travel/data';
 import { legalGroups, legalPage } from './data';
+import { Loader } from '@/ui/Loader';
 
 /**
  * The Policy Centre, as on the website: the documents the owner writes and
@@ -72,7 +73,7 @@ export function LegalDocScreen({ doc }: { doc: string }) {
       {!page ? (
         <Text>{tr('legal.notFound')}</Text>
       ) : site.isPending ? (
-        <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+        <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
       ) : (
         <>
           <Text variant="caption" tone="muted">{tr('legal.version', { version: LEGAL_VERSION, group: page.group })}</Text>

@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -20,6 +20,8 @@ import { ReportLink } from '../happenings/parts';
 import { absolute } from '../impact/data';
 import { RSVP_OPTIONS, canManage, cleanUrl, joinAction, modeKey, sessionModeKey, sessionWhen, studyGroupKey, subjectLine } from './data';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * A study group, as on the website: what it studies, where and when it meets,
@@ -58,7 +60,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -135,7 +137,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
           <Ionicons name="share-outline" size={22} color={t.colors.text} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: t.space[8] }} refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
+      <ScrollView contentContainerStyle={{ paddingBottom: t.space[8] }} refreshControl={<PullRefresh refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={t.colors.primary} />}>
         {cover ? <Image source={{ uri: cover }} style={{ width: '100%', aspectRatio: 2, backgroundColor: t.colors.surface }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
         <View style={{ padding: t.space[4], gap: t.space[3] }}>
           <View style={{ gap: 4 }}>
@@ -192,7 +194,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
               {sessions.isError ? (
                 <Text tone="muted">{errorMessage(sessions.error)}</Text>
               ) : !sessions.data ? (
-                <ActivityIndicator color={t.colors.primary} />
+                <Loader color={t.colors.primary} />
               ) : sessions.data.items.length === 0 ? (
                 <Text tone="muted">{tr('studyGroups.noSessions')}</Text>
               ) : (
@@ -237,7 +239,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
               {resources.isError ? (
                 <Text tone="muted">{errorMessage(resources.error)}</Text>
               ) : !resources.data ? (
-                <ActivityIndicator color={t.colors.primary} />
+                <Loader color={t.colors.primary} />
               ) : resources.data.items.length === 0 ? (
                 <Text tone="muted">{tr('studyGroups.noResources')}</Text>
               ) : (

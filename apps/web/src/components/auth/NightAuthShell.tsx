@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { BrandMark } from '@/components/brand/BrandMark';
+import { BrandMark, WeavingMark } from '@/components/brand/BrandMark';
 
 /**
  * The account pages: black in every theme, like the icon and the opening. The mark gathers, one
@@ -17,7 +17,7 @@ export function NightAuthShell({ children, compact = false }: { children: ReactN
         </header>
         <div className="flex flex-1 flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
           <section className={`${compact ? 'hidden lg:flex' : 'flex py-8'} flex-1 flex-col items-center justify-center text-center lg:sticky lg:top-0 lg:h-[calc(100svh-4rem)] lg:self-start lg:items-start lg:text-left`}>
-            <BrandMark play className="h-24 w-24 text-white lg:h-40 lg:w-40" />
+            <WeavingMark className="h-24 w-24 text-white lg:h-40 lg:w-40" />
             <p className="mt-5 text-[2.5rem] font-bold leading-[1.02] tracking-[-0.03em] text-white lg:mt-8 lg:text-[4.5rem]">Come meet,<br />play &amp; belong</p>
           </section>
           <main id="main" className="mx-auto w-full max-w-[27.5rem] pb-2 lg:mx-0">

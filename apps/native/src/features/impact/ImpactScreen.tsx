@@ -4,7 +4,7 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
@@ -14,6 +14,8 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { tripWhatsApp, useSite } from '../travel/data';
 import { absolute, openDonate, splitProjects, useProjects } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 const WSC_INSTAGRAM = 'https://www.instagram.com/_wsc2022';
 
@@ -46,7 +48,7 @@ export function ImpactScreen() {
   );
 
   let body: ReactNode;
-  if (projects.isPending) body = <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
+  if (projects.isPending) body = <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
   else if (projects.isError && !projects.data)
     body = (
       <Card>
@@ -81,7 +83,7 @@ export function ImpactScreen() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <OfflineBanner />
-      <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[5], paddingBottom: t.space[8] }} refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} testID="impact-list">
+      <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[5], paddingBottom: t.space[8] }} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} testID="impact-list">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text variant="title" accessibilityRole="header">{tr('tabs.impact')}</Text>

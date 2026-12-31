@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Linking, Pressable, View } from 'react-native';
+import { Alert, Linking, Pressable, View } from 'react-native';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { memberPath } from '../members/data';
@@ -12,6 +12,7 @@ import { Banner, Button, Card, ReportSheet, Screen, Switch, Text, useTheme } fro
 import { BackButton } from '@/ui/AccountButton';
 import { REPORT_REASONS, SWITCHES, bandKey, radiusKey, statusOf } from './data';
 import { NEARBY_KEY, useNearby } from './useNearby';
+import { Loader } from '@/ui/Loader';
 
 type Note = { tone: 'info' | 'danger'; text: string } | null;
 
@@ -78,7 +79,7 @@ export function NearbyScreen() {
     return (
       <Screen edges={['top', 'bottom']}>
         {header}
-        <ActivityIndicator style={{ marginTop: theme.space[6] }} />
+        <Loader style={{ marginTop: theme.space[6] }} />
       </Screen>
     );
   }

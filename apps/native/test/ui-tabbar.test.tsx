@@ -13,7 +13,9 @@ import { getAnimatedStyle } from 'react-native-reanimated';
 import { i18n, initI18n } from '@/core/i18n';
 import SignInScreen from '../app/(auth)/index';
 import TabsLayout from '../app/(tabs)/_layout';
-import { BrandIntro, INTRO_PLAY } from '../src/ui/BrandIntro';
+import * as landing from '../src/ui/introLanding';
+import { LandingMark } from '../src/ui/Logo';
+import { BrandIntro, INTRO_GLIDE, INTRO_PLAY } from '../src/ui/BrandIntro';
 import type { IconName } from '../src/ui/Icon';
 import { REGISTRY } from '../src/ui/icons/registry';
 import * as motionModule from '../src/ui/motion';
@@ -406,34 +408,60 @@ describe('tabs layout', () => {
 });
 
 describe('BrandIntro', () => {
-  test('plays once and hands over to the app in under 1.2 s', async () => {
+  const ground = () => screen.getByTestId('brand-intro-ground', hidden);
+
+  test('weaves the logo, shows the page within a second and is gone once the ground has melted', async () => {
     jest.useFakeTimers();
+    const onReveal = jest.fn();
     const onDone = jest.fn();
-    await render(<BrandIntro onDone={onDone} />);
-    expect(screen.getByTestId('brand-intro')).toHaveStyle({ backgroundColor: BRAND_GROUND });
-    expect(screen.getAllByText('k')).toHaveLength(2);
-    expect(INTRO_PLAY).toBeLessThanOrEqual(1050);
+    await render(<BrandIntro onReveal={onReveal} onDone={onDone} />);
+    expect(ground()).toHaveStyle({ backgroundColor: BRAND_GROUND });
+    expect(INTRO_PLAY).toBeLessThan(1000);
     await advance(INTRO_PLAY - 100);
+    expect(onReveal).not.toHaveBeenCalled();
+    expect(screen.getByTestId('brand-intro')).toHaveProp('pointerEvents', 'auto');
+    await advance(220);
+    // The page shows and can be used at once, while the ground is still melting.
+    expect(onReveal).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('brand-intro')).toHaveProp('pointerEvents', 'none');
     expect(onDone).not.toHaveBeenCalled();
-    expect(screen.getByTestId('brand-intro')).toBeOnTheScreen();
-    await advance(300);
+    await advance(500);
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('brand-intro')).toBeNull();
     // Never twice, and nothing keeps running.
     await advance(5000);
     expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onReveal).toHaveBeenCalledTimes(1);
   });
 
-  test('a tap skips straight to the fade', async () => {
+  test('lands on the logo of the page, which stays hidden until then so there is only ever one', async () => {
     jest.useFakeTimers();
     const onDone = jest.fn();
-    await render(<BrandIntro onDone={onDone} />);
+    const measure = jest.spyOn(landing, 'findLanding').mockImplementation((_stage, answer) => answer({ x: 40, y: 60, size: 34, color: theme.colors.text }));
+    await render(<><LandingMark size={34} /><BrandIntro onDone={onDone} /></>);
+    const mark = () => screen.getByTestId('intro-landing', hidden);
+    expect(mark()).toHaveStyle({ opacity: 0 });
+    await advance(INTRO_PLAY + INTRO_GLIDE - 100);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(measure).toHaveBeenCalledTimes(1);
+    await advance(250);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(mark()).toHaveStyle({ opacity: 1 });
+  });
+
+  test('a tap skips straight to the page', async () => {
+    jest.useFakeTimers();
+    const onReveal = jest.fn();
+    const onDone = jest.fn();
+    await render(<BrandIntro onReveal={onReveal} onDone={onDone} />);
     await advance(100);
     const skip = screen.getByRole('button', { name: 'Enhakkore' });
     expect(skip).toHaveProp('accessibilityHint', 'Skip');
     await fireEvent.press(skip);
     await fireEvent.press(skip);
-    await advance(250);
+    await advance(80);
+    expect(onReveal).toHaveBeenCalledTimes(1);
+    await advance(500);
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('brand-intro')).toBeNull();
   });

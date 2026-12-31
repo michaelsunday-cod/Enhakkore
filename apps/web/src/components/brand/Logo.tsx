@@ -2,7 +2,7 @@ import Image from 'next/image';
 import type { CSSProperties } from 'react';
 
 /**
- * The Enhakkore mark, the meeting tree, as picture files (BrandMark.tsx draws the same shape
+ * The Enhakkore mark, the Weave, as picture files (BrandMark.tsx draws the same shape
  * as a vector, in the colour of the words around it).
  *
  * The files keep their earlier names and sizes so every page, email and

@@ -4,12 +4,14 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { byLeague, goalDiff, hasMatchPage, matchState } from './clubs';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /** Shared pieces of Teams & Clubs: match rows, tables, crests, loading and "not connected" states. */
 
@@ -44,7 +46,7 @@ export function Answer<T>({ q, children }: { q: AnswerQuery<T>; children: (d: T)
 export function Spinner() {
   const t = useTheme();
   const { t: tr } = useTranslation();
-  return <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
+  return <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
 }
 
 export function NotConnected({ reason }: { reason?: string }) {
@@ -261,7 +263,7 @@ export function DetailFrame({ title, onRefresh, children, testID }: { title: str
         </Pressable>
         <Text variant="heading" weight="bold" style={{ flex: 1 }} numberOfLines={1}>{title}</Text>
       </View>
-      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[2], gap: t.space[3] }} refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}>
+      <ScrollView contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[2], gap: t.space[3] }} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}>
         {children}
       </ScrollView>
     </SafeAreaView>

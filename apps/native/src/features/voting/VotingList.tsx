@@ -4,10 +4,12 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Button, Card, Text, useTheme, statusColours, type StatusTone } from '@/ui';
 import { Chips } from '../explore/Chips';
 import { FILTERS, sectionsFor, shortDate, useVotingList, type CampaignCard, type FilterKey, type Phase } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 const PHASE_TONE: Partial<Record<Phase, StatusTone>> = { OPEN: 'info', PAUSED: 'muted', UPCOMING: 'muted' };
 
@@ -32,7 +34,7 @@ export function VotingList({ header, q, country }: { header: ReactElement; q: st
   return (
     <ScrollView
       contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[10] }}
-      refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={t.colors.primary} />}
+      refreshControl={<PullRefresh refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={t.colors.primary} />}
       keyboardShouldPersistTaps="handled"
       testID="voting-list"
     >
@@ -48,7 +50,7 @@ export function VotingList({ header, q, country }: { header: ReactElement; q: st
           <Button label={tr('common.retry')} variant="secondary" onPress={() => void list.refetch()} />
         </Card>
       ) : !data ? (
-        <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+        <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
       ) : sections.length === 0 ? (
         <Card testID="voting-empty">
           <Text weight="bold">{tr('voting.emptyTitle')}</Text>

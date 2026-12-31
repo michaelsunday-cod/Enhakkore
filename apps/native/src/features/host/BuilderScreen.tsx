@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, AppState, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { AppState, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { client } from '@/core/api';
@@ -38,6 +38,7 @@ import {
 } from './form';
 import { Row, Sheet, ToggleRow, niceDate, tap } from './parts';
 import { FieldSheet, GalleryStrip, HostSheet, JoinSheet, KindSheet, MoreSheet, TripSheet, WhenSheet, WhereSheet } from './sheets';
+import { Loader } from '@/ui/Loader';
 
 type SheetId = 'kind' | 'when' | 'where' | 'join' | 'host' | 'more' | 'trip' | 'preview' | `field:${string}`;
 
@@ -328,7 +329,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   if (!config.data || !ready) {
     return (
       <Shell onBack={() => router.back()} title={tr('host.title')}>
-        <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+        <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
       </Shell>
     );
   }
@@ -375,7 +376,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
             {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : null}
             {upload?.target === 'cover' ? (
               <View style={{ alignItems: 'center', gap: 6 }}>
-                <ActivityIndicator color="#fff" />
+                <Loader color="#fff" />
                 <Text weight="bold" style={{ color: '#fff' }}>{`${Math.round(upload.progress * 100)}%`}</Text>
               </View>
             ) : f.coverImage ? (

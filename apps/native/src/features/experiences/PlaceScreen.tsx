@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
@@ -13,6 +13,8 @@ import { hoursOf, mediaOf, offersOf, socialsOf, usePlace, whereOf, youTubeThumb 
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { ReportLink } from '../happenings/parts';
 import { ReviewSheet } from './ReviewSheet';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * One place, as on the website's place page: photos, then Overview, Media,
@@ -55,7 +57,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -108,7 +110,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="place-profile">
-      <ScrollView stickyHeaderIndices={[2]} refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}>
+      <ScrollView stickyHeaderIndices={[2]} refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}>
         {/* Photos */}
         <View style={{ width, height: width * 0.78, backgroundColor: t.colors.surfaceRaised }}>
           {photos.length ? (

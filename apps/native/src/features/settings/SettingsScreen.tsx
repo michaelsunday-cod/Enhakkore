@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { api } from '@/core/api';
 import { APP_BUILD, APP_VERSION } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
@@ -13,6 +13,7 @@ import { StepUpCancelled } from '@enhakkore/shared';
 import { AppearanceCard } from './AppearanceCard';
 import { deviceKind, versionLabel } from './data';
 import { useStepUp } from './StepUpSheet';
+import { Loader } from '@/ui/Loader';
 
 /**
  * Settings, as on the website's Settings page: privacy switches, blocked
@@ -106,7 +107,7 @@ export function SettingsScreen() {
 
       <Card>
         <Text variant="heading" weight="bold">{tr('settings.privacy')}</Text>
-        {privacy.isPending ? <ActivityIndicator color={t.colors.primary} /> : privacy.isError ? <Text tone="muted">{errorMessage(privacy.error)}</Text> : (['readReceipts', 'friendLocation'] as const).map(switchRow)}
+        {privacy.isPending ? <Loader color={t.colors.primary} /> : privacy.isError ? <Text tone="muted">{errorMessage(privacy.error)}</Text> : (['readReceipts', 'friendLocation'] as const).map(switchRow)}
         <Pressable onPress={() => router.push('/account/privacy' as never)} accessibilityRole="link" hitSlop={6}>
           <Text variant="caption" weight="semibold" style={{ color: t.colors.primary }}>{tr('settings.profilePrivacy')}</Text>
         </Pressable>
@@ -115,7 +116,7 @@ export function SettingsScreen() {
       <Card>
         <Text variant="heading" weight="bold">{tr('settings.blocked')}</Text>
         {blocked.isPending ? (
-          <ActivityIndicator color={t.colors.primary} />
+          <Loader color={t.colors.primary} />
         ) : !blocked.data?.length ? (
           <Text tone="muted">{tr('settings.noBlocked')}</Text>
         ) : (
@@ -139,7 +140,7 @@ export function SettingsScreen() {
       <Card>
         <Text variant="heading" weight="bold">{tr('settings.devices')}</Text>
         {devices.isPending ? (
-          <ActivityIndicator color={t.colors.primary} />
+          <Loader color={t.colors.primary} />
         ) : (
           (devices.data?.items ?? []).map((d) => (
             <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: 4 }}>

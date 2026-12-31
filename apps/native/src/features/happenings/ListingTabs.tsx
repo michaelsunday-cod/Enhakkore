@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
 import { Button, Text, useTheme, HeaderPanel } from '@/ui';
@@ -25,6 +25,7 @@ import {
   type ListingPerson,
   type PersonAction,
 } from './listing';
+import { Loader } from '@/ui/Loader';
 
 /**
  * The panels behind the section tabs on activity and event pages, as on the
@@ -43,7 +44,7 @@ export function PeoplePanel({ kind, subjectId, access }: { kind: ListingKind; su
   const noun = kind === 'EVENT' ? 'attendees' : 'participants';
 
   if (!people.data) {
-    return people.isError ? <Note>{errorMessage(people.error)}</Note> : <ActivityIndicator color={t.colors.primary} style={{ marginVertical: t.space[6] }} />;
+    return people.isError ? <Note>{errorMessage(people.error)}</Note> : <Loader color={t.colors.primary} style={{ marginVertical: t.space[6] }} />;
   }
   const data = people.data;
 
@@ -99,7 +100,7 @@ export function PeoplePanel({ kind, subjectId, access }: { kind: ListingKind; su
                   {tags ? <Text variant="caption" tone="muted" numberOfLines={1}>{tags}</Text> : null}
                 </View>
                 {options.length ? (
-                  busy === p.id ? <ActivityIndicator color={t.colors.primary} /> : <Button label={tr('listing.people.manage')} variant="secondary" full={false} onPress={() => ask(p)} accessibilityHint={tr('listing.people.manageHint', { name: p.name })} />
+                  busy === p.id ? <Loader color={t.colors.primary} /> : <Button label={tr('listing.people.manage')} variant="secondary" full={false} onPress={() => ask(p)} accessibilityHint={tr('listing.people.manageHint', { name: p.name })} />
                 ) : null}
               </View>
             );
@@ -220,7 +221,7 @@ export function UpdatesPanel({ subjectId, access, locale }: { subjectId: string;
   const allowed = !!access && (access.canOpen || access.canModerate);
   const updates = useUpdates(subjectId, allowed);
   if (!allowed) return <Note>{tr('listing.updates.forAttendees')}</Note>;
-  if (!updates.data) return updates.isError ? <Note>{errorMessage(updates.error)}</Note> : <ActivityIndicator color={t.colors.primary} style={{ marginVertical: t.space[6] }} />;
+  if (!updates.data) return updates.isError ? <Note>{errorMessage(updates.error)}</Note> : <Loader color={t.colors.primary} style={{ marginVertical: t.space[6] }} />;
   return (
     <View style={{ gap: t.space[3] }} testID="updates-panel">
       <Text variant="heading" weight="bold">{tr('listing.updates.title')}</Text>

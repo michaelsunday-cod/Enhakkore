@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -14,6 +14,7 @@ import { Button, Card, OfflineBanner, Switch, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { MAX_ITEMS, MAX_VIDEOS, type Planned, type Problem, newClientKey, planSelection, resizeFor } from './compose';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
+import { Loader } from '@/ui/Loader';
 
 type Item = { local: string; kind: 'IMAGE' | 'VIDEO'; url: string | null; progress: number; error: string | null; plan: Planned };
 
@@ -120,7 +121,7 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
         </View>
       </View>
       {can.isLoading ? (
-        <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} />
+        <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} />
       ) : !can.data?.canPost ? (
         <Card style={{ margin: t.space[4] }}><Text>{can.data?.reason ?? (can.error ? errorMessage(can.error) : tr('recaps.compose.notAllowed'))}</Text></Card>
       ) : (

@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -16,6 +16,8 @@ import { CHAT_REPORT_REASONS } from '../chats/safety';
 import { absolute } from '../impact/data';
 import { RecapsSection } from '../recaps/RecapsSection';
 import { canOpenChat, followLabelKey, friendState, loadMember } from './data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * A member's public card (only what they show to everyone; never phone or
@@ -71,7 +73,7 @@ export function MemberScreen({ username }: { username: string }) {
             <Text>{errorMessage(card.error)}</Text>
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -115,7 +117,7 @@ export function MemberScreen({ username }: { username: string }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="member-page">
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: t.space[8] }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: t.space[8] }}>
         <View style={{ width, height: width / 3, backgroundColor: t.colors.header }}>
           {cover ? <Image source={{ uri: cover }} style={{ width, height: width / 3 }} contentFit="cover" /> : null}
           <SafeAreaView edges={['top']} style={{ position: 'absolute', left: t.space[3], top: 0 }}>
@@ -170,7 +172,7 @@ export function MemberScreen({ username }: { username: string }) {
             {isMe ? (
               <Button label={tr('member.editProfile')} variant="secondary" icon="pencil" onPress={() => router.push('/account/profile')} />
             ) : !r ? (
-              rel.isPending && id ? <ActivityIndicator color={t.colors.primary} /> : null
+              rel.isPending && id ? <Loader color={t.colors.primary} /> : null
             ) : r.blocked ? (
               <View style={{ gap: t.space[2] }}>
                 <Text tone="muted">{tr('member.youBlocked')}</Text>

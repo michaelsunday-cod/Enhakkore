@@ -7,7 +7,7 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Share, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
@@ -21,6 +21,8 @@ import { type CommunityTab, accessKey, communityKey, firstTab, joinLabelKey, slu
 import { memberPath } from '../members/data';
 import { appPathFor } from '../explore/appPath';
 import { PrivateJoinSheet } from './PrivateJoinSheet';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 type Group = CommunityDetail['groups'][number];
 
@@ -74,7 +76,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -192,7 +194,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="community-page">
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: t.space[8] }} keyboardShouldPersistTaps="handled">
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: t.space[8] }} keyboardShouldPersistTaps="handled">
         <View style={{ width, height: width * 0.56, backgroundColor: t.colors.header }}>
           {cover ? <Image source={{ uri: sized(cover, width) }} style={{ width, height: width * 0.56 }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors /> : null}
           <SafeAreaView edges={['top']} style={{ position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: t.space[4], paddingTop: t.space[2] }}>
@@ -380,7 +382,7 @@ function Members({ slug }: { slug: string }) {
   const { t: tr } = useTranslation();
   const [q, setQ] = useState('');
   const people = useQuery({ queryKey: ['community', slug, 'people'], queryFn: () => api.communities.people(slug) });
-  if (people.isPending) return <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
+  if (people.isPending) return <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
   if (people.isError) return <Text tone="muted">{errorMessage(people.error)}</Text>;
   const needle = q.trim().toLowerCase();
   const list = people.data.items.filter((p) => !needle || `${p.name} ${p.username ?? ''}`.toLowerCase().includes(needle));

@@ -22,7 +22,7 @@ import { Card, cardLook } from '../src/ui/Card';
 import * as colourThemeModule from '../src/core/settings/colourTheme';
 import { CrashScreen, FALLBACK } from '../src/ui/CrashScreen';
 import { REGISTRY } from '../src/ui/icons/registry';
-import { MARK_CANOPY } from '@enhakkore/shared';
+import { MARK_THREADS, weaveLoop } from '@enhakkore/shared';
 import { Logo } from '../src/ui/Logo';
 import * as motionModule from '../src/ui/motion';
 import { ReportSheet } from '../src/ui/ReportSheet';
@@ -76,6 +76,8 @@ const reduceMotion = () => jest.spyOn(motionModule, 'useReducedMotion').mockRetu
 type Host = ReturnType<typeof screen.getByTestId>;
 /** The box that moves inside a PressableScale (its touch area keeps the testID). */
 const boxOf = (testID: string) => screen.getByTestId(testID).children[0] as Host;
+/** The loading drawing as it starts. */
+const MOVING = weaveLoop([0, 1, 0]);
 /** Host elements of one kind, such as 'ActivityIndicator' or 'RCTScrollView'. */
 const hostsOf = (kind: string) => screen.container.queryAll((n) => n.type === kind);
 
@@ -208,9 +210,10 @@ describe('Button', () => {
     expect(button).toBeDisabled();
     expect(boxOf('saving')).toHaveStyle({ backgroundColor: c.gold });
     expect(screen.getByText('Saving')).toHaveStyle({ color: c.onGold });
-    const spinners = hostsOf('ActivityIndicator');
-    expect(spinners).toHaveLength(1);
-    expect(spinners[0].props.color).toBe(c.onGold);
+    // The logo's threads in the label's colour, not the phone's own spinner.
+    expect(hostsOf('ActivityIndicator')).toHaveLength(0);
+    expect(screen.getAllByTestId('loader', { includeHiddenElements: true })).toHaveLength(1);
+    expect(JSON.stringify(screen.toJSON())).toContain(MOVING.slice(0, 40));
     expect(check).toHaveLength(0);
     await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();
@@ -576,7 +579,7 @@ describe('Logo', () => {
     expect(screen.getByText('Enhakkore', hidden)).toHaveStyle({ color: c.text, fontFamily: 'SchibstedGrotesk-Bold' });
     // The shared shape, and no gradient anywhere.
     const drawn = JSON.stringify(screen.toJSON());
-    expect(drawn).toContain(MARK_CANOPY);
+    expect(drawn).toContain(MARK_THREADS[0]);
     expect(drawn).not.toMatch(/LinearGradient/);
   });
 

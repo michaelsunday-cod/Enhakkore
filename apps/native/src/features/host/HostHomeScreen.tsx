@@ -5,7 +5,7 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
@@ -14,6 +14,8 @@ import { KindPicker } from './BuilderScreen';
 import { deleteDraft, hostKeys, readLocalCopy, useHostConfig, useHostDrafts, useMyListings, writeLocalCopy } from './data';
 import { GROUPS, optionsIn, type Draft } from './form';
 import { Sheet, tap } from './parts';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 const STATUS_TONE: Record<string, 'success' | 'default' | 'muted' | 'danger'> = {
   PUBLISHED: 'success',
@@ -74,7 +76,7 @@ export function HostHomeScreen() {
       </View>
       <ScrollView
         contentContainerStyle={{ padding: t.space[4], paddingTop: t.space[1], gap: t.space[5], paddingBottom: t.space[10] }}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void Promise.all([config.refetch(), drafts.refetch(), mine.refetch()])} />}
+        refreshControl={<PullRefresh refreshing={false} onRefresh={() => void Promise.all([config.refetch(), drafts.refetch(), mine.refetch()])} />}
       >
         <View style={{ gap: 4 }}>
           <Text variant="title">{tr('host.home.headline')}</Text>
@@ -87,7 +89,7 @@ export function HostHomeScreen() {
             <Button label={tr('common.retry')} variant="secondary" onPress={() => void config.refetch()} />
           </Card>
         ) : !config.data ? (
-          <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {groups.map((g) => (
@@ -152,7 +154,7 @@ export function HostHomeScreen() {
         <View style={{ gap: t.space[2] }}>
           <Text variant="heading">{tr('host.home.mine')}</Text>
           {mine.isLoading ? (
-            <ActivityIndicator color={t.colors.primary} />
+            <Loader color={t.colors.primary} />
           ) : mine.data?.length ? (
             mine.data.map((m) => (
               <Pressable key={`${m.type}-${m.id}`} onPress={() => router.push(m.url as never)} accessibilityRole="link" testID={`host-mine-${m.slug}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>

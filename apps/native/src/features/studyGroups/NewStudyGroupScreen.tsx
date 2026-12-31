@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@enhakkore/api-client';
@@ -15,6 +15,7 @@ import { BackButton } from '@/ui/AccountButton';
 import { pickPhoto } from '../communities/GroupLook';
 import { ChoiceChips, Note, OptionCard } from '../happenings/kit';
 import { NEW_STEPS, createStudyGroup, newGroupProblem, type NewStep, type NewStudyGroup, type StudyAccess, type StudyMode } from './data';
+import { Loader } from '@/ui/Loader';
 
 /**
  * Start a study group from the phone, with the website's endpoint
@@ -138,7 +139,7 @@ export function NewStudyGroupScreen() {
               <Pressable onPress={() => void cover()} disabled={uploading} accessibilityRole="button" accessibilityLabel={tr('listing.newGroup.cover')} style={{ height: 140, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderColor: t.colors.highlight, backgroundColor: t.colors.surfaceRaised }}>
                 {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" /> : null}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(7,9,15,0.6)' }}>
-                  {uploading ? <ActivityIndicator color="white" size="small" /> : <Ionicons name="image-outline" size={18} color="white" />}
+                  {uploading ? <Loader color="white" size="small" /> : <Ionicons name="image-outline" size={18} color="white" />}
                   <Text variant="caption" weight="bold" style={{ color: 'white' }}>{tr(f.coverImage ? 'listing.newGroup.changeCover' : 'listing.newGroup.cover')}</Text>
                 </View>
               </Pressable>

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
 import { sized } from '@/core/images';
@@ -11,6 +11,8 @@ import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { tap } from '../host/parts';
 import { absolute } from '../impact/data';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /** Small building blocks shared by the My Account screens: page shell, chip tabs, pills, tiles. */
 
@@ -42,7 +44,7 @@ export function AccountPage({ title, subtitle, right, testID, refresh, children,
       {top}
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        refreshControl={refresh ? <RefreshControl {...pull} tintColor={t.colors.primary} /> : undefined}
+        refreshControl={refresh ? <PullRefresh {...pull} tintColor={t.colors.primary} /> : undefined}
         contentContainerStyle={{ padding: t.space[4], gap: t.space[3], paddingBottom: t.space[10] }}
       >
         {children}
@@ -63,7 +65,7 @@ export function Loading({ query }: { query: Query }) {
       </Card>
     );
   }
-  return <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
+  return <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
 }
 
 /** Horizontal chip tabs with counts; the chosen one in navy. */

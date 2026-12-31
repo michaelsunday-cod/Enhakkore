@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Modal, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -17,6 +17,8 @@ import { resizeFor } from '../recaps/compose';
 import { dateRange, moneyBackText, onlyBeingChecked } from './data';
 import { openPath } from './parts';
 import { APPLICATION_STEPS, canSendReceipt, hasPendingReceipt, parseAmount, receiptProblem, stepReached, suggestedAmount } from './receipt';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 const money = (amount: number, currency: string) => formatMoney({ amount, currency });
 const OTHER = 'Other';
@@ -75,7 +77,7 @@ export function TripBookingScreen({ reference }: { reference: string }) {
         <Text variant="title" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{tr('bookings.trip.title')}</Text>
       </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
+        <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
           {!b ? (
             booking.isError ? (
               <Card>
@@ -83,7 +85,7 @@ export function TripBookingScreen({ reference }: { reference: string }) {
                 <Button label={tr('common.retry')} variant="secondary" onPress={() => void booking.refetch()} />
               </Card>
             ) : (
-              <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+              <Loader style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
             )
           ) : (
             <>
@@ -138,7 +140,7 @@ export function TripBookingScreen({ reference }: { reference: string }) {
                   <Button label={tr('common.retry')} variant="secondary" onPress={() => void payment.refetch()} />
                 </Card>
               ) : (
-                <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+                <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
               )}
 
               {b.trip.cancellationPolicy ? (

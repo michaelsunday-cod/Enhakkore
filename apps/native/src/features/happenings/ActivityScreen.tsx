@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
@@ -21,6 +21,8 @@ import { currentTab, listingTabs, tabFromParam, useChatAccess, type ListingTab }
 import { Sessions } from './Sessions';
 import { memberPath } from '../members/data';
 import { ActivityRecaps } from '../recaps/RecapsSection';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Activity details, as on the website: picture and title, then the section
@@ -56,7 +58,7 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
             <Button label={tr('common.back')} variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
           </Card>
         ) : (
-          <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         )}
       </SafeAreaView>
     );
@@ -129,7 +131,7 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="activity-page">
-      <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: 120 }}>
         <Hero image={absolute(a.coverImage)} title={a.title} shareUrl={webUrl} save={{ type: 'ACTIVITY', id: a.id }} />
         <View style={{ marginTop: -16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: t.colors.background, padding: t.space[4], paddingTop: t.space[5], gap: t.space[4] }}>
           <OfflineBanner />

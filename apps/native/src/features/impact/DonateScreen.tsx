@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
 import { Button, Card, Screen, Text, useTheme } from '@/ui';
 import { tripWhatsApp, useSite } from '../travel/data';
 import { donationAccounts, useProjects } from './data';
+import { Loader } from '@/ui/Loader';
 
 /**
  * Donate (Android): the same steps as the website's donate page. The app
@@ -49,7 +50,7 @@ export function DonateScreen({ projectSlug }: { projectSlug?: string }) {
       <Card>
         <Text variant="caption" weight="bold" tone="muted">{tr('donate.step1').toUpperCase()}</Text>
         {site.isPending ? (
-          <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          <Loader color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
         ) : site.isError && !site.data ? (
           <View testID="donate-load-error" style={{ gap: t.space[2], paddingTop: t.space[2] }}>
             <Text>{errorMessage(site.error)}</Text>

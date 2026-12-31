@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { BrandMark } from '@/components/brand/BrandMark';
+import { WeavingMark } from '@/components/brand/BrandMark';
 import { INTRO_SEEN_KEY, INTRO_TOTAL_MS, introAfterRebuild, introAllowed, type IntroDecision } from '@/lib/brandIntro';
 
 /**
@@ -26,12 +26,9 @@ function environment() {
 
 const noSubscription = () => () => {};
 
-const WORD = 'Enhakkore';
-
 /**
- * The opening animation: the shade tree opens, two people walk in, the third hops up under it,
- * the name rises letter by letter, and it all fades into the page. About 1.8 seconds; a tap
- * skips it. The animation is CSS, so it finishes even before scripts load.
+ * The opening animation: three fine lines weave into the logo in one slow turn, and it melts into the page.
+ * About 1.5 seconds; a tap skips it. The animation is CSS, so it finishes even before scripts load.
  */
 export function BrandIntro() {
   // True only while React adopts the server's HTML. When it instead builds this in the browser (its recovery
@@ -57,12 +54,7 @@ export function BrandIntro() {
       {!gone && (
         <div ref={ref} className={rebuild === 'fade' ? 'enh-intro is-skipped' : 'enh-intro'} onClick={skip} role="presentation" aria-hidden>
           <div className="enh-intro-stage">
-            <BrandMark play size={125} />
-            <div className="enh-intro-word">
-              {WORD.split('').map((ch, i) => (
-                <span key={i} style={{ animationDelay: `${0.55 + i * 0.03}s` }}>{ch}</span>
-              ))}
-            </div>
+            <WeavingMark size={136} />
           </div>
           <span className="enh-intro-skip">Tap to skip</span>
         </div>

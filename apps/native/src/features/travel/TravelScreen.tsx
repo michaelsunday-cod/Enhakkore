@@ -3,7 +3,7 @@ import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openLink } from '@/core/links';
 import { Button, Card, OfflineBanner, Text, useTheme, HeaderPanel } from '@/ui';
@@ -13,6 +13,8 @@ import { Segmented } from '../explore/Chips';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { TRAVEL_TABS, cardDates, tripLength, leadPrice, tripWhatsApp, useSite, useTrips, type TravelTab } from './data';
 import { TripCover } from './TripCover';
+import { Loader } from '@/ui/Loader';
+import { PullRefresh } from '@/ui/PullRefresh';
 
 /**
  * Travel, as on the website: Upcoming and Completed group trips, and a way to
@@ -55,7 +57,7 @@ export function TravelScreen() {
 
   const list = trips.data?.items ?? [];
   let empty: ReactElement;
-  if (trips.isPending) empty = <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
+  if (trips.isPending) empty = <Loader style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
   else if (trips.isError && !trips.data)
     empty = (
       <Card>
@@ -83,7 +85,7 @@ export function TravelScreen() {
         ListEmptyComponent={empty}
         ListFooterComponent={footer}
         renderItem={({ item }) => <TripCard trip={item} locale={locale} />}
-        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
+        refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />}
         testID="travel-list"
       />
     </SafeAreaView>

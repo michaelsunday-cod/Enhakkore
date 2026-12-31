@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { client } from '@/core/api';
@@ -18,6 +18,7 @@ import { GradientFill } from '@/ui/ImageScrim';
 import { BrandMark } from '@/ui/Logo';
 import { useReducedMotion } from '@/ui/motion';
 import { dropInvite, keepInvite } from './pending';
+import { Loader } from '@/ui/Loader';
 
 /** The app screen about the same thing, with the code kept for the password sheet, or null where the app has none. */
 export function invitedRoute(target: InviteTarget): string | null {
@@ -90,7 +91,7 @@ function Invitation({ target }: { target: InviteTarget | null }) {
   if (!query.data || !calls) {
     return (
       <Ground picture={null}>
-        <ActivityIndicator color={t.colors.text} accessibilityLabel={tr('invite.opening')} />
+        <Loader color={t.colors.text} accessibilityLabel={tr('invite.opening')} />
       </Ground>
     );
   }
