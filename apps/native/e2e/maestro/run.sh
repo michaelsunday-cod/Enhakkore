@@ -18,11 +18,26 @@ sleep 20
   echo "android: $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
 } | tee "$OUT/details.txt"
 adb install -r "$APK" || exit 1
+# Cut the emulator off from the internet: only this machine (10.0.2.2, the test
+# server and adb) stays reachable. The app's own refused attempts are counted.
+adb root > /dev/null 2>&1; adb wait-for-device; sleep 3
+uid=$(adb shell pm list packages -U com.enhakkore.app | tr -d '\r' | grep -oE 'package:com\.enhakkore\.app uid:[0-9]+' | grep -oE '[0-9]+$')
+adb shell "iptables -I OUTPUT 1 -o lo -j ACCEPT && iptables -I OUTPUT 2 -d 10.0.2.2 -j ACCEPT && iptables -I OUTPUT 3 -m owner --uid-owner $uid -j REJECT && iptables -I OUTPUT 4 -j REJECT && ip6tables -I OUTPUT 1 -o lo -j ACCEPT && ip6tables -I OUTPUT 2 -j REJECT" \
+  || { echo "Could not block the internet"; exit 1; }
+reach() { adb shell "nc -w 5 $1 $2 < /dev/null > /dev/null 2>&1; echo \$?" | tr -d '\r'; }
+server=$(reach 10.0.2.2 4000); outside=$(reach 1.1.1.1 443)
+echo "network: test server $([ "$server" = 0 ] && echo reachable || echo unreachable), internet $([ "$outside" = 0 ] && echo reachable || echo blocked)" | tee -a "$OUT/details.txt"
+[ "$server" = 0 ] && [ "$outside" != 0 ] || { echo "The emulator is not cut off as it should be"; exit 1; }
 adb logcat -c || true
 # Only what the app asks for from here on counts, not the server's own setup.
 before=$(wc -l < "$API_LOG")
 (cd "$OUT" && maestro test --format junit --output "$OUT/result.xml" --debug-output "$OUT/debug" "$FLOW")
 status=$?
+# The pictures and the video, wherever this Maestro keeps them (often a hidden
+# folder, which the upload leaves out).
+find "$OUT/debug" "$HOME/.maestro/tests" -type f \( -name '*.png' -o -name '*.mp4' -o -name 'maestro.log' \) -exec cp -n {} "$OUT/" \; 2>/dev/null
+[ "$(find "$OUT" -maxdepth 1 -name '0*.png' | wc -l)" -ge 4 ] || { echo "Screenshots are missing"; [ "$status" -ne 0 ] || status=1; }
+adb shell iptables -L OUTPUT -v -n > "$OUT/network.txt" 2>&1
 tail -n "+$((before + 1))" "$API_LOG" | sed 's/\x1b\[[0-9;]*m//g' > "$OUT/api-requests.txt"
 reads=$(grep -cE '^(GET|HEAD) ' "$OUT/api-requests.txt")
 writes=$(grep -cE '^(POST|PUT|PATCH|DELETE) ' "$OUT/api-requests.txt")
