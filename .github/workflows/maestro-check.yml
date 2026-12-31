@@ -1,5 +1,6 @@
-# Maestro proof of concept: opens the phone app signed out on an Android emulator,
-# looks at sign-in, create account and the terms, and goes back. Nothing is typed or sent.
+# Uses the phone app on an Android emulator. First signed out: sign-in, create account and
+# the terms, with nothing typed or sent. Then signed in as a made-up member: your communities,
+# a trip chat, removing a friend, taking back two requests, and a gaming invitation.
 #
 # The app talks to a throwaway API started in this job (SQLite, starter content).
 # No live API, no secrets, no real accounts. android-check.yml is separate and unchanged.
@@ -25,7 +26,7 @@ permissions:
 
 jobs:
   check:
-    name: Signed-out check on an Android emulator
+    name: Signed-out and signed-in checks on an Android emulator
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -118,7 +119,7 @@ jobs:
 
       - name: Details
         if: always()
-        run: cat maestro-check/details.txt maestro-check/api-requests.txt || true
+        run: cat maestro-check/details.txt maestro-check/*/api-requests.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()

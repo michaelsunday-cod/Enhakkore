@@ -1,0 +1,162 @@
+# Maestro check: a made-up member signs in and uses screens that were repaired. The people
+# and things come from test-data.cjs, which afterwards checks the server for every change.
+# Runs against the throwaway API of .github/workflows/maestro-check.yml.
+appId: com.enhakkore.app
+---
+- launchApp:
+    clearState: true
+- startRecording: signed-in
+- repeat:
+    while:
+      notVisible:
+        id: "sign-in-email"
+    times: 12
+    commands:
+      - runFlow:
+          when:
+            visible: ".*isn.t responding.*"
+          commands:
+            - tapOn: "Wait"
+      - extendedWaitUntil:
+          visible:
+            id: "sign-in-email"
+          timeout: 10000
+          optional: true
+- tapOn:
+    id: "sign-in-email"
+- inputText: "photo.check@example.com"
+- pressKey: Enter
+- inputText: "photo-check-123"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "explore-tab-communities"
+    timeout: 60000
+# "View all" beside your communities lists yours, and one opens. It used to open Chats.
+- tapOn:
+    id: "explore-tab-communities"
+- extendedWaitUntil:
+    visible:
+      id: "row-yours-all"
+    timeout: 30000
+- tapOn:
+    id: "row-yours-all"
+- extendedWaitUntil:
+    visible:
+      id: "your-community-.*"
+    timeout: 20000
+- assertVisible:
+    id: "your-communities"
+- takeScreenshot: 11-your-communities
+- tapOn:
+    id: "your-community-.*"
+- extendedWaitUntil:
+    visible:
+      id: "community-page"
+    timeout: 20000
+- assertVisible: "Sample Runners"
+- takeScreenshot: 12-community
+- pressKey: Back
+- extendedWaitUntil:
+    visible:
+      id: "your-communities"
+    timeout: 20000
+# A trip's chat is listed under Activities & Events, opens, and sends.
+- openLink: "enhakkore://chats"
+- extendedWaitUntil:
+    visible:
+      id: "chats-tab-activities"
+    timeout: 20000
+- tapOn:
+    id: "chats-tab-activities"
+- extendedWaitUntil:
+    visible:
+      id: "chat-row-t-.*"
+    timeout: 20000
+- takeScreenshot: 13-trip-chat-listed
+- tapOn:
+    id: "chat-row-t-.*"
+- extendedWaitUntil:
+    visible: ".*Bus leaves at six.*"
+    timeout: 20000
+- tapOn:
+    id: "chat-input"
+- inputText: "I will be there"
+- tapOn:
+    id: "chat-send"
+- extendedWaitUntil:
+    visible: ".*I will be there.*"
+    timeout: 20000
+- takeScreenshot: 14-trip-chat
+# A friend can be removed, after a question.
+- openLink: "enhakkore://account/friends"
+- extendedWaitUntil:
+    visible:
+      id: "friends-remove-.*"
+    timeout: 20000
+- tapOn:
+    id: "friends-remove-.*"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-ok"
+    timeout: 10000
+- takeScreenshot: 15-remove-friend
+- tapOn:
+    id: "confirm-ok"
+- extendedWaitUntil:
+    visible: "Friend removed."
+    timeout: 20000
+- assertNotVisible:
+    id: "friends-remove-.*"
+# A request to join an activity can be taken back.
+- openLink: "enhakkore://activities/sample-sunset-walk"
+- extendedWaitUntil:
+    visible:
+      id: "activity-withdraw"
+    timeout: 20000
+- tapOn:
+    id: "activity-withdraw"
+- extendedWaitUntil:
+    visible: "Cancel your request to join?"
+    timeout: 10000
+- takeScreenshot: 16-cancel-activity-request
+- tapOn: "Cancel request"
+- extendedWaitUntil:
+    visible: "Your request is cancelled."
+    timeout: 20000
+- takeScreenshot: 17-activity-request-cancelled
+# So can one to join a community.
+- openLink: "enhakkore://communities/sample-readers"
+- extendedWaitUntil:
+    visible:
+      id: "community-withdraw"
+    timeout: 20000
+- tapOn:
+    id: "community-withdraw"
+- extendedWaitUntil:
+    visible: "Cancel your request to join?"
+    timeout: 10000
+- tapOn: "Cancel request"
+- extendedWaitUntil:
+    visible: "Your request is cancelled."
+    timeout: 20000
+- takeScreenshot: 18-community-request-cancelled
+# A gaming invitation opens from its notification, and accepting it opens its chat.
+- openLink: "enhakkore://account/notifications"
+- extendedWaitUntil:
+    visible: ".*Juma invited you to play.*"
+    timeout: 20000
+- tapOn: ".*Juma invited you to play.*"
+- extendedWaitUntil:
+    visible:
+      id: "gaming-invite-accept"
+    timeout: 20000
+- takeScreenshot: 19-gaming-invitation
+- tapOn:
+    id: "gaming-invite-accept"
+- extendedWaitUntil:
+    visible:
+      id: "chat-header"
+    timeout: 20000
+- takeScreenshot: 20-gaming-chat
+- stopRecording
