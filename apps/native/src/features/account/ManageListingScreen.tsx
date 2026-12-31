@@ -136,6 +136,7 @@ function ManageActivity({ id }: { id: string }) {
     run(`status-${spec.action}`, () => client.post(`${base}/status`, { action: spec.action, reason: reason?.trim() || undefined }), tr(`acct.manage.done.${spec.action}`));
 
   const startAction = (spec: ActionSpec) => {
+    setMessage(null);
     if (spec.reason) return setLifecycle({ spec, reason: '' });
     if (spec.confirm) {
       return Alert.alert(tr(`acct.manage.action.${spec.action}`), tr(`acct.manage.confirm.${spec.action}`), [
@@ -182,6 +183,10 @@ function ManageActivity({ id }: { id: string }) {
     );
   }
 
+  // The sheets cover the page, so a refusal is said inside the one that is open.
+  const refused = message && !message.ok ? <Banner tone="danger" message={message.text} /> : null;
+  const opening = () => setMessage(null);
+
   const upcoming = upcomingSessions(data.sessions);
   const waiting = data.participants.filter((p) => p.status === 'REQUESTED');
   const live = ['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED', 'CANCELLED'].includes(a.status);
@@ -203,8 +208,8 @@ function ManageActivity({ id }: { id: string }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <ActionTile icon="people-outline" label={tr('acct.manage.tile.people')} badge={waiting.length} onPress={() => setTab('people')} testID="tile-people" />
         <ActionTile icon="qr-code-outline" label={tr('acct.manage.tile.checkIn')} onPress={() => router.push('/account/scanner')} testID="tile-checkin" />
-        <ActionTile icon="megaphone-outline" label={tr('acct.manage.tile.announce')} onPress={() => setAnnounce('')} testID="tile-announce" />
-        <ActionTile icon="create-outline" label={tr('acct.manage.tile.edit')} onPress={() => { setEditError(null); setEditing(editFrom(a)); }} testID="tile-edit" />
+        <ActionTile icon="megaphone-outline" label={tr('acct.manage.tile.announce')} onPress={() => { opening(); setAnnounce(''); }} testID="tile-announce" />
+        <ActionTile icon="create-outline" label={tr('acct.manage.tile.edit')} onPress={() => { opening(); setEditError(null); setEditing(editFrom(a)); }} testID="tile-edit" />
         <ActionTile icon="calendar-outline" label={tr('acct.manage.tile.schedule')} onPress={() => setTab('sessions')} testID="tile-schedule" />
         <ActionTile icon="share-outline" label={tr('acct.manage.tile.export')} onPress={() => void exportCsv()} testID="tile-export" />
       </View>
@@ -251,11 +256,11 @@ function ManageActivity({ id }: { id: string }) {
                 lines={[s.meetingPoint ?? a.meetingPoint, tr('acct.manage.sessionCounts', { registered: s.registered.length, capacity: s.capacity ? ` / ${s.capacity}` : '', attended: s.registered.filter((r) => r.attended).length }), s.notice]}
                 right={<StatusPill label={tr(`acct.manage.session.${s.status}`, { defaultValue: plainStatus(s.status) })} tone={s.status === 'CANCELLED' ? 'danger' : s.status === 'CHANGED' ? 'default' : 'muted'} />}
               >
-                {s.status !== 'CANCELLED' && future ? <Button label={tr('acct.manage.cancelDate')} variant="ghost" onPress={() => setCancelling({ sessionId: s.id, note: '' })} /> : null}
+                {s.status !== 'CANCELLED' && future ? <Button label={tr('acct.manage.cancelDate')} variant="ghost" onPress={() => { opening(); setCancelling({ sessionId: s.id, note: '' }); }} /> : null}
               </RowCard>
             );
           })}
-          {!['CANCELLED', 'COMPLETED'].includes(a.status) ? <Button label={tr('acct.manage.addDate')} onPress={() => setAdding({ day: nextDays(2)[1]!, time: '18:30' })} /> : null}
+          {!['CANCELLED', 'COMPLETED'].includes(a.status) ? <Button label={tr('acct.manage.addDate')} onPress={() => { opening(); setAdding({ day: nextDays(2)[1]!, time: '18:30' }); }} /> : null}
         </>
       ) : (
         <People data={data} busy={busy} onDecide={decide} run={run} activityId={id} label={label} />
@@ -265,7 +270,7 @@ function ManageActivity({ id }: { id: string }) {
       <Sheet visible={!!editing} title={tr('acct.manage.tile.edit')} onClose={() => setEditing(null)} footer={<Button label={tr('common.save')} onPress={() => void saveEdit()} loading={busy === 'edit'} disabled={!!busy} />} testID="manage-edit-sheet">
         {editing ? (
           <>
-            {editError ? <Banner tone="danger" message={editError} /> : null}
+            {editError ? <Banner tone="danger" message={editError} /> : refused}
             <Field label={tr('acct.manage.field.title')}>
               <Input value={editing.title} onChangeText={(v) => setEditing({ ...editing, title: v })} maxLength={160} testID="edit-title" />
             </Field>
@@ -305,6 +310,7 @@ function ManageActivity({ id }: { id: string }) {
         }
         testID="manage-announce-sheet"
       >
+        {refused}
         <Text tone="muted">{tr('acct.manage.announceHint')}</Text>
         <Input value={announce ?? ''} onChangeText={setAnnounce} multiline maxLength={1000} placeholder={tr('acct.manage.announcePlaceholder')} testID="announce-text" />
       </Sheet>
@@ -314,11 +320,12 @@ function ManageActivity({ id }: { id: string }) {
         visible={!!lifecycle}
         title={lifecycle ? tr(`acct.manage.action.${lifecycle.spec.action}`) : ''}
         onClose={() => setLifecycle(null)}
-        footer={lifecycle ? <Button label={tr(`acct.manage.action.${lifecycle.spec.action}`)} variant={lifecycle.spec.tone === 'danger' ? 'danger' : 'primary'} loading={busy === `status-${lifecycle.spec.action}`} disabled={!!busy} onPress={() => void doAction(lifecycle.spec, lifecycle.reason).then(() => setLifecycle(null))} /> : null}
+        footer={lifecycle ? <Button label={tr(`acct.manage.action.${lifecycle.spec.action}`)} variant={lifecycle.spec.tone === 'danger' ? 'danger' : 'primary'} loading={busy === `status-${lifecycle.spec.action}`} disabled={!!busy} onPress={() => void doAction(lifecycle.spec, lifecycle.reason).then((ok) => ok && setLifecycle(null))} /> : null}
         testID="manage-lifecycle-sheet"
       >
         {lifecycle ? (
           <>
+            {refused}
             <Text>{tr(`acct.manage.confirm.${lifecycle.spec.action}`)}</Text>
             <Field label={tr('acct.manage.reason')}>
               <Input value={lifecycle.reason} onChangeText={(v) => setLifecycle({ ...lifecycle, reason: v })} multiline maxLength={500} testID="lifecycle-reason" />
@@ -347,6 +354,7 @@ function ManageActivity({ id }: { id: string }) {
       >
         {adding ? (
           <>
+            {refused}
             <Field label={tr('acct.manage.day')}>
               <DayStrip value={adding.day} onPick={(day) => setAdding({ ...adding, day })} from={nextDays(1)[0]} />
             </Field>
@@ -368,6 +376,7 @@ function ManageActivity({ id }: { id: string }) {
       >
         {cancelling ? (
           <>
+            {refused}
             <Text>{tr('acct.manage.cancelDateBody')}</Text>
             <Field label={tr('acct.manage.reason')}>
               <Input value={cancelling.note} onChangeText={(note) => setCancelling({ ...cancelling, note })} multiline maxLength={500} />

@@ -168,9 +168,9 @@ export function ExperiencesScreen() {
       ) : (
         <ScrollView testID="xp-rows" keyboardShouldPersistTaps="handled" refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingTop: t.space[3], paddingBottom: t.space[4] + dock, gap: t.space[4] }}>
           {trouble ? <View style={{ paddingHorizontal: t.space[4] }}>{trouble}</View> : null}
-          <RailRow testID="xp-featured" icon="star" title={tr('xp.featured')} items={featured.map(railItem)} onAll={allPlaces} />
+          <RailRow testID="xp-featured" icon="star" title={tr('xp.featured')} items={featured.map(railItem)} />
           {CATEGORY_ORDER.map((key) => <SectionRow key={key} section={key} country={country} toItem={railItem} onAll={() => setSection(key)} />)}
-          <RailRow testID="xp-videos" icon="play" title={tr('xp.visits')} items={reel} onAll={allPlaces} />
+          <RailRow testID="xp-videos" icon="play" title={tr('xp.visits')} items={reel} />
           {total ? (
             <View style={{ paddingHorizontal: t.space[4], gap: t.space[2], alignItems: 'center' }}>
               <Button label={tr('xp.allPlaces')} variant="secondary" onPress={allPlaces} testID="xp-all" />

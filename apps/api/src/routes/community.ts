@@ -159,12 +159,19 @@ communityRouter.post(
     // request returns the first one instead of creating a duplicate.
     const contact = req.auth?.id ? { userId: req.auth.id } : input.phone ? { phone: input.phone } : input.email ? { email: input.email } : null;
     if (contact) {
+      // The same request means the same in every part: another trip, another number of people or
+      // another message in the same half hour is a new request, and is never dropped as a repeat.
       const duplicate = await prisma.enquiry.findFirst({
         where: {
           ...contact,
           type: input.type,
           subjectId: input.subjectId ?? null,
+          subjectTitle: input.subjectTitle ?? null,
           startDate: input.startDate ? new Date(`${input.startDate}T12:00:00Z`) : null,
+          endDate: input.endDate ? new Date(`${input.endDate}T12:00:00Z`) : null,
+          people: input.people ?? null,
+          message: input.message,
+          details: JSON.stringify(input.details ?? {}),
           status: { notIn: ['CANCELLED', 'DECLINED', 'CLOSED', 'SPAM'] },
           createdAt: { gte: new Date(Date.now() - 30 * 60 * 1000) },
         },

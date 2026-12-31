@@ -224,7 +224,7 @@ export function TripScreen({ slug }: { slug: string }) {
           {soft(
             <>
               <FactRow icon="lock" title={tr('travel.groupTitle')} sub={tr('travel.groupBody')} />
-              <Button label={tr('travel.myTripGroups')} variant="secondary" onPress={() => router.push('/chats')} />
+              <Button label={tr('travel.myTripGroups')} variant="secondary" onPress={() => router.push('/chats?tab=activities')} />
             </>,
           )}
         </DetailPanel>

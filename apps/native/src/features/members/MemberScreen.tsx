@@ -113,6 +113,17 @@ export function MemberScreen({ username }: { username: string }) {
     await qc.invalidateQueries({ queryKey: ['settings', 'blocked'] });
   };
 
+  /** Ends the friendship. The list of friends is what knows the connection to end. */
+  const unfriend = async () => {
+    const yes = await confirm({ title: tr('friends.removeTitle', { name: handle }), body: tr('friends.removeBody'), confirmLabel: tr('friends.remove'), destructive: true });
+    if (!yes) return;
+    await run(async () => {
+      const friend = (await api.members.friends()).friends.find((f) => f.member.id === id);
+      if (friend) await api.members.removeFriend(friend.id);
+    }, tr('friends.removed'));
+    await qc.invalidateQueries({ queryKey: ['social'] });
+  };
+
   const place = [c.city, c.country].filter(Boolean).join(', ');
   const cover = absolute(c.coverImage);
   const handle = c.username ? c.username : c.name;
@@ -198,7 +209,7 @@ export function MemberScreen({ username }: { username: string }) {
                     testID="member-follow"
                   />
                   {friendState(r) === 'friends' ? (
-                    <IconButton icon="users" label={tr('member.friends')} variant="filled" selected disabled onPress={() => undefined} testID="member-friend" />
+                    <IconButton icon="users" label={tr('friends.removeName', { name: handle })} variant="filled" selected disabled={busy} onPress={() => void unfriend()} testID="member-friend" />
                   ) : friendState(r) === 'accept' ? (
                     <IconButton icon="user-plus" label={tr('member.acceptFriend')} variant="filled" badge={1} disabled={busy} onPress={() => void run(() => api.members.acceptFriend(r.friendRequest!.id), tr('member.nowFriends'))} testID="member-friend" />
                   ) : friendState(r) === 'sent' ? (

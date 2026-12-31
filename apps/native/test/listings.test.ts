@@ -227,7 +227,7 @@ describe('study groups: create and manage', () => {
 });
 
 const trip = (extra: Partial<PrivateTripForm> = {}): PrivateTripForm => ({
-  destination: 'Serengeti', startDate: '2027-01-30', nights: 3, travellers: 2, budget: '', style: 'COMFORT', accommodation: '', activities: [], notes: '', name: 'Amani', email: 'amani@example.com', phone: '', ...extra,
+  destination: 'Serengeti', startDate: '2027-01-30', month: '', nights: 3, travellers: 2, budget: '', style: 'COMFORT', accommodation: '', activities: [], notes: '', name: 'Amani', email: 'amani@example.com', phone: '', ...extra,
 });
 
 describe('private trip request', () => {

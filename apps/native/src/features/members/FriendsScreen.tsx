@@ -1,14 +1,14 @@
 import type { SocialPerson } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, IconButton, OfflineBanner, Text, useConfirm, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
@@ -21,11 +21,19 @@ import { PullRefresh } from '@/ui/PullRefresh';
  * and /social/follows): friends, requests in and out, who you follow and who
  * follows you. Tapping a person opens their profile.
  */
-export function FriendsScreen() {
+export function FriendsScreen({ open, onOpened }: { open?: FriendsTab; onOpened?: () => void } = {}) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<FriendsTab>('friends');
+  const confirm = useConfirm();
+  const [tab, setTab] = useState<FriendsTab>(open ?? 'friends');
+  // A link can ask for one tab. It is used once, so the same link works again later.
+  useEffect(() => {
+    if (!open) return;
+    setTab(open);
+    onOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const friends = useQuery({ queryKey: ['social', 'friends'], queryFn: () => api.members.friends() });
@@ -47,6 +55,10 @@ export function FriendsScreen() {
     } finally {
       setBusy(null);
     }
+  };
+  const remove = async (key: string, name: string) => {
+    const yes = await confirm({ title: tr('friends.removeTitle', { name }), body: tr('friends.removeBody'), confirmLabel: tr('friends.remove'), destructive: true });
+    if (yes) await run(key, () => api.members.removeFriend(key), tr('friends.removed'));
   };
   const message = async (key: string, userId: string) => {
     setBusy(key);
@@ -108,6 +120,7 @@ export function FriendsScreen() {
             friends.data!.friends.map((f) => (
               <Person key={f.id} p={f.member} extra={f.distance ? tr('friends.distance', { band: f.distance }) : null}>
                 <Button label={tr('member.message')} variant="secondary" full={false} loading={busy === f.id} onPress={() => void message(f.id, f.member.id)} />
+                <IconButton icon="user-minus" label={tr('friends.removeName', { name: personTitle(f.member) })} disabled={!!busy} onPress={() => void remove(f.id, personTitle(f.member))} testID={`friends-remove-${f.id}`} />
               </Person>
             ))
           ) : (

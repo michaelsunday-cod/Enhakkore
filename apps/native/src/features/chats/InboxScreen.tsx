@@ -22,7 +22,8 @@ import { prefetchThread } from './useThread';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
 
-type Tab = 'personal' | 'groups' | 'activities' | 'requests';
+export const INBOX_TABS = ['personal', 'groups', 'activities', 'requests'] as const;
+type Tab = (typeof INBOX_TABS)[number];
 
 /** How many of the newest chats in each list are loaded ahead of a tap. */
 const PREFETCH_TOP = 6;
@@ -32,14 +33,21 @@ const PREFETCH_TOP = 6;
  * Activities & Events (one chat per activity or event) and message Requests,
  * newest first, updated live.
  */
-export function InboxScreen() {
+export function InboxScreen({ open: asked, onOpened }: { open?: Tab; onOpened?: () => void } = {}) {
   const dock = useDockSpace();
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
   const qc = useQueryClient();
   const inbox = useInbox();
   const pull = usePullRefresh(inbox.refresh);
-  const [tab, setTab] = useState<Tab>('personal');
+  const [tab, setTab] = useState<Tab>(asked ?? 'personal');
+  // A link can ask for one tab. It is used once, so the same link works again later.
+  useEffect(() => {
+    if (!asked) return;
+    setTab(asked);
+    onOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -52,6 +60,7 @@ export function InboxScreen() {
 
   const open = async (row: InboxRow) => {
     if (row.kind === 'direct' && row.id) return router.push(`/chats/direct/${row.id}`);
+    if (row.kind === 'trip' && row.id) return router.push(`/chats/trip/${row.id}`);
     try {
       setBusy(row.key);
       // A group chat nobody has opened yet is created on first open, as on the website.
@@ -99,7 +108,7 @@ export function InboxScreen() {
   }, [inbox.personal, inbox.groups, inbox.activities, meId, qc]);
 
   const counts = { personal: unreadOf(inbox.personal), groups: unreadOf(inbox.groups), activities: unreadOf(inbox.activities), requests: inbox.requests.length };
-  const failed = !!inbox.error && rows.length === 0;
+  const failed = (!!inbox.error || (tab === 'activities' && !!inbox.tripsError)) && rows.length === 0;
   const friends = { label: tr('chats.findFriends'), onPress: () => router.push('/account/friends') };
   const explore = { label: tr('chats.findJoin'), onPress: () => router.navigate('/') };
   const empty = {
@@ -249,12 +258,12 @@ function Row({ row, onPress, busy, locale, request }: { row: InboxRow; onPress: 
   const t = useTheme();
   const { t: tr } = useTranslation();
   const kind = row.previewKind ?? null;
-  const words = kind === 'removed' ? tr('chats.removed') : kind ? (kind === 'photo' && row.kind === 'group' && photoCaption(row.preview ?? '', tr('chats.photo'))) || tr(`chats.${kind}`) : row.preview;
+  const words = kind === 'removed' ? tr('chats.removed') : kind ? (kind === 'photo' && row.kind !== 'direct' && photoCaption(row.preview ?? '', tr('chats.photo'))) || tr(`chats.${kind}`) : row.preview;
   const icon = kind && kind !== 'removed' ? KIND_ICON[kind] : null;
-  const who = !words ? '' : row.author === 'you' ? `${tr('chats.you')}: ` : row.author && row.kind === 'group' ? `${plainName(row.author)}: ` : '';
-  const preview = words ? `${who}${words}` : request ? tr('chats.wantsToMessage') : row.kind === 'group' ? tr('chats.noMessages') : tr('chats.sayHello');
+  const who = !words ? '' : row.author === 'you' ? `${tr('chats.you')}: ` : row.author && row.kind !== 'direct' ? `${plainName(row.author)}: ` : '';
+  const preview = words ? `${who}${words}` : request ? tr('chats.wantsToMessage') : row.kind !== 'direct' ? tr('chats.noMessages') : tr('chats.sayHello');
   const unread = row.unread > 0;
-  const dated = row.kind === 'group' && !!row.subjectType && !isCommunityChat(row);
+  const dated = row.kind !== 'direct' && !!row.subjectType && !isCommunityChat(row);
   const about = !dated ? '' : [
     tr(`chats.badge.${row.subjectType}`, { defaultValue: '' }),
     row.archived ? tr('chats.leftReadOnly') : row.startsAt ? new Date(row.startsAt).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }) : '',
@@ -271,7 +280,7 @@ function Row({ row, onPress, busy, locale, request }: { row: InboxRow; onPress: 
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 76, paddingVertical: t.space[3], opacity: pressed ? 0.6 : 1 })}
         testID={`chat-row-${row.key}`}
       >
-        <Avatar name={row.title} uri={row.image} size={52} square={row.kind === 'group'} />
+        <Avatar name={row.title} uri={row.image} size={52} square={row.kind !== 'direct'} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Text weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>{row.title}</Text>

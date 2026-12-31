@@ -380,7 +380,8 @@
       "TOURNAMENT": "Tournament",
       "GAMING_SESSION": "Gaming session",
       "GAME_INVITE": "Gaming",
-      "GAME_MATCH": "Match"
+      "GAME_MATCH": "Match",
+      "TRIP": "Trip"
     },
     "lifecycle": {
       "UPCOMING": "Upcoming",
@@ -1295,7 +1296,13 @@
     "thirdPartyNamed": "Third-party event · {{name}}",
     "tickets": "Tickets",
     "tookPlace": "Has taken place",
-    "whatsapp": "WhatsApp"
+    "whatsapp": "WhatsApp",
+    "cancelRequest": "Cancel request",
+    "cancelRequestTitle": "Cancel your request to join?",
+    "requestCancelled": "Your request is cancelled.",
+    "leaveWaitlist": "Leave the list",
+    "leaveWaitlistTitle": "Leave the waiting list?",
+    "waitlistLeft": "You left the waiting list."
   },
   "member": {
     "since": "Member since {{date}}",
@@ -1336,7 +1343,12 @@
     "emptyFriends": "No friends yet. Open a member's profile and tap Add friend.",
     "emptyRequests": "No friend requests right now.",
     "emptyFollowing": "You are not following anyone yet.",
-    "emptyFollowers": "No one follows you yet."
+    "emptyFollowers": "No one follows you yet.",
+    "remove": "Remove friend",
+    "removeName": "Remove {{name}} as a friend",
+    "removeTitle": "Remove {{name}} as a friend?",
+    "removeBody": "They are not told. Either of you can send a new friend request later.",
+    "removed": "Friend removed."
   },
   "recaps": {
     "title": "Recaps",
@@ -2395,5 +2407,28 @@
     "lineupsSoon": "Line-ups appear here when we have them.",
     "numbersSoon": "Numbers appear here when we have them.",
     "title": "Football"
+  },
+  "gamingInvite": {
+    "title": "Gaming invitation",
+    "nearby": "Nearby gaming invitation",
+    "asks": "{{name}} is looking for players",
+    "yours": "You are looking for players",
+    "area": "Approximate area: {{area}}",
+    "places": "{{left}} of {{total}} places left",
+    "full": "All places are filled",
+    "until": "Open until {{when}}",
+    "ended": "This invitation has ended.",
+    "cancelled": "This invitation was cancelled.",
+    "playing": "Playing: {{names}}",
+    "chat": "Open the chat",
+    "accept": "Accept",
+    "decline": "Decline",
+    "declined": "You declined. The organiser is not told.",
+    "cancel": "Cancel invitation",
+    "cancelTitle": "Cancel this invitation?",
+    "keep": "Keep it",
+    "cancelDone": "Your invitation is cancelled.",
+    "safety": "Meet only in public places. Exact locations are never shared. Accepting does not make you friends.",
+    "missing": "This invitation is not available."
   }
 }

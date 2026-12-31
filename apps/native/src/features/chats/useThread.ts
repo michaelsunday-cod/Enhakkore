@@ -1,4 +1,4 @@
-import type { DirectThread, GroupDetails } from '@enhakkore/api-client';
+import type { DirectThread, GroupDetails, TripGroupDetails } from '@enhakkore/api-client';
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -22,7 +22,8 @@ import {
 } from './engine';
 import { outbox } from './outbox';
 
-export type ThreadKind = 'direct' | 'group';
+/** `group`: a community, group, activity or event chat. `trip`: the people on one trip departure. */
+export type ThreadKind = 'direct' | 'group' | 'trip';
 
 interface Stored {
   messages: ChatMessage[];
@@ -37,13 +38,33 @@ const MAX_CATCH_UP_PAGES = 20;
 export const threadKey = (kind: ThreadKind, id: string) => ['chats', 'thread', kind, id] as const;
 export const infoKey = (kind: ThreadKind, id: string) => ['chats', 'info', kind, id] as const;
 
+/** A trip group in the shape the chat screen draws for every other group. */
+export const tripDetails = (g: TripGroupDetails) => ({
+  id: g.id,
+  subjectType: 'TRIP',
+  title: g.title,
+  image: g.heroImage,
+  kindLabel: 'Trip',
+  href: `/travel/${g.tripSlug}`,
+  canPost: g.canPost,
+  enabled: !g.readOnly,
+  muted: false,
+  memberCount: g.memberCount,
+  historyUntil: null,
+  startsAt: g.departure?.startDate ?? null,
+  members: g.members,
+});
+
+const fetchInfo = async (kind: ThreadKind, id: string): Promise<DirectThread | GroupDetails> =>
+  kind === 'direct' ? api.chats.directThread(id, { limit: 1 }) : kind === 'trip' ? tripDetails(await api.chats.tripGroup(id)) : api.chats.group(id);
+
 /** One page of history in the app's own message shape. */
 async function fetchPage(kind: ThreadKind, id: string, meId: string | null, cursor: { beforeId?: string; afterId?: string }) {
   if (kind === 'direct') {
     const thread = await api.chats.directThread(id, cursor);
     return { items: thread.items.map((m) => fromDirect(m, meId)), hasMore: thread.hasMore, info: thread as DirectThread | GroupDetails };
   }
-  const page = await api.chats.groupHistory(id, cursor);
+  const page = await (kind === 'trip' ? api.chats.tripHistory(id, cursor) : api.chats.groupHistory(id, cursor));
   return { items: page.items.map((m) => fromGroup(m, meId)), hasMore: page.hasMore, info: null };
 }
 
@@ -78,7 +99,7 @@ export function useThread(kind: ThreadKind, id: string) {
   const ready = useCallback(() => qc.ensureQueryData<Stored>({ queryKey: key, queryFn: readStored }), [qc, readStored]); // eslint-disable-line react-hooks/exhaustive-deps
   const info = useQuery({
     queryKey: infoKey(kind, id),
-    queryFn: async (): Promise<DirectThread | GroupDetails> => (kind === 'direct' ? api.chats.directThread(id, { limit: 1 }) : api.chats.group(id)),
+    queryFn: () => fetchInfo(kind, id),
   });
 
   const [loading, setLoading] = useState(false);
@@ -168,8 +189,8 @@ export function useThread(kind: ThreadKind, id: string) {
       for (const item of outbox.forThread(thread)) {
         if (item.failed) continue;
         try {
-          const input = { body: item.body, clientId: item.clientId, ...(item.kind === 'IMAGE' && item.attachments?.length ? { kind: 'IMAGE' as const, attachments: item.attachments } : {}), ...(item.replyTo ? { replyToId: item.replyTo.id } : {}) };
-          const saved = kind === 'direct' ? fromDirect(await api.chats.sendDirect(id, input), meId) : fromGroup(await api.chats.sendGroup(id, input), meId);
+          const input = { body: item.body, clientId: item.clientId, ...(item.kind === 'IMAGE' && item.attachments?.length ? { kind: 'IMAGE' as const, attachments: item.attachments } : {}), ...(item.replyTo && kind !== 'trip' ? { replyToId: item.replyTo.id } : {}) };
+          const saved = kind === 'direct' ? fromDirect(await api.chats.sendDirect(id, input), meId) : fromGroup(await (kind === 'trip' ? api.chats.sendTrip(id, input) : api.chats.sendGroup(id, input)), meId);
           update((s) => ({ ...s, messages: mergeMessages(s.messages, [saved]) }));
           outbox.remove(item.clientId);
         } catch (e) {

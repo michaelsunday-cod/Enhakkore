@@ -10,6 +10,7 @@ import { openLink } from '@/core/links';
 import { Button, Card, OfflineBanner, Text, useTheme, statusColours } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
+import { appPathFor } from '../explore/appPath';
 import { absoluteLink } from '../account/data';
 import { absolute } from '../impact/data';
 import type { Tone } from './data';
@@ -20,6 +21,12 @@ import { PullRefresh } from '@/ui/PullRefresh';
 export function openPath(path: string | null | undefined) {
   const url = absoluteLink(path ?? null);
   if (url) void openLink(url, router);
+}
+
+/** What a card does when tapped, or nothing at all when the app has no screen for it (the card then is not a button). */
+export function opens(path: string | null | undefined, here?: string): (() => void) | undefined {
+  const route = appPathFor(path);
+  return route && route !== here ? () => openPath(path) : undefined;
 }
 
 /** A screen with a back button, a title, tabs with counts, pull to refresh, and loading and error states. */

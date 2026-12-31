@@ -366,6 +366,31 @@ export function useGroups(kind: string, q: string) {
   return useQuery({ queryKey: ['gaming', 'groups', kind, q], queryFn: () => get<{ items: GroupCard[] }>(`/public/gaming/groups${qs({ kind, q })}`).then((d) => d.items), staleTime: SHORT, placeholderData: keepPreviousData });
 }
 
+/** GET /gaming/invites/:id: a gaming invitation, as the person looking at it may see it. */
+export interface GameInvite {
+  id: string;
+  kind: string;
+  game: string;
+  platform: string;
+  playStyle: string | null;
+  message: string | null;
+  meetingArea: string | null;
+  slotsNeeded: number;
+  slotsRemaining: number;
+  expiresAt: string;
+  status: string;
+  requester: { id: string; name: string; avatarUrl: string | null } | null;
+  isRequester: boolean;
+  myResponse: string | null;
+  accepted: { id: string; name: string; avatarUrl: string | null }[];
+  conversationId: string | null;
+}
+
+export const inviteKey = (id: string) => ['gaming', 'invite', id] as const;
+export function useGameInvite(id: string, enabled = true) {
+  return useQuery({ queryKey: inviteKey(id), queryFn: () => get<GameInvite>(`/gaming/invites/${encodeURIComponent(id)}`), enabled });
+}
+
 export const matchKey = (id: string) => ['gaming', 'match', id] as const;
 export function useMatch(id: string) {
   return useQuery({ queryKey: matchKey(id), queryFn: () => get<MatchDetail>(`/public/gaming/challenges/${encodeURIComponent(id)}`), staleTime: 15_000 });

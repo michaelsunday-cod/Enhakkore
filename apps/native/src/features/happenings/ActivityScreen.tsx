@@ -92,18 +92,20 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
       setBusy(false);
     }
   };
+  // A place, a request and a spot on the waiting list all end the same way, each in its own words.
+  const leaving = state === 'requested' ? ['cancelRequestTitle', 'cancelRequest', 'requestCancelled'] : state === 'waitlist' ? ['leaveWaitlistTitle', 'leaveWaitlist', 'waitlistLeft'] : ['leaveTitle', 'leave', 'left'];
   const leave = () =>
-    Alert.alert(tr('happening.leaveTitle'), undefined, [
+    Alert.alert(tr(`happening.${leaving[0]}`), undefined, [
       { text: tr('common.cancel'), style: 'cancel' },
       {
-        text: tr('happening.leave'),
+        text: tr(`happening.${leaving[1]}`),
         style: 'destructive',
         onPress: () => {
           setBusy(true);
           void api.activities
             .leave(slug)
             .then(async () => {
-              setNote(tr('happening.left'));
+              setNote(tr(`happening.${leaving[2]}`));
               await refresh();
             })
             .catch((error) => setNote(errorMessage(error)))
@@ -220,7 +222,7 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
               <Button label={tr('happening.going')} variant="success" full={false} onPress={leave} loading={busy} accessibilityHint={tr('happening.leaveHint')} />
             </View>
           ) : state === 'requested' || state === 'waitlist' ? (
-            <Button label={tr(state === 'requested' ? 'happening.requested' : 'happening.onWaitlistShort')} variant="waiting" full={false} disabled />
+            <Button label={tr(state === 'requested' ? 'happening.requested' : 'happening.onWaitlistShort')} variant="waiting" full={false} onPress={leave} loading={busy} accessibilityHint={tr(`happening.${leaving[1]}`)} testID="activity-withdraw" />
           ) : (
             <Button label={tr(state === 'waitlistJoin' ? 'happening.joinWaitlist' : state === 'request' ? 'happening.request' : 'happening.join')} full={false} onPress={() => void join()} loading={busy} testID="activity-join" />
           )}

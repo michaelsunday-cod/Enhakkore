@@ -32,6 +32,8 @@ export interface ListStart {
   title?: string;
   show?: string;
   city?: string;
+  /** The communities the member is in, not everything there is. */
+  mine?: boolean;
   /** Only for this list; it is not kept as the member's country. */
   country?: string;
 }
@@ -53,6 +55,8 @@ export function ExploreList({ start, country: chosen, onCountry, onClose }: { st
   const [sheet, setSheet] = useState(!!start.filtering);
   const [searchOpen, setSearchOpen] = useState(!!start.searching);
   const [recent, setRecent] = useState<string[]>(recentSearches);
+  /** A country chosen here is something to look for, like any other filter. */
+  const [countryPicked, setCountryPicked] = useState(false);
 
   // Results follow the typing after a short pause; the keyboard's search key runs it at once.
   useEffect(() => {
@@ -79,7 +83,7 @@ export function ExploreList({ start, country: chosen, onCountry, onClose }: { st
   );
   const showVoting = tab === 'events' && filters.show === 'voting';
   // In search, nothing is listed until there is something to look for: recent searches and categories come first.
-  const suggesting = searchOpen && !q && !filters.cat;
+  const suggesting = searchOpen && !q && !countryPicked && !filters.cat && !filters.city && !filters.show && !filters.past && !(filters.from && tab !== 'communities');
   const explore = useExplore(query);
   const pull = usePullRefresh(explore.refetch);
   const countries = useCountries();
@@ -123,6 +127,7 @@ export function ExploreList({ start, country: chosen, onCountry, onClose }: { st
   const chooseCountry = (code: string) => {
     onCountry(code);
     setCountry(code);
+    setCountryPicked(true);
     setFilters((f) => ({ ...f, city: '' }));
   };
   const openSearch = () => {

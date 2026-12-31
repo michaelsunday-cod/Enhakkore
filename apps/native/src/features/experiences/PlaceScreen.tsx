@@ -12,7 +12,7 @@ import { PullRefresh } from '@/ui/PullRefresh';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { mapsUrl } from '../happenings/data';
 import { ReportLink } from '../happenings/parts';
-import { hoursOf, mediaOf, offersOf, socialsOf, usePlace, whereOf, youTubeThumb } from './data';
+import { hoursOf, mediaOf, offersOf, socialsOf, webAddress, usePlace, whereOf, youTubeThumb } from './data';
 import { Badge } from './ExperiencesScreen';
 import { ReviewSheet } from './ReviewSheet';
 import { BlockTitle } from './TabTopBar';
@@ -106,7 +106,8 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
   const phone = str(place.phone);
   const whatsapp = str(place.whatsapp);
   const email = str(place.email);
-  const website = /^https?:\/\//i.test(str(place.website)) ? str(place.website) : '';
+  const website = webAddress(place.website);
+  const menuUrl = webAddress(place.menuUrl);
   const address = str(place.address);
   const { latitude, longitude } = place as { latitude?: unknown; longitude?: unknown };
   const onMap = typeof latitude === 'number' && typeof longitude === 'number' ? `${latitude},${longitude}` : address ? [name, address].join(', ') : '';
@@ -209,11 +210,11 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
               </View>,
             ) : null}
             {hours.length > 1 ? block(tr('xp.hours'), pairs(hours.map((h) => [h.days, h.hours]))) : null}
-            {str(place.menu) || str(place.menuUrl) ? block(
+            {str(place.menu) || menuUrl ? block(
               tr('xp.menu'),
               <>
                 {str(place.menu) ? <Text>{str(place.menu)}</Text> : null}
-                {/^https?:\/\//i.test(str(place.menuUrl)) ? <Button label={tr('xp.openMenu')} variant="secondary" onPress={() => external(str(place.menuUrl))} /> : null}
+                {menuUrl ? <Button label={tr('xp.openMenu')} variant="secondary" onPress={() => external(menuUrl)} /> : null}
               </>,
             ) : null}
             {facts.length ? block(tr('xp.goodToKnow'), pairs(facts as [string, string][])) : null}

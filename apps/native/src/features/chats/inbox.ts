@@ -1,4 +1,4 @@
-import type { DirectSummary, GroupSummary } from '@enhakkore/api-client';
+import type { DirectSummary, GroupSummary, TripGroupSummary } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -19,7 +19,7 @@ export function previewKindOf(preview: string | null | undefined, kind?: string 
 
 export interface InboxRow {
   key: string;
-  kind: 'direct' | 'group';
+  kind: 'direct' | 'group' | 'trip';
   /** Conversation id; null for a group chat nobody has opened yet. */
   id: string | null;
   title: string;
@@ -77,10 +77,27 @@ export const groupRow = (g: GroupSummary): InboxRow => ({
   archived: g.archived,
 });
 
+/** A trip's group chat, listed with the activity and event chats as on the website. */
+export const tripRow = (g: TripGroupSummary): InboxRow => ({
+  key: `t-${g.id}`,
+  kind: 'trip',
+  id: g.id,
+  title: g.title,
+  image: g.heroImage,
+  author: g.lastMessage?.author.name ?? null,
+  preview: g.lastMessage?.body ?? null,
+  previewKind: previewKindOf(null, g.lastMessage?.kind),
+  at: g.lastMessage?.createdAt ?? null,
+  unread: g.unreadCount,
+  muted: false,
+  subjectType: 'TRIP',
+  startsAt: g.departure?.startDate ?? null,
+});
+
 /** Newest first; chats with no messages last. */
 export const byRecent = (a: InboxRow, b: InboxRow) => (b.at ?? '').localeCompare(a.at ?? '');
 
-/** The three lists of the website's Chats page, refreshed live by the server. */
+/** The lists of the website's Chats page, refreshed live by the server. */
 export const INBOX_BACKUP_MS = 20_000;
 
 export function useInbox() {
@@ -92,6 +109,8 @@ export function useInbox() {
   const direct = useQuery({ queryKey: ['chats', 'direct'], queryFn: () => api.chats.direct('all'), ...live });
   const requests = useQuery({ queryKey: ['chats', 'requests'], queryFn: () => api.chats.direct('requests'), ...live });
   const groups = useQuery({ queryKey: ['chats', 'groups'], queryFn: () => api.chats.groups(), ...live });
+
+  const trips = useQuery({ queryKey: ['chats', 'trips'], queryFn: () => api.chats.tripGroups(), ...live });
 
   // Coming back to the Chats tab shows what arrived meanwhile.
   useFocusEffect(
@@ -108,6 +127,7 @@ export function useInbox() {
         void qc.invalidateQueries({ queryKey: ['chats', 'direct'] });
         void qc.invalidateQueries({ queryKey: ['chats', 'requests'] });
         void qc.invalidateQueries({ queryKey: ['chats', 'groups'] });
+        void qc.invalidateQueries({ queryKey: ['chats', 'trips'] });
       }),
     [qc],
   );
@@ -115,12 +135,14 @@ export function useInbox() {
   return {
     personal: (direct.data?.items ?? []).filter((d) => d.requestStatus !== 'PENDING' || !d.incomingRequest).map(directRow).sort(byRecent),
     groups: (groups.data?.items ?? []).map(groupRow).filter(isCommunityChat).sort(byRecent),
-    // One row per activity or event (never combined), most recent first.
-    activities: (groups.data?.items ?? []).map(groupRow).filter((r) => !isCommunityChat(r)).sort(byRecent),
+    // One row per activity, event or trip (never combined), most recent first.
+    activities: [...(groups.data?.items ?? []).map(groupRow).filter((r) => !isCommunityChat(r)), ...(trips.data?.items ?? []).map(tripRow)].sort(byRecent),
     requests: (requests.data?.items ?? []).map(directRow),
     loading: (direct.isPending || groups.isPending) && !direct.data && !groups.data,
     error: direct.error ?? groups.error ?? null,
-    refreshing: direct.isFetching || groups.isFetching || requests.isFetching,
-    refresh: () => Promise.all([direct.refetch(), requests.refetch(), groups.refetch()]),
+    // Trip chats failing to load is only said where they are listed.
+    tripsError: trips.error ?? null,
+    refreshing: direct.isFetching || groups.isFetching || trips.isFetching || requests.isFetching,
+    refresh: () => Promise.all([direct.refetch(), requests.refetch(), groups.refetch(), trips.refetch()]),
   };
 }

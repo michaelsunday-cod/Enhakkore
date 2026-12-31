@@ -122,17 +122,19 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
     }
   };
 
+  const pending = data.viewer?.status === 'PENDING';
   const leave = () =>
-    Alert.alert(tr(isGroup ? 'community.leaveGroup' : 'community.leaveCommunity'), undefined, [
+    Alert.alert(tr(pending ? 'happening.cancelRequestTitle' : isGroup ? 'community.leaveGroup' : 'community.leaveCommunity'), undefined, [
       { text: tr('common.cancel'), style: 'cancel' },
       {
-        text: tr('community.leave'),
+        text: tr(pending ? 'happening.cancelRequest' : 'community.leave'),
         style: 'destructive',
         onPress: () => {
           setBusy(true);
           void api.communities
             .leave(c.slug)
             .then(async () => {
+              setNote(pending ? tr('happening.requestCancelled') : null);
               await refresh();
               await qc.invalidateQueries({ queryKey: ['chats'] });
             })
@@ -240,7 +242,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
                 ) : null}
               </>
             ) : v?.status === 'PENDING' ? (
-              <Button label={tr('community.requestSent')} variant="waiting" full={false} disabled />
+              <Button label={tr('happening.requested')} variant="waiting" full={false} onPress={leave} loading={busy} accessibilityHint={tr('happening.cancelRequest')} testID="community-withdraw" />
             ) : c.accessType === 'PRIVATE' ? (
               <Button label={tr('listing.private.join')} icon="lock" full={false} onPress={() => setPrivateJoin(true)} testID="community-private-join" />
             ) : (

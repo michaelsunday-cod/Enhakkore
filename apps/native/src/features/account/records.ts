@@ -2,7 +2,7 @@ import type { HolderTicket, MoneyBack } from '@enhakkore/shared';
 import { appRouteFor, isEnhakkoreUrl, PROFILE_FIELDS, type PublicUser } from '@enhakkore/shared';
 import { useQuery } from '@tanstack/react-query';
 import { client } from '@/core/api';
-import { inviteRoute, isReady, keepActivity } from '@/core/links';
+import { inviteRoute, isReady, keepQuery } from '@/core/links';
 
 /**
  * My Account records that used to open the website: trip payments, the
@@ -81,7 +81,7 @@ export function appPathFor(link: string | null | undefined): string | null {
   }
   path = path.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/';
   const route = appRouteFor(`https://theenhakkore.com${path}`);
-  if (route && isReady(route)) return keepActivity(route, link);
+  if (route && isReady(route)) return keepQuery(route, link);
   return accountLink(path);
 }
 

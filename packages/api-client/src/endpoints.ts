@@ -719,6 +719,32 @@ export interface GroupDetails {
   historyUntil: string | null;
 }
 
+/** One trip group in GET /conversations: the people on one departure. */
+export interface TripGroupSummary {
+  id: string;
+  title: string;
+  tripId: string;
+  tripSlug: string;
+  departure: { id: string; startDate: string; endDate: string } | null;
+  heroImage: string | null;
+  memberCount: number;
+  unreadCount: number;
+  lastMessage: { id: string; body: string; kind: string; createdAt: string; author: { id: string; name: string } } | null;
+}
+
+/** GET /conversations/:id. Members the viewer may not see by name come back anonymous, with a made-up id. */
+export interface TripGroupDetails {
+  id: string;
+  title: string;
+  tripSlug: string;
+  departure: { id: string; startDate: string; endDate: string } | null;
+  heroImage: string | null;
+  memberCount: number;
+  members: { id: string; name: string; avatarUrl: string | null; anonymous?: boolean }[];
+  readOnly: boolean;
+  canPost: boolean;
+}
+
 /**
  * Where a page of history starts. Messages are ordered by (time, id), so
  * `beforeId` (older) and `afterId` (catch-up) never skip or repeat a message,
@@ -1601,6 +1627,16 @@ export function endpoints(client: ApiClient) {
         client.get<{ items: GroupMessage[]; hasMore: boolean }>(`/experience-chats/${encodeURIComponent(id)}/messages${query({ ...cursor })}`),
       sendGroup: (id: string, input: SendInput) =>
         client.post<GroupMessage & { replayed?: boolean }>(`/experience-chats/${encodeURIComponent(id)}/messages`, { kind: 'TEXT', ...input }),
+
+      /** Trip groups: one chat for the people on each departure. */
+      tripGroups: () => client.get<{ items: TripGroupSummary[] }>('/conversations'),
+      tripGroup: (id: string) => client.get<TripGroupDetails>(`/conversations/${encodeURIComponent(id)}`),
+      tripHistory: (id: string, cursor: HistoryCursor = {}) =>
+        client.get<{ items: GroupMessage[]; hasMore: boolean }>(`/conversations/${encodeURIComponent(id)}/messages${query({ ...cursor })}`),
+      sendTrip: (id: string, input: Omit<SendInput, 'replyToId'>) =>
+        client.post<GroupMessage & { replayed?: boolean }>(`/conversations/${encodeURIComponent(id)}/messages`, { kind: 'TEXT', ...input }),
+      reportTrip: (id: string, messageId: string, reason: string) =>
+        client.post<{ reported: true }>(`/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/report`, { reason }),
     },
 
     nearby: {

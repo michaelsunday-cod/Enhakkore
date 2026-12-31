@@ -19,7 +19,7 @@ jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status
 jest.mock('@/core/realtime', () => ({ watchInbox: () => () => undefined, watchConversation: () => () => undefined }));
 jest.mock('@/core/storage/chatDb', () => ({ loadThread: async () => null, saveThread: async () => undefined, loadOlderLocal: async () => ({ messages: [], more: false }) }));
 jest.mock('@/features/account/PushPrompt', () => ({ PushPrompt: () => null }));
-const mockChats = { direct: jest.fn(), groups: jest.fn(), directThread: jest.fn(), group: jest.fn(), groupHistory: jest.fn(), sendDirect: jest.fn(), sendGroup: jest.fn(), markRead: jest.fn(async () => ({})), respond: jest.fn(async () => ({})), block: jest.fn(async () => ({})), reportDirect: jest.fn(), reportGroup: jest.fn(), openGroup: jest.fn() };
+const mockChats = { direct: jest.fn(), groups: jest.fn(), tripGroups: jest.fn(async () => ({ items: [] as object[] })), directThread: jest.fn(), group: jest.fn(), groupHistory: jest.fn(), sendDirect: jest.fn(), sendGroup: jest.fn(), markRead: jest.fn(async () => ({})), respond: jest.fn(async () => ({})), block: jest.fn(async () => ({})), reportDirect: jest.fn(), reportGroup: jest.fn(), openGroup: jest.fn() };
 jest.mock('@/core/api', () => ({ get api() { return { chats: mockChats }; } }));
 
 const PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/enhakkore/chat-media/abc.jpg';

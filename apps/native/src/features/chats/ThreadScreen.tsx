@@ -1,4 +1,4 @@
-import type { DirectSummary, DirectThread, GroupDetails, GroupSummary } from '@enhakkore/api-client';
+import type { DirectSummary, DirectThread, GroupDetails, GroupSummary, TripGroupSummary } from '@enhakkore/api-client';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
@@ -79,7 +79,9 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   const [viewing, setViewing] = useState<string | null>(null);
 
   const direct = kind === 'direct' ? (chat.info as DirectThread | null) : null;
-  const group = kind === 'group' ? (chat.info as GroupInfo | null) : null;
+  /** Several people write here: names, faces, and blocking the author of a message. */
+  const many = kind !== 'direct';
+  const group = many ? (chat.info as GroupInfo | null) : null;
   // Until the chat's details arrive, the header shows what the inbox already knows.
   const known = useMemo(() => inboxKnows(qc, kind, id), [qc, kind, id]);
   const title = direct ? plainName(direct.member.name) : (group?.title ?? known?.title ?? '');
@@ -145,7 +147,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     return m.body;
   };
   const authorOf = (m: ChatMessage) => (m.mine ? tr('chats.you') : plainName(m.authorName ?? title));
-  const quoted = () => (replying ? { id: replying.id, body: gist(replying).slice(0, 140), author: kind === 'group' && !replying.mine ? replying.authorName : null } : null);
+  const quoted = () => (replying ? { id: replying.id, body: gist(replying).slice(0, 140), author: many && !replying.mine ? replying.authorName : null } : null);
 
   /**
    * Holding a message down: answer it and copy its words; someone else's can also be reported or,
@@ -155,10 +157,10 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     const name = m.authorName ? plainName(m.authorName) : (direct ? title : '');
     const words = m.removed ? '' : photoOf(m) ? photoCaption(m.body, tr('chats.photo')) : m.attachments.length ? '' : m.body.trim();
     return [
-      ...(canReply(m) && canSend && !pendingRequest ? [{ key: 'reply', label: tr('chats.reply'), icon: 'reply' as const, onPress: () => { setReplying(m); typeSoon(); } }] : []),
+      ...(kind !== 'trip' && canReply(m) && canSend && !pendingRequest ? [{ key: 'reply', label: tr('chats.reply'), icon: 'reply' as const, onPress: () => { setReplying(m); typeSoon(); } }] : []),
       ...(words ? [{ key: 'copy', label: tr('chats.copy'), icon: 'copy' as const, onPress: () => void Clipboard.setStringAsync(words).then(() => toast.show({ message: tr('chats.copied') })).catch(() => undefined) }] : []),
       ...(canReport(m) ? [{ key: 'report', label: tr('report.reportMessage'), icon: 'flag' as const, danger: true, onPress: () => setReporting({ message: m }) }] : []),
-      ...(canReport(m) && kind === 'group' && name && canBlockAuthor(m) ? [{ key: 'block', label: tr('report.blockName', { name }), icon: 'circle-x' as const, danger: true, onPress: () => void blockMember(m.authorId, name) }] : []),
+      ...(canReport(m) && many && name && canBlockAuthor(m) ? [{ key: 'block', label: tr('report.blockName', { name }), icon: 'circle-x' as const, danger: true, onPress: () => void blockMember(m.authorId, name) }] : []),
     ];
   };
 
@@ -171,7 +173,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
         await qc.invalidateQueries({ queryKey: ['settings', 'blocked'] });
       }
     } else if (message) {
-      await api.chats.reportGroup(id, message.id, reason);
+      await (kind === 'trip' ? api.chats.reportTrip(id, message.id, reason) : api.chats.reportGroup(id, message.id, reason));
     }
     Alert.alert(tr('report.thanksTitle'), tr('report.thanksBody'));
   };
@@ -236,7 +238,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
           testID="chat-header"
           style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
         >
-          {title ? <Avatar name={title} uri={image} size={38} square={kind === 'group'} /> : null}
+          {title ? <Avatar name={title} uri={image} size={38} square={many} /> : null}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text weight="bold" numberOfLines={1} style={{ lineHeight: 20 }}>
               {title || tr('chats.title')}
@@ -302,7 +304,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             ListFooterComponent={chat.loadingOlder ? <Loader color={t.colors.primary} /> : undefined}
             renderItem={({ item, index }) => {
               const { day, first } = placeOf(item, data[index + 1]);
-              const inGroup = kind === 'group' && !item.mine;
+              const inGroup = many && !item.mine;
               return (
                 <View style={{ marginTop: day ? 0 : first ? 10 : 3 }}>
                   {day ? (
@@ -400,12 +402,12 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
         mine={!!held?.mine}
         actions={held ? actionsFor(held) : []}
         onClose={() => setHeld(null)}
-        preview={held ? <Bubble message={held} showName={kind === 'group' && !held.mine} read={kind === 'direct' && Date.parse(held.createdAt) <= readUpTo} locale={i18n.language} onFailed={() => undefined} onOpenPhoto={() => undefined} onOpenAttachment={() => undefined} /> : null}
+        preview={held ? <Bubble message={held} showName={many && !held.mine} read={kind === 'direct' && Date.parse(held.createdAt) <= readUpTo} locale={i18n.language} onFailed={() => undefined} onOpenPhoto={() => undefined} onOpenAttachment={() => undefined} /> : null}
       />
       <ChatSheet
         visible={about}
         onClose={() => setAbout(false)}
-        group={kind === 'group'}
+        group={many}
         // A person: their username first and their name under it; a group: its name, and what it is.
         name={direct?.member.username || title}
         second={direct ? (subtitle ? title : undefined) : [kindName, subtitle].filter(Boolean).join(' · ')}
@@ -460,6 +462,10 @@ function inboxKnows(qc: QueryClient, kind: ThreadKind, id: string): { title: str
   if (kind === 'direct') {
     const d = qc.getQueryData<{ items: DirectSummary[] }>(['chats', 'direct'])?.items.find((x) => x.id === id);
     return d ? { title: d.member.name, image: d.member.avatarUrl } : null;
+  }
+  if (kind === 'trip') {
+    const trip = qc.getQueryData<{ items: TripGroupSummary[] }>(['chats', 'trips'])?.items.find((x) => x.id === id);
+    return trip ? { title: trip.title, image: trip.heroImage } : null;
   }
   const g = qc.getQueryData<{ items: GroupSummary[] }>(['chats', 'groups'])?.items.find((x) => x.id === id);
   return g ? { title: g.title, image: g.image } : null;

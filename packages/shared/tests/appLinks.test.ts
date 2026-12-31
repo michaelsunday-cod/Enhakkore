@@ -49,3 +49,25 @@ test('the Apple association lists exclusions before the app paths', () => {
   assert.ok(parts.some((p) => p['/'] === '/admin/*' && p.exclude));
   assert.ok(parts.some((p) => p['/'] === '/activities/*' && !p.exclude));
 });
+
+test('every address the server puts in a notice opens its own screen', () => {
+  const site = 'https://theenhakkore.com';
+  for (const [web, app] of [
+    ['/account', '/me'],
+    ['/account/nearby', '/nearby'],
+    ['/account/friends', '/account/friends'],
+    ['/account/enquiries', '/account/requests'],
+    ['/account/bookings/ENH-1', '/account/applications/ENH-1'],
+    ['/account/groups/ck1', '/chats/trip/ck1'],
+    ['/trips/groups/ck1', '/chats/trip/ck1'],
+    ['/connect/members/ck2', '/members/ck2'],
+    ['/chats/c/runners', '/communities/runners'],
+    ['/experiences/host', '/host'],
+    ['/experiences/nightlife/new', '/host'],
+    ['/experiences/nightlife/rooftop', '/invite/night/rooftop'],
+    ['/gaming/invites/ck3', '/gaming/invites/ck3'],
+    ['/experiences/gaming/matches', '/gaming/competitions'],
+    ['/experiences/gaming/nearby', '/gaming/match-finder'],
+    ['/experiences/gaming/summer-cup', '/gaming/tournaments/summer-cup'],
+  ] as const) assert.equal(appRouteFor(site + web), app, web);
+});

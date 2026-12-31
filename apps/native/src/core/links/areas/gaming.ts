@@ -7,6 +7,7 @@ export const GAMING_ROUTES: readonly string[] = [
   '/gaming/guilds/register',
   '/gaming/matches/:id',
   '/gaming/match-finder',
+  '/gaming/invites/:id',
   '/gaming/sessions',
   '/gaming/sessions/:slug',
   '/gaming/tournaments',

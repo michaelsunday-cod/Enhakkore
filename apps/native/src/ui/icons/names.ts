@@ -63,6 +63,7 @@ export const ICON_NAMES = [
   'user',
   'users',
   'user-plus',
+  'user-minus',
   'badge-check',
   'shield-check',
   'lock',

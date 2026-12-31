@@ -20,7 +20,7 @@ export function SuggestScreen({ section, scope, interest }: { section?: string; 
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState('');
-  const [error, setError] = useState<{ text: string; exists: boolean } | null>(null);
+  const [error, setError] = useState<{ text: string; exists: boolean; slug?: string } | null>(null);
   const gaming = form.section === 'GAMING';
   const problems = suggestProblems(form);
   const set = (patch: Partial<SuggestForm>) => setForm((f) => ({ ...f, ...patch }));
@@ -37,13 +37,14 @@ export function SuggestScreen({ section, scope, interest }: { section?: string; 
       const r = await client.post<{ message: string }>('/community/xp/suggestions', suggestBody(form));
       setDone(r.message || tr('suggest.sent'));
     } catch (e) {
-      setError({ text: failMessage(e), exists: (e as { code?: string }).code === 'community_exists' });
+      setError({ text: failMessage(e), exists: (e as { code?: string }).code === 'community_exists', slug: (e as { details?: { slug?: string } }).details?.slug });
     } finally {
       setBusy(false);
     }
   }
 
-  const findExisting = () => router.push((gaming ? `/gaming/communities?q=${encodeURIComponent(form.name.trim())}` : '/experiences') as never);
+  // The server names the community that is already there: open that one.
+  const findExisting = () => router.push((error?.slug ? `/communities/${encodeURIComponent(error.slug)}` : gaming ? `/gaming/communities?q=${encodeURIComponent(form.name.trim())}` : '/') as never);
 
   // Received: the team still decides, so it waits.
   if (done) {

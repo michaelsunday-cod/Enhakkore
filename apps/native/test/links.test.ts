@@ -83,3 +83,24 @@ describe('tapped links (A7)', () => {
     expect(mockOpenBrowser).not.toHaveBeenCalled();
   });
 });
+
+describe('links that used to open the wrong place', () => {
+  const links = require('@/core/links') as { memberLink?: (type: string, link: string) => string };
+
+  test('a tab named in the link is kept, when the screen has it', () => {
+    expect(resolveIncoming('https://theenhakkore.com/chats?tab=requests')).toBe('/chats?tab=requests');
+    expect(resolveIncoming('https://theenhakkore.com/chats?tab=anything')).toBe('/chats');
+    expect(resolveIncoming('https://theenhakkore.com/account/friends?tab=requests&next=https://evil.example')).toBe('/account/friends?tab=requests');
+  });
+
+  test('a trip chat, a request and a gaming invitation open themselves', () => {
+    expect(resolveIncoming('https://theenhakkore.com/account/groups/c9')).toBe('/chats/trip/c9');
+    expect(resolveIncoming('https://theenhakkore.com/account/enquiries')).toBe('/account/requests');
+    expect(resolveIncoming('https://theenhakkore.com/gaming/invites/i1')).toBe('/gaming/invites/i1');
+  });
+
+  test('a friend request notice opens the requests, any other keeps its own link', () => {
+    expect(links.memberLink?.('FRIEND_REQUEST', '/chats')).toBe('/account/friends?tab=requests');
+    expect(links.memberLink?.('MESSAGE', '/chats')).toBe('/chats');
+  });
+});

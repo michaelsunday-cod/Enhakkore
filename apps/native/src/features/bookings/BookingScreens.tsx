@@ -19,7 +19,7 @@ import {
   toneFor,
   tripsFor,
 } from './data';
-import { BookingCard, TabbedList, openPath } from './parts';
+import { BookingCard, TabbedList, openPath, opens } from './parts';
 
 /** Translated state label, falling back to the server's own words. */
 function useStateLabel() {
@@ -48,7 +48,7 @@ export function MyTripsScreen() {
             state={awaiting ? tr('bookings.state.AWAITING_PAYMENT') : label(r.phase === 'UPCOMING' ? 'CONFIRMED' : r.phase, r.statusLabel)}
             tone={awaiting ? 'default' : toneFor(r.phase === 'UPCOMING' ? 'CONFIRMED' : r.phase)}
             note={due ? tr('bookings.outstanding', { amount: due }) : moneyBackOpen(r.moneyBack) ? moneyBackText(r.moneyBack, i18n.language).join(' ') : null}
-            onPress={() => openPath(r.tripHref)}
+            onPress={opens(r.tripHref)}
             testID={`trip-${r.reference}`}
           >
             <Button label={due ? tr('bookings.trips.payOrReceipt') : tr('bookings.trips.details')} variant={due ? 'primary' : 'secondary'} onPress={() => openPath(r.href)} />
@@ -82,7 +82,7 @@ export function ReservationsScreen() {
           state={label(r.state, r.statusLabel)}
           tone={toneFor(r.state)}
           note={r.decisionReason}
-          onPress={r.listingHref ? () => openPath(r.listingHref) : undefined}
+          onPress={opens(r.listingHref)}
           testID={`reservation-${r.reference}`}
         />
       ))}
@@ -113,7 +113,7 @@ export function RequestsScreen() {
           state={label(r.state, r.stateLabel)}
           tone={toneFor(r.state)}
           note={r.decisionReason}
-          onPress={() => openPath(r.href)}
+          onPress={opens(r.href, '/account/requests')}
           testID={`request-${r.id}`}
         >
           {r.result ? <Button label={r.result.href === '/account/trips' ? tr('bookings.requests.seeTrips') : tr('bookings.requests.seeReservations')} variant="secondary" onPress={() => openPath(r.result!.href)} /> : null}

@@ -17,6 +17,8 @@ export interface PrivateTripForm {
   destination: string;
   /** yyyy-mm-dd, or '' when the dates are open. */
   startDate: string;
+  /** yyyy-mm when only the month is chosen; '' when a day is chosen or the dates are open. */
+  month: string;
   nights: number | null;
   travellers: number;
   budget: string;
@@ -52,6 +54,12 @@ export function endDateOf(startDate: string, nights: number | null): string {
   return isoDate(new Date(y!, m! - 1, d! + nights));
 }
 
+/** "2027-03" as "March 2027"; in English, for the team, unless another language is asked for. */
+export function monthName(month: string, locale = 'en-GB'): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y!, m! - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+}
+
 /** The first thing to fix before sending (the server checks again). */
 export function privateTripProblem(f: PrivateTripForm): 'destination' | 'travellers' | 'name' | 'contact' | 'email' | 'phone' | null {
   if (f.destination.trim().length < 2) return 'destination';
@@ -67,6 +75,8 @@ export function privateTripProblem(f: PrivateTripForm): 'destination' | 'travell
 export function privateTripBody(f: PrivateTripForm) {
   const details: Record<string, string> = {
     Destination: f.destination.trim(),
+    ...(!f.startDate && f.month ? { 'Preferred month': monthName(f.month) } : {}),
+    ...(!f.startDate && f.month && f.nights ? { Nights: String(f.nights) } : {}),
     Style: f.style,
     ...(f.budget.trim() ? { Budget: f.budget.trim() } : {}),
     ...(f.accommodation ? { Accommodation: f.accommodation } : {}),

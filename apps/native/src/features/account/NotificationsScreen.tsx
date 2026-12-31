@@ -9,7 +9,7 @@ import { Alert, FlatList, Linking, Pressable, ScrollView, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
-import { openLink } from '@/core/links';
+import { memberLink, openLink } from '@/core/links';
 import { notificationTarget } from './records';
 import { disablePushHere, enablePush, hasPushToken, pushPermission, pushSupported, type PushResult } from '@/core/push';
 import { useSession } from '@/core/session/SessionProvider';
@@ -51,7 +51,7 @@ export function NotificationsScreen() {
 
   const openItem = (item: NotificationItem) => {
     if (!item.read) void run(() => api.me.markRead([item.id]));
-    const target = notificationTarget(item.link && notificationPath(item.type, item.title, item.link));
+    const target = notificationTarget(item.link && memberLink(item.type, notificationPath(item.type, item.title, item.link)));
     if (target?.kind === 'app') router.push(target.route as never);
     else if (target?.kind === 'external') void openLink(target.url, router);
   };

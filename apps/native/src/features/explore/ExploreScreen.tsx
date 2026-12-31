@@ -20,6 +20,7 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { RecapFeed } from '../recaps/RecapFeed';
 import { useVotingList } from '../voting/data';
 import { ExploreList, type ListStart } from './ExploreList';
+import { YourCommunities, yourCommunities } from './YourCommunities';
 import { EventRow } from './EventPoster';
 import { Featured, RailRow, useRailItem, useVoteItem, type RailItem } from './RailCard';
 import { openAppPath } from './appPath';
@@ -106,7 +107,7 @@ export function ExploreScreen() {
       </SafeAreaView>
       {list ? (
         <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }}>
-          <ExploreList start={list} country={country} onCountry={chooseCountry} onClose={() => setList(null)} />
+          {list.mine ? <YourCommunities onClose={() => setList(null)} /> : <ExploreList start={list} country={country} onCountry={chooseCountry} onClose={() => setList(null)} />}
         </View>
       ) : null}
     </View>
@@ -254,7 +255,7 @@ function Communities({ country, onCountry, onAll }: PageProps) {
   // The same list as Chats, so a community joined there is here too.
   const chats = useQuery({ queryKey: ['chats', 'groups'], queryFn: () => api.chats.groups(), staleTime: 5_000, enabled: status === 'signedIn' });
   const { take, shown } = useCards();
-  const mine = (chats.data?.items ?? []).filter((g) => g.subjectType === 'COMMUNITY' && !g.archived);
+  const mine = yourCommunities(chats.data?.items);
   mine.forEach((g) => shown.add(`COMMUNITY:${g.subjectId}`));
   const yours: RailItem[] = mine.slice(0, ROW).map((g) => ({ key: g.subjectId, title: g.title, image: g.image, action: tr('explore.open'), onPress: () => void openAppPath(g.href, router) }));
   const all = ofPage(main);
@@ -263,7 +264,7 @@ function Communities({ country, onCountry, onAll }: PageProps) {
   const everything = () => onAll({ tab: 'communities', title: tr('explore.tabs.communities') });
   return (
     <Rows tab="communities" main={main} country={country} onCountry={onCountry} refetch={() => Promise.all([main.refetch(), ...(status === 'signedIn' ? [chats.refetch()] : [])])}>
-      <RailRow testID="row-yours" icon="users" title={tr('explore.yours')} items={yours} onAll={() => router.navigate('/chats')} />
+      <RailRow testID="row-yours" icon="users" title={tr('explore.yours')} items={yours} onAll={() => onAll({ tab: 'communities', mine: true, title: tr('explore.yours') })} />
       <RailRow testID="row-popular" icon="star" title={tr('explore.popular')} items={popular} onAll={everything} />
       <RailRow testID="row-more" icon="user-plus" title={tr('explore.moreToJoin')} items={more} onAll={everything} />
     </Rows>

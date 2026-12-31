@@ -14,7 +14,7 @@ import { Button, Finish, OfflineBanner, Text, TextField, useTheme, HeaderPanel }
 import { BackButton } from '@/ui/AccountButton';
 import { lightTap } from '@/ui/motion';
 import { ChoiceChips, Note, OptionCard, Stepper } from '../happenings/kit';
-import { TRIP_ACTIVITIES, TRIP_NIGHTS, TRIP_STAYS, TRIP_STYLES, daysLeftIn, isoDate, monthsAhead, privateTripProblem, sendPrivateTrip, type PrivateTripForm } from './privateTrip';
+import { TRIP_ACTIVITIES, TRIP_NIGHTS, TRIP_STAYS, TRIP_STYLES, daysLeftIn, isoDate, monthName, monthsAhead, privateTripProblem, sendPrivateTrip, type PrivateTripForm } from './privateTrip';
 import { tripWhatsApp, useSite } from './data';
 
 /**
@@ -37,6 +37,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
   const [f, setF] = useState<PrivateTripForm>({
     destination: destination ?? '',
     startDate: '',
+    month: '',
     nights: null,
     travellers: 2,
     budget: '',
@@ -83,6 +84,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
         body={done.message ?? tr('listing.privateTrip.doneBody')}
         facts={[
           { label: tr('listing.privateTrip.where'), value: f.destination.trim() },
+          { label: tr('listing.privateTrip.when'), value: f.startDate ? new Date(`${f.startDate}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : f.month ? monthName(f.month, locale) : '' },
           { label: tr('listing.privateTrip.travellers'), value: String(f.travellers) },
           { label: tr('listing.register.reference'), value: done.reference },
         ].filter((x) => x.value)}
@@ -118,9 +120,9 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
 
           <Block title={tr('listing.privateTrip.when')}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              <Chip on={month === null} label={tr('listing.privateTrip.flexible')} onPress={() => { setMonth(null); set('startDate', ''); }} />
+              <Chip on={month === null} label={tr('listing.privateTrip.flexible')} onPress={() => { setMonth(null); setF((x) => ({ ...x, startDate: '', month: '', nights: null })); }} />
               {months.map((m, i) => (
-                <Chip key={m.toISOString()} on={month === i} label={m.toLocaleDateString(locale, { month: 'short', year: m.getFullYear() === months[0]!.getFullYear() ? undefined : '2-digit' })} onPress={() => { setMonth(i); set('startDate', ''); }} />
+                <Chip key={m.toISOString()} on={month === i} label={m.toLocaleDateString(locale, { month: 'short', year: m.getFullYear() === months[0]!.getFullYear() ? undefined : '2-digit' })} onPress={() => { setMonth(i); setF((x) => ({ ...x, startDate: '', month: isoDate(m).slice(0, 7) })); }} />
               ))}
             </ScrollView>
             {chosenMonth ? (
@@ -136,7 +138,7 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
                 })}
               </ScrollView>
             ) : null}
-            {f.startDate ? <ChoiceChips<string> label={tr('listing.privateTrip.howLong')} value={f.nights ? String(f.nights) : null} onPick={(v) => set('nights', Number(v))} options={TRIP_NIGHTS.map((n) => [String(n), tr('travel.nights', { count: n })] as [string, string])} /> : null}
+            {f.startDate || f.month ? <ChoiceChips<string> label={tr('listing.privateTrip.howLong')} value={f.nights ? String(f.nights) : null} onPick={(v) => set('nights', Number(v))} options={TRIP_NIGHTS.map((n) => [String(n), tr('travel.nights', { count: n })] as [string, string])} /> : null}
           </Block>
 
           <Block title={tr('listing.privateTrip.who')}>

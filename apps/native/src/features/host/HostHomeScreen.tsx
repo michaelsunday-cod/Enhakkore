@@ -10,6 +10,7 @@ import { errorMessage } from '@/core/errors';
 import { Button, Card, Icon, IconButton, OfflineBanner, ScreenHeader, Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { deleteDraft, hostKeys, readLocalCopy, useHostConfig, useHostDrafts, useMyListings, writeLocalCopy } from './data';
+import { manageRoute } from '../account/hosting';
 import { GROUPS, optionsIn, type Draft } from './form';
 import { kindIcon } from './icons';
 import { Sheet, tap } from './parts';
@@ -25,6 +26,9 @@ const STATUS_TONE: Record<string, 'success' | 'default' | 'muted' | 'danger'> = 
   REJECTED: 'danger',
   CANCELLED: 'danger',
 };
+
+/** The states whose public page anyone can open. Anything else opens the organiser's own page. */
+const PUBLIC = ['PUBLISHED', 'FULL', 'PAUSED', 'SOLD_OUT', 'COMPLETED', 'CANCELLED'];
 
 /** Create & Host: start something new, pick up a draft, or see what you host. */
 export function HostHomeScreen() {
@@ -158,7 +162,7 @@ export function HostHomeScreen() {
             <Loader color={t.colors.primary} />
           ) : mine.data?.length ? (
             mine.data.map((m) => (
-              <Pressable key={`${m.type}-${m.id}`} onPress={() => router.push(m.url as never)} accessibilityRole="link" testID={`host-mine-${m.slug}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
+              <Pressable key={`${m.type}-${m.id}`} onPress={() => router.push((PUBLIC.includes(m.status) ? m.url : manageRoute(m.type === 'EVENT' ? 'event' : 'activity', m.id)) as never)} accessibilityRole="link" testID={`host-mine-${m.slug}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 16, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
                 <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
                   {m.image ? <Image source={{ uri: sized(m.image, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : <Icon name={m.type === 'EVENT' ? 'calendar-days' : 'sparkles'} size={20} />}
                 </View>

@@ -1,3 +1,4 @@
+import { ApiError } from '@enhakkore/api-client';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -38,9 +39,11 @@ export function Loading({ query, children, empty }: { query: Q; children: () => 
   const t = useTheme();
   const { t: tr } = useTranslation();
   if (query.data) return <>{children()}</>;
+  // "Not found" is only said when that is the answer; anything else can be tried again.
+  const gone = query.error instanceof ApiError && [403, 404, 410].includes(query.error.status);
   if (query.isError)
     return (
-      empty ?? (
+      (gone ? empty : undefined) ?? (
         <Card>
           <Text>{errorMessage(query.error)}</Text>
           <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />

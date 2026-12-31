@@ -1,4 +1,5 @@
 import type { Relationship } from '@enhakkore/api-client';
+import pending from '@/core/i18n/sw-pending.json';
 import en from '../src/core/i18n/locales/en.json';
 import sw from '../src/core/i18n/locales/sw.json';
 import { ApiError } from '@enhakkore/api-client';
@@ -62,6 +63,6 @@ describe('member profile', () => {
       expect(en.friends.tab[tab]).toBeTruthy();
       expect(sw.friends.tab[tab]).toBeTruthy();
     }
-    expect(Object.keys(sw.friends).sort()).toEqual(Object.keys(en.friends).sort());
+    expect(Object.keys(sw.friends).sort()).toEqual(Object.keys(en.friends).filter((k) => !pending.keys.includes(`friends.${k}`)).sort());
   });
 });

@@ -77,6 +77,7 @@ const STAND_IN: Record<IconName, readonly [outline: Ionicon, filled: Ionicon]> =
   user: ['person-outline', 'person'],
   users: ['people-outline', 'people'],
   'user-plus': ['person-add-outline', 'person-add'],
+  'user-minus': ['person-remove-outline', 'person-remove'],
   'badge-check': ['checkmark-done-circle-outline', 'checkmark-done-circle'],
   'shield-check': ['shield-checkmark-outline', 'shield-checkmark'],
   lock: ['lock-closed-outline', 'lock-closed'],

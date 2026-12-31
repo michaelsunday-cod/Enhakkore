@@ -6,20 +6,7 @@ import { isReady, type Navigator } from '@/core/links';
  * tiles) → the app screen that shows them. Listing screens use this instead of
  * opening the website: a path the app has no screen for gives null, and the
  * caller leaves it untappable rather than sending the member to the website.
- *
- * LOCAL covers listing pages built in the app whose website rule is not yet in
- * packages/shared (appLinks.ts); once it is, the shared rule takes over.
  */
-const LOCAL: readonly [string, string][] = [
-  ['/private-trips', '/private-trips'],
-  ['/experiences/study-groups/new', '/study-groups/new'],
-  // Account Centre pages whose app home is a tab or hub (links Nia and listings give).
-  ['/account/messages', '/chats'],
-  ['/account/chats', '/chats'],
-  ['/account/host', '/host'],
-  ['/account/gaming', '/gaming'],
-  ['/discovery', '/'],
-];
 
 /** A website address or path → its path, when it is one of the website's own; else null. */
 export function enhakkorePath(link: string | null | undefined): string | null {
@@ -36,8 +23,6 @@ export function enhakkorePath(link: string | null | undefined): string | null {
 export function appPathFor(href: string | null | undefined): string | null {
   if (!href || !href.startsWith('/') || href.startsWith('//')) return null;
   const path = href.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/';
-  const local = LOCAL.find(([web]) => web === path);
-  if (local) return local[1];
   const route = appRouteFor(`https://theenhakkore.com${path}`);
   return route && isReady(route) ? route : null;
 }

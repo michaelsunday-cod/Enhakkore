@@ -74,8 +74,14 @@ export function hoursOf(place: PlaceDetail['place']): { days: string; hours: str
   return Array.isArray(place.openingHours) ? (place.openingHours as { days?: unknown; hours?: unknown }[]).filter((r) => typeof r?.days === 'string' && typeof r?.hours === 'string') as { days: string; hours: string }[] : [];
 }
 
+/** A listing's web address, over https: the app opens nothing else. "" when it is not a web address. */
+export function webAddress(raw: unknown): string {
+  const url = typeof raw === 'string' ? raw.trim() : '';
+  return /^https?:\/\//i.test(url) ? url.replace(/^http:/i, 'https:') : '';
+}
+
 export function socialsOf(place: PlaceDetail['place']): { label: string; url: string }[] {
-  return Array.isArray(place.socials) ? (place.socials as { label?: unknown; url?: unknown }[]).filter((s) => typeof s?.label === 'string' && typeof s?.url === 'string' && /^https?:\/\//i.test(s.url as string)) as { label: string; url: string }[] : [];
+  return Array.isArray(place.socials) ? (place.socials as { label?: unknown; url?: unknown }[]).filter((s) => typeof s?.label === 'string' && !!webAddress(s?.url)).map((s) => ({ label: s.label as string, url: webAddress(s.url) })) : [];
 }
 
 /** "Arusha, Tanzania" from the place's own area, city and country. */
