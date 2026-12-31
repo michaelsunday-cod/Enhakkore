@@ -400,7 +400,7 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
               ) : <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#e9e4da] text-sm font-bold text-[#5d6474]">{p.name.slice(0, 1)}</span>}
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block truncate text-xs text-[#5d6474]">{p.username ? `@${p.username}` : ''}{p.status && p.status !== 'ACTIVE' ? ` · ${p.status.toLowerCase()}` : ''}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block truncate text-xs text-[#5d6474]">{p.username ? p.username : ''}{p.status && p.status !== 'ACTIVE' ? ` · ${p.status.toLowerCase()}` : ''}</span></span>
               {ROLE_LABEL[p.role] && <span className="shrink-0 rounded-md bg-[#eaf5ef] px-1.5 py-0.5 text-[0.7rem] font-semibold text-[#1a6340]">{data.community.kind === 'GROUP' && p.role === 'ADMIN' ? 'Group admin' : ROLE_LABEL[p.role]}</span>}
             </button>
             {user && p.id !== user.id && !(p.role === 'OWNER' && data.community.official) && <FriendButton person={p} tie={ties.get(p.id)} context={`meeting in ${data.community.name}`} onDone={async (n) => { setNote(n); await reloadTies(); }} />}
@@ -413,7 +413,7 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setSheet(null)} role="dialog" aria-label={`Actions for ${sheet.name}`}>
           <div className="w-full max-w-md rounded-t-3xl bg-white pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#ddd]" aria-hidden />
-            <p className="px-5 py-2 text-center text-sm font-semibold text-[#5d6474]">{sheet.name}{sheet.username ? ` · @${sheet.username}` : ''}</p>
+            <p className="px-5 py-2 text-center text-sm font-semibold text-[#5d6474]">{sheet.name}{sheet.username ? ` · ${sheet.username}` : ''}</p>
             <ul className="divide-y divide-[#f4efe6] text-[0.95rem]">
               {sheet.username && <li><Link href={`/u/${sheet.username}`} className="block px-5 py-3.5">View profile</Link></li>}
               {sheet.role !== 'OWNER' && (
@@ -457,7 +457,7 @@ function AddMembers({ slug, onClose, onAdded }: { slug: string; onClose: () => v
       <div className="max-h-[80svh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <p className="text-center font-bold">Add members</p>
         <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) void add(q.trim()); }} className="mt-3 flex gap-2">
-          <input autoFocus={!touchScreen()} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or @username" aria-label="Search name or username" className="h-11 min-w-0 flex-1 rounded-full border border-[#ddd] px-4 text-sm" />
+          <input autoFocus={!touchScreen()} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or username" aria-label="Search name or username" className="h-11 min-w-0 flex-1 rounded-full border border-[#ddd] px-4 text-sm" />
           <button className="h-11 rounded-full bg-[#111521] px-4 text-sm font-bold text-white">Add</button>
         </form>
         {error && <p className="mt-2 text-sm text-[#b42318]">{error}</p>}
@@ -468,7 +468,7 @@ function AddMembers({ slug, onClose, onAdded }: { slug: string; onClose: () => v
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
               ) : <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#e9e4da] text-sm font-bold">{p.name.slice(0, 1)}</span>}
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block text-xs text-[#5d6474]">@{p.username}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block text-xs text-[#5d6474]">{p.username}</span></span>
               <span className="text-sm font-bold text-[#1a6340]">Add</span>
             </button></li>
           ))}
@@ -523,7 +523,7 @@ function Team({ data, onChange }: { data: CommunityData; onChange: () => Promise
     <section aria-label="Team" className="space-y-3">
       <p className="text-sm text-[#232838]">{data.community.official ? 'Run by Enhakkore. ' : ''}{data.community.kind === 'GROUP' ? 'The group admin manages the group within the community rules.' : 'Enhakkore appoints the community admins.'}</p>
       <ul className="space-y-2">
-        {data.team.length ? data.team.map((m) => <li key={m.id} className="flex items-center justify-between rounded-xl bg-[#f7f4ee] px-3 py-2 text-sm"><span className="font-semibold">{m.username ? `@${m.username}` : m.name}</span><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold">{m.role}</span></li>) : <li className="text-sm text-[#5d6474]">The Enhakkore team runs this {data.community.kind === 'GROUP' ? 'group' : 'community'}.</li>}
+        {data.team.length ? data.team.map((m) => <li key={m.id} className="flex items-center justify-between rounded-xl bg-[#f7f4ee] px-3 py-2 text-sm"><span className="font-semibold">{m.username ? m.username : m.name}</span><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold">{m.role}</span></li>) : <li className="text-sm text-[#5d6474]">The Enhakkore team runs this {data.community.kind === 'GROUP' ? 'group' : 'community'}.</li>}
       </ul>
       {v?.canModerate && (
         <div className="rounded-2xl bg-white p-4 ring-1 ring-black/10">
@@ -533,7 +533,7 @@ function Team({ data, onChange }: { data: CommunityData; onChange: () => Promise
             <ul className="mt-2 divide-y divide-[#eee]">
               {members.map((m) => (
                 <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <span>{m.username ? `@${m.username}` : m.name} <span className="text-[#5d6474]">· {m.role.toLowerCase()}{m.status !== 'ACTIVE' ? ` · ${m.status.toLowerCase()}` : ''}</span></span>
+                  <span>{m.username ? m.username : m.name} <span className="text-[#5d6474]">· {m.role.toLowerCase()}{m.status !== 'ACTIVE' ? ` · ${m.status.toLowerCase()}` : ''}</span></span>
                   {m.role !== 'OWNER' && (
                     <span className="flex flex-wrap gap-1">
                       {m.role !== 'MODERATOR' && <button type="button" onClick={() => void setRole(m.userId, 'MODERATOR')} className="min-h-9 rounded-full border px-3 text-xs font-semibold">Make moderator</button>}

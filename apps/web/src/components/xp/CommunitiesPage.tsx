@@ -81,7 +81,7 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
 
           {data.featured.length > 0 && !params.q && (
             <section className="mt-8">
-              <h2 className="mb-3 flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>🛡️</span>Featured Communities</h2>
+              <h2 className="mb-3 flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>🛡</span>Featured Communities</h2>
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{data.featured.map((x) => <li key={x.id}><CommunityTile c={x} /></li>)}</ul>
             </section>
           )}

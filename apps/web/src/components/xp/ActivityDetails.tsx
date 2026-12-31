@@ -80,7 +80,7 @@ export function ActivityDetails({ slug, data }: { slug: string; data: ActivityRe
                 <img src={host.organiser.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
               ) : <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#0b0e16] font-bold text-white">{(host.organiser?.name ?? host.group?.name ?? 'E').slice(0, 1)}</span>}
               <div className="min-w-0 text-sm">
-                <p className="font-bold">{host.organiser ? (host.organiser.username ? `@${host.organiser.username}` : host.organiser.name) : String(a.organiserName ?? 'Enhakkore')}</p>
+                <p className="font-bold">{host.organiser ? (host.organiser.username ? host.organiser.username : host.organiser.name) : String(a.organiserName ?? 'Enhakkore')}</p>
                 {host.group && <p className="truncate text-[#5d6474]">Hosted by <Link href={`/experiences/communities/${host.group.slug}`} className="font-semibold underline">{host.group.name}</Link>{host.group.parent ? <> · <Link href={`/experiences/communities/${host.group.parent.slug}`} className="underline">{host.group.parent.name}</Link></> : null}</p>}
               </div>
             </div>

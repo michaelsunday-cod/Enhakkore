@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { lineIcon } from '@/lib/lineIcon';
 import Link from 'next/link';
 import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
@@ -43,7 +44,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
             { href: '/experiences/sports/communities', label: 'Communities', icon: '👥', tone: 'bg-[#fbf6ec] text-[#8a6630]' },
             { href: '/experiences/sports/clubs', label: 'Teams & Clubs', icon: '🏆', tone: 'bg-[#fbf6ec] text-[#8a6630]' },
           ].map((s) => (
-            <li key={s.href}><Link href={s.href} className={`flex h-[4.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.8rem] font-bold ${s.tone}`}><span aria-hidden className="text-xl">{s.icon}</span>{s.label}</Link></li>
+            <li key={s.href}><Link href={s.href} className={`flex h-[4.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.8rem] font-bold ${s.tone}`}><span aria-hidden className="text-xl">{lineIcon(s.icon)}</span>{s.label}</Link></li>
           ))}
         </ul>
 
@@ -98,7 +99,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
               { href: '/experiences/create?type=activity', icon: '➕', t: 'Create Activity', b: 'Organise one from your group' },
               { href: '/experiences/suggest?section=SPORTS', icon: '💡', t: 'Request a Community', b: 'Can’t find your sport? Tell us' },
             ].map((x) => (
-              <li key={x.href}><Link href={x.href} className="flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-[#e9e4da] px-4 py-2"><span aria-hidden className="text-xl">{x.icon}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{x.t}</span><span className="block truncate text-xs text-[#5d6474]">{x.b}</span></span><span aria-hidden>›</span></Link></li>
+              <li key={x.href}><Link href={x.href} className="flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-[#e9e4da] px-4 py-2"><span aria-hidden className="text-xl">{lineIcon(x.icon)}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{x.t}</span><span className="block truncate text-xs text-[#5d6474]">{x.b}</span></span><span aria-hidden>›</span></Link></li>
             ))}
           </ul>
         </section>

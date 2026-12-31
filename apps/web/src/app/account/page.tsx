@@ -44,12 +44,12 @@ export default function AccountHome() {
     {
       title: 'Bookings & trips',
       items: [
-        { href: '/account/reservations', label: 'My reservations', icon: '🛎️', body: 'Hotel, restaurant and venue requests, with status and reference.' },
-        { href: '/account/requests', label: 'My booking requests', icon: '✉️', body: 'Requests waiting for a decision, and processed ones.', count: pendingRequests },
+        { href: '/account/reservations', label: 'My reservations', icon: '🛎', body: 'Hotel, restaurant and venue requests, with status and reference.' },
+        { href: '/account/requests', label: 'My booking requests', icon: '✉', body: 'Requests waiting for a decision, and processed ones.', count: pendingRequests },
         { href: '/account/trips', label: 'My trips', icon: '🧭', body: 'Trips you booked that were accepted — upcoming and completed.' },
         { href: '/account/payments', label: 'My trip payments', icon: '💳', body: 'Deposits, receipts, balances and payment status.' },
-        { href: '/account/passes', label: 'My passes', icon: '🎟️', body: 'Enhakkore Pass for confirmed events, trips and reservations.' },
-        { href: '/account/saved', label: 'Wishlist', icon: '❤️', body: 'Saved trips, places, events and activities.' },
+        { href: '/account/passes', label: 'My passes', icon: '🎟', body: 'Enhakkore Pass for confirmed events, trips and reservations.' },
+        { href: '/account/saved', label: 'Wishlist', icon: '❤', body: 'Saved trips, places, events and activities.' },
       ],
     },
     {
@@ -85,7 +85,7 @@ export default function AccountHome() {
       title: 'Host & organise',
       items: [
         { href: '/account/host', label: 'Host & organise', icon: '🏁', body: 'Create and manage activities, events, gaming and groups.' },
-        { href: '/account/hosting', label: 'Activities you host', icon: '🗂️', body: 'Approve people who asked to join.' },
+        { href: '/account/hosting', label: 'Activities you host', icon: '🗂', body: 'Approve people who asked to join.' },
         { href: '/account/scanner', label: 'Check-in scanner', icon: '📷', body: 'Check people in at the entrance.' },
       ],
     },
@@ -93,12 +93,12 @@ export default function AccountHome() {
       title: 'Profile & settings',
       items: [
         { href: user?.username ? `/u/${user.username}` : '/account/profile', label: 'Profile', icon: '🪪', body: 'Your public profile card.' },
-        { href: '/account/profile', label: 'Edit profile', icon: '✏️', body: 'Photo, cover, introduction and interests.' },
-        { href: '/account/profile#username', label: 'Username', icon: '@', body: 'Your public handle.' },
-        { href: '/account/profile#privacy', label: 'Privacy settings', icon: '🛡️', body: 'Who sees each part of your profile.' },
-        { href: '/account/settings', label: 'Settings', icon: '⚙️', body: 'Password, devices and preferences.' },
+        { href: '/account/profile', label: 'Edit profile', icon: '✏', body: 'Photo, cover, introduction and interests.' },
+        { href: '/account/profile#username', label: 'Username', icon: '🪪', body: 'Your public handle.' },
+        { href: '/account/profile#privacy', label: 'Privacy settings', icon: '🛡', body: 'Who sees each part of your profile.' },
+        { href: '/account/settings', label: 'Settings', icon: '⚙', body: 'Password, devices and preferences.' },
         { href: '/faq', label: 'Help & support', icon: '❓', body: 'Questions, contact and WhatsApp support.' },
-        { href: '/account/delete', label: 'Delete my account', icon: '🗑️', body: 'Erase your profile and personal data for good.', danger: true },
+        { href: '/account/delete', label: 'Delete my account', icon: '🗑', body: 'Erase your profile and personal data for good.', danger: true },
       ],
     },
   ];
@@ -116,7 +116,7 @@ export default function AccountHome() {
               <span className="inline-block rounded-full bg-clay-400/20 p-1 ring-2 ring-clay-400"><Avatar name={user.name} src={user.avatarUrl} size="xl" /></span>
               <div className="min-w-0">
                 <p className="truncate text-[1.45rem] font-extrabold leading-tight">{user.name}</p>
-                {user.username ? <p className="text-sm text-white/80">@{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-clay-400 underline">Choose a username</Link>}
+                {user.username ? <p className="text-sm text-white/80">{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-clay-400 underline">Choose a username</Link>}
                 <span className="mt-1 inline-block rounded-full bg-clay-400 px-2.5 py-0.5 text-[0.6875rem] font-bold text-acacia-700">{user.role === 'ADMIN' || user.role === 'STAFF' ? 'Team' : 'Member'}</span>
               </div>
             </div>
@@ -153,7 +153,7 @@ export default function AccountHome() {
             <Avatar name={user.name} src={user.avatarUrl} size="xl" />
             <div>
               <h1 className="font-display text-3xl text-acacia-700">Hello, {user.name.split(' ')[0]}</h1>
-              {user.username ? <p className="text-sm font-semibold text-ink-soft">@{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-acacia-700 underline">Choose a username</Link>}
+              {user.username ? <p className="text-sm font-semibold text-ink-soft">{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-acacia-700 underline">Choose a username</Link>}
               <p className="text-sm text-ink-muted">{[user.city, user.country].filter(Boolean).join(', ') || 'Add your city to your profile so people nearby can find you.'}</p>
             </div>
             {(user.role === 'ADMIN' || user.role === 'STAFF') && (

@@ -13,7 +13,7 @@ export async function AuthShell({ children, wide = false }: { children: ReactNod
   const { settings } = await getSite();
   const background = settings.pages?.signInBackgroundImage || '';
   return (
-    <div className="relative isolate min-h-[100svh] overflow-hidden bg-black">
+    <div className="bleed-x relative isolate min-h-[100svh] overflow-hidden bg-black">
       <div aria-hidden className="absolute inset-0 -z-10 scale-105 blur-[3px]">
         {background ? (
           <Image src={background} alt="" fill priority sizes="100vw" className="object-cover" />

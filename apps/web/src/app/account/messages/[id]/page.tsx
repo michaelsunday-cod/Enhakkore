@@ -249,7 +249,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
   const lastMine = thread ? [...thread.items].reverse().find((m) => m.mine) : null;
   const seen = !!(lastMine && thread?.otherReadAt && new Date(thread.otherReadAt) >= new Date(lastMine.createdAt));
 
-  const name = other ? (other.username ? `@${other.username}` : other.name) : 'Conversation';
+  const name = other ? (other.username ? other.username : other.name) : 'Conversation';
   let lastDay = '';
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
@@ -378,7 +378,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           return (
             <>
               <div className="mb-2 flex justify-center gap-1.5">
-                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => void act(`/messages/${id}/messages/${message.id}/react`, { emoji: e })} className="h-12 w-12 rounded-full bg-[#f7f4ee] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
+                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => void act(`/messages/${id}/messages/${message.id}/react`, { emoji: e })} className="own-symbols h-12 w-12 rounded-full bg-[#f7f4ee] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
               </div>
               {message.body && <p className="mb-2 line-clamp-2 rounded-xl bg-[#f7f4ee] px-3 py-2 text-sm text-[#555]">{message.body}</p>}
               <div className="grid gap-0.5">

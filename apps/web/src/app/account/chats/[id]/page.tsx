@@ -455,7 +455,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           return (
             <>
               <div className="mb-2 flex justify-center gap-1.5">
-                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { void react(selected.id, e); setOpenActions(null); }} className="h-12 w-12 rounded-full bg-[#f7f4ee] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
+                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { void react(selected.id, e); setOpenActions(null); }} className="own-symbols h-12 w-12 rounded-full bg-[#f7f4ee] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
               </div>
               <p className="mb-2 line-clamp-2 rounded-xl bg-[#f7f4ee] px-3 py-2 text-sm text-[#555]">{selected.body}</p>
               <div className="grid gap-0.5">
@@ -519,7 +519,7 @@ function ActivityCard({ body }: { body: string }) {
       {a.image && <img src={a.image} alt="" className="h-28 w-full object-cover" />}
       <span className="block space-y-1 p-3">
         <span className="flex items-center gap-2 font-bold">📅 {a.title}</span>
-        {a.when && <span className="block text-sm text-white/85">🗓️ {a.when}</span>}
+        {a.when && <span className="block text-sm text-white/85">🗓 {a.when}</span>}
         {a.where && <span className="block text-sm text-white/85">📍 {a.where}</span>}
         <Link href={`/activities/${slug}`} onClick={(e) => e.stopPropagation()} className="mt-2 flex h-11 items-center justify-center gap-2 rounded-full bg-[#d4b07a] text-sm font-bold">View Activity →</Link>
       </span>

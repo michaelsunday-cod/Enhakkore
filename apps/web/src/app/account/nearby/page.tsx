@@ -218,7 +218,7 @@ export default function NearbyPage() {
                 ['notify', 'Nearby notifications', 'Get a notification when members come near. The lock-screen text never names anyone.'],
                 ['sharedInterestAlerts', 'Shared-interest alerts', 'Say when someone nearby shares your interests.'],
                 ['showPhoto', 'Show my photo', 'Members nearby see your profile photo.'],
-                ['showUsername', 'Show my username', 'Members nearby see @username and can open your profile.'],
+                ['showUsername', 'Show my username', 'Members nearby see your username and can open your profile.'],
                 ['showInterests', 'Show my interests', 'Members nearby see your interests (still follows your profile privacy).'],
                 ['invisible', 'Invisible Mode', 'Keep your settings but disappear: nobody sees you and you see nobody.'],
               ] as const).map(([key, text, body]) => (

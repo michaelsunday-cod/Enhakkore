@@ -1,3 +1,4 @@
+import { plainNames } from './names';
 import { askEmailConfirm } from './emailGate';
 import { askReauth, heldReauthToken } from './reauth';
 
@@ -149,7 +150,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
     );
   }
 
-  return payload as T;
+  return plainNames(payload) as T;
 }
 
 function safeParse(text: string): unknown {

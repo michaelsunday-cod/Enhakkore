@@ -217,7 +217,7 @@ export function Bubble({ mine, author, authorName, avatar, time, children, onTap
         onKeyDown={(event) => onTap && (event.key === 'Enter' || event.key === ' ') && onTap()}
         // Press and hold (or right-click) opens the message's options too.
         onContextMenu={onTap ? (event) => { event.preventDefault(); onTap(); } : undefined}
-        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug md:max-w-[62%] ${selected ? 'ring-2 ring-[#d4b07a] ring-offset-2 ring-offset-transparent ' : ''}select-none ${tone === 'announcement' ? 'bg-[#f6ecd6] text-[#0b0e16]' : mine ? 'rounded-br-md bg-[#fbf6ec] text-[#111521]' : 'rounded-bl-md bg-white text-[#111521]'}`}
+        className={`own-symbols relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug md:max-w-[62%] ${selected ? 'ring-2 ring-[#d4b07a] ring-offset-2 ring-offset-transparent ' : ''}select-none ${tone === 'announcement' ? 'bg-[#f6ecd6] text-[#0b0e16]' : mine ? 'rounded-br-md bg-[#fbf6ec] text-[#111521]' : 'rounded-bl-md bg-white text-[#111521]'}`}
       >
         {author && !mine && (onAuthorTap ? (
           <button type="button" onClick={(event) => { event.stopPropagation(); onAuthorTap(); }} className="mb-0.5 block text-left text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#b38a52' }}>{author}</button>

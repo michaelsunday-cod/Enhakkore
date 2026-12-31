@@ -28,6 +28,9 @@ import './themes.css';
 /** The site's typeface, Latin letters, asked for with the page itself so text appears in it at once (see fonts.css). */
 const PRELOADED_FONTS = ['/fonts/schibsted-grotesk/schibsted-grotesk-latin.woff2'];
 
+/** Only an icon the owner has set shows on browser tabs: the default setting still names the retired E mark, and no favicon stands in for it (owner's instruction). */
+const ownTabIcon = (saved: string) => (saved && !/\/favicon-32\.png$/.test(saved) ? [{ url: saved }] : undefined);
+
 /** Title, description and icon come from the control centre (Settings → Brand and SEO). */
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getSite();
@@ -43,7 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: settings.brand.name,
       images: [{ url: settings.homepage.hero.imageUrl }],
     },
-    icons: { icon: [{ url: settings.brand.faviconUrl }], apple: '/brand/refined/enhakkore-icon-180.png' },
+    icons: { icon: ownTabIcon(settings.brand.faviconUrl), apple: '/brand/refined/enhakkore-icon-180.png' },
   };
 }
 

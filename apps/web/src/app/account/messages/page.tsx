@@ -170,7 +170,7 @@ export default function MessagesPage() {
                   <Avatar name={item.member.name} src={item.member.avatarUrl} size="md" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="truncate font-semibold">{item.member.username ? `@${item.member.username}` : item.member.name}</span>
+                      <span className="truncate font-semibold">{item.member.username ? item.member.username : item.member.name}</span>
                       <span className="shrink-0 text-xs text-ink-muted">{when(item.updatedAt)}</span>
                     </span>
                     <span className="flex items-center justify-between gap-2">
@@ -203,7 +203,7 @@ export default function MessagesPage() {
                 <li key={person.id}>
                   <button type="button" onClick={() => start(person.id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-sand">
                     <Avatar name={person.name} src={person.avatarUrl} size="sm" />
-                    <span className="font-semibold">{person.username ? `@${person.username}` : person.name}</span>
+                    <span className="font-semibold">{person.username ? person.username : person.name}</span>
                   </button>
                 </li>
               ))}
@@ -239,7 +239,7 @@ function FriendRequests({ onAccepted }: { onAccepted: () => void }) {
         {(rows ?? []).map((r) => (
           <li key={r.id} className="flex items-center gap-3 py-2">
             <Avatar name={r.member.name} src={r.member.avatarUrl} size="md" />
-            <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.member.name}</span>{r.member.username && <span className="block truncate text-xs text-ink-muted">@{r.member.username}</span>}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.member.name}</span>{r.member.username && <span className="block truncate text-xs text-ink-muted">{r.member.username}</span>}</span>
             <button type="button" onClick={() => void respond(r.id, true, r.member.name)} className="inline-flex min-h-9 items-center rounded-full bg-acacia-700 px-3 text-xs font-bold text-white">Accept</button>
             <button type="button" onClick={() => void respond(r.id, false, r.member.name)} className="inline-flex min-h-9 items-center rounded-full border border-line px-3 text-xs font-semibold">Decline</button>
           </li>

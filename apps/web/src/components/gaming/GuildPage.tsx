@@ -72,7 +72,7 @@ function RecruitPanel({ slug, name, isGuild, code, invited, recruiting, isLeader
     if (navigator.share) await navigator.share({ title: name, text, url }).catch(() => undefined);
     else await navigator.clipboard.writeText(url).then(() => setNote('Link copied.')).catch(() => setNote(url));
   };
-  const tabs = [{ key: 'link', label: '🔗 Invite link' }, { key: 'add', label: '➕ Add players' }, { key: 'invited', label: `✉️ Invited (${invited.length})` }] as const;
+  const tabs = [{ key: 'link', label: '🔗 Invite link' }, { key: 'add', label: '➕ Add players' }, { key: 'invited', label: `✉ Invited (${invited.length})` }] as const;
   return (
     <section id="recruit" className={`${PANEL} scroll-mt-24 p-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -109,7 +109,7 @@ function RecruitPanel({ slug, name, isGuild, code, invited, recruiting, isLeader
       {tab === 'add' && (
         <form onSubmit={(e) => { e.preventDefault(); const term = q.trim().replace(/^@/, ''); if (term.length >= 2) void add({ username: term.toLowerCase() }); }} className="mt-3 grid gap-2">
           <label className="grid gap-1 text-sm font-semibold text-white">Enhakkore username, name, or in-game name / ID
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="@username or player ID" autoComplete="off" className={FIELD} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="username or player ID" autoComplete="off" className={FIELD} />
           </label>
           {found === null ? <p className="text-xs text-white/55">Type at least 2 letters. Players get an invitation and join in one tap; nobody is added without accepting.</p> : found.length === 0 ? <p className="text-sm text-white/65">No member found. Press Enter to invite by exact username, or share the invite link.</p> : (
             <ul className="grid gap-1.5">
@@ -340,7 +340,7 @@ function ChallengePanel({ slug, gameName, modes, matches, onSent }: { slug: stri
               <input type="datetime-local" value={form.proposedAt} onChange={(e) => setForm({ ...form, proposedAt: e.target.value })} className={FIELD} aria-label="Proposed time" />
               <input value={form.message} maxLength={300} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Message (optional)" className={FIELD} aria-label="Message" />
             </div>
-            <button type="button" onClick={async () => { setMsg(null); try { const r = await api.post<{ id: string }>('/gaming/challenges', { kind: 'GUILD', homeGuild: slug, awayGuild: target.slug, mode: form.mode, proposedAt: form.proposedAt ? new Date(form.proposedAt).toISOString() : '', message: form.message }); window.location.href = `/experiences/gaming/matches/${r.id}`; onSent(); } catch (caught) { setMsg(caught instanceof ApiError ? caught.message : 'The challenge could not be sent.'); } }} className={`${GOLD_BTN} justify-self-start`}>⚔️ Send challenge</button>
+            <button type="button" onClick={async () => { setMsg(null); try { const r = await api.post<{ id: string }>('/gaming/challenges', { kind: 'GUILD', homeGuild: slug, awayGuild: target.slug, mode: form.mode, proposedAt: form.proposedAt ? new Date(form.proposedAt).toISOString() : '', message: form.message }); window.location.href = `/experiences/gaming/matches/${r.id}`; onSent(); } catch (caught) { setMsg(caught instanceof ApiError ? caught.message : 'The challenge could not be sent.'); } }} className={`${GOLD_BTN} justify-self-start`}>⚔ Send challenge</button>
           </div>
         )}
         {msg && <p role="alert" className="text-sm text-[#ecd9ae]">{msg}</p>}

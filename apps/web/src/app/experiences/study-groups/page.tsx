@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { lineIcon } from '@/lib/lineIcon';
 import Link from 'next/link';
 import type { CommunityCard } from '@/components/home/types';
 import { PublicShell } from '@/components/layout/PublicShell';
@@ -28,7 +29,7 @@ function CourseCommunities({ data, q }: { data: Courses | null; q?: string }) {
         {data.sectors.map((s, i) => (
           <details key={s.label} open={!!q || i === 0} className="group rounded-2xl border border-line bg-white">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-bold text-ink">
-              <span aria-hidden>{s.icon}</span><span className="flex-1">{s.label}</span><span className="text-xs font-semibold text-ink-muted">{s.items.length} course{s.items.length === 1 ? '' : 's'}</span><span aria-hidden className="text-ink-muted transition group-open:rotate-90">›</span>
+              <span aria-hidden>{lineIcon(s.icon)}</span><span className="flex-1">{s.label}</span><span className="text-xs font-semibold text-ink-muted">{s.items.length} course{s.items.length === 1 ? '' : 's'}</span><span aria-hidden className="text-ink-muted transition group-open:rotate-90">›</span>
             </summary>
             <ul className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:grid-cols-3">
               {s.items.map((c) => (

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { lineIcon } from '@/lib/lineIcon';
 import Link from 'next/link';
 import { TOURNAMENT_FORMAT_LABELS, formatInZone } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
@@ -83,10 +84,10 @@ interface Hub {
 
 /** Everything else in the hub, as small links (the three main tiles come first). */
 const MORE = [
-  { href: '/experiences/gaming/guilds', label: '🛡️ Guilds' },
-  { href: '/experiences/gaming/match-finder', label: '⚔️ Match Finder' },
+  { href: '/experiences/gaming/guilds', label: '🛡 Guilds' },
+  { href: '/experiences/gaming/match-finder', label: '⚔ Match Finder' },
   { href: '/experiences/gaming/sessions', label: '🎮 Sessions' },
-  { href: '/experiences/gaming/games', label: '🕹️ All games' },
+  { href: '/experiences/gaming/games', label: '🕹 All games' },
   { href: '/experiences/gaming/nearby', label: '📍 Nearby' },
   { href: '/experiences/gaming/groups', label: 'Squads & teams' },
   { href: '/account/gaming', label: '🪪 My gaming profile' },
@@ -115,9 +116,9 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
 
   return (
     <PublicShell>
-      <div className={`${HUB_BG} text-white`}>
+      <div className={`bleed-x ${HUB_BG} text-white`}>
         {/* Hero: gaming artwork, the promise, and the two ways in. */}
-        <section className="relative isolate overflow-hidden">
+        <section className="bleed-art relative isolate overflow-hidden">
           <SmartImage src={settings.gaming.heroImage} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%] opacity-60" />
           <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_85%_20%,rgba(212,176,122,.28),transparent_60%),linear-gradient(to_top,#07090f,rgba(5,6,13,.55)_55%,rgba(5,6,13,.2))] md:bg-[radial-gradient(70%_80%_at_80%_30%,rgba(212,176,122,.28),transparent_60%),linear-gradient(to_right,#05060d_10%,rgba(5,6,13,.6)_55%,transparent)]" />
           <div className="shell relative flex min-h-[min(30rem,70svh)] flex-col justify-end py-8 md:min-h-[30rem] md:justify-center md:py-16">
@@ -147,9 +148,9 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
               { href: '/experiences/gaming/leaderboards', icon: '📊', title: 'Leaderboard', note: 'Verified results only', tone: 'from-zone-pink/25' },
             ].map((a) => (
               <li key={a.href}>
-                {locked ? <LockedTile icon={a.icon} title={a.title} members={unlock!.members} threshold={unlock!.threshold} /> : (
+                {locked ? <LockedTile icon={lineIcon(a.icon)} title={a.title} members={unlock!.members} threshold={unlock!.threshold} /> : (
                   <Link href={a.href} className={`flex h-full min-h-[6.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br ${a.tone} to-zone-panel p-3 transition hover:-translate-y-0.5 hover:border-zone-cyan/60`}>
-                    <span className="text-2xl" aria-hidden>{a.icon}</span>
+                    <span className="text-2xl" aria-hidden>{lineIcon(a.icon)}</span>
                     <span><span className="block text-sm font-bold leading-tight">{a.title}</span><span className="block text-[0.6875rem] text-white/60">{a.note}</span></span>
                   </Link>
                 )}

@@ -6,6 +6,7 @@
  * segmented choices, switches, a scrolling day strip and phone-photo shrinking.
  */
 import { useEffect, useMemo, useRef } from 'react';
+import { centreInRow } from '@/lib/centreInRow';
 
 const SHEET_KEYFRAMES = '@keyframes hbUp{from{transform:translateY(100%)}to{transform:none}}@keyframes hbIn{from{opacity:0}to{opacity:1}}@keyframes hbSide{from{transform:translateX(100%)}to{transform:none}}';
 
@@ -152,7 +153,7 @@ export function DayStrip({ value, onPick, from, label }: { value: string; onPick
     return Array.from({ length: 45 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
   }, [from]);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, []);
+  useEffect(() => { centreInRow(ref.current, ref.current?.querySelector<HTMLElement>('[aria-pressed="true"]')); }, []);
   return (
     <div ref={ref} className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1" role="group" aria-label={label}>
       {days.map((d, i) => {

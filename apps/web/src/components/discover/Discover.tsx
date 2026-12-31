@@ -89,7 +89,7 @@ export function OpportunityCard({ card, saved, onSave, onJoin, wide = false }: {
       </Link>
       {onSave && SAVE_TYPE[card.type] && (
         <button type="button" onClick={() => onSave(card)} aria-pressed={saved} aria-label={saved ? `Remove ${card.title} from your wishlist` : `Save ${card.title} to your wishlist`} className="absolute right-2.5 top-2.5 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#07090f]/60 text-lg backdrop-blur hover:bg-[#07090f]/80">
-          <span className={saved ? 'text-[#b42318]' : 'text-white'}>{saved ? '♥' : '♡'}</span>
+          <span className={saved ? 'text-[var(--like-on-image)]' : 'text-white'}>{saved ? '♥' : '♡'}</span>
         </button>
       )}
       <div className="-mt-12 relative flex flex-1 flex-col gap-1 p-3.5 pt-0">

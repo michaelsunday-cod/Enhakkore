@@ -78,10 +78,10 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
   return (
     <PublicShell>
       <section className="relative">
-        <div className="relative h-[38svh] min-h-[15rem] overflow-hidden bg-acacia-700 md:h-[66vh] md:min-h-[340px]">
+        <div className="bleed-art relative h-[38svh] min-h-[15rem] overflow-hidden bg-acacia-700 md:h-[66vh] md:min-h-[340px]">
           <SmartImage src={trip.heroImage} alt="" fill priority sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-acacia-900/40 to-transparent md:from-acacia-900/90 md:via-acacia-900/25" />
-          <a href="/travel" aria-label="Back to Travel" className="absolute left-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur md:hidden">
+          <a href="/travel" aria-label="Back to Travel" className="absolute left-[calc(1rem+var(--cutout-left))] top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur md:hidden">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
           </a>
           <div className="shell absolute inset-x-0 bottom-0 hidden pb-10 text-white md:block">
@@ -111,7 +111,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
           {stageLabel && <span className="rounded-full bg-[#fbf6ec] px-2.5 py-0.5 text-xs font-bold text-warning">{stageLabel}</span>}
         </div>
         <ul className="mt-3 space-y-1.5 text-[0.9375rem] text-ink-soft">
-          {upcoming[0] && <li className="flex gap-2"><span aria-hidden>📅</span>{tripDates(upcoming[0].startDate, upcoming[0].endDate)} <span className="text-ink-muted">({trip.durationDays} days{trip.durationNights ? ` / ${trip.durationNights} nights` : ''})</span></li>}
+          {upcoming[0] && <li className="flex gap-2"><span aria-hidden>📅</span>{tripDates(upcoming[0].startDate, upcoming[0].endDate)} <span className="text-ink-muted">({trip.durationDays} day{trip.durationDays === 1 ? '' : 's'}{trip.durationNights ? ` / ${trip.durationNights} night${trip.durationNights === 1 ? '' : 's'}` : ''})</span></li>}
           {trip.destinationLabel && <li className="flex gap-2"><span aria-hidden>📍</span>{trip.destinationLabel}</li>}
           {upcoming[0] && <li className="flex gap-2"><span aria-hidden>👥</span>{upcoming[0].seatsLeft} of {upcoming[0].capacity} places left</li>}
           {!trip.isPast && <li className="flex gap-2 text-lg font-bold text-ink"><span aria-hidden>💳</span>{formatMoney({ amount: upcoming[0]?.price ?? trip.basePrice, currency: trip.currency })} <span className="self-end text-xs font-normal text-ink-muted">/ person</span></li>}

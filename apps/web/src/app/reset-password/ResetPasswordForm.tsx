@@ -147,7 +147,7 @@ export function ResetPasswordForm() {
         <ButtonLink href="/forgot-password" size="lg" full className="mt-8">
           Request a new link
         </ButtonLink>
-        <Link href="/signin" className="mt-4 inline-block text-[0.875rem] font-semibold text-acacia-700 hover:underline">
+        <Link href="/signin" className="tap mt-4 inline-block text-[0.875rem] font-semibold text-acacia-700 hover:underline">
           Back to sign in
         </Link>
       </div>

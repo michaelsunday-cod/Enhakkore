@@ -161,7 +161,7 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
             <li key={member.id}>
               <Link href={`/members/${member.id}`} className="flex items-center gap-2 text-sm">
                 <Avatar name={member.name} src={member.avatarUrl} size="xs" />
-                <span className="font-semibold text-ink">{member.username ? `@${member.username}` : member.name.split(' ')[0]}</span>
+                <span className="font-semibold text-ink">{member.username ? member.username : member.name.split(' ')[0]}</span>
                 {member.role === 'MODERATOR' && <span className="text-xs text-clay-600">moderator</span>}
                 {member.city && <span className="text-xs text-ink-muted">{member.city}</span>}
               </Link>

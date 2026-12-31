@@ -102,7 +102,7 @@
   /* --- Type -------------------------------------------------------------- */
   --color-cream: #f7f4ee;
   --color-cream-deep: #ebe5da;
-  --font-sans: var(--font-schibsted), 'Schibsted Grotesk', -apple-system,
+  --font-sans: 'Enhakkore Line Symbols', var(--font-schibsted), 'Schibsted Grotesk', -apple-system,
     BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   /* Display sizes carry negative tracking; body stays at normal for reading. */
@@ -1009,12 +1009,12 @@ html[data-intro='off'] .enh-intro { display: none; }
    In the dark theme it sits on a light plate, so the wordmark stays readable (S4-2 F5). */
 .logo-plate { display: inline-flex; }
 :root[data-theme='dark'] .logo-plate {
-  /* "white" as a word: the theme step (postcss/theme-roles.cjs) leaves it alone, so the plate stays light. */
-  background: white; border-radius: var(--plate-radius, 1rem); padding: var(--plate-pad, 0.75rem 1rem);
+  /* #fffffe, not white: the theme step (postcss/theme-roles.cjs) leaves this one alone, so the plate stays light. */
+  background: #fffffe; border-radius: var(--plate-radius, 1rem); padding: var(--plate-pad, 0.75rem 1rem);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light'], [data-theme='dark']) .logo-plate {
-    background: white; border-radius: var(--plate-radius, 1rem); padding: var(--plate-pad, 0.75rem 1rem);
+    background: #fffffe; border-radius: var(--plate-radius, 1rem); padding: var(--plate-pad, 0.75rem 1rem);
   }
 }
 
@@ -1027,3 +1027,67 @@ html[data-intro='off'] .enh-intro { display: none; }
 
 /* Ticks, radios and sliders the browser draws: the theme's ink, not the browser's blue. */
 :where(input[type='radio'], input[type='checkbox'], input[type='range'], progress) { accent-color: var(--t-ink, #07090f); }
+
+/* --- iPhone and other touch screens --------------------------------------- */
+
+/* Safari zooms the whole page in when a text box smaller than 16px is touched, and does not zoom back out.
+   Unlayered, so it wins over the size utilities; boxes written larger on purpose keep their size. */
+@media (pointer: coarse) {
+  :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):not(.text-lg, .text-xl, .text-2xl, .text-3xl, [class*='text-[1.']) {
+    font-size: 1rem;
+  }
+}
+
+/* iPhone draws date and time boxes with a width of its own, which runs off the screen. */
+@supports (-webkit-touch-callout: none) {
+  :is(input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month']) {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+  ::-webkit-date-and-time-value { text-align: left; }
+}
+
+/* A phone on its side: nothing sits under the camera cut-out or the rounded corners. */
+@media (orientation: landscape) and (pointer: coarse) {
+  body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  /* A bar's colour runs to both edges; what is on it stays clear of the camera. */
+  .fixed.inset-x-0 { border-inline: 0 solid transparent; border-left-width: env(safe-area-inset-left); border-right-width: env(safe-area-inset-right); }
+  /* The page's frame reaches the edges as well, or it would cut those grounds short. */
+  .page-shell { width: auto; max-width: none; margin-left: calc(-1 * env(safe-area-inset-left)); margin-right: calc(-1 * env(safe-area-inset-right)); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  /* A page or photo with its own ground runs to both edges too. */
+  .bleed-x, header.sticky.top-0, .band, .site-footer, .hero-top { margin-left: calc(-1 * env(safe-area-inset-left)); margin-right: calc(-1 * env(safe-area-inset-right)); width: auto; }
+  .bleed-x, header.sticky.top-0, .band, .site-footer { border-inline: 0 solid transparent; border-left-width: env(safe-area-inset-left); border-right-width: env(safe-area-inset-right); background-origin: border-box; }
+  /* Where a photo fills the ground itself: its own room at the sides, not a border, so the photo is not held in. */
+  .bleed-art { margin-left: calc(-1 * env(safe-area-inset-left)); margin-right: calc(-1 * env(safe-area-inset-right)); padding-left: calc(env(safe-area-inset-left) + var(--side, 0px)); padding-right: calc(env(safe-area-inset-right) + var(--side, 0px)); }
+  .bleed-art > .shell.absolute { left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
+  .hero-top > header, .hero-top > .hero-words { left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
+}
+
+/* What members write, react with or pick keeps its own colours; only the site's own icons are drawn as lines. */
+.own-symbols, input, textarea {
+  font-family: var(--font-schibsted), 'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* A small link or button keeps its look, but a finger gets the full 44px Apple asks for. */
+@media (pointer: coarse) {
+  .tap { position: relative; }
+  .tap::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+}
+
+/* The notch side of a phone held sideways, for things placed by script. */
+:root { --cutout-left: env(safe-area-inset-left, 0px); --cutout-right: env(safe-area-inset-right, 0px); }
+
+/* A phone held sideways: the photo and its heading fit above the bottom bar. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero-top { height: calc(100svh - 3.75rem - env(safe-area-inset-bottom, 0px)); min-height: 0; }
+  .hero-top .hero-words { bottom: 3.25rem; }
+  .hero-top .hero-words h2 { max-width: none; font-size: 1.9rem; }
+  .hero-top .hero-words h2 > span { display: inline; margin-inline-start: 0.28em; }
+}
+
+/* A liked or saved heart is pink in every theme, the same pinks as the app (packages/design-tokens/src/themes.ts). */
+:root { --like: #d81b60; --like-on-image: #ff4f81; }
+:root[data-theme='dark'] { --like: #ff6b98; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light'], [data-theme='dark']) { --like: #ff6b98; } }

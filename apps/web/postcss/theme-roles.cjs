@@ -85,6 +85,8 @@ const NAMED = {
   '#1f8f3a': 'pitch', '#0b1d12': 'pitch', '#0c3a1b': 'pitch',
   // WhatsApp's own green.
   '#25d366': 'keep',
+  // White that stays white: the plate under a dark logo picture in dark mode (.logo-plate).
+  '#fffffe': 'keep',
 };
 
 /** The role of one colour in one kind of place, and the ground it makes there. Null: leave it alone. */

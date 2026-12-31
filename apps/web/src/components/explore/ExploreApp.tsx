@@ -286,7 +286,7 @@ function SaveHeart({ type, id, title }: { type: string; id: string; title: strin
   const [busy, setBusy] = useState(false);
   useEffect(() => { const f = () => tick((n) => n + 1); savedState.listeners.add(f); return () => { savedState.listeners.delete(f); }; }, []);
   const on = savedState.ids.has(key);
-  const icon = <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden><path d="M16 28c7-4.733 14-10 14-17a6.98 6.98 0 0 0-7-7c-1.8 0-3.58.68-4.95 2.05L16 8.1l-2.05-2.05a6.98 6.98 0 0 0-9.9 0A6.98 6.98 0 0 0 2 11c0 7 7 12.267 14 17z" fill={on ? '#b42318' : 'rgba(0,0,0,0.25)'} stroke="#fff" strokeWidth="2.5" /></svg>;
+  const icon = <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden><path d="M16 28c7-4.733 14-10 14-17a6.98 6.98 0 0 0-7-7c-1.8 0-3.58.68-4.95 2.05L16 8.1l-2.05-2.05a6.98 6.98 0 0 0-9.9 0A6.98 6.98 0 0 0 2 11c0 7 7 12.267 14 17z" fill={on ? 'var(--like-on-image)' : 'rgba(0,0,0,0.25)'} stroke="#fff" strokeWidth="2.5" /></svg>;
   const cls = 'absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center';
   if (status !== 'authenticated') return <Link href="/signin" aria-label={`Sign in to save ${title}`} className={cls}>{icon}</Link>;
   return (

@@ -106,13 +106,13 @@ function InviteSheet({ subjectType, subjectId, title, onClose }: { subjectType: 
               <p className="mt-1 text-sm text-ink-muted"><Link href="/signin" className="font-semibold text-acacia-700 underline">Sign in</Link> to invite members by username.</p>
             ) : (
               <>
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search @username" aria-label="Search members by username" className="field mt-2 w-full" />
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search username" aria-label="Search members by username" className="field mt-2 w-full" />
                 {found.length > 0 && (
                   <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
                     {found.map((person) => (
                       <li key={person.username}>
                         <button type="button" onClick={() => { setChosen((list) => (list.includes(person.username) ? list : [...list, person.username])); setQuery(''); }} className="flex min-h-11 w-full items-center justify-between px-3 text-left text-sm">
-                          <span>@{person.username} <span className="text-ink-muted">· {person.firstName}</span></span><span aria-hidden>＋</span>
+                          <span>{person.username} <span className="text-ink-muted">· {person.firstName}</span></span><span aria-hidden>＋</span>
                         </button>
                       </li>
                     ))}

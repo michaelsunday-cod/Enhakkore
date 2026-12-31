@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { lineIcon } from '@/lib/lineIcon';
 import type { ReactNode } from 'react';
 import { COUNTRIES, EXPERIENCE_CATEGORIES } from '@enhakkore/shared';
 import { AutoSubmit } from './AutoSubmit';
@@ -33,12 +34,12 @@ export const SECTION_PATH: Record<string, string> = { SPORTS: 'sports', ENTERTAI
 
 /** A small picture for every subcategory, so tiles read at a glance. */
 export const SUB_ICON: Record<string, string> = {
-  Football: '⚽', 'Running & Jogging': '🏃', 'Jogging and Running': '🏃', Basketball: '🏀', Tennis: '🎾', Volleyball: '🏐', Cycling: '🚴', Swimming: '🏊', 'Gym & Fitness': '🏋️', 'Gym and Fitness': '🏋️', 'Hiking & Outdoors': '🥾', 'Other Sports': '🏅', 'Roller Skating': '🛼',
+  Football: '⚽', 'Running & Jogging': '🏃', 'Jogging and Running': '🏃', Basketball: '🏀', Tennis: '🎾', Volleyball: '🏐', Cycling: '🚴', Swimming: '🏊', 'Gym & Fitness': '🏋', 'Gym and Fitness': '🏋', 'Hiking & Outdoors': '🥾', 'Other Sports': '🏅', 'Roller Skating': '🛼',
   'Health Courses': '🩺', 'Business Courses': '📊', 'Movies & Cinema': '🎬', 'Anime & Manga': '🍥', 'Animation & Cartoons': '🧸', 'Music & Live Shows': '🎤', 'Comedy & Theatre': '🎭', 'Esports & Spectator Entertainment': '🎮', 'Live Performance & Shows': '🎪', 'TV & Digital Entertainment': '📺',
-  'Painting & Drawing': '🎨', Photography: '📷', 'Music Making': '🎸', Dance: '💃', 'Crafts & Design': '🧵', 'Writing & Poetry': '✍️', 'Theatre & Acting': '🎭', Exhibitions: '🖼️',
-  'Study Groups': '📚', Languages: '🗣️', 'Tech & Coding': '💻', 'Business & Careers': '💼', Workshops: '🛠️', 'Book Clubs': '📖', 'Talks & Seminars': '🎙️',
-  'Awards & Recognition': '🏆', 'Government & Official': '🏛️', 'Tourism & Travel Events': '🌴', 'Private & Social Events': '🎉', 'Corporate & Business': '💼', 'Sports Events': '🏟️', 'Motorsport & Rallies': '🏁', 'Culture & Lifestyle': '🎎',
-  'House Parties': '🏠', 'Club Nights': '🎧', 'Rooftop Parties': '🌆', Lounges: '🍸', Brunches: '🥂', 'Social Meetups': '👥', 'Pool Parties': '🏊', 'Beach Parties': '🏖️', 'Birthday Parties': '🎂', 'Game Nights': '🎲', 'Karaoke Nights': '🎤', 'Boat Parties': '🛥️',
+  'Painting & Drawing': '🎨', Photography: '📷', 'Music Making': '🎸', Dance: '💃', 'Crafts & Design': '🧵', 'Writing & Poetry': '✍', 'Theatre & Acting': '🎭', Exhibitions: '🖼',
+  'Study Groups': '📚', Languages: '🗣', 'Tech & Coding': '💻', 'Business & Careers': '💼', Workshops: '🛠', 'Book Clubs': '📖', 'Talks & Seminars': '🎙',
+  'Awards & Recognition': '🏆', 'Government & Official': '🏛', 'Tourism & Travel Events': '🌴', 'Private & Social Events': '🎉', 'Corporate & Business': '💼', 'Sports Events': '🏟', 'Motorsport & Rallies': '🏁', 'Culture & Lifestyle': '🎎',
+  'House Parties': '🏠', 'Club Nights': '🎧', 'Rooftop Parties': '🌆', Lounges: '🍸', Brunches: '🥂', 'Social Meetups': '👥', 'Pool Parties': '🏊', 'Beach Parties': '🏖', 'Birthday Parties': '🎂', 'Game Nights': '🎲', 'Karaoke Nights': '🎤', 'Boat Parties': '🛥',
 };
 
 export function when(iso: string | null) {
@@ -226,7 +227,7 @@ export function DiscoverMore({ items }: { items: { href: string; title: string; 
         {items.map((i) => (
           <li key={i.href}>
             <Link href={i.href} className={`flex min-h-[4.5rem] items-center gap-3 rounded-2xl p-4 ${i.tone}`}>
-              <span aria-hidden className="text-2xl">{i.icon}</span>
+              <span aria-hidden className="text-2xl">{lineIcon(i.icon)}</span>
               <span className="min-w-0 flex-1"><span className="block font-bold text-[#0b0e16]">{i.title}</span><span className="block text-[0.8125rem] text-[#232838]">{i.body}</span></span>
               <span aria-hidden className="text-lg text-[#232838]">›</span>
             </Link>

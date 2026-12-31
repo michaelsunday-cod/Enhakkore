@@ -25,7 +25,7 @@ interface Config { groups: { destination: Dest; label: string; blurb: string; ic
 const TYPE_LABEL: Record<FieldType, string> = { text: 'Short answer', textarea: 'Long answer', number: 'Number', select: 'Pick one', chips: 'Pick one (chips)', list: 'List', toggle: 'Yes / no' };
 const HOSTS_LABEL = { ANYONE: 'Anyone', ORGANISERS: 'Organisers only', STAFF: 'Team only' } as const;
 const MODULE_LABEL: Record<string, string> = { running: 'Running', football: 'Football', basketball: 'Basketball', racket: 'Racket sports', hiking: 'Hiking', cycling: 'Cycling', sports: 'Sports', creative: 'Creative', meetup: 'Meetup', nightlife: 'Nightlife', conference: 'Conference', concert: 'Concert', ceremony: 'Ceremony', exhibition: 'Exhibition', learning: 'Learning', official: 'Official', trip: 'Trip' };
-const ICONS = ['⚡', '🏋️', '⚽', '🏐', '🏓', '🧘', '🎮', '♟️', '🎨', '🎤', '🎶', '📚', '🍽️', '🌙', '🏛️', '🎓', '🫶', '🚐', '🏝️', '⛺'];
+const ICONS = ['⚡', '🏋', '⚽', '🏐', '🏓', '🧘', '🎮', '♟', '🎨', '🎤', '🎶', '📚', '🍽', '🌙', '🏛', '🎓', '🫶', '🚐', '🏝', '⛺'];
 
 const keyFrom = (label: string, taken: string[]) => {
   const base = (label.toLowerCase().replace(/[^a-z0-9]+(.)?/g, (_, c: string | undefined) => (c ? c.toUpperCase() : '')).replace(/^[^a-z]+/, '') || 'question').slice(0, 30);
@@ -184,7 +184,7 @@ function OptionSheet({ option, onClose, onSaved, onError }: { option: Opt; onClo
           <Choices value={s.hosts} onPick={(v) => set('hosts', v as typeof s.hosts)} testId="builder-hosts" options={[
             { key: 'ANYONE', icon: '🙋', title: 'Any member', text: trip ? 'Trips still need a verified travel organiser.' : 'The usual rules still apply (paid or large listings are checked).' },
             { key: 'ORGANISERS', icon: '🪪', title: 'Approved organisers', text: 'Members approved as organisers, verified organisers and the team.' },
-            { key: 'STAFF', icon: '🛡️', title: 'Enhakkore team only', text: 'Only team members allowed to publish this kind.' },
+            { key: 'STAFF', icon: '🛡', title: 'Enhakkore team only', text: 'Only team members allowed to publish this kind.' },
           ]} />
         </div>}
 

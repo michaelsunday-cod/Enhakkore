@@ -261,9 +261,9 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
       <form onSubmit={(event) => { event.preventDefault(); void ask(text); }} className={`flex gap-2 border-t p-2.5 ${dark ? 'border-white/10' : 'border-line'}`}>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Ask Nia…" aria-label="Ask Nia" className={`h-11 min-w-0 flex-1 rounded-full border px-4 outline-none ${dark ? 'border-white/20 bg-white/10 text-white placeholder:text-white/50 focus:border-[#d4b07a]' : 'border-line focus:border-acacia-600'}`} />
         {config?.voice && (listenSupported ? (
-          <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak to Nia'} className={`h-11 w-11 shrink-0 rounded-full border text-lg ${listening ? 'border-[#b42318] bg-[#b42318]/20' : dark ? 'border-white/20' : 'border-line'}`}>🎙️</button>
+          <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak to Nia'} className={`h-11 w-11 shrink-0 rounded-full border text-lg ${listening ? 'border-[#b42318] bg-[#b42318]/20' : dark ? 'border-white/20' : 'border-line'}`}>🎙</button>
         ) : (
-          <button type="button" onClick={() => setError('Voice input is not available in this browser. Chrome, Edge and Safari support it; you can type instead.')} aria-label="Voice input unavailable" className={`h-11 w-11 shrink-0 rounded-full border text-lg opacity-50 ${dark ? 'border-white/20' : 'border-line'}`}>🎙️</button>
+          <button type="button" onClick={() => setError('Voice input is not available in this browser. Chrome, Edge and Safari support it; you can type instead.')} aria-label="Voice input unavailable" className={`h-11 w-11 shrink-0 rounded-full border text-lg opacity-50 ${dark ? 'border-white/20' : 'border-line'}`}>🎙</button>
         ))}
         <button disabled={busy || !text.trim()} className="h-11 shrink-0 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 disabled:opacity-50">Send</button>
       </form>

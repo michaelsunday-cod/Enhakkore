@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { lineIcon } from '@/lib/lineIcon';
 import Link from 'next/link';
 import { EXPLORE_SECTIONS } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
@@ -130,7 +131,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
                 <Link href={chipHref(active.key)} aria-current={!chosenSub ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-[0.8125rem] font-medium ${!chosenSub ? 'border-[#0b0e16] bg-[#f7f4ee] text-[#0b0e16]' : 'border-transparent text-[#5d6474] hover:bg-[#f7f4ee]'}`}>All {SHORT[active.key]!.toLowerCase()}</Link>
                 {subcategories.map((c) => (
                   <Link key={c.slug} href={`/explore?section=${active.key}&category=${c.slug}`} aria-current={chosenSub?.slug === c.slug ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[0.8125rem] font-medium ${chosenSub?.slug === c.slug ? 'border-[#0b0e16] bg-[#f7f4ee] text-[#0b0e16]' : 'border-transparent text-[#5d6474] hover:bg-[#f7f4ee]'}`}>
-                    {c.icon && <span aria-hidden>{c.icon}</span>}{c.name}
+                    {c.icon && <span aria-hidden>{lineIcon(c.icon)}</span>}{c.name}
                   </Link>
                 ))}
               </ChipRow>

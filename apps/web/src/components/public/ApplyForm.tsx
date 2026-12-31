@@ -122,7 +122,7 @@ export function ApplyForm({ slug, title, departures, currency, tiers, deposit }:
           </div>
         ))}
         {departure && names.length < Math.min(10, departure.seatsLeft) && (
-          <button type="button" onClick={() => setNames((list) => [...list, ''])} className="w-fit text-sm font-semibold text-acacia-600">
+          <button type="button" onClick={() => setNames((list) => [...list, ''])} className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-acacia-600">
             + Add a traveller
           </button>
         )}

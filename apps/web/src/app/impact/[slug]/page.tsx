@@ -26,7 +26,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   return (
     <PublicShell>
       <section className="relative">
-        <div className="relative h-[52vh] min-h-[320px] overflow-hidden bg-acacia-700 md:h-[64vh]">
+        <div className="bleed-art relative h-[52vh] min-h-[320px] overflow-hidden bg-acacia-700 md:h-[64vh]">
           <SmartImage src={project.heroImage} alt={project.title} fill priority sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-acacia-900/90 via-acacia-900/30 to-transparent" />
           <div className="shell absolute inset-x-0 bottom-0 pb-10 text-white">

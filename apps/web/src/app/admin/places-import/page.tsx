@@ -94,7 +94,7 @@ function Importer() {
         <div role="radiogroup" aria-label="What to find" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {kinds.map((k) => {
             const active = form.kind === k.key;
-            const icon = { stays: '🛏️', restaurants: '🍽️', cafes: '☕', bars: '🍸', attractions: '🏛️' }[k.key] ?? '📍';
+            const icon = { stays: '🛏', restaurants: '🍽', cafes: '☕', bars: '🍸', attractions: '🏛' }[k.key] ?? '📍';
             return (
               <button key={k.key} type="button" role="radio" aria-checked={active} onClick={() => setForm({ ...form, kind: k.key })} className={`flex min-h-[5.5rem] flex-col items-start justify-between rounded-2xl border p-3 text-left text-sm transition ${active ? 'border-[#d4b07a] bg-[#07090f] text-white shadow-md' : 'border-line bg-white text-ink hover:border-[#d4b07a]'}`}>
                 <span className="text-2xl" aria-hidden>{icon}</span>

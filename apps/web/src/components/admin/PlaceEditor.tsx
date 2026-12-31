@@ -223,7 +223,7 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
 
       <Panel title="Location">
         <div role="tablist" aria-label="How to give the location" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-[#f7f4ee] p-1 text-sm font-semibold">
-          {([['link', '🔗 Map link'], ['coords', '📍 Coordinates'], ['manual', '✍️ Type it']] as const).map(([k, l]) => (
+          {([['link', '🔗 Map link'], ['coords', '📍 Coordinates'], ['manual', '✍ Type it']] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={where === k} onClick={() => setWhere(k)} className={`min-h-10 rounded-xl px-2 ${where === k ? 'bg-white text-acacia-700 shadow-sm' : 'text-ink-muted'}`}>{l}</button>
           ))}
         </div>

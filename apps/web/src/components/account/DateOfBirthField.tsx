@@ -81,7 +81,7 @@ export function DateOfBirthField({ saved }: { saved: string | null }) {
         {pending ? (
           <span className="rounded-full bg-[#fbf6ec] px-3 py-1 text-xs font-bold text-[#8a6630]" data-testid="dob-pending">Correction under review</span>
         ) : (
-          <button type="button" onClick={() => { setOpen((o) => !o); setError(null); }} aria-expanded={open} className="rounded-full px-3 py-1.5 text-xs font-semibold text-acacia-700 ring-1 ring-acacia-600/40 transition hover:bg-acacia-600 hover:text-white" data-testid="dob-request">
+          <button type="button" onClick={() => { setOpen((o) => !o); setError(null); }} aria-expanded={open} className="tap rounded-full px-3 py-1.5 text-xs font-semibold text-acacia-700 ring-1 ring-acacia-600/40 transition hover:bg-acacia-600 hover:text-white" data-testid="dob-request">
             {open ? 'Cancel' : 'Request a correction'}
           </button>
         )}

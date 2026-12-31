@@ -56,7 +56,7 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
   const current = slides[Math.min(index, count - 1)];
 
   return (
-    <section className="relative isolate h-[min(66svh,33rem)] min-h-[25rem] w-full overflow-hidden bg-[#07090f] md:h-[30rem]" data-testid={testId}>
+    <section className="hero-top relative isolate h-[min(66svh,33rem)] min-h-[25rem] w-full overflow-hidden bg-[#07090f] md:h-[30rem]" data-testid={testId}>
       {slides.map((slide, i) => (
         <span key={slide.src} aria-hidden={i !== index} className={`absolute inset-y-0 left-0 transition-opacity duration-1000 ${slide.shiftRight ? 'w-[140%] md:w-full' : 'w-full'} ${i === index ? 'opacity-100' : 'opacity-0'}`}>
           {/* Resized for the screen and served as AVIF/WebP; the first photo loads before anything else. */}
@@ -82,7 +82,7 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
 
       <AppBar hero brand={brand} title={title} />
 
-      <div className="absolute inset-x-0 bottom-16 mx-auto max-w-5xl px-5">
+      <div className="hero-words absolute inset-x-0 bottom-16 mx-auto max-w-5xl px-5">
         <h2 className="max-w-[18ch] text-[2.45rem] font-extrabold leading-[1.02] tracking-tight text-white drop- sm:text-[3rem]" data-testid="hero-headline">
           {lead}
           <span className="block bg-gradient-to-r from-[#e3c891] via-[#d4b07a] to-[#b38a52] bg-clip-text pr-2 text-transparent">in {place}</span>
@@ -92,9 +92,9 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
       </div>
 
       {count > 1 && (
-        <div className="absolute inset-x-0 bottom-9 flex justify-center gap-2" role="tablist" aria-label="Photos">
+        <div className="absolute inset-x-0 bottom-[1.2rem] flex justify-center" role="tablist" aria-label="Photos">
           {slides.map((slide, i) => (
-            <button key={slide.src} type="button" role="tab" aria-selected={i === index} aria-label={`Photo ${i + 1} of ${count}`} onClick={() => setIndex(i)} className={`h-2.5 rounded-full transition-all ${i === index ? 'w-7 bg-[#d4b07a]' : 'w-2.5 bg-white/85'}`} />
+            <button key={slide.src} type="button" role="tab" aria-selected={i === index} aria-label={`Photo ${i + 1} of ${count}`} onClick={() => setIndex(i)} className="inline-flex h-11 min-w-6 items-center justify-center px-1"><span className={`h-2.5 rounded-full transition-all ${i === index ? 'w-7 bg-[#d4b07a]' : 'w-2.5 bg-white/85'}`} aria-hidden /></button>
           ))}
         </div>
       )}

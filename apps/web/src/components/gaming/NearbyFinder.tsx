@@ -73,7 +73,7 @@ export function NearbyFinder() {
                     <li key={p.id} className="zone-card flex items-center gap-3 p-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/10 font-bold">{p.name.slice(0, 1)}</span>}
-                      <span className="min-w-0 flex-1"><span className="block font-bold">{p.username ? `@${p.username}` : p.name}</span><span className="block text-xs text-white/70">{p.distance}{p.city ? ` · ${p.city}` : ''}</span><span className="block truncate text-xs text-zone-cyan">{p.games.map((g) => g.name).join(' · ')}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block font-bold">{p.username ? p.username : p.name}</span><span className="block text-xs text-white/70">{p.distance}{p.city ? ` · ${p.city}` : ''}</span><span className="block truncate text-xs text-zone-cyan">{p.games.map((g) => g.name).join(' · ')}</span></span>
                       <Link href={`/experiences/gaming/match-finder${p.games[0] ? `?game=${p.games[0].slug}` : ''}`} className="rounded-full bg-zone-cyan px-3 py-2 text-xs font-bold text-zone-bg">Challenge</Link>
                     </li>
                   ))}</ul>

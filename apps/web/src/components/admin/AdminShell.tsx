@@ -41,7 +41,7 @@ export function AdminShell({ title, actions, children, permission, team = false 
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[color:var(--color-cream)] p-6 text-center">
         <p className="font-display text-3xl text-acacia-700">This area is for the Enhakkore team</p>
-        <Link href="/" className="font-semibold text-acacia-600 underline">Back to the website</Link>
+        <Link href="/" className="inline-flex min-h-11 items-center font-semibold text-acacia-600 underline">Back to the website</Link>
       </div>
     );
   }

@@ -39,7 +39,7 @@ export default async function GuildDirectory({ searchParams }: { searchParams: P
   const href = (changes: Record<string, string | undefined>) => `/experiences/gaming/guilds${query({ ...params, ...changes })}`;
   return (
     <PublicShell>
-      <div className={`${HUB_BG} min-h-[70vh] text-white`}>
+      <div className={`bleed-x ${HUB_BG} min-h-[70vh] text-white`}>
         <div className="shell py-6 md:py-10">
           <Link href="/experiences/gaming" className="text-xs font-semibold text-white/70 hover:text-white">← Gaming Hub</Link>
           <div className="mt-1 flex flex-wrap items-end justify-between gap-3">

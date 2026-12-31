@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { lineIcon } from '@/lib/lineIcon';
 import { badgeCount, destinations, moveInRow, springs, type Destination } from '@enhakkore/design-tokens/redesign';
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, cx, type RedesignIcon } from './base';
@@ -104,7 +105,7 @@ export function MainNav({ current, href, counts, label = 'Main' }: { current: De
         const badge = badgeCount(counts?.[d.key]);
         return (
           <Link key={d.key} href={href(d.key)} aria-current={d.key === current ? 'page' : undefined} aria-label={badge ? `${d.label}, ${badge} unread` : undefined}>
-            <span className="en-nav-icon"><Icon name={d.icon} filled={d.key === current} size={24} />{badge && <span className="en-badge en-badge-corner">{badge}</span>}</span>
+            <span className="en-nav-icon"><Icon name={lineIcon(d.icon)} filled={d.key === current} size={24} />{badge && <span className="en-badge en-badge-corner">{badge}</span>}</span>
             <span>{d.label}</span>
             {badge && <span className="en-badge en-nav-count">{badge}</span>}
           </Link>

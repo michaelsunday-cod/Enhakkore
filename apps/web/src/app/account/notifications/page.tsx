@@ -111,9 +111,9 @@ export default function NotificationsPage() {
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="My Notifications">
       <div className="mx-auto max-w-2xl">
-        <div className="grid grid-cols-3 gap-1 rounded-full border border-line bg-white p-1" role="tablist" aria-label="Notifications and activity">
+        <div className="grid grid-cols-[1.5fr_1fr_1fr] gap-1 rounded-full border border-line bg-white p-1" role="tablist" aria-label="Notifications and activity">
           {(['inbox', 'activity', 'settings'] as const).map((key) => (
-            <button key={key} type="button" role="tab" aria-selected={section === key} onClick={() => setSection(key)} className={`min-h-10 rounded-full px-1 py-1 text-sm font-semibold leading-tight [overflow-wrap:anywhere] ${section === key ? 'bg-[#07090f] text-white' : 'text-ink-soft'}`}>
+            <button key={key} type="button" role="tab" aria-selected={section === key} onClick={() => setSection(key)} className={`min-h-10 rounded-full whitespace-nowrap px-1 py-1 text-[0.8125rem] font-semibold leading-tight sm:text-sm ${section === key ? 'bg-[#07090f] text-white' : 'text-ink-soft'}`}>
               {key === 'inbox' ? `Notifications${counts.unread ? ` (${counts.unread})` : ''}` : key === 'activity' ? 'Activity' : 'Settings'}
             </button>
           ))}

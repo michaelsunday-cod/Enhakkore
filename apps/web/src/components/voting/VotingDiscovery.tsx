@@ -109,7 +109,7 @@ function CampaignTile({ c }: { c: CampaignCard }) {
     <Link href={`/voting/${c.slug}`} data-testid="voting-card" className="group block overflow-hidden rounded-2xl border border-[#f7f4ee] bg-white transition active:scale-[0.99]">
       <div className="relative aspect-[16/9] bg-gradient-to-br from-[#111521] to-[#6b4f24]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {c.coverImage ? <img src={c.coverImage} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-5xl">🗳️</span>}
+        {c.coverImage ? <img src={c.coverImage} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-5xl">🗳</span>}
         <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold ${PHASE_STYLE[c.phase]}`}>{PHASE_LABEL[c.phase]}</span>
         {c.featured && <span className="absolute right-2.5 top-2.5 rounded-full bg-[#d4b07a] px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">Featured</span>}
       </div>

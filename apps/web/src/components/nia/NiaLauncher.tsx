@@ -26,8 +26,13 @@ const topReserve = () => (window.innerWidth < 768 ? 72 : 88);
 const readBars = () => [...document.querySelectorAll('[data-action-bar]')].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => Math.round(r.top));
 
 /** On screen, clear of the header, the bottom navigation and (when given) the page's pinned action bars. */
-const clamp = (pos: Pos, barTops: number[] = []): Pos =>
-  placeFloating(pos, { width: window.innerWidth, height: window.innerHeight, size: SIZE, margin: MARGIN, top: topReserve(), bottom: bottomReserve(), barTops });
+const cutout = (side: 'left' | 'right') => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--cutout-${side}`)) || 0;
+const clamp = (pos: Pos, barTops: number[] = []): Pos => {
+  // A phone held sideways has its camera at one side: stay out of that strip.
+  const left = cutout('left');
+  const placed = placeFloating({ x: pos.x - left, y: pos.y }, { width: window.innerWidth - left - cutout('right'), height: window.innerHeight, size: SIZE, margin: MARGIN, top: topReserve(), bottom: bottomReserve(), barTops });
+  return { ...placed, x: placed.x + left };
+};
 /** Default: right-hand side, just above the bottom navigation. */
 const defaultPos = (): Pos => clamp({ x: window.innerWidth - SIZE - MARGIN - (window.innerWidth >= 768 ? 12 : 0), y: window.innerHeight - SIZE - bottomReserve() - 8 });
 

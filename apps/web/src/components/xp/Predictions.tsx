@@ -490,7 +490,7 @@ function HistoryList({ data, result, onResult }: { data: Feed; result: HistoryRe
                 <Link href={`${PRED_BASE}/p/${p.id}`} data-testid="history-row" className="flex items-center gap-3 px-3 py-2.5 active:bg-[#f7f4ee]">
                   <span aria-hidden className="text-lg">{OUTCOME_ICON[p.outcome] ?? '•'}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[0.9rem] font-bold">{p.kind === 'SLIP' ? '🎟️ ' : ''}{p.title}</span>
+                    <span className="block truncate text-[0.9rem] font-bold">{p.kind === 'SLIP' ? '🎟 ' : ''}{p.title}</span>
                     <span className="block truncate text-[0.72rem] text-[#5d6474]">{day(p.settledAt ?? p.publishedAt ?? p.createdAt)}{p.kind === 'SLIP' ? ` · ${p.selections.length || 'Slip'}${p.selections.length ? ` match${p.selections.length === 1 ? '' : 'es'}` : ''}` : match && match !== p.title ? ` · ${match}` : ''}{p.progress.total > 1 ? ` · ${p.progress.won}/${p.progress.total} won` : ''}</span>
                   </span>
                   {p.totalOdds != null && <span className="shrink-0 text-[0.8rem] font-extrabold tabular-nums">{p.totalOdds.toFixed(2)}</span>}
@@ -557,7 +557,7 @@ const TABS = [
   ['chat', 'Chat Community'],
   ['clubs', 'Teams & Clubs'],
 ] as const;
-const TAB_ICON: Record<string, string> = { predictions: '🎯', chat: '💬', clubs: '🛡️' };
+const TAB_ICON: Record<string, string> = { predictions: '🎯', chat: '💬', clubs: '🛡' };
 type HubTab = (typeof TABS)[number][0];
 
 export function PredictionsHub({ leagues, connected }: { leagues: League[]; connected: boolean }) {
@@ -595,7 +595,7 @@ export function PredictionsHub({ leagues, connected }: { leagues: League[]; conn
 
 /* ------------------------------- Teams & Clubs ------------------------------- */
 
-const CLUB_TABS: ['live' | 'fixtures' | 'tables' | 'teams' | 'leagues', string][] = [['live', '🔴 Live'], ['fixtures', '📅 Fixtures & Results'], ['tables', '📊 Tables'], ['teams', '🛡️ Teams'], ['leagues', '🏆 Leagues']];
+const CLUB_TABS: ['live' | 'fixtures' | 'tables' | 'teams' | 'leagues', string][] = [['live', '🔴 Live'], ['fixtures', '📅 Fixtures & Results'], ['tables', '📊 Tables'], ['teams', '🛡 Teams'], ['leagues', '🏆 Leagues']];
 type TeamHit = { id: number; name: string; logo: string; country: string };
 
 /**
@@ -706,7 +706,7 @@ function SlipsSection() {
 
 /* ------------------------------- Feed ------------------------------- */
 
-const FEED_TABS: ['all' | 'live' | 'upcoming' | 'slips' | 'results', string][] = [['all', 'All'], ['live', '🔴 Live'], ['upcoming', 'Upcoming'], ['slips', '🎟️ Bet Slips'], ['results', '📜 History']];
+const FEED_TABS: ['all' | 'live' | 'upcoming' | 'slips' | 'results', string][] = [['all', 'All'], ['live', '🔴 Live'], ['upcoming', 'Upcoming'], ['slips', '🎟 Bet Slips'], ['results', '📜 History']];
 
 
 /** Match cards under a heading per league, in kick-off order. */
@@ -1009,7 +1009,7 @@ export function PredictionMatchPage({ id }: { id: string }) {
   const done = data.selections.filter((s) => !['PENDING', 'POSTPONED'].includes(s.status)).length;
   return (
     <div className="min-h-[100svh] bg-[#f7f4ee] pb-10">
-      <section className="th-bar relative overflow-hidden bg-[#0b1d12] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
+      <section className="bleed-art [--side:1rem] th-bar relative overflow-hidden bg-[#0b1d12] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_115%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#0b1d12_0%,#0c3a1b_100%)]" />
         <div className="relative mx-auto max-w-3xl text-center">
           <p className="text-xs font-semibold text-white/80">{m.league.name ?? 'Football'}{m.league.round ? ` · ${/^\d+$/.test(m.league.round) ? `Round ${m.league.round}` : m.league.round}` : ''}</p>

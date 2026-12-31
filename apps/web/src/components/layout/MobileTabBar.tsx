@@ -29,10 +29,10 @@ function PlaneIcon({ size = 22 }: { size?: number }) {
 }
 
 /** Explore · Experiences · Chats · Travel · Impact · Predictions. Gaming Hub lives in My Account. */
-const TABS: { href: string; label: string; icon: ((p: { size?: number }) => React.ReactNode) | null; chats?: boolean; active: (p: string) => boolean }[] = [
+const TABS: { href: string; label: string; icon: (p: { size?: number }) => React.ReactNode; chats?: boolean; active: (p: string) => boolean }[] = [
   { href: '/', label: 'Explore', icon: Icon.compass, active: (p) => p === '/' || under(p, EXPLORE_PATHS) },
   { href: '/experiences', label: 'Experiences', icon: Icon.pin, active: (p) => p === '/experiences' || p.startsWith('/experiences/places') },
-  { href: '/chats', label: 'Chats', icon: null, chats: true, active: (p) => p.startsWith('/chats') },
+  { href: '/chats', label: 'Chats', icon: ChatsIcon, chats: true, active: (p) => p.startsWith('/chats') },
   { href: '/travel', label: 'Travel', icon: PlaneIcon, active: (p) => under(p, ['/travel', '/trips', '/destinations', '/private-trips']) },
   { href: '/impact', label: 'Impact', icon: Icon.heart, active: (p) => under(p, ['/impact', '/donate']) },
   { href: '/experiences/predictions', label: 'Predictions', icon: TargetIcon, active: (p) => p.startsWith('/experiences/predictions') },
@@ -82,8 +82,8 @@ function ChatsIcon({ size = 24 }: { size?: number }) {
 
 /**
  * The six-button bottom bar: Explore, Experiences, Chats, Travel, Impact, Predictions.
- * Chats looks like the other buttons and turns pink only when it is open,
- * with a pink dot when something new is waiting. My Account stays at the top right, never here. Phones always;
+ * Chats looks like the other buttons, open or not,
+ * with a dot when something new is waiting. My Account stays at the top right, never here. Phones always;
  * larger screens where the page asks for it (`everywhere`).
  */
 export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
@@ -99,22 +99,12 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
         {TABS.map((tab) => {
           const active = tab.active(pathname);
           const TabIcon = tab.icon;
-          if (tab.chats) {
-            return (
-              <li key={tab.href} className="flex items-center justify-center">
-                <Link href={tab.href} onClick={() => haptic()} aria-current={active ? 'page' : undefined} aria-label={dot ? 'Chats, new messages' : 'Chats'} className={cx('relative flex h-[3.75rem] w-full min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[359px]:text-[0.5625rem] sm:text-[0.6875rem]', active ? 'text-[#8a6630]' : 'text-[#232838] hover:text-[#0b0e16]')}>
-                  <span className={cx('relative inline-flex items-center justify-center rounded-full transition', active && 'bg-[#d4b07a] px-2.5 py-0.5 text-[#0b0d14]')}><ChatsIcon size={22} /></span>
-                  <span>Chats</span>
-                  {dot && <span className="absolute right-[calc(50%-1.1rem)] top-2 h-2.5 w-2.5 rounded-full bg-[#d4b07a] ring-2 ring-white" aria-hidden />}
-                </Link>
-              </li>
-            );
-          }
           return (
             <li key={tab.href}>
-              <Link href={tab.href} onClick={() => haptic()} aria-current={active ? 'page' : undefined} className={cx('flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[389px]:text-[0.5625rem] max-[389px]:tracking-tighter sm:text-[0.6875rem]', active ? 'mx-0.5 my-1 h-[3.25rem] rounded-2xl bg-[#f6ecd6] text-[#8a6630]' : 'text-[#232838] hover:text-[#0b0e16]')}>
-                {TabIcon && <TabIcon size={22} />}
+              <Link href={tab.href} onClick={() => haptic()} aria-current={active ? 'page' : undefined} aria-label={tab.chats && dot ? 'Chats, new messages' : undefined} className={cx('relative flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[389px]:text-[0.5625rem] max-[389px]:tracking-tighter sm:text-[0.6875rem]', active ? 'mx-0.5 my-1 h-[3.25rem] rounded-2xl bg-[#f6ecd6] text-[#8a6630]' : 'text-[#232838] hover:text-[#0b0e16]')}>
+                <TabIcon size={22} />
                 <span className="block max-w-full truncate">{tab.label}</span>
+                {tab.chats && dot && <span className="absolute right-[calc(50%-1.1rem)] top-2 h-2.5 w-2.5 rounded-full bg-[#d4b07a] ring-2 ring-white" aria-hidden />}
               </Link>
             </li>
           );

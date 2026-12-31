@@ -59,7 +59,7 @@ export default function RequestsPage() {
                 title={item.title}
                 href={item.href}
                 lines={[
-                  <span>🗓️ Submitted {shortDate(item.submittedAt)}</span>,
+                  <span>🗓 Submitted {shortDate(item.submittedAt)}</span>,
                   item.requestedStart && <span>📅 Requested {dateRange(item.requestedStart, item.requestedEnd)}</span>,
                   item.people ? <span>👥 {item.people} {item.people === 1 ? 'person' : 'people'}</span> : null,
                   item.state === 'PENDING' && item.statusDetail && item.statusDetail !== 'New' && <span className="text-xs text-ink-muted">{item.statusDetail}</span>,

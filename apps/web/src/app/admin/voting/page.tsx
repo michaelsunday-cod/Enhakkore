@@ -29,9 +29,9 @@ type Draft = {
 
 const CATEGORIES = ['Awards', 'Talent', 'Music', 'Sports', 'Beauty & Fashion', 'Business', 'Education', 'Community', 'Film & TV', 'Gaming'];
 const RULES: { key: string; icon: string; title: string; text: string }[] = [
-  { key: 'ONE_PER_ACCOUNT', icon: '☝️', title: 'One vote per account', text: 'Each member picks one candidate for the whole campaign.' },
+  { key: 'ONE_PER_ACCOUNT', icon: '☝', title: 'One vote per account', text: 'Each member picks one candidate for the whole campaign.' },
   { key: 'ONE_PER_CANDIDATE', icon: '✅', title: 'One vote per candidate', text: 'Members can support several candidates, once each.' },
-  { key: 'ALLOWANCE', icon: '🎟️', title: 'A set number of votes', text: 'Members get a number of votes to spend as they like.' },
+  { key: 'ALLOWANCE', icon: '🎟', title: 'A set number of votes', text: 'Members get a number of votes to spend as they like.' },
 ];
 const VIS: { key: string; icon: string; title: string; text: string }[] = [
   { key: 'AFTER_VERIFICATION', icon: '🔒', title: 'After verification', text: 'Totals stay hidden until you verify the count and publish final results.' },
@@ -112,7 +112,7 @@ function Gallery({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
           <button key={r.id} type="button" onClick={() => onOpen(r.id)} data-testid="voting-admin-row" style={{ animation: `vaRise .3s ${i * 0.04}s both ease-out` }} className="overflow-hidden rounded-[22px] bg-white text-left ring-1 ring-black/5 transition hover:-translate-y-0.5 active:scale-[0.99]">
             <div className="relative aspect-[16/8] bg-gradient-to-br from-[#111521] to-[#6b4f24]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {r.coverImage ? <img src={r.coverImage} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-5xl" aria-hidden>🗳️</span>}
+              {r.coverImage ? <img src={r.coverImage} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-5xl" aria-hidden>🗳</span>}
               <span className="absolute left-3 top-3"><Chip status={r.status} /></span>
               {r.featured && <span className="absolute right-3 top-3 rounded-full bg-[#d4b07a] px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">★ Featured</span>}
             </div>
@@ -201,7 +201,7 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
       </button>
 
       <div className="mx-auto max-w-2xl px-5 pt-5">
-        <button type="button" onClick={() => setSheet('category')} className="inline-flex h-8 items-center gap-1 rounded-full bg-[#fbf6ec] px-3 text-[0.76rem] font-bold text-[#8a6630]">🏷️ {d.category} <span aria-hidden>▾</span></button>
+        <button type="button" onClick={() => setSheet('category')} className="inline-flex h-8 items-center gap-1 rounded-full bg-[#fbf6ec] px-3 text-[0.76rem] font-bold text-[#8a6630]">🏷 {d.category} <span aria-hidden>▾</span></button>
         <AutoText refEl={titleRef} value={d.title} onChange={(v) => patch({ title: v })} placeholder="Campaign title" maxLength={160} ariaLabel="Title" testId="voting-admin-title" className={`mt-2 block w-full resize-none bg-transparent text-[1.7rem] font-extrabold leading-tight tracking-tight outline-none placeholder:text-[#d8d0c2] ${INK}`} />
         <div className="mt-1 flex items-start gap-1.5 text-[0.95rem] text-[#5d6474]"><span className="pt-[1px]">by</span>
           <AutoText refEl={orgRef} value={d.organiserName} onChange={(v) => patch({ organiserName: v })} placeholder="Organising institution" maxLength={160} ariaLabel="Organiser" testId="voting-admin-organiser" className={`block w-full resize-none bg-transparent font-semibold outline-none placeholder:text-[#d8d0c2] ${INK}`} />
@@ -209,7 +209,7 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
         <AutoText refEl={sumRef} value={d.summary} onChange={(v) => patch({ summary: v })} placeholder="One line for cards and share previews (optional)" maxLength={300} ariaLabel="Summary" testId="voting-admin-summary" className="mt-3 block w-full resize-none bg-transparent text-[1rem] leading-relaxed text-[#5d6474] outline-none placeholder:text-[#d8d0c2]" />
 
         <ul className="mt-4 divide-y divide-[#f4efe6] border-y border-[#f4efe6]">
-          <Row icon="🗓️" title={`${whenLong(d.openDate, d.openTime)} → ${whenLong(d.closeDate, d.closeTime)}`} sub={days > 0 ? `Open for ${days} day${days === 1 ? '' : 's'}` : 'Closing time must be after opening'} onClick={() => setSheet('when')} testId="voting-admin-row-when" />
+          <Row icon="🗓" title={`${whenLong(d.openDate, d.openTime)} → ${whenLong(d.closeDate, d.closeTime)}`} sub={days > 0 ? `Open for ${days} day${days === 1 ? '' : 's'}` : 'Closing time must be after opening'} onClick={() => setSheet('when')} testId="voting-admin-row-when" />
           <Row icon={rule.icon} title={d.voteRule === 'ALLOWANCE' ? `${d.allowance} votes ${d.allowanceDaily ? 'per day' : 'per member'}` : rule.title} sub={rule.text} onClick={() => setSheet('rule')} testId="voting-admin-row-rule" />
           <Row icon="🪪" title={[d.eligibleCountryId ? `Members in ${cName(d.eligibleCountryId) ?? '…'}` : 'Members anywhere', d.minAge ? `${d.minAge}+` : null].filter(Boolean).join(' · ')} sub="Who can vote — checked by the server" onClick={() => setSheet('who')} testId="voting-admin-row-who" />
           <Row icon={vis.icon} title={`Results: ${vis.title.toLowerCase()}`} sub={vis.text} onClick={() => setSheet('results')} testId="voting-admin-row-results" />
@@ -411,7 +411,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
           {c.status === 'PUBLISHED' && <button type="button" className={pill(false)} onClick={() => status('pause', 'Pause voting? Members cannot vote until you resume.', 'Voting paused.')}>⏸ Pause</button>}
           {c.status === 'PAUSED' && <button type="button" className={pill(false)} onClick={() => status('resume', 'Resume voting?', 'Voting resumed.')}>▶ Resume</button>}
           {c.status === 'PAUSED' && <button type="button" className={pill(false)} onClick={() => status('close', 'Close voting now? This cannot be undone.', 'Voting closed.')}>⏹ Close now</button>}
-          {c.status !== 'DRAFT' && <button type="button" className={pill(false)} data-testid="voting-admin-suspicious" onClick={async () => { try { setSus(await api.get<Suspicious>(`/cc/voting/${id}/suspicious`)); } catch (e) { toast(fail(e), 'bad'); } }}>🛡️ Review activity</button>}
+          {c.status !== 'DRAFT' && <button type="button" className={pill(false)} data-testid="voting-admin-suspicious" onClick={async () => { try { setSus(await api.get<Suspicious>(`/cc/voting/${id}/suspicious`)); } catch (e) { toast(fail(e), 'bad'); } }}>🛡 Review activity</button>}
           {['DRAFT', 'CLOSED'].includes(c.status) && <button type="button" className={pill(false)} onClick={() => status('archive', 'Archive this campaign? It is kept with all its records but hidden.', 'Archived.')}>🗄 Archive</button>}
         </div>
 
@@ -483,7 +483,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
         <Sheet title="Suspicious activity" onClose={() => setSus(null)}>
           <p className="text-[0.8rem] text-[#5d6474]">{sus.note} Nothing is voided automatically.</p>
           <div className="mt-3 rounded-2xl bg-[#fbf9f5] p-3 text-[0.86rem]"><strong>{sus.newAccountVoters}</strong> voter(s) cast their first vote within a day of signing up.</div>
-          {!sus.groups.length && <p className="mt-4 text-center text-[0.9rem] text-[#5d6474]">🛡️ No shared-device clusters found.</p>}
+          {!sus.groups.length && <p className="mt-4 text-center text-[0.9rem] text-[#5d6474]">🛡 No shared-device clusters found.</p>}
           {sus.groups.map((g) => (
             <div key={g.fingerprint} className="mt-3 rounded-2xl p-3 ring-1 ring-[#d4b07a]">
               <p className={`text-[0.9rem] font-bold ${INK}`}>{g.votes} votes · {g.accounts} account{g.accounts === 1 ? '' : 's'}</p>

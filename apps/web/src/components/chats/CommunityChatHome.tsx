@@ -134,7 +134,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
               <p className="py-8 text-center text-sm text-[#5d6474]"><Link href={`/signin?next=/chats/c/${slug}`} className="font-bold text-[#8a6630] underline">Sign in</Link> to see who is in this {kindLabel.toLowerCase()}.</p>
             ) : people === null ? <p className="py-8 text-center text-sm text-[#5d6474]">Loading members…</p> : peopleError ? <p className="py-8 text-center text-sm text-[#5d6474]">{peopleError}</p> : (
               <>
-                {people.length > 8 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members by name or @username" aria-label="Search members" className="mb-2 h-11 w-full rounded-full bg-[#f7f4ee] px-4 text-sm outline-none" />}
+                {people.length > 8 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members by name or username" aria-label="Search members" className="mb-2 h-11 w-full rounded-full bg-[#f7f4ee] px-4 text-sm outline-none" />}
                 <p className="px-1 pb-1 pt-2 text-[0.8125rem] font-semibold text-[#5d6474]">{c.members.toLocaleString()} {c.members === 1 ? 'member' : 'members'}{people.length < c.members ? ' · some keep their profile private' : ''}</p>
                 {!memberList.length ? <p className="py-8 text-center text-sm text-[#5d6474]">No members to show.</p> : (
                   <ul>
@@ -145,7 +145,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
                           {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] font-bold text-white">{p.name.slice(0, 1).toUpperCase()}</span>}
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-bold">{p.name}{p.id === user?.id ? ' (you)' : ''}</span>
-                            <span className="block truncate text-[0.8125rem] text-[#666]">{[p.username ? `@${p.username}` : null, p.city].filter(Boolean).join(' · ') || 'Member'}</span>
+                            <span className="block truncate text-[0.8125rem] text-[#666]">{[p.username ? p.username : null, p.city].filter(Boolean).join(' · ') || 'Member'}</span>
                           </span>
                           {p.role !== 'MEMBER' && <span className="shrink-0 rounded-full bg-[#fbf6ec] px-2.5 py-0.5 text-[0.6875rem] font-bold text-[#8a6630]">{p.role === 'OWNER' ? 'Owner' : p.role === 'ADMIN' ? 'Admin' : 'Moderator'}</span>}
                         </button>

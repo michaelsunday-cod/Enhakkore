@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { lineIcon } from '@/lib/lineIcon';
 import { notFound } from 'next/navigation';
 import { NIGHTLIFE_MAIN } from '@enhakkore/shared';
 import { AppBar } from '@/components/layout/AppBar';
@@ -84,11 +85,11 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
               {[
                 { href: '/experiences/sports/activities', title: 'Activities', body: 'Find & join sports activities', icon: '🏃' },
                 { href: '/experiences/sports/communities', title: 'Communities', body: 'Join official sports communities', icon: '👥' },
-                { href: '/experiences/sports/clubs', title: 'Teams & Clubs', body: 'Verified clubs and supporters', icon: '🛡️' },
+                { href: '/experiences/sports/clubs', title: 'Teams & Clubs', body: 'Verified clubs and supporters', icon: '🛡' },
               ].map((e) => (
                 <li key={e.href}>
                   <Link href={e.href} className="flex h-full min-h-[7.5rem] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#1a6340] to-[#1a6340] p-2.5 text-white min-[380px]:p-3 sm:p-4">
-                    <span aria-hidden className="text-2xl">{e.icon}</span>
+                    <span aria-hidden className="text-2xl">{lineIcon(e.icon)}</span>
                     <span><span className="block text-[0.875rem] font-extrabold leading-tight min-[380px]:text-[0.98rem]">{e.title}</span><span className="mt-0.5 block text-[0.72rem] leading-snug text-white/80">{e.body}</span></span>
                   </Link>
                 </li>

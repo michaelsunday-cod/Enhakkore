@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { lineIcon } from '@/lib/lineIcon';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { TZ_INSTITUTIONS } from '@enhakkore/shared';
@@ -243,7 +244,7 @@ export function CreateChooser({ type }: { type?: string }) {
         {options.map((o) => (
           <li key={o.key}>
             <Link href={o.href} className={`flex h-full min-h-[7rem] gap-3 rounded-2xl bg-gradient-to-br ${o.tone} p-4 text-white ${type === o.key ? 'ring-4 ring-[#0b0e16]/30' : ''}`}>
-              <span aria-hidden className="text-3xl">{o.icon}</span>
+              <span aria-hidden className="text-3xl">{lineIcon(o.icon)}</span>
               <span><span className="block text-lg font-extrabold">{o.title}</span><span className="block text-sm text-white/90">{o.body}</span></span>
             </Link>
           </li>
@@ -277,7 +278,7 @@ export function GroupLookEditor({ slug, cover, logo, onSaved }: { slug: string; 
   const [l, setL] = useState<string[]>(logo ? [logo] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className={SECONDARY}>🖼️ Cover & logo</button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className={SECONDARY}>🖼 Cover & logo</button>;
   return (
     <div className="w-full rounded-2xl border border-[#e9e4da] bg-white p-3">
       <div className="grid grid-cols-2 gap-3">

@@ -59,7 +59,7 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
           {(c.schedule || c.meetingPoint || c.subject) && (
             <div className="grid gap-2 rounded-2xl border border-line bg-white p-5 text-sm">
               {c.subject && <p><span className="text-ink-muted">Subject</span> · <strong>{c.subject}</strong>{c.topic ? ` — ${c.topic}` : ''}{c.institution ? ` · ${c.institution}` : ''}</p>}
-              {c.schedule && <p><span aria-hidden>🗓️</span> <strong>{c.schedule}</strong></p>}
+              {c.schedule && <p><span aria-hidden>🗓</span> <strong>{c.schedule}</strong></p>}
               {c.meetingPoint && (
                 <p><span aria-hidden>📍</span> {c.meetingPoint}{c.meetingVerified === false && <span className="ml-2 rounded-full bg-[#f6ecd6] px-2 py-0.5 text-[0.6875rem] font-bold text-[#6b4f24]">To be confirmed by the team</span>}</p>
               )}

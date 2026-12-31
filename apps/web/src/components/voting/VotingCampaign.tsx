@@ -98,7 +98,7 @@ export function VotingCampaign({ slug, initial }: { slug: string; initial: Campa
     <div data-testid="voting-campaign">
       <div className="relative aspect-[16/9] max-h-[52svh] w-full overflow-hidden bg-gradient-to-br from-[#111521] to-[#6b4f24]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {c.coverImage ? <img src={c.coverImage} alt="" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-7xl">🗳️</span>}
+        {c.coverImage ? <img src={c.coverImage} alt="" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-7xl">🗳</span>}
         <span className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/25" aria-hidden />
       </div>
       <div className="relative mx-auto -mt-6 max-w-3xl rounded-t-3xl bg-white px-4 pb-28 pt-5 text-[#111521] sm:px-8">

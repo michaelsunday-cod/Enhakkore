@@ -69,6 +69,10 @@ export function DashboardShell({
   const contextLabel =
     user.role === 'ADMIN' ? 'Admin console' : user.role === 'ORGANIZER' ? organizer?.companyName ?? 'Operator' : 'My account';
 
+  // On a phone the bar already carries the page's name, so it is not repeated below; a long one is still written out in full.
+  const namedInBar = !!title && title.length <= 26 && pathname !== '/account';
+  const BarName = namedInBar ? 'h1' : 'p';
+
   return (
     <div className="min-h-screen bg-sand/40">
       {/* Phones: a compact dark bar — back, the page's name, sign out. */}
@@ -77,7 +81,7 @@ export function DashboardShell({
           <Link href={pathname === '/account' ? '/' : '/account'} aria-label={pathname === '/account' ? 'Home' : 'Back to my account'} className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
           </Link>
-          <p className="truncate text-center text-[0.9375rem] font-bold">{pathname === '/account' ? 'My account' : title ?? nav.find((item) => (item.exact ? pathname === item.href : pathname.startsWith(item.href)))?.label ?? contextLabel}</p>
+          <BarName className="truncate text-center text-[0.9375rem] font-bold">{pathname === '/account' ? 'My account' : title ?? nav.find((item) => (item.exact ? pathname === item.href : pathname.startsWith(item.href)))?.label ?? contextLabel}</BarName>
           <button type="button" onClick={signOut} className="-mr-2 inline-flex h-11 items-center justify-end text-xs font-semibold text-[#f97066]">Sign out</button>
         </div>
       </header>
@@ -139,8 +143,8 @@ export function DashboardShell({
 
       <main id="main" className={cx(wide ? 'mx-auto w-full max-w-[96rem] px-5 md:px-8' : 'shell', 'py-5 md:py-10')}>
         {(title || action) && (
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-            {title && <h1 className="min-w-0 text-[2rem] font-bold leading-[1.08] tracking-[-0.02em] [overflow-wrap:anywhere] md:text-h1">{title}</h1>}
+          <div className={cx('mb-5 flex-wrap items-end justify-between gap-4 md:mb-8 md:flex', namedInBar && !action ? 'hidden' : 'flex')}>
+            {title && <h1 className={cx(namedInBar && 'max-md:hidden', 'min-w-0 text-[2rem] font-bold leading-[1.08] tracking-[-0.02em] [overflow-wrap:anywhere] md:text-h1')}>{title}</h1>}
             {action}
           </div>
         )}

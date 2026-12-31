@@ -16,10 +16,10 @@ import { HeroTop, pagePhoto, type HeroSlide } from '@/components/layout/HeroTop'
  */
 
 const SECTIONS = [
-  { key: 'FOOD', label: 'Restaurants & Cuisine', short: 'Restaurants', icon: '🍽️' },
-  { key: 'STAYS', label: 'Hotels & Stays', short: 'Hotels', icon: '🛏️' },
-  { key: 'VENUES', label: 'Venues & Spaces', short: 'Venues', icon: '🏛️' },
-  { key: 'ATTRACTIONS', label: 'Places & Attractions', short: 'Attractions', icon: '🗺️' },
+  { key: 'FOOD', label: 'Restaurants & Cuisine', short: 'Restaurants', icon: '🍽' },
+  { key: 'STAYS', label: 'Hotels & Stays', short: 'Hotels', icon: '🛏' },
+  { key: 'VENUES', label: 'Venues & Spaces', short: 'Venues', icon: '🏛' },
+  { key: 'ATTRACTIONS', label: 'Places & Attractions', short: 'Attractions', icon: '🗺' },
 ] as const;
 
 interface PlaceCard { id: string; slug: string; name: string; summary: string | null; image: string | null; href: string; category: string | null; where: string; sponsored: boolean; submittedByBusiness: boolean; visitedAt: string | null }

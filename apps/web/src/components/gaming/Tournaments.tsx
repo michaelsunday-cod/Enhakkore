@@ -356,7 +356,7 @@ export function InviteFriendsToTournament({ slug }: { slug: string }) {
   return (
     <div className="rounded-2xl border border-line bg-white p-4 text-sm">
       {!open ? (
-        <button type="button" onClick={() => { setOpen(true); api.get<{ friends: NonNullable<typeof friends> }>('/social/friends').then((d) => setFriends(d.friends)).catch(() => setFriends([])); }} className="font-semibold text-acacia-700 underline">Invite game friends</button>
+        <button type="button" onClick={() => { setOpen(true); api.get<{ friends: NonNullable<typeof friends> }>('/social/friends').then((d) => setFriends(d.friends)).catch(() => setFriends([])); }} className="tap font-semibold text-acacia-700 underline">Invite game friends</button>
       ) : (
         <>
           <p className="font-semibold">Invite game friends</p>
@@ -365,7 +365,7 @@ export function InviteFriendsToTournament({ slug }: { slug: string }) {
               {friends.map((row) => (
                 <label key={row.member.id} className={`chip cursor-pointer ${chosen.includes(row.member.id) ? 'chip-active' : ''}`}>
                   <input type="checkbox" className="sr-only" checked={chosen.includes(row.member.id)} onChange={() => setChosen((list) => (list.includes(row.member.id) ? list.filter((id) => id !== row.member.id) : [...list, row.member.id]))} />
-                  {row.member.username ? `@${row.member.username}` : row.member.name}
+                  {row.member.username ? row.member.username : row.member.name}
                 </label>
               ))}
             </div>

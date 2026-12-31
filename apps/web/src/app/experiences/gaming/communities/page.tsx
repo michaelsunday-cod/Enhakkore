@@ -18,7 +18,7 @@ export default async function GamingCommunitiesPage({ searchParams }: { searchPa
   const games = hub?.games ?? [];
   return (
     <PublicShell>
-      <div className={`${HUB_BG} min-h-[70vh] text-white`}>
+      <div className={`bleed-x ${HUB_BG} min-h-[70vh] text-white`}>
         <div className="shell py-6 md:py-10">
           <Link href="/experiences/gaming" className="text-xs font-semibold text-white/70 hover:text-white">← Gaming Hub</Link>
           <h1 className="mt-1 font-display text-[clamp(1.9rem,7vw,3rem)] uppercase leading-none tracking-wide [overflow-wrap:anywhere]">Gaming Communities</h1>

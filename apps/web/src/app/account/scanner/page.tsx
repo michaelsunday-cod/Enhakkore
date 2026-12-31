@@ -281,7 +281,7 @@ export default function ScannerPage() {
           {last && (
             <div className={`rounded-2xl p-5 ${TONE[last.result] ?? 'bg-sand'}`} role="status" aria-live="assertive">
               <p className="text-2xl font-bold">{SCAN_RESULT_LABELS[last.result] ?? last.result}{last.provisional ? ' (provisional)' : ''}</p>
-              {last.pass && <p className="mt-1 text-lg">{last.pass.holderName}{last.pass.username ? ` · @${last.pass.username}` : ''} · {last.pass.reference}</p>}
+              {last.pass && <p className="mt-1 text-lg">{last.pass.holderName}{last.pass.username ? ` · ${last.pass.username}` : ''} · {last.pass.reference}</p>}
               {last.result === 'ALREADY_CHECKED_IN' && last.pass?.checkedInAt && <p className="mt-1 text-sm opacity-90">First checked in {passDate(last.pass.checkedInAt)}</p>}
               {last.result === 'REVIEW' && !offline && last.pass && (
                 <div className="mt-3">
@@ -296,13 +296,13 @@ export default function ScannerPage() {
             <div className="rounded-2xl border border-line bg-white p-4">
               <p className="text-sm font-semibold text-ink">Find someone on the list</p>
               <div className="mt-2 flex gap-2">
-                <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void lookup(); } }} placeholder="Name, @username or reference" className="field w-full" aria-label="Search attendees" />
+                <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void lookup(); } }} placeholder="Name, username or reference" className="field w-full" aria-label="Search attendees" />
                 <button type="button" onClick={lookup} className="h-12 rounded-full border border-line px-4 font-semibold">Search</button>
               </div>
               <ul className="mt-3 divide-y divide-line">
                 {found.map((pass) => (
                   <li key={pass.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span><strong>{pass.holderName}</strong>{pass.username ? ` · @${pass.username}` : ''}<span className="block text-xs text-ink-muted">{pass.reference} · {pass.status.replace('_', ' ').toLowerCase()}</span></span>
+                    <span><strong>{pass.holderName}</strong>{pass.username ? ` · ${pass.username}` : ''}<span className="block text-xs text-ink-muted">{pass.reference} · {pass.status.replace('_', ' ').toLowerCase()}</span></span>
                     {pass.status === 'VALID' && <button type="button" onClick={() => manual(pass)} className="h-10 rounded-full bg-acacia-700 px-4 text-xs font-bold text-white">Check in</button>}
                   </li>
                 ))}

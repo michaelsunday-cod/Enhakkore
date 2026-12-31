@@ -119,8 +119,7 @@ export default function ProfilePage() {
         <label id="username" className="grid scroll-mt-24 gap-1 text-sm font-semibold text-ink-soft">
           Username
           <span className="flex items-center rounded-xl border border-line bg-white focus-within:ring-2 focus-within:ring-acacia-500">
-            <span className="pl-3 text-ink-faint">@</span>
-            <input value={username} onChange={(event) => setUsername(event.target.value.replace(/\s/g, '').toLowerCase())} maxLength={20} className="h-12 w-full rounded-xl bg-transparent px-1 font-normal outline-none" aria-describedby="username-hint" />
+            <input value={username} onChange={(event) => setUsername(event.target.value.replace(/\s/g, '').toLowerCase())} maxLength={20} className="h-12 w-full rounded-xl bg-transparent px-3 font-normal outline-none" aria-describedby="username-hint" />
           </span>
           <span id="username-hint" className={`text-xs font-normal ${check && !check.ok ? 'text-[#b42318]' : 'text-ink-muted'}`}>
             {check ? (check.ok ? 'Available.' : check.reason) : 'Shown to other members instead of your phone number or email.'}
@@ -175,7 +174,7 @@ export default function ProfilePage() {
         {message && <p role="status" className={`text-sm ${message.tone === 'ok' ? 'text-acacia-700' : 'text-[#b42318]'}`}>{message.text}</p>}
         <div className="flex flex-wrap items-center gap-3">
           <button disabled={busy} className="h-12 w-fit rounded-full bg-acacia-600 px-8 font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save profile'}</button>
-          {user.username && <Link href={`/u/${user.username}`} className="text-sm font-semibold text-acacia-700 underline">See your public card</Link>}
+          {user.username && <Link href={`/u/${user.username}`} className="tap text-sm font-semibold text-acacia-700 underline">See your public card</Link>}
         </div>
       </form>
     </DashboardShell>

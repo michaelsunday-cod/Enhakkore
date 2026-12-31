@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
+import { lineIcon } from '@/lib/lineIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { EXPERIENCE_CATEGORIES } from '@enhakkore/shared';
 import { SUB_ICON } from '@/components/xp/XpUI';
@@ -17,7 +18,7 @@ interface Main { key: string; label: string; icon: string; cover?: string | null
 const ICON: Record<string, string> = { SPORTS: '🏃', ENTERTAINMENT: '🎬', ARTS: '🎨', LEARNING: '🎓', EVENTS: '📅', NIGHTLIFE: '🍸' };
 const FALLBACK_GAMES = ['eFootball', 'EA SPORTS FC', 'Free Fire', 'PUBG Mobile', 'Call of Duty', 'GTA 6'];
 const TRAVEL = ['Safari', 'Beaches', 'Mountain climbing', 'Weekend trips', 'Road trips', 'Volunteering', 'Community projects'];
-const EXTRA_ICON: Record<string, string> = { Safari: '🦁', Beaches: '🏖️', 'Mountain climbing': '⛰️', 'Weekend trips': '🧳', 'Road trips': '🚙', Volunteering: '🤝', 'Community projects': '🌱' };
+const EXTRA_ICON: Record<string, string> = { Safari: '🦁', Beaches: '🏖', 'Mountain climbing': '⛰', 'Weekend trips': '🧳', 'Road trips': '🚙', Volunteering: '🤝', 'Community projects': '🌱' };
 const MAX = 80;
 /** The interest whose community photo stands for each main category (from /public/xp/interest-covers). */
 const COVER_OF: Record<string, string> = { SPORTS: 'Football', ENTERTAINMENT: 'Movies', ARTS: 'Music', LEARNING: 'Study groups', EVENTS: 'Concerts', NIGHTLIFE: 'Parties' };
@@ -61,7 +62,7 @@ export function InterestsPicker() {
   const mains: Main[] = useMemo(() => [
     ...EXPERIENCE_CATEGORIES.map((c) => ({ key: c.key, label: c.label, icon: ICON[c.key] ?? '✨', cover: covers[COVER_OF[c.key] ?? ''], items: [...c.subcategories] })),
     { key: 'GAMING', label: 'Gaming', icon: '🎮', cover: '/media/gaming/gaming-hero.jpg', items: games },
-    { key: 'TRAVEL', label: 'Travel & Impact', icon: '✈️', cover: '/packages/arusha/napuru-waterfalls.webp', items: TRAVEL },
+    { key: 'TRAVEL', label: 'Travel & Impact', icon: '✈', cover: '/packages/arusha/napuru-waterfalls.webp', items: TRAVEL },
   ], [games, covers]);
 
   const toggle = (name: string) => setChosen((list) => (list.includes(name) ? list.filter((x) => x !== name) : list.length >= MAX ? list : [...list, name]));
@@ -88,7 +89,7 @@ export function InterestsPicker() {
   const sheetAll = sheet ? sheet.items.every((i) => chosen.includes(i)) : false;
 
   return (
-    <div className={`${WELCOME_BG} min-h-[100svh] text-white`}>
+    <div className={`${WELCOME_BG} bleed-x min-h-[100svh] text-white`}>
       <div className="mx-auto w-full max-w-xl px-4 pb-32 pt-[calc(0.5rem+env(safe-area-inset-top))]">
         <div className="grid grid-cols-[2.75rem_1fr_2.75rem] items-center">
           <button type="button" aria-label="Back" onClick={() => router.push(`/welcome${next ? `?next=${encodeURIComponent(next)}` : ''}`)} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white/85 hover:bg-white/10">
@@ -120,7 +121,7 @@ export function InterestsPicker() {
                       <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/5" />
                     </>
                   ) : (
-                    <span aria-hidden className="absolute inset-0 flex items-center justify-center pb-6 text-3xl opacity-90">{m.icon}</span>
+                    <span aria-hidden className="absolute inset-0 flex items-center justify-center pb-6 text-3xl opacity-90">{lineIcon(m.icon)}</span>
                   )}
                   <span className="absolute inset-x-2 bottom-2 text-[0.78rem] font-bold leading-tight">{m.label}</span>
                   {count > 0 && <span className="absolute right-1.5 top-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-[0.7rem] font-extrabold text-[#141414]">{count}</span>}

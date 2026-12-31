@@ -361,16 +361,16 @@ export function GuildRegister() {
           <h2 className="text-lg font-bold">Register your members <span className="text-sm font-normal text-white/60">(optional)</span></h2>
           <p className="text-sm text-white/70">Add the Enhakkore usernames of your guild members. They get an invitation as soon as the guild is approved and join in one tap. You can also do this later: after approval the guild page has an invite link and “Add players”.</p>
           <form onSubmit={(e) => { e.preventDefault(); addMembers(memberInput); }} className="flex gap-2">
-            <input value={memberInput} onChange={(e) => setMemberInput(e.target.value)} onPaste={(e) => { const text = e.clipboardData.getData('text'); if (/[\s,;]/.test(text.trim())) { e.preventDefault(); addMembers(text); } }} placeholder="@username (paste a list to add many)" aria-label="Member username" autoComplete="off" className={FIELD} />
+            <input value={memberInput} onChange={(e) => setMemberInput(e.target.value)} onPaste={(e) => { const text = e.clipboardData.getData('text'); if (/[\s,;]/.test(text.trim())) { e.preventDefault(); addMembers(text); } }} placeholder="username (paste a list to add many)" aria-label="Member username" autoComplete="off" className={FIELD} />
             <button className={GOLD_BTN}>Add</button>
           </form>
           {members.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {members.map((m) => (
                 <li key={m.username} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm ${m.found === false ? 'border-[#b42318]/60 text-[#fdf0ee]' : m.found ? 'border-zone-lime/50' : 'border-white/20'}`}>
-                  <span>@{m.username}</span>
+                  <span>{m.username}</span>
                   <span className="text-xs text-white/60">{m.found === null ? '…' : m.found ? `✓ ${m.name ?? 'found'}` : 'not on Enhakkore yet'}</span>
-                  <button type="button" aria-label={`Remove @${m.username}`} onClick={() => setMembers((list) => list.filter((x) => x.username !== m.username))} className="px-1 text-white/70">✕</button>
+                  <button type="button" aria-label={`Remove ${m.username}`} onClick={() => setMembers((list) => list.filter((x) => x.username !== m.username))} className="px-1 text-white/70">✕</button>
                 </li>
               ))}
             </ul>
@@ -459,7 +459,7 @@ export function MatchFinder() {
             {(games ?? []).map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}
           </Select>
         </label>
-        <label><span className="sr-only">Name or ID</span><input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Game name, ID or @username" className={FIELD} /></label>
+        <label><span className="sr-only">Name or ID</span><input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Game name, ID or username" className={FIELD} /></label>
         <label><span className="sr-only">Country</span><input value={filters.country} onChange={(e) => setFilters({ ...filters, country: e.target.value })} placeholder="Country" className={FIELD} /></label>
         <label><span className="sr-only">City</span><input value={filters.city} onChange={(e) => setFilters({ ...filters, city: e.target.value })} placeholder="City" className={FIELD} /></label>
         <button disabled={!game} className={GOLD_BTN}>Search players</button>
@@ -470,7 +470,7 @@ export function MatchFinder() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {players.map((p) => (
-            <li key={p.id}><GamingCardView card={p} footer={<div className="flex items-center justify-between gap-2"><span className="text-xs text-white/60">📍 {[p.owner?.city, p.owner?.country].filter(Boolean).join(', ') || 'Location not shared'}</span><button type="button" onClick={() => setChallenge(p)} className={GOLD_BTN}>⚔️ Challenge</button></div>} /></li>
+            <li key={p.id}><GamingCardView card={p} footer={<div className="flex items-center justify-between gap-2"><span className="text-xs text-white/60">📍 {[p.owner?.city, p.owner?.country].filter(Boolean).join(', ') || 'Location not shared'}</span><button type="button" onClick={() => setChallenge(p)} className={GOLD_BTN}>⚔ Challenge</button></div>} /></li>
           ))}
         </ul>
       )}
@@ -777,7 +777,7 @@ const CHAT_FILTERS = [
   { key: 'UNREAD', label: 'Unread' },
   { key: 'ARCHIVED', label: 'Archived' },
 ] as const;
-const CHAT_ICON: Record<string, string> = { GUILD: '🛡️', TEAM: '🛡️', TOURNAMENT: '🏆', COMPETITION: '⚔️', COMMUNITY: '👥', MATCH: '🎮', GAMING_TEMP: '⏱️', SESSION: '🕹️', ACTIVITY: '📅' };
+const CHAT_ICON: Record<string, string> = { GUILD: '🛡', TEAM: '🛡', TOURNAMENT: '🏆', COMPETITION: '⚔', COMMUNITY: '👥', MATCH: '🎮', GAMING_TEMP: '⏱', SESSION: '🕹', ACTIVITY: '📅' };
 
 /** Account Centre → Gaming Hub → Chats: every gaming conversation the member can open, in one list. */
 export function GamingChats() {

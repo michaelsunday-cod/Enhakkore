@@ -9,7 +9,7 @@ import { BrandMark, WeavingMark } from '@/components/brand/BrandMark';
  */
 export function NightAuthShell({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
   return (
-    <div className="brand-ground th-dark min-h-[100svh]">
+    <div className="bleed-x brand-ground th-dark min-h-[100svh]">
       <div className="mx-auto flex min-h-[100svh] w-full max-w-6xl flex-col px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-8 lg:px-12">
         <header className="flex items-center justify-between gap-4 px-2">
           <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-[1.0625rem] font-bold tracking-[-0.02em] text-white" aria-label="Enhakkore home"><BrandMark size={26} />Enhakkore</Link>

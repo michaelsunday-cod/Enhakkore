@@ -179,7 +179,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       <ol className="grid grid-cols-4 gap-1" aria-label="Steps">
         {STEPS.map((label, index) => (
           <li key={label}>
-            <button type="button" onClick={() => index < step && setStep(index)} className={`w-full rounded-full px-1 py-1.5 text-[0.6875rem] font-semibold sm:text-xs ${index === step ? 'bg-acacia-700 text-white' : index < step ? 'bg-clay-400/40 text-acacia-700' : 'bg-sand text-ink-muted'}`} aria-current={index === step ? 'step' : undefined}>
+            <button type="button" onClick={() => index < step && setStep(index)} className={`h-full min-h-11 w-full rounded-full px-1 py-1.5 text-[0.6875rem] leading-tight font-semibold sm:text-xs ${index === step ? 'bg-acacia-700 text-white' : index < step ? 'bg-clay-400/40 text-acacia-700' : 'bg-sand text-ink-muted'}`} aria-current={index === step ? 'step' : undefined}>
               {index + 1}. {label}
             </button>
           </li>

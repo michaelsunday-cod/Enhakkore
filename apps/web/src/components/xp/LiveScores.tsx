@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { centreInRow } from '@/lib/centreInRow';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { DEFAULT_SCORE_SPORTS, SCORE_SPORTS } from '@enhakkore/shared';
@@ -294,7 +295,7 @@ export function MatchCentre({ id }: { id: string }) {
   );
   return (
     <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
-      <section className="th-bar relative overflow-hidden bg-[#0b1d12] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
+      <section className="bleed-art [--side:1rem] th-bar relative overflow-hidden bg-[#0b1d12] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#1a6340,#1a6340)]" />
         <div className="relative mx-auto max-w-3xl text-center">
           <Link href={f.league.slug && football ? `${BASE}/${f.league.slug}` : `${BASE}/fixtures`} className="text-xs font-semibold text-white/80">{f.league.name}{f.league.round ? ` · ${f.league.round}` : ''}</Link>
@@ -510,7 +511,7 @@ export function ScoresBoard() {
   }, [sport, date]);
   const { items, flash, goal, connected } = useLiveRoom(date === today ? `live:${sport}` : null, load, { merge: true });
   const stripRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { stripRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, []);
+  useEffect(() => { centreInRow(stripRef.current, stripRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')); }, []);
   const all = items ?? [];
   const top = all.filter((f) => f.league.slug);
   // No game in the top leagues that day: show every league rather than an empty board.

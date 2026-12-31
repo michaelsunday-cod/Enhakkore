@@ -110,7 +110,7 @@ export function Card({
 
 /* ------------------------------- Badge ----------------------------------- */
 
-type BadgeTone = 'neutral' | 'brand' | 'impact' | 'success' | 'warning' | 'danger' | 'dark';
+type BadgeTone = 'neutral' | 'brand' | 'impact' | 'success' | 'warning' | 'danger' | 'dark' | 'light';
 
 const BADGE_TONES: Record<BadgeTone, string> = {
   neutral: 'bg-sand text-ink-soft border-line',
@@ -120,6 +120,8 @@ const BADGE_TONES: Record<BadgeTone, string> = {
   warning: 'bg-[#fbf6ec] text-warning border-[#f6ecd6]',
   danger: 'bg-danger-soft text-danger border-danger/15',
   dark: 'bg-ink text-white border-ink',
+  /** On a photo. */
+  light: 'bg-white text-ink border-white',
 };
 
 export function Badge({

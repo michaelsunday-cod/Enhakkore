@@ -1,6 +1,7 @@
 'use client';
 
 import { liveSearch } from '@enhakkore/design-tokens/redesign';
+import { lineIcon } from '@/lib/lineIcon';
 import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { Dots, Icon, cx, type RedesignIcon } from './base';
 import { IconButton } from './button';
@@ -118,7 +119,7 @@ export function PickField<K extends string>({ label, hint, error, optional, valu
       </Field>
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
         <RowList label={label}>
-          {options.map((o) => <Row key={o.key} icon={o.icon} title={o.label} detail={o.detail} chosen={o.key === value} onPress={() => { onChange(o.key); setOpen(false); }} />)}
+          {options.map((o) => <Row key={o.key} icon={lineIcon(o.icon)} title={o.label} detail={o.detail} chosen={o.key === value} onPress={() => { onChange(o.key); setOpen(false); }} />)}
         </RowList>
       </Sheet>
     </>

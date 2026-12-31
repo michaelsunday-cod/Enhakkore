@@ -34,7 +34,7 @@ function Thumb({ src, icon, className }: { src: string | null; icon: string; cla
   return <span className={`grid shrink-0 place-items-center overflow-hidden ${className}`}>{src && !broken ? <img src={src} alt="" className="h-full w-full object-cover" onError={() => setBroken(true)} /> : icon}</span>;
 }
 
-const KIND = { ACTIVITY: { icon: '⚡', word: 'Activity' }, EVENT: { icon: '🎟️', word: 'Event' }, TRIP: { icon: '✈️', word: 'Trip' } } as const;
+const KIND = { ACTIVITY: { icon: '⚡', word: 'Activity' }, EVENT: { icon: '🎟', word: 'Event' }, TRIP: { icon: '✈', word: 'Trip' } } as const;
 const TABS: { key: Tab; label: string }[] = [
   { key: 'all', label: 'Everything' }, { key: 'listings', label: 'Listings' }, { key: 'reports', label: 'Reports' },
   { key: 'applications', label: 'Organisers' }, { key: 'campaigns', label: 'Voting' }, { key: 'placeReviews', label: 'Place reviews' }, { key: 'history', label: 'History' },
@@ -204,7 +204,7 @@ export default function ReviewQueuePage() {
 
         {d && show('campaigns') && d.campaigns.map((c) => (
           <Link key={c.id} href={c.adminUrl} className="flex items-center gap-3 rounded-[20px] bg-white p-4 ring-1 ring-[#e9e4da] transition hover:shadow-md" data-testid="queue-campaign">
-            <Thumb src={c.image} icon="🗳️" className="h-12 w-12 rounded-2xl bg-[#fbf6ec] text-2xl" />
+            <Thumb src={c.image} icon="🗳" className="h-12 w-12 rounded-2xl bg-[#fbf6ec] text-2xl" />
             <span className="min-w-0 flex-1">
               <span className="block text-[0.7rem] font-bold uppercase tracking-wide text-[#8a6630]">Voting · {c.status.toLowerCase()} · {ago(c.waitingSince)}</span>
               <span className={`block truncate text-[1rem] font-bold ${INK}`}>{c.title}</span>
@@ -237,7 +237,7 @@ export default function ReviewQueuePage() {
   );
 }
 
-const HISTORY_ICON: Record<string, string> = { ACTIVITY: '⚡', EVENT: '🎟️', TRIP: '✈️', REPORT: '🚩', APPLICATION: '🪪' };
+const HISTORY_ICON: Record<string, string> = { ACTIVITY: '⚡', EVENT: '🎟', TRIP: '✈', REPORT: '🚩', APPLICATION: '🪪' };
 
 function History() {
   const h = useCached<{ items: { id: string; actorName: string; entityType: string; summary: string; createdAt: string }[] }>('/cc/moderation/history');

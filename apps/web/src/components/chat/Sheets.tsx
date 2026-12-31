@@ -153,7 +153,7 @@ export function MemberSheet({
   const silencedNow = !!listing?.silenced[member.id];
   const chatAct = (path: string, body: unknown, done: string) => run(() => api.post(`/experience-chats/${listing!.chatId}/members/${member.id}/${path}`, body), done);
   const setRole = (role: 'ADMIN' | 'MODERATOR' | 'MEMBER' | 'REMOVE', done: string) => run(() => api.post(`/community/xp/communities/${community!.slug}/roles`, { userId: member.id, role }), done);
-  const handle = member.username ? `@${member.username}` : null;
+  const handle = member.username ? member.username : null;
   const profileName = member.username ?? rel?.username ?? null;
   const roleLabel = theirRole === 'OWNER' ? 'Owner' : theirRole === 'ADMIN' ? 'Admin' : theirRole === 'MODERATOR' ? 'Moderator' : null;
 
@@ -264,7 +264,7 @@ const EMOJI = ['😀', '😂', '🤣', '😊', '😍', '🥰', '😘', '😎', '
 export function EmojiTray({ open, onPick }: { open: boolean; onPick: (emoji: string) => void }) {
   if (!open) return null;
   return (
-    <div role="listbox" aria-label="Emoji" className="mb-2 grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-2xl bg-white p-2 shadow-[0_6px_24px_-10px_rgba(0,0,0,0.3)] sm:grid-cols-10">
+    <div role="listbox" aria-label="Emoji" className="own-symbols mb-2 grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-2xl bg-white p-2 shadow-[0_6px_24px_-10px_rgba(0,0,0,0.3)] sm:grid-cols-10">
       {EMOJI.map((e) => <button key={e} type="button" role="option" aria-selected={false} onClick={() => onPick(e)} className="h-10 rounded-xl text-[1.4rem] hover:bg-[#f7f4ee]" aria-label={e}>{e}</button>)}
     </div>
   );

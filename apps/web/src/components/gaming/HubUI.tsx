@@ -173,7 +173,7 @@ export function GamingCardView({ card, footer }: { card: GamingCardData; footer?
           {card.photoUrl ? <SmartImage src={card.photoUrl} alt="" fill sizes="80px" className="object-cover" /> : <span aria-hidden className="flex h-full items-center justify-center text-3xl">🎮</span>}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-lg font-bold">{card.owner?.username ? `@${card.owner.username}` : card.owner?.name}</p>
+          <p className="truncate text-lg font-bold">{card.owner?.username ? card.owner.username : card.owner?.name}</p>
           <p className="truncate text-sm text-white/80">{card.gameUsername}</p>
           {card.playerId && <p className="mt-0.5 text-[0.6875rem] text-white/60">{card.playerIdLabel}: <span className="font-mono text-white/85">{card.playerId}</span></p>}
         </div>

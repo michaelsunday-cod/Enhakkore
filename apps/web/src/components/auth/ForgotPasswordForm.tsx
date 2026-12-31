@@ -82,7 +82,7 @@ export function ForgotPasswordForm() {
           <AuthField label="Email" name="email" type="email" inputMode="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} error={fields.email} placeholder="you@example.com" />
           <button type="submit" disabled={busy || !email.trim()} className={AUTH_PRIMARY}>{busy ? 'Sending…' : 'Send code'}</button>
         </form>
-        <p className="mt-5 text-center text-[0.875rem] text-[#5d6474]">Remembered it? <Link href="/signin" className={AUTH_LINK}>Back to sign in</Link></p>
+        <p className="mt-5 text-center text-[0.875rem] text-[#5d6474]">Remembered it? <Link href="/signin" className={`tap ${AUTH_LINK}`}>Back to sign in</Link></p>
       </>
     );
   }

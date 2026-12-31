@@ -27,7 +27,7 @@ export function AppBar({ title, back, actions, transparent = false, brand = fals
         ) : <span className="w-2" />}
         {brand ? (
           // The brand as plain text, so it sits on the photo or the bar with no box behind it.
-          <Link href="/" aria-label="Enhakkore | WSC — Explore" className="flex min-w-0 flex-1 items-center pl-1" data-testid="app-brand">
+          <Link href="/" aria-label="Enhakkore | WSC — Explore" className="flex min-h-11 min-w-0 flex-1 items-center pl-1" data-testid="app-brand">
             <span className={`truncate text-[1.45rem] font-black italic leading-none tracking-tight ${hero || transparent ? 'text-white drop-' : 'text-[#0b0e16]'}`}>
               Enhakkore <span className={hero || transparent ? 'text-white/70' : 'text-[#8a6630]'} aria-hidden>|</span> WSC
             </span>
@@ -46,7 +46,7 @@ export function AppBar({ title, back, actions, transparent = false, brand = fals
         {actions}
         <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className={`relative ${icon}`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
-          {unread > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-[#d4b07a] ring-2 ring-white" aria-hidden />}
+          {unread > 0 && <span className="absolute right-0.5 top-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#b42318] px-1 text-[0.625rem] font-bold text-white" aria-hidden>{unread > 9 ? '9+' : unread}</span>}
         </Link>
         <Link href={status === 'authenticated' ? '/account' : '/signin'} aria-label="My account" className={icon}>
           {user?.avatarUrl ? (

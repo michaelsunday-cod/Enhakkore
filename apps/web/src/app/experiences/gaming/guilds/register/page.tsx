@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Register an existing guild — Gamin
 export default function RegisterGuildPage() {
   return (
     <PublicShell>
-      <div className={`${HUB_BG} min-h-[70vh] text-white`}>
+      <div className={`bleed-x ${HUB_BG} min-h-[70vh] text-white`}>
         <div className="shell max-w-3xl py-6 md:py-10">
           <Link href="/experiences/gaming/guilds" className="text-xs font-semibold text-white/70 hover:text-white">← Guild Directory</Link>
           <h1 className="mt-1 font-display text-[clamp(1.8rem,7vw,2.8rem)] uppercase leading-none tracking-wide">Register an existing guild</h1>

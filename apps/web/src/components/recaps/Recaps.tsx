@@ -154,7 +154,7 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[0.88rem] font-bold text-[#111521]">
-            {recap.author.username ? <Link href={`/u/${recap.author.username}`}>@{recap.author.username}</Link> : recap.author.name}
+            {recap.author.username ? <Link href={`/u/${recap.author.username}`}>{recap.author.username}</Link> : recap.author.name}
             {recap.attended ? <span className="ml-1.5 rounded-full bg-[#eaf5ef] px-1.5 py-0.5 align-middle text-[0.62rem] font-bold text-[#1a6340]" data-testid="recap-attended" title="Attendance verified by check-in or the organiser">✓ Attended</span> : null}
           </p>
           <p className="truncate text-[0.72rem] text-[#5d6474]">{ago(recap.createdAt)}{recap.community ? <> · <Link href={`/experiences/communities/${recap.community.slug}`} className="underline">{recap.community.name}</Link></> : null}</p>
@@ -194,7 +194,7 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
         {recap.caption ? <p className="whitespace-pre-line text-[0.9rem] leading-relaxed text-[#232838]">{recap.caption}</p> : null}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {REACTIONS.map((e) => (
-            <button key={e} type="button" onClick={() => void react(e)} aria-pressed={mine.includes(e)} className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[0.8rem] ${mine.includes(e) ? 'border-[#111521] bg-[#111521]/5 font-bold' : 'border-[#e9e4da]'}`}>
+            <button key={e} type="button" onClick={() => void react(e)} aria-pressed={mine.includes(e)} className={`own-symbols inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[0.8rem] ${mine.includes(e) ? 'border-[#111521] bg-[#111521]/5 font-bold' : 'border-[#e9e4da]'}`}>
               {e}{reactions[e] ? <span className="text-[0.72rem]">{reactions[e]}</span> : null}
             </button>
           ))}
@@ -236,7 +236,7 @@ function Comments({ recapId, via, activitySlug, onCount }: { recapId: string; vi
     <div className="mt-2 border-t border-[#f7f4ee] pt-2" data-testid="recap-comments">
       {list === null ? <p className="text-[0.78rem] text-[#5d6474]">Loading…</p> : list.map((c) => (
         <p key={c.id} className="py-1 text-[0.84rem] text-[#232838]">
-          <strong className="text-[#111521]">{c.author.username ? `@${c.author.username}` : c.author.name}</strong> {c.body}
+          <strong className="text-[#111521]">{c.author.username ? c.author.username : c.author.name}</strong> {c.body}
           {c.canDelete && <button type="button" onClick={() => void remove(c.id)} className="ml-2 text-[0.7rem] text-danger underline">remove</button>}
           {c.canReport && <button type="button" onClick={() => setReporting(c.id)} className="ml-2 text-[0.7rem] text-[#5d6474] underline" data-testid="recap-comment-report">report</button>}
         </p>

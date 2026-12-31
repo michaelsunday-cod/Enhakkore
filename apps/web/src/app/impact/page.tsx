@@ -24,7 +24,7 @@ export default async function ImpactPage() {
   return (
     <PublicShell>
       {/* Hero: a real outreach photograph, WSC, and two clear actions. */}
-      <section className="relative isolate overflow-hidden bg-acacia-900 text-white">
+      <section className="bleed-art relative isolate overflow-hidden bg-acacia-900 text-white">
         <SmartImage src={featured?.heroImage ?? '/impact/mkuranga/cover.webp'} alt="" fill priority sizes="100vw" className="object-cover object-[center_35%]" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#07090f] via-[#07090f]/70 to-[#07090f]/25 md:bg-gradient-to-r md:from-[#07090f]/95 md:via-[#07090f]/60 md:to-transparent" />
         <div className="shell relative flex min-h-[min(32rem,76svh)] flex-col items-center justify-end py-7 text-center md:min-h-[30rem] md:items-start md:justify-center md:py-16 md:text-left">

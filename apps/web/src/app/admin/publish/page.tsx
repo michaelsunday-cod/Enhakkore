@@ -25,11 +25,11 @@ const KINDS: { key: Kind; label: string; icon: string; body: string; permission:
   { key: 'showcase', label: 'Experience / Business Showcase', icon: '🏨', body: 'A restaurant, stay, venue or attraction for Experiences.', permission: 'places.create' },
   { key: 'visit', label: 'Visit / Vlog', icon: '🎬', body: 'Add an Enhakkore visit or video to a place already listed.', permission: 'places.edit' },
   { key: 'activity', label: 'Activity', icon: '🏃', body: 'Something people join — appears in Explore → Activities.', permission: 'activities.create' },
-  { key: 'event', label: 'Event', icon: '🎟️', body: 'An organised event — appears in Explore → Events.', permission: 'events.create' },
+  { key: 'event', label: 'Event', icon: '🎟', body: 'An organised event — appears in Explore → Events.', permission: 'events.create' },
   { key: 'announcement', label: 'Community Announcement', icon: '📣', body: 'Notifies every member and appears in the community chat.', permission: 'communities.edit' },
   { key: 'post', label: 'Community Post', icon: '💬', body: 'A post from the team in a community chat, with photos.', permission: 'communities.edit' },
   { key: 'impact', label: 'Impact / WSC Update', icon: '💛', body: 'An Impact project or WSC update.', permission: 'impact.create' },
-  { key: 'travel', label: 'Travel Update', icon: '✈️', body: 'A trip for the Travel tab.', permission: 'trips.create' },
+  { key: 'travel', label: 'Travel Update', icon: '✈', body: 'A trip for the Travel tab.', permission: 'trips.create' },
   { key: 'predictions', label: 'Predictions', icon: '🎯', body: 'Bet slips and tips, with the existing Predictions rules.', permission: 'predictions.view' },
 ];
 

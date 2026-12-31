@@ -32,7 +32,7 @@ export function DetectedWords({ check, compact = false, testId = 'detected-words
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5" data-testid={testId}>
         <span className="inline-flex items-center gap-1 rounded-full bg-[#fde8e4] px-2.5 py-1 text-[0.72rem] font-bold text-[#9f1d10]">
-          ⚠️ {rows.length} flagged word{rows.length === 1 ? '' : 's'}
+          ⚠ {rows.length} flagged word{rows.length === 1 ? '' : 's'}
         </span>
         {check.categories.map((c) => (
           <span key={c.key} className="rounded-full bg-[#f6ecd6] px-2 py-0.5 text-[0.7rem] font-semibold text-[#6b4f24]" data-testid="detected-category">{c.label}</span>

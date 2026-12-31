@@ -37,7 +37,7 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
   ];
   return (
     <PublicShell>
-      <div className={`${HUB_BG} text-white`}>
+      <div className={`bleed-x ${HUB_BG} text-white`}>
         <section className="relative">
           <GameArt name={game.name} slug={game.slug} coverImage={game.coverImage} className="h-56 md:h-72" />
           <div className="shell relative -mt-24 pb-4">

@@ -21,7 +21,7 @@ interface Detail {
 }
 
 const when = (value: string | null) => (value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : '—');
-const who = (p: Person) => (p.username ? `@${p.username}` : p.name);
+const who = (p: Person) => (p.username ? p.username : p.name);
 const ACTIONS: Record<string, { action: string; label: string; tone: string; confirm?: string }[]> = {
   DRAFT: [{ action: 'publish', label: 'Publish', tone: 'bg-clay-400 text-acacia-700' }, { action: 'cancel', label: 'Delete draft', tone: 'border border-line', confirm: 'Cancel this draft?' }],
   PUBLISHED: [{ action: 'pause', label: 'Pause', tone: 'border border-line' }, { action: 'complete', label: 'Mark completed', tone: 'border border-line', confirm: 'Mark it as completed? Registration closes.' }, { action: 'unpublish', label: 'Unpublish', tone: 'border border-line' }, { action: 'cancel', label: 'Cancel activity', tone: 'border border-danger text-danger', confirm: 'Cancel the whole activity? Everyone registered is told and passes stop working.' }],
@@ -88,9 +88,9 @@ export default function ManageActivityPage() {
           ['👥', 'Participants', () => setTab('PEOPLE')],
           ['📷', 'Check-in', null, '/account/scanner'],
           ['📣', 'Announce', () => setTab('OVERVIEW')],
-          ['✏️', 'Edit', () => { setTab('OVERVIEW'); setPrice(a.price ? moneyInputValue(a.price, a.currency) : ''); setPriceError(null); setEditing(true); }],
-          ['🗓️', 'Schedule', () => setTab('SESSIONS')],
-          ['⬇️', 'Export', exportCsv],
+          ['✏', 'Edit', () => { setTab('OVERVIEW'); setPrice(a.price ? moneyInputValue(a.price, a.currency) : ''); setPriceError(null); setEditing(true); }],
+          ['🗓', 'Schedule', () => setTab('SESSIONS')],
+          ['⬇', 'Export', exportCsv],
         ].map(([icon, label, onClick, href]) => {
           const cls = 'flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-white text-xs font-semibold hover:border-clay-400';
           return href ? <Link key={label as string} href={href as string} className={cls}><span className="text-xl" aria-hidden>{icon as string}</span>{label as string}</Link> : <button key={label as string} type="button" onClick={onClick as () => void} className={cls}><span className="text-xl" aria-hidden>{icon as string}</span>{label as string}</button>;

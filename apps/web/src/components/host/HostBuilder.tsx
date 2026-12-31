@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { lineIcon } from '@/lib/lineIcon';
 import { whereComplete, joinComplete, whereLayout, type WhereField } from '@/lib/hostWhere';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -594,7 +595,7 @@ export function HostBuilder() {
                   <button type="button" data-testid={`host-group-${g.key}`} aria-expanded={single ? undefined : open}
                     onClick={() => (single ? choose(options[0].key) : setGroup(open ? null : g.key))}
                     className="flex min-h-[4.5rem] w-full items-center gap-3.5 py-3 text-left">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#f4efe6] text-[1.4rem]" aria-hidden>{g.icon}</span>
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#f4efe6] text-[1.4rem]" aria-hidden>{lineIcon(g.icon)}</span>
                     <span className="min-w-0 flex-1">
                       <span className={`block text-[1rem] font-semibold ${INK}`}>{g.label}</span>
                       <span className="block truncate text-[0.85rem] text-[#5d6474]">{g.blurb}</span>
@@ -608,7 +609,7 @@ export function HostBuilder() {
                         return (
                           <button key={o.key} type="button" onClick={() => choose(o.key)} data-testid={`host-option-${o.key}`}
                             className={`${pill(false)} gap-1.5 ${!d.allowed ? 'opacity-60' : ''}`} title={!d.allowed ? d.reason : o.blurb}>
-                            <span aria-hidden>{o.icon}</span>{o.label}{!d.allowed && <span aria-hidden> 🔒</span>}
+                            <span aria-hidden>{lineIcon(o.icon)}</span>{o.label}{!d.allowed && <span aria-hidden> 🔒</span>}
                           </button>
                         );
                       })}
@@ -719,9 +720,9 @@ export function HostBuilder() {
 
         {/* Rows */}
         <ul className="mt-5 divide-y divide-[#f4efe6] border-y border-[#f4efe6]">
-          <Row icon="🗓️" title={whenText} empty="Add date & time" sub={whenSub} onClick={() => setSheet(isTrip ? 'trip' : 'when')} testId="host-row-when" />
+          <Row icon="🗓" title={whenText} empty="Add date & time" sub={whenSub} onClick={() => setSheet(isTrip ? 'trip' : 'when')} testId="host-row-when" />
           <Row icon="📍" title={placeText} empty="Add location" sub={f.mode === 'ONLINE' ? 'Link shared with confirmed people' : f.privateLocation ? '🔒 Exact spot for confirmed people' : country?.name ?? 'Choose a country'} onClick={() => setSheet('where')} testId="host-row-where" />
-          <Row icon="🎟️" title={joinText} sub={joinSub} onClick={() => setSheet('join')} testId="host-row-join" />
+          <Row icon="🎟" title={joinText} sub={joinSub} onClick={() => setSheet('join')} testId="host-row-join" />
           <Row icon="👤" title={hostText} sub={hostSub} onClick={() => setSheet('host')} testId="host-row-host" />
           {isTrip && <Row icon="🧭" title={config.destinations.find((d) => d.id === f.tripDestinationId)?.name ?? ''} empty="Choose destination" sub={`${f.tripStyle.charAt(0)}${f.tripStyle.slice(1).toLowerCase()} · ${f.durationDays} days`} onClick={() => setSheet('trip')} testId="host-row-trip" />}
           {longFields.map((fd) => (
@@ -765,7 +766,7 @@ export function HostBuilder() {
         <Sheet title="What is it?" onClose={() => setSheet(null)}>
           <div className="flex flex-wrap gap-2">
             {config.options.filter((o) => groupOf(o) === groupOf(option)).map((o) => (
-              <button key={o.key} type="button" onClick={() => choose(o.key)} className={`${pill(o.key === option.key)} gap-1.5`}><span aria-hidden>{o.icon}</span>{o.label}</button>
+              <button key={o.key} type="button" onClick={() => choose(o.key)} className={`${pill(o.key === option.key)} gap-1.5`}><span aria-hidden>{lineIcon(o.icon)}</span>{o.label}</button>
             ))}
           </div>
           <button type="button" onClick={() => void backToPicker()} className="mt-5 text-[0.88rem] font-semibold text-[#0b0e16] underline">Choose a different category</button>
@@ -1123,10 +1124,10 @@ function WhereSheet({ kind, f, set, patch, isTrip, countries, cities, country, e
                       <span aria-hidden>🕘</span><span className="min-w-0"><span className={`block truncate text-[0.9rem] font-semibold ${INK}`}>{p.venue || p.meetingPoint}</span><span className="block truncate text-[0.75rem] text-[#5d6474]">Used before · {p.cityName}</span></span></button></li>
                   ))}
                   {localCities.map((c) => (
-                    <li key={c.id}><button type="button" onClick={() => { void onCity(c.id, c.name); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>🏙️</span><span className={`text-[0.9rem] font-semibold ${INK}`}>{c.name}</span></button></li>
+                    <li key={c.id}><button type="button" onClick={() => { void onCity(c.id, c.name); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>🏙</span><span className={`text-[0.9rem] font-semibold ${INK}`}>{c.name}</span></button></li>
                   ))}
                   {remoteCities.map((c) => (
-                    <li key={c.value}><button type="button" onClick={() => { void onCity(c.value, c.label); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>🏙️</span><span className="min-w-0"><span className={`block text-[0.9rem] font-semibold ${INK}`}>{c.label}</span>{c.hint && <span className="block text-[0.75rem] text-[#5d6474]">{c.hint}</span>}</span></button></li>
+                    <li key={c.value}><button type="button" onClick={() => { void onCity(c.value, c.label); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>🏙</span><span className="min-w-0"><span className={`block text-[0.9rem] font-semibold ${INK}`}>{c.label}</span>{c.hint && <span className="block text-[0.75rem] text-[#5d6474]">{c.hint}</span>}</span></button></li>
                   ))}
                   {needle.length >= 2 && (
                     <li><button type="button" onClick={() => { set('venue', q.trim()); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>➕</span><span className={`text-[0.9rem] font-semibold ${INK}`}>Use “{q.trim()}” as the venue</span></button></li>
@@ -1259,14 +1260,14 @@ function HostSheet({ f, set, isTrip, errors, onClose }: { f: Form; set: SetForm;
             {f.coHosts.length > 0 && <div className="flex flex-wrap gap-1.5">{f.coHosts.map((u) => <button key={u} type="button" onClick={() => set('coHosts', f.coHosts.filter((x) => x !== u))} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#f4efe6] px-3 text-[0.82rem] font-semibold text-[#0b0e16]" aria-label={`Remove @${u}`}>@{u} <span aria-hidden>✕</span></button>)}</div>}
             {f.coHosts.length < 5 && (
               <>
-                <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim().length >= 2) addCoHost(q); } }} className={input} placeholder="Search by @username" aria-label="Search co-hosts by username" data-testid="host-cohost-search" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim().length >= 2) addCoHost(q); } }} className={input} placeholder="Search by username" aria-label="Search co-hosts by username" data-testid="host-cohost-search" />
                 {found.length > 0 && (
                   <ul className="divide-y divide-[#f4efe6] rounded-xl border border-[#e9e4da]">
                     {found.map((p) => (
                       <li key={p.username}><button type="button" onClick={() => addCoHost(p.username)} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" loading="lazy" /> : <span className="grid h-8 w-8 place-items-center rounded-full bg-[#f4efe6] text-[0.8rem] font-bold text-[#5d6474]">{p.firstName.charAt(0)}</span>}
-                        <span className="min-w-0"><span className={`block text-[0.9rem] font-semibold ${INK}`}>@{p.username}</span><span className="block text-[0.75rem] text-[#5d6474]">{p.firstName}</span></span>
+                        <span className="min-w-0"><span className={`block text-[0.9rem] font-semibold ${INK}`}>{p.username}</span><span className="block text-[0.75rem] text-[#5d6474]">{p.firstName}</span></span>
                       </button></li>
                     ))}
                   </ul>
@@ -1311,8 +1312,8 @@ function AddSheet({ option, noun, isTrip, f, onPick, onClose }: { option: Config
   const icons: Record<string, string> = { list: '☰', number: '#', select: '◉', chips: '◎', toggle: '◐', text: '✎', textarea: '¶' };
   const has = (key: string) => f.added.includes(key) || (f.details[key] !== undefined && f.details[key] !== '' && !(Array.isArray(f.details[key]) && !(f.details[key] as unknown[]).length));
   const general: [string, string, string, boolean][] = [
-    ['media', '🖼️', 'Photos & video', f.gallery.length > 0 || !!f.videoUrl],
-    [isTrip ? 'trip' : 'when', '🗓️', isTrip ? 'Departures' : 'Date & sessions', isTrip ? f.departures.length > 0 : !!f.startDate],
+    ['media', '🖼', 'Photos & video', f.gallery.length > 0 || !!f.videoUrl],
+    [isTrip ? 'trip' : 'when', '🗓', isTrip ? 'Departures' : 'Date & sessions', isTrip ? f.departures.length > 0 : !!f.startDate],
     ['where', '📍', 'Meeting point', !!(f.meetingPoint || f.venue)],
     ...(isTrip ? [] : ([['join', '👥', 'Participant limit', !!f.capacity], ['host', '🤝', 'Co-host', f.coHosts.length > 0]] as [string, string, string, boolean][])),
     ['join', '💳', 'Ticket & payment', f.paid],
@@ -1402,9 +1403,9 @@ function ListingView({ f, option, destination, city, country, startIso, zone, pr
         <h1 className={`mt-1 text-[1.6rem] font-bold leading-tight [overflow-wrap:anywhere] ${INK}`}>{f.title || 'Your title'}</h1>
         <p className="mt-1 text-[0.88rem] text-[#5d6474]">Hosted by {hostName}{f.coHosts.length ? ` with ${f.coHosts.map((u) => `@${u}`).join(', ')}` : ''}</p>
         <ul className="mt-4 grid gap-3 border-y border-[#f4efe6] py-4 text-[0.92rem] text-[#232838]">
-          <li className="flex gap-3"><span aria-hidden>🗓️</span><span>{destination === 'TRAVEL' ? (f.departures.length ? f.departures.map((d) => `${nice(d.startDate)} → ${nice(d.endDate)}`).join(' · ') : 'Dates to come') : startIso ? `${when(startIso, zone)}${sessions > 1 ? ` · ${sessions} sessions` : f.scheduleType === 'ONGOING' ? ' · ongoing' : ''}` : 'Date to come'}</span></li>
+          <li className="flex gap-3"><span aria-hidden>🗓</span><span>{destination === 'TRAVEL' ? (f.departures.length ? f.departures.map((d) => `${nice(d.startDate)} → ${nice(d.endDate)}`).join(' · ') : 'Dates to come') : startIso ? `${when(startIso, zone)}${sessions > 1 ? ` · ${sessions} sessions` : f.scheduleType === 'ONGOING' ? ' · ongoing' : ''}` : 'Date to come'}</span></li>
           <li className="flex gap-3"><span aria-hidden>📍</span><span>{place || 'Location to come'}{f.mode === 'IN_PERSON' && f.privateLocation ? <span className="block text-[0.8rem] text-[#5d6474]">🔒 Exact spot shared once your place is confirmed</span> : null}{f.extraPoints.length > 0 && <span className="block text-[0.8rem] text-[#5d6474]">Also meeting at: {f.extraPoints.join('; ')}</span>}</span></li>
-          <li className="flex gap-3"><span aria-hidden>🎟️</span><span>{priceMinor > 0 ? formatMoney({ amount: priceMinor, currency: f.currency }) : 'Free'}{f.capacity && destination !== 'TRAVEL' ? ` · ${f.capacity} places` : ''}{destination !== 'TRAVEL' && f.joinMode === 'APPROVAL' ? ' · host approves each request' : ''}</span></li>
+          <li className="flex gap-3"><span aria-hidden>🎟</span><span>{priceMinor > 0 ? formatMoney({ amount: priceMinor, currency: f.currency }) : 'Free'}{f.capacity && destination !== 'TRAVEL' ? ` · ${f.capacity} places` : ''}{destination !== 'TRAVEL' && f.joinMode === 'APPROVAL' ? ' · host approves each request' : ''}</span></li>
         </ul>
         {f.description && <p className="mt-4 whitespace-pre-line text-[0.95rem] leading-relaxed text-[#232838]">{f.description}</p>}
         {filled.length > 0 && (

@@ -22,7 +22,7 @@ const PHASE_LABEL = { UPCOMING: 'Upcoming', CURRENT: 'Current', COMPLETED: 'Comp
 const STATUS_LABEL: Record<string, string> = { REGISTRATION_OPEN: 'Registration open', REGISTRATION_CLOSED: 'Registration closed', IN_PROGRESS: 'In progress', COMPLETED: 'Completed', CANCELLED: 'Cancelled', HIDDEN: 'Hidden by the team', SUSPENDED: 'Suspended by the team', DRAFT: 'Draft' };
 
 function name(member: { name: string; username: string | null }) {
-  return member.username ? `@${member.username}` : member.name;
+  return member.username ? member.username : member.name;
 }
 
 /**
@@ -34,10 +34,10 @@ function name(member: { name: string; username: string | null }) {
 type Tab = 'cards' | 'guilds' | 'tournaments' | 'matches' | 'competitions' | 'sessions' | 'friends' | 'more';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'cards', label: '🪪 My Gaming Cards' },
-  { key: 'guilds', label: '🛡️ My Guilds' },
+  { key: 'guilds', label: '🛡 My Guilds' },
   { key: 'tournaments', label: '🏆 My Tournaments' },
-  { key: 'matches', label: '⚔️ My Matches' },
-  { key: 'competitions', label: '🏟️ Guild Competitions' },
+  { key: 'matches', label: '⚔ My Matches' },
+  { key: 'competitions', label: '🏟 Guild Competitions' },
   { key: 'sessions', label: '🎮 My Gaming Sessions' },
   { key: 'friends', label: '👥 Game Friends' },
   { key: 'more', label: '💬 Chats, alerts & history' },

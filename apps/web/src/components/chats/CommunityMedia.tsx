@@ -140,7 +140,7 @@ export function CommunityMedia({ slug, signedIn, member, kindLabel }: { slug: st
           <div className="flex items-center gap-3 px-3 pb-2 pt-[calc(env(safe-area-inset-top)+0.75rem)]" onClick={(e) => e.stopPropagation()}>
             <button type="button" onClick={() => setOpen(null)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-2xl">×</button>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-bold">{shown.author.username ? `@${shown.author.username}` : shown.author.name}</p>
+              <p className="truncate font-bold">{shown.author.username ? shown.author.username : shown.author.name}</p>
               <p className="text-[0.8125rem] text-white/70">{when(shown.createdAt)}</p>
             </div>
             <a href={shown.url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center rounded-full bg-white/10 px-4 text-sm font-bold">Open</a>

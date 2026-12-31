@@ -105,7 +105,7 @@ export function NearbyCardView({ card, onAction, compact = false }: { card: Near
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold text-ink">{card.name}</p>
-          <p className="truncate text-xs text-ink-muted">{card.username ? `@${card.username} · ` : ''}{BAND_LABEL[card.band] ?? 'Nearby'}</p>
+          <p className="truncate text-xs text-ink-muted">{card.username ? `${card.username} · ` : ''}{BAND_LABEL[card.band] ?? 'Nearby'}</p>
         </div>
       </div>
       {card.sharedInterests.length > 0 && <p className="mt-2 text-sm text-ink-soft">You both like {card.sharedInterests.join(', ')}</p>}

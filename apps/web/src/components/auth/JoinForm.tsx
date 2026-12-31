@@ -87,7 +87,7 @@ export function JoinForm() {
           value={form.username}
           onChange={(e) => set('username', e.target.value.replace(/\s/g, '').toLowerCase())}
           error={fields.username ?? (nameCheck && !nameCheck.ok && nameCheck.username === form.username.trim().toLowerCase() ? nameCheck.reason : undefined)}
-          hint={nameCheck?.ok ? `✓ @${nameCheck.username} is available.` : 'Shown to other members instead of your phone number or email.'}
+          hint={nameCheck?.ok ? `✓ ${nameCheck.username} is available.` : 'Shown to other members instead of your phone number or email.'}
           placeholder="e.g. amina_runs"
         />
         <AuthField label="Email" name="email" type="email" inputMode="email" autoComplete="username" required value={form.email} onChange={(e) => set('email', e.target.value)} error={fields.email} placeholder="you@example.com" />

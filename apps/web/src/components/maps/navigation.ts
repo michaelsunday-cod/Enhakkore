@@ -65,14 +65,14 @@ const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 =
 
 /** An arrow for the instruction banner. */
 export function arrow(step: Step | undefined) {
-  if (!step) return '⬆️';
+  if (!step) return '⬆';
   if (step.action === 'arrive') return '🏁';
   if (step.action === 'roundabout' || step.action === 'rotary') return '🔄';
   const d = step.direction ?? '';
-  if (d === 'uturn') return '↩️';
-  if (d.includes('left')) return d.includes('slight') ? '↖️' : '⬅️';
-  if (d.includes('right')) return d.includes('slight') ? '↗️' : '➡️';
-  return '⬆️';
+  if (d === 'uturn') return '↩';
+  if (d.includes('left')) return d.includes('slight') ? '↖' : '⬅';
+  if (d.includes('right')) return d.includes('slight') ? '↗' : '➡';
+  return '⬆';
 }
 
 /** How the page asks the Explore hero globe to start directions. */

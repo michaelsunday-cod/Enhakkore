@@ -254,7 +254,7 @@ export function ChatsInbox() {
   if (status === 'loading') return <div className={`th-bar min-h-[60svh] ${PURPLE}`} />;
   if (status !== 'authenticated') {
     return (
-      <div className={`th-bar min-h-[100svh] ${PURPLE} px-6 py-16 text-center text-white`}>
+      <div className={`bleed-x th-bar min-h-[100svh] ${PURPLE} px-6 py-16 text-center text-white`}>
         <h1 className="text-3xl font-extrabold tracking-tight">Messages</h1>
         <p className="mx-auto mt-2 max-w-sm text-white/75">Sign in to see your personal chats, communities and groups in one place.</p>
         <Link href="/signin?next=/chats" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 font-semibold text-[#0b0d14]">Sign in</Link>
@@ -263,7 +263,7 @@ export function ChatsInbox() {
   }
 
   return (
-    <div className={`th-bar min-h-[100svh] ${PURPLE}`}>
+    <div className={`bleed-x th-bar min-h-[100svh] ${PURPLE}`}>
       <div className="mx-auto max-w-3xl">
         <header className="px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6">
           <div className="flex items-center justify-between gap-2">
@@ -274,7 +274,7 @@ export function ChatsInbox() {
               </Link>
               <Link href="/account/notifications" className={`relative ${ICON}`} aria-label={unreadNotes ? `Notifications, ${unreadNotes} unread` : 'Notifications'}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
-                {unreadNotes > 0 && <span className="absolute right-0.5 top-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#d4b07a] px-1 text-[0.625rem] font-bold text-[#0b0d14]">{unreadNotes > 9 ? '9+' : unreadNotes}</span>}
+                {unreadNotes > 0 && <span className="absolute right-0.5 top-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#b42318] px-1 text-[0.625rem] font-bold text-white">{unreadNotes > 9 ? '9+' : unreadNotes}</span>}
               </Link>
               <Link href="/account" className={ICON} aria-label="My Account">
                 {user?.avatarUrl ? (
@@ -323,7 +323,7 @@ export function ChatsInbox() {
                             {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-lg font-bold text-white">{p.name.slice(0, 1).toUpperCase()}</span>}
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-bold">{p.name}</span>
-                              <span className="block truncate text-[0.8125rem] text-[#666]">{[p.username ? `@${p.username}` : null, [p.city, p.country].filter(Boolean).join(', ') || null].filter(Boolean).join(' · ')}</span>
+                              <span className="block truncate text-[0.8125rem] text-[#666]">{[p.username ? p.username : null, [p.city, p.country].filter(Boolean).join(', ') || null].filter(Boolean).join(' · ')}</span>
                             </span>
                             <span className="shrink-0 rounded-full bg-[#fbf6ec] px-3 py-1.5 text-xs font-bold text-[#8a6630]">View</span>
                           </button>
@@ -337,7 +337,7 @@ export function ChatsInbox() {
               )}
               <Head title="Personal Chats" href="/account/messages" link="New message" />
               {personalRows.length ? <ul>{personalRows.map((r) => <PersonRow key={r.key} r={r} />)}</ul> : (
-                <Empty title={needle ? 'No chats match your search' : 'No personal chats yet'} body="Find people by name or @username in the search box above, add them as friends, and your chats appear here." href="/account/messages" cta="New message" />
+                <Empty title={needle ? 'No chats match your search' : 'No personal chats yet'} body="Find people by name or username in the search box above, add them as friends, and your chats appear here." href="/account/messages" cta="New message" />
               )}
             </section>
           ) : tab === 'activities' ? (
@@ -380,7 +380,7 @@ export function ChatsInbox() {
                       <Thumb image={r.member.avatarUrl} initials={initialsOf(r.member.name)} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[1rem] font-bold">{r.member.name}</span>
-                        <span className="block truncate text-[0.875rem] text-[#5d6474]">{r.member.username ? `@${r.member.username} · ` : ''}wants to be friends</span>
+                        <span className="block truncate text-[0.875rem] text-[#5d6474]">{r.member.username ? `${r.member.username} · ` : ''}wants to be friends</span>
                       </span>
                       <button type="button" disabled={answering === r.id} onClick={() => void answer(r, true)} aria-label={`Accept ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[#0b0d14] disabled:opacity-60">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
@@ -467,7 +467,7 @@ function Head({ title, href, link }: { title: string; href?: string; link?: stri
   return (
     <div className="mb-1 flex items-center justify-between">
       <h2 className="text-[1.15rem] font-extrabold tracking-tight">{title}</h2>
-      {href && link && <Link href={href} className="text-[0.9375rem] font-bold text-[#8a6630]">{link}</Link>}
+      {href && link && <Link href={href} className="tap text-[0.9375rem] font-bold text-[#8a6630]">{link}</Link>}
     </div>
   );
 }
@@ -488,7 +488,7 @@ function PersonRow({ r }: { r: Row }) {
           <span className="flex items-baseline justify-between gap-2">
             <span className="flex min-w-0 items-baseline gap-1.5">
               <span className="truncate text-[1rem] font-bold">{r.title}</span>
-              {r.username && <span className="truncate text-[0.8125rem] text-[#8d93a1]">@{r.username}</span>}
+              {r.username && <span className="truncate text-[0.8125rem] text-[#8d93a1]">{r.username}</span>}
               {r.muted && <span title="Muted" aria-label="Muted" data-testid="muted" className="shrink-0 text-[#8d93a1]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg></span>}
             </span>
             <span className={`shrink-0 text-[0.8125rem] ${r.unread ? 'font-semibold text-[#8a6630]' : 'text-[#8d93a1]'}`}>{when(r.at)}</span>
@@ -510,7 +510,7 @@ function RequestRow({ r, busy, onAct }: { r: Row; busy: boolean; onAct: (action:
       <Link href={r.href} className="flex items-center gap-3">
         <Thumb image={r.image} initials={r.initials} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[1rem] font-bold">{r.title}{r.username && <span className="ml-1.5 text-[0.8125rem] font-normal text-[#8d93a1]">@{r.username}</span>}</span>
+          <span className="block truncate text-[1rem] font-bold">{r.title}{r.username && <span className="ml-1.5 text-[0.8125rem] font-normal text-[#8d93a1]">{r.username}</span>}</span>
           <span className="block truncate text-[0.875rem] text-[#5d6474]">{r.preview}</span>
         </span>
         <span className="shrink-0 text-[0.8125rem] text-[#8d93a1]">{when(r.at)}</span>

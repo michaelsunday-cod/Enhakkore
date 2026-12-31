@@ -13,7 +13,7 @@ import { api } from '@/lib/api';
 
 export interface PickValue { market: string; pick: string; line: string; scope: 'MATCH' | 'HOME' | 'AWAY'; playerName: string; label: string }
 
-export const MARKET_ICON: Record<string, string> = { MATCH_RESULT: '🏆', DOUBLE_CHANCE: '🔀', DRAW_NO_BET: '🤝', HANDICAP: '⚖️', GOALS: '⚽', BTTS: '🥅', CORNERS: '🚩', CARDS: '🟨', FOULS: '🦶', SHOTS: '🎯', SHOTS_ON_TARGET: '🎯', PLAYER_SCORE: '👟', OTHER: '✏️' };
+export const MARKET_ICON: Record<string, string> = { MATCH_RESULT: '🏆', DOUBLE_CHANCE: '🔀', DRAW_NO_BET: '🤝', HANDICAP: '⚖', GOALS: '⚽', BTTS: '🥅', CORNERS: '🚩', CARDS: '🟨', FOULS: '🦶', SHOTS: '🎯', SHOTS_ON_TARGET: '🎯', PLAYER_SCORE: '👟', OTHER: '✏' };
 const SHORT: Record<string, string> = { MATCH_RESULT: '1X2', GOALS: 'Over/Under', BTTS: 'GG/NG', SHOTS_ON_TARGET: 'On target' };
 
 export const defaultLine = (market: string) => {

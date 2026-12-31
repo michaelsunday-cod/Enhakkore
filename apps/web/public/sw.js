@@ -15,7 +15,7 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       // The sender's profile picture when there is one (like a messaging app), otherwise our icon.
       icon: data.icon || '/brand/refined/enhakkore-icon-192.png',
-      badge: '/brand/refined/favicon-32.png',
+      badge: '/brand/refined/enhakkore-emblem-on-dark-96.png',
       tag: data.tag || undefined,
       timestamp: Date.now(),
       vibrate: [200, 100, 200],

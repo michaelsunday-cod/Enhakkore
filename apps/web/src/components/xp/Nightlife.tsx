@@ -177,7 +177,7 @@ export function GatheringView({ slug, code, initial }: { slug: string; code?: st
   const where = [g.area, g.city].filter(Boolean).join(', ');
 
   return (
-    <div className="relative min-h-[100svh] bg-[#07090f] text-white">
+    <div className="bleed-x relative min-h-[100svh] bg-[#07090f] text-white">
       {/* The cover photo is the page's background. */}
       <div className="fixed inset-0 -z-0" aria-hidden>
         {g.cover && (
@@ -202,7 +202,7 @@ export function GatheringView({ slug, code, initial }: { slug: string; code?: st
           <h1 className="mt-2 text-[2.2rem] font-extrabold leading-[1.05] tracking-tight drop-shadow">{g.title}</h1>
           <p className="mt-3 flex items-center gap-2 text-[0.98rem]"><span aria-hidden>📅</span>{fmtDate(g.startsAt)}, {fmtTime(g.startsAt)}{g.endsAt ? ` – ${fmtTime(g.endsAt)}` : ' – Late'}</p>
           <p className="mt-1 flex items-center gap-2 text-[0.98rem]"><span aria-hidden>📍</span>{where}{g.country ? `, ${g.country}` : ''}</p>
-          <p className="mt-3 flex items-center gap-2 text-sm"><Avatar p={g.host} size={30} /> Hosted by <strong>{g.host.username ? `@${g.host.username}` : g.host.name}</strong></p>
+          <p className="mt-3 flex items-center gap-2 text-sm"><Avatar p={g.host} size={30} /> Hosted by <strong>{g.host.username ? g.host.username : g.host.name}</strong></p>
         </div>
 
         {/* Going / Maybe / Can't go */}
@@ -257,7 +257,7 @@ export function GatheringView({ slug, code, initial }: { slug: string; code?: st
           {tab === 'guests' && (
             <div className="p-5">
               <p className="text-sm text-[#5d6474]">{data.counts.going} going{data.counts.maybe ? ` · ${data.counts.maybe} maybe` : ''}{data.counts.waitlist ? ` · ${data.counts.waitlist} waiting` : ''}</p>
-              <ul className="mt-3 grid grid-cols-2 gap-2">{data.guests.map((p) => <li key={p.id} className="flex items-center gap-2 text-sm"><Avatar p={p} />{p.username ? `@${p.username}` : p.name}</li>)}</ul>
+              <ul className="mt-3 grid grid-cols-2 gap-2">{data.guests.map((p) => <li key={p.id} className="flex items-center gap-2 text-sm"><Avatar p={p} />{p.username ? p.username : p.name}</li>)}</ul>
               {v?.isHost && <HostGuests slug={g.slug} onChange={load} />}
             </div>
           )}
@@ -339,7 +339,7 @@ function HostGuests({ slug, onChange }: { slug: string; onChange: () => Promise<
       <ul className="mt-2 space-y-2">
         {waiting.map((r) => (
           <li key={r.userId} className="flex items-center justify-between gap-2 text-sm">
-            <span>{r.username ? `@${r.username}` : r.name} <span className="text-xs text-[#5d6474]">{r.status === 'WAITLIST' ? 'waiting list' : 'asked to come'}</span></span>
+            <span>{r.username ? r.username : r.name} <span className="text-xs text-[#5d6474]">{r.status === 'WAITLIST' ? 'waiting list' : 'asked to come'}</span></span>
             <span className="flex gap-1">
               <button type="button" onClick={async () => { await api.post(`/community/xp/gatherings/${slug}/guests/${r.userId}`, { approve: true }).catch(() => undefined); await load(); await onChange(); }} className="min-h-9 rounded-full bg-[#111521] px-3 text-xs font-bold text-white">Approve</button>
               <button type="button" onClick={async () => { await api.post(`/community/xp/gatherings/${slug}/guests/${r.userId}`, { approve: false }).catch(() => undefined); await load(); }} className="min-h-9 rounded-full border px-3 text-xs font-bold">Decline</button>

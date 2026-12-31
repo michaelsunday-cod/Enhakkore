@@ -43,7 +43,7 @@ export default async function PublicCard({ params }: { params: Promise<{ usernam
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {card.avatarUrl ? <img src={card.avatarUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-3xl font-bold text-acacia-700">{(card.username ?? card.name).replace('@', '')[0]?.toUpperCase()}</span>}
             </div>
-            <h1 className="mt-3 text-2xl font-bold text-ink">@{card.username}</h1>
+            <h1 className="mt-3 text-2xl font-bold text-ink">{card.username}</h1>
             {card.headline && <p className="mt-1 text-ink-soft">{card.headline}</p>}
             {place && <p className="mt-1 text-sm text-ink-muted">{place}</p>}
             {card.bio && <p className="mt-4 whitespace-pre-line text-[0.9375rem] leading-relaxed text-ink-soft">{card.bio}</p>}

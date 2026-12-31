@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { lineIcon } from '@/lib/lineIcon';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { COUNTRIES, EXPERIENCE_CATEGORIES, slugify } from '@enhakkore/shared';
@@ -58,7 +59,7 @@ export function FilterDropdown({ label, value, options, onChange, placeholder, w
             {list.map((o) => (
               <li key={o.value}>
                 <button type="button" role="option" aria-selected={o.value === value} onClick={() => { onChange(o.value); setOpen(false); }} className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-[#f7f4ee] ${o.value === value ? 'font-bold' : ''}`}>
-                  {o.icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center text-lg" aria-hidden>{o.icon}</span>}
+                  {o.icon && <span className="flex h-7 w-7 shrink-0 items-center justify-center text-lg" aria-hidden>{lineIcon(o.icon)}</span>}
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>
                   {o.hint && <span className="shrink-0 text-xs text-[#5d6474]">{o.hint}</span>}
                   {o.value === value && <span aria-hidden>✓</span>}
@@ -189,7 +190,7 @@ export function CommunitiesDirectory({ sports, clubs, createGroup = false }: { s
   const searchClubs = useCallback((term: string) => {
     void api.get<{ items: typeof clubs }>(`/public/xp/clubs${term ? `?q=${encodeURIComponent(term)}` : ''}`).then((r) => setClubList(r.items)).catch(() => undefined);
   }, []);
-  const clubOptions: Option[] = [{ value: 'all', label: 'Big clubs worldwide', icon: <span>🌍</span> }, ...clubList.map((c) => ({ value: c.slug, label: c.name, icon: c.logoUrl ? <img src={c.logoUrl} alt="" className="h-6 w-6 object-contain" /> : <span>🛡️</span> }))]; // eslint-disable-line @next/next/no-img-element
+  const clubOptions: Option[] = [{ value: 'all', label: 'Big clubs worldwide', icon: <span>🌍</span> }, ...clubList.map((c) => ({ value: c.slug, label: c.name, icon: c.logoUrl ? <img src={c.logoUrl} alt="" className="h-6 w-6 object-contain" /> : <span>🛡</span> }))]; // eslint-disable-line @next/next/no-img-element
   const anyFilter = !!(sport || club || country || q);
   return (
     <div className="mx-auto max-w-6xl px-4 pb-10 pt-3 sm:px-6">

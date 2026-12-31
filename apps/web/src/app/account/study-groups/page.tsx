@@ -52,11 +52,6 @@ export default function MyStudyGroupsPage() {
       action={<Link href="/experiences/study-groups" className="inline-flex h-10 items-center gap-1 rounded-full border border-acacia-600/30 bg-white px-4 text-sm font-semibold text-acacia-700">⌕ Discover</Link>}
     >
       <div className="relative mx-auto max-w-2xl pb-24">
-        {/* Phones: Discover sits at the top right of the page as well. */}
-        <div className="mb-3 flex items-center justify-between md:hidden">
-          <h2 className="text-xl font-bold">My Study Groups</h2>
-          <Link href="/experiences/study-groups" className="inline-flex h-10 items-center gap-1 rounded-full border border-acacia-600/30 bg-white px-4 text-sm font-semibold text-acacia-700">⌕ Discover</Link>
-        </div>
         <label className="block">
           <span className="sr-only">Search your groups and conversations</span>
           <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search your groups and conversations…" className="h-11 w-full rounded-full border border-line bg-white px-4 text-[0.9375rem] outline-none focus:border-acacia-600" />

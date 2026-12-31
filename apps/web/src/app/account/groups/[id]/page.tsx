@@ -5,7 +5,7 @@ import { useOutbox } from '@/lib/useOutbox';
 import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { ConversationDetail, MessageDto } from '@enhakkore/shared';
@@ -73,6 +73,7 @@ type Detail = ConversationDetail & {
  */
 export default function TripGroupPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const { user, status } = useSession();
 
   const [tab, setTab] = useState<Tab>('chat');
@@ -103,6 +104,11 @@ export default function TripGroupPage() {
       return [...result.items, ...current.filter((m) => !ids.has(m.id) && m.createdAt > last)];
     });
   }, [params.id]);
+
+  // Opened from a link while signed out: sign in first, then come back to this chat.
+  useEffect(() => {
+    if (status === 'anonymous') router.replace(`/signin?next=${encodeURIComponent(`/account/groups/${params.id}`)}`);
+  }, [status, router, params.id]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -286,8 +292,8 @@ export default function TripGroupPage() {
               </p>
             </div>
             {countdown !== null && countdown <= 30 && (
-              <Badge tone="dark" className="mb-1 bg-white text-ink">
-                {countdown === 0 ? 'Departing today' : `${countdown} days to go`}
+              <Badge tone="light" className="mb-1">
+                {countdown === 0 ? 'Departing today' : `${countdown} day${countdown === 1 ? '' : 's'} to go`}
               </Badge>
             )}
           </div>
@@ -643,7 +649,7 @@ export default function TripGroupPage() {
               <ul className="mt-6 grid gap-3 sm:grid-cols-2">
                 {conversation.documents.map((message) => (
                   <li key={message.id} className="rounded-xl border border-line bg-white p-4">
-                    <a href={message.attachments[0]} target="_blank" rel="noreferrer noopener" className="font-semibold text-acacia-700 underline">{message.kind === 'IMAGE' ? '🖼️' : '📄'} {message.body}</a>
+                    <a href={message.attachments[0]} target="_blank" rel="noreferrer noopener" className="font-semibold text-acacia-700 underline">{message.kind === 'IMAGE' ? '🖼' : '📄'} {message.body}</a>
                     <p className="mt-1 text-xs text-ink-muted">Shared by {message.author.name} · {timeAgo(message.createdAt)}</p>
                   </li>
                 ))}

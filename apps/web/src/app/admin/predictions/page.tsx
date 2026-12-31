@@ -325,8 +325,8 @@ const WAYS: { key: Way; icon: string; title: string; body: string }[] = [
   { key: 'simple', icon: '🧾', title: '1 · Build a bet slip', body: 'Date, Team vs Team, market, option and odds, row by row.' },
   { key: 'image', icon: '📷', title: '2 · Upload Bet Slip', body: 'The slip screenshot with its booking codes and dates.' },
   { key: 'fixture', icon: '📋', title: '3 · Pick from fixtures', body: 'Choose real matches from the sports data, then add picks.' },
-  { key: 'builder', icon: '🎟️', title: '4 · Create Bet Slip', body: 'Every bookmaker market (1X2, HT/FT, handicaps, correct score, corners…); odds and codes typed in.' },
-  { key: 'manual', icon: '✍️', title: 'One match prediction', body: 'Not a slip: type Team vs Team, then add picks with analysis.' },
+  { key: 'builder', icon: '🎟', title: '4 · Create Bet Slip', body: 'Every bookmaker market (1X2, HT/FT, handicaps, correct score, corners…); odds and codes typed in.' },
+  { key: 'manual', icon: '✍', title: 'One match prediction', body: 'Not a slip: type Team vs Team, then add picks with analysis.' },
 ];
 
 const localNow = (addHours = 0) => { const d = new Date(Date.now() + addHours * 3600_000); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
@@ -404,7 +404,7 @@ function Composer({ way, onDone }: { way: Way; onDone: () => void }) {
         <Panel title="What are you posting?">
           <div className="flex flex-wrap gap-2">
             <Chip on={!slip} onClick={() => { setKind('single'); setMatches((l) => l.slice(0, 1)); }} testid="kind-single">⚽ One match prediction</Chip>
-            <Chip on={slip} onClick={() => setKind('slip')} testid="kind-slip">🎟️ Bet slip (several matches)</Chip>
+            <Chip on={slip} onClick={() => setKind('slip')} testid="kind-slip">🎟 Bet slip (several matches)</Chip>
           </div>
         </Panel>
       )}

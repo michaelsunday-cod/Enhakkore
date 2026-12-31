@@ -43,7 +43,7 @@ const SOURCE_TONE: Record<string, string> = {
   UNVERIFIED: 'bg-sand text-ink-muted ring-line',
 };
 
-const SOCIAL_ICON: Record<string, string> = { Instagram: '📸', TikTok: '🎵', Facebook: '👍', X: '𝕏', YouTube: '▶️', WhatsApp: '💬', LinkedIn: '💼' };
+const SOCIAL_ICON: Record<string, string> = { Instagram: '📸', TikTok: '🎵', Facebook: '👍', X: '𝕏', YouTube: '▶', WhatsApp: '💬', LinkedIn: '💼' };
 
 export default async function PlacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

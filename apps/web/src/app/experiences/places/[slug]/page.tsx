@@ -43,7 +43,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['key'];
 
-const SOCIAL_ICON: Record<string, string> = { Instagram: '📸', TikTok: '🎵', Facebook: '👍', X: '𝕏', YouTube: '▶️', WhatsApp: '💬', LinkedIn: '💼' };
+const SOCIAL_ICON: Record<string, string> = { Instagram: '📸', TikTok: '🎵', Facebook: '👍', X: '𝕏', YouTube: '▶', WhatsApp: '💬', LinkedIn: '💼' };
 const day = (iso: unknown) => new Date(String(iso)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default async function PlaceProfile({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ tab?: string }> }) {
@@ -231,7 +231,7 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
               <div className="space-y-3 text-[0.9375rem]" data-testid="place-contact">
                 {place.phone ? <a className="flex min-h-12 items-center gap-3 rounded-xl border border-[#e9e4da] px-4 font-semibold" href={`tel:${String(place.phone).replace(/\s/g, '')}`}>📞 {String(place.phone)}</a> : null}
                 {place.whatsapp ? <a className="flex min-h-12 items-center gap-3 rounded-xl border border-[#e9e4da] px-4 font-semibold" target="_blank" rel="noreferrer noopener" href={`https://wa.me/${String(place.whatsapp).replace(/\D/g, '')}`}><SocialIcon platform="whatsapp" size={18} /> WhatsApp {String(place.whatsapp)}</a> : null}
-                {place.email ? <a className="flex min-h-12 items-center gap-3 rounded-xl border border-[#e9e4da] px-4 font-semibold [overflow-wrap:anywhere]" href={`mailto:${place.email}`}>✉️ {String(place.email)}</a> : null}
+                {place.email ? <a className="flex min-h-12 items-center gap-3 rounded-xl border border-[#e9e4da] px-4 font-semibold [overflow-wrap:anywhere]" href={`mailto:${place.email}`}>✉ {String(place.email)}</a> : null}
                 {place.website ? <a className="flex min-h-12 items-center gap-3 rounded-xl border border-[#e9e4da] px-4 font-semibold" target="_blank" rel="noreferrer noopener" href={String(place.website)}>🌐 Website ↗</a> : null}
                 {socials.length > 0 && <div className="flex flex-wrap gap-2">{socials.map((link) => <a key={link.url} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[#e9e4da] px-4 font-semibold" target="_blank" rel="noreferrer noopener" href={link.url}>{SOCIAL_ICON[link.label] ?? '🔗'} {link.label}</a>)}</div>}
                 {place.address ? <p className="rounded-xl bg-[#f7f4ee] px-4 py-3 text-[#232838]">📍 {String(place.address)}</p> : null}
