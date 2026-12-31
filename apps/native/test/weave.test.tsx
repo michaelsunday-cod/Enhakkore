@@ -128,6 +128,8 @@ describe('PullRefresh', () => {
     expect(drawn.mock.calls.length).toBe(calls);
   });
 
+  // Its types say it takes nothing and gives nothing back; it does both.
+  const styleOf = getAnimatedStyle as unknown as (view: unknown) => { transform: { translateY: number }[] };
   const pull = async (far: number) => {
     await act(async () => fireGestureHandler(getByGestureTestId('pull') as never, [{ state: State.BEGAN, translationY: 0 }, { state: State.ACTIVE, translationY: 0 }, { translationY: far / 2 }, { translationY: far }, { state: State.END, translationY: far, velocityY: 0 }] as never));
   };
@@ -138,7 +140,7 @@ describe('PullRefresh', () => {
     jest.useFakeTimers();
     const onRefresh = jest.fn();
     const view = await android(page(false, onRefresh));
-    const at = () => (getAnimatedStyle(screen.getByTestId('pull-refresh-page', hidden) as never) as { transform: { translateY: number }[] }).transform[0].translateY;
+    const at = () => styleOf(screen.getByTestId('pull-refresh-page', hidden)).transform[0].translateY;
     const now = (refreshing: boolean) => view.rerender(<GestureHandlerRootView>{page(refreshing, onRefresh)}</GestureHandlerRootView>);
     expect(screen.getByTestId('pull-refresh-logo', hidden)).toBeTruthy();
     // A reload in the background does not move the page.
