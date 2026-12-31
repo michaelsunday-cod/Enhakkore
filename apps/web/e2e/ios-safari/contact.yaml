@@ -1,0 +1,12 @@
+# Safari check: the website's standard text box. Nothing is sent. run.sh has opened /contact.
+appId: com.apple.mobilesafari
+---
+- scrollUntilVisible:
+    element:
+      text: "${FIELD}"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    text: "${FIELD}"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 26-form-typing

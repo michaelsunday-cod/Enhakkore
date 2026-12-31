@@ -1,0 +1,12 @@
+# Safari check: writing in a chat with the on-screen keyboard open. run.sh has opened the chat.
+appId: com.apple.mobilesafari
+---
+- extendedWaitUntil:
+    visible: ".*Bus leaves at six.*"
+    timeout: 60000
+- takeScreenshot: 23-chat
+- tapOn: "Write a message.*"
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 24-chat-typing
+- inputText: "I will be there"
+- takeScreenshot: 25-chat-typed

@@ -1,0 +1,33 @@
+# Safari check: the made-up member signs in on the website by touch and the on-screen keyboard.
+appId: com.apple.mobilesafari
+---
+- openLink: "http://localhost:3000/signin"
+- runFlow:
+    when:
+      visible: "Continue"
+    commands:
+      - tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Forgot password.*|Sign in"
+    timeout: 60000
+- tapOn:
+    text: "Email.*|you@example.com"
+    index: 0
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 20-email-typing
+- inputText: "photo.check@example.com"
+- tapOn:
+    text: "Password.*"
+    index: 0
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 21-password-typing
+- inputText: "photo-check-123"
+- pressKey: Enter
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 22-signed-in

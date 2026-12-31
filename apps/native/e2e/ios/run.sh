@@ -11,6 +11,18 @@ appearance() { xcrun simctl ui "$PHONE" appearance "$1"; sleep 3; }
 # takeScreenshot writes where Maestro runs, so run it from the evidence folder.
 flow() { (cd "$OUT" && maestro --device "$PHONE" test "$HERE/ios/$1.yaml"); }
 
+{
+  echo "commit: $(git rev-parse HEAD)"
+  echo "maestro: $(maestro --version 2>/dev/null | tail -1)"
+  xcrun simctl list devices booted | grep -E "^--|Booted" | sed -E 's/\([0-9A-F-]{36}\) //'
+  xcrun simctl list devices --json | python3 -c '
+import json, sys
+print("system:", *[r.split(".")[-1] for r, ds in json.load(sys.stdin)["devices"].items() for d in ds if d["udid"] == sys.argv[1]])' "$PHONE"
+} | tee "$OUT/details.txt"
+data() { (cd apps/api && node ../native/e2e/maestro/test-data.cjs "$1"); }
+data add || { echo "The made-up people could not be added"; exit 1; }
+xcrun simctl addmedia "$PHONE" "$HERE/maestro/sample-photo.jpg"
+
 appearance light
 xcrun simctl status_bar "$PHONE" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 # Links like enhakkore://… open the app without iPhone asking first.
@@ -24,7 +36,14 @@ results=""
 step() { local name=$1; shift; if "$@"; then results+="ok   $name"$'\n'; else results+="FAIL $name"$'\n'; return 1; fi; }
 status=0
 if step "sign in" flow sign-in; then
-  step "six tabs" flow tabs || status=1
+  step "main tabs, football, swipe back" flow tabs || status=1
+  xcrun simctl io "$PHONE" recordVideo --codec h264 --force "$OUT/journey.mp4" > /dev/null 2>&1 &
+  VIDEO=$!
+  step "member journey" flow journey || status=1
+  kill -INT "$VIDEO" 2> /dev/null; wait "$VIDEO" 2> /dev/null
+  # What the app said it did must be what the server has.
+  data check | tee "$OUT/server.txt"
+  step "every change reached the server" test "${PIPESTATUS[0]}" -eq 0 || status=1
   if step "default, light, dark, restart" flow theme-check; then
     step "System, phone in light" flow system-light || status=1
     appearance dark

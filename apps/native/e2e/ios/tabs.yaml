@@ -1,4 +1,4 @@
-# iPhone check: a picture of each main tab, by its own button. Runs signed in.
+# iPhone check: a picture of each main tab, by its own button, and football. Runs signed in.
 appId: com.enhakkore.app
 ---
 - tapOn:
@@ -17,7 +17,26 @@ appId: com.enhakkore.app
     id: "tab-impact"
 - evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 05-impact
+# Football is in the top bar of Explore. Swiping from the left edge goes back one step.
 - tapOn:
-    id: "tab-predictions"
-- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
-- takeScreenshot: 06-predictions
+    id: "tab-index"
+- extendedWaitUntil:
+    visible:
+      id: "explore-football"
+    timeout: 20000
+- tapOn:
+    id: "explore-football"
+- extendedWaitUntil:
+    notVisible:
+      id: "explore-football"
+    timeout: 20000
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 06-football
+- swipe:
+    start: "0%, 50%"
+    end: "90%, 50%"
+    duration: 400
+- extendedWaitUntil:
+    visible:
+      id: "explore-football"
+    timeout: 20000

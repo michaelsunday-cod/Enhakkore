@@ -1,0 +1,4 @@
+# Safari check: turns the phone. run.sh passes TURN.
+appId: com.apple.mobilesafari
+---
+- setOrientation: ${TURN}

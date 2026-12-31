@@ -1,0 +1,175 @@
+# iPhone check: a made-up member uses the main screens. The people and things come from
+# ../maestro/test-data.cjs, which afterwards checks the server for every change.
+# Differs from the Android flow where iPhone does: swipe back, Apple's photo picker, and no
+# airplane mode on a simulator, so a photo that cannot be sent is not tried here.
+appId: com.enhakkore.app
+---
+# Your communities, one community, and back by swiping from the edge.
+- tapOn:
+    id: "tab-index"
+- extendedWaitUntil:
+    visible:
+      id: "explore-tab-communities"
+    timeout: 30000
+- tapOn:
+    id: "explore-tab-communities"
+- extendedWaitUntil:
+    visible:
+      id: "row-yours-all"
+    timeout: 30000
+- tapOn:
+    id: "row-yours-all"
+- extendedWaitUntil:
+    visible:
+      id: "your-community-.*"
+    timeout: 20000
+- tapOn:
+    id: "your-community-.*"
+- extendedWaitUntil:
+    visible:
+      id: "community-page"
+    timeout: 20000
+- takeScreenshot: 30-community
+- swipe:
+    start: "0%, 50%"
+    end: "90%, 50%"
+    duration: 400
+- extendedWaitUntil:
+    visible:
+      id: "your-communities"
+    timeout: 20000
+# A trip's chat: the message box stays above the keyboard, and a message is sent.
+- openLink: "enhakkore://chats"
+- extendedWaitUntil:
+    visible:
+      id: "chats-tab-activities"
+    timeout: 30000
+- takeScreenshot: 31-chats
+- tapOn:
+    id: "chats-tab-activities"
+- extendedWaitUntil:
+    visible:
+      id: "chat-row-t-.*"
+    timeout: 20000
+- tapOn:
+    id: "chat-row-t-.*"
+- extendedWaitUntil:
+    visible: ".*Bus leaves at six.*"
+    timeout: 20000
+- tapOn:
+    id: "chat-input"
+- inputText: "I will be there"
+- takeScreenshot: 32-chat-keyboard
+- tapOn:
+    id: "chat-send"
+- extendedWaitUntil:
+    visible: ".*I will be there.*"
+    timeout: 20000
+# A photo: closing the picker changes nothing; a chosen photo is sent with its words.
+- tapOn:
+    id: "chat-photo"
+- extendedWaitUntil:
+    visible: "Cancel|Close"
+    timeout: 30000
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 33-photo-picker
+- tapOn: "Cancel|Close"
+- extendedWaitUntil:
+    visible:
+      id: "chat-photo"
+    timeout: 20000
+- assertNotVisible:
+    id: "chat-photo-preview"
+- tapOn:
+    id: "chat-photo"
+- extendedWaitUntil:
+    visible: "Cancel|Close"
+    timeout: 30000
+- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- tapOn:
+    text: "(Photo|Screenshot|Image), .*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "chat-photo-preview"
+    timeout: 60000
+- tapOn:
+    id: "chat-photo-caption"
+- inputText: "The view from the top"
+- takeScreenshot: 34-photo-preview
+- tapOn:
+    id: "chat-photo-send"
+- extendedWaitUntil:
+    visible:
+      id: "chat-photo-image"
+    timeout: 60000
+- takeScreenshot: 35-photo-sent
+# A friend can be removed, after a question.
+- openLink: "enhakkore://account/friends"
+- extendedWaitUntil:
+    visible:
+      id: "friends-remove-.*"
+    timeout: 30000
+- tapOn:
+    id: "friends-remove-.*"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-ok"
+    timeout: 10000
+- takeScreenshot: 36-remove-friend
+- tapOn:
+    id: "confirm-ok"
+- extendedWaitUntil:
+    notVisible:
+      id: "friends-remove-.*"
+    timeout: 20000
+# Requests to join an activity and a community can be taken back.
+- openLink: "enhakkore://activities/sample-sunset-walk"
+- extendedWaitUntil:
+    visible:
+      id: "activity-withdraw"
+    timeout: 30000
+- takeScreenshot: 37-activity
+- tapOn:
+    id: "activity-withdraw"
+- extendedWaitUntil:
+    visible: "Cancel your request to join?"
+    timeout: 10000
+- tapOn: "Cancel request"
+- extendedWaitUntil:
+    notVisible:
+      id: "activity-withdraw"
+    timeout: 20000
+- openLink: "enhakkore://communities/sample-readers"
+- extendedWaitUntil:
+    visible:
+      id: "community-withdraw"
+    timeout: 30000
+- tapOn:
+    id: "community-withdraw"
+- extendedWaitUntil:
+    visible: "Cancel your request to join?"
+    timeout: 10000
+- tapOn: "Cancel request"
+- extendedWaitUntil:
+    notVisible:
+      id: "community-withdraw"
+    timeout: 20000
+# A gaming invitation opens from its notification, and accepting it opens its chat.
+- openLink: "enhakkore://account/notifications"
+- extendedWaitUntil:
+    visible: ".*Juma invited you to play.*"
+    timeout: 30000
+- tapOn: ".*Juma invited you to play.*"
+- extendedWaitUntil:
+    visible:
+      id: "gaming-invite-accept"
+    timeout: 20000
+- takeScreenshot: 38-gaming-invitation
+- tapOn:
+    id: "gaming-invite-accept"
+- extendedWaitUntil:
+    visible:
+      id: "chat-header"
+    timeout: 20000
+- takeScreenshot: 39-gaming-chat
