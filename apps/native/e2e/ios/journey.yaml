@@ -111,7 +111,8 @@ appId: com.enhakkore.app
 - extendedWaitUntil:
     visible:
       id: "chat-photo-image"
-    timeout: 60000
+    # A free Mac can be slow; phone.log has the real time from Send to the upload.
+    timeout: 180000
 - takeScreenshot: 35-photo-sent
 # A friend can be removed, after a question.
 - openLink: "enhakkore://account/friends"
