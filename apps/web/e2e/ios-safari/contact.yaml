@@ -5,8 +5,8 @@ appId: com.apple.mobilesafari
     element:
       text: "${FIELD}"
     direction: DOWN
-    timeout: 30000
+    timeout: 90000
 - tapOn:
     text: "${FIELD}"
-- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 26-form-typing

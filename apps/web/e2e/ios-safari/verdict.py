@@ -26,9 +26,10 @@ def check(name, problems, tried):
 
 
 check("no page scrolls sideways", [f'{r["path"]} at {r["width"]}: {r["over"]}px too wide; {"; ".join(r["wide"][:2])}' for r in pages if r["over"] > 1], len(pages))
-check("Safari does not zoom in on a text box", [f'{r["path"]}: {r["what"]} ({r["size"]}) zoomed to {r["scale"]}' for r in typing if r["scale"] > 1.02], len(typing))
+check("Safari does not zoom in on a text box", [f'{r["path"]}: {r["what"]} ({r["size"]}) zoomed to {r["scale"]}' for r in typing if r["scale"] > 1.02] + [f'{r["path"]}: the page was zoomed to {r["scale"]}' for r in pages if r["scale"] > 1.02], len(typing))
 check("the keyboard never covers the box", [f'{r["path"]}: {r["what"]} is at {r["top"]}-{r["bottom"]}, seen area {r["seenTop"]}-{round(r["seenTop"] + r["seenHeight"], 1)}' for r in typing if r["covered"]], len(typing))
 check("text boxes are at least 16px", [f'{r["path"]}: {b["what"]} is {b["size"]}' for r in pages for b in r["smallText"]], len(pages))
+check("every text box fits the screen", [f'{r["path"]} at {r["width"]}: {b["what"]} runs from {b["left"]} to {b["right"]}' for r in pages for b in r.get("wideBoxes", [])], len(pages))
 check("no page reports an error", [f'{r["path"]}: {r["text"]}' for r in errors], len(pages))
 sizes = sorted({(r["width"], r["height"]) for r in pages})
 print("screen sizes seen by the pages:", ", ".join(f"{w}x{h}" for w, h in sizes))

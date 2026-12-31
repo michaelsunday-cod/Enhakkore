@@ -5,8 +5,14 @@ appId: com.apple.mobilesafari
     visible: ".*Bus leaves at six.*"
     timeout: 60000
 - takeScreenshot: 23-chat
+# The box starts below Safari's own bar, so scroll to it as a person would.
+- swipe:
+    start: 50%,65%
+    end: 50%,25%
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
 - tapOn: "Write a message.*"
-- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 24-chat-typing
 - inputText: "I will be there"
 - takeScreenshot: 25-chat-typed
+- assertVisible: ".*I will be there.*"

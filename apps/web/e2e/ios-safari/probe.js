@@ -29,6 +29,7 @@
       ...view(), inset, over, scrolled: round(scrollY),
       wide: over > 1 ? all.filter((el) => el.getBoundingClientRect().right > doc.clientWidth + 1 && shown(el)).slice(0, 5).map((el) => `${nameOf(el)} .${String(el.className).slice(0, 80)}`) : [],
       smallText: [...document.querySelectorAll(TYPING)].filter((el) => shown(el) && parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => ({ what: nameOf(el), size: getComputedStyle(el).fontSize })),
+      wideBoxes: [...document.querySelectorAll(TYPING)].filter((el) => { const parent = el.parentElement.getBoundingClientRect(); const r = el.getBoundingClientRect(); return shown(el) && (r.right > doc.clientWidth + 1 || r.right > parent.right + 1); }).map((el) => ({ what: nameOf(el), ...box(el) })),
       bars, title: document.title, signedIn: /account|chats/.test(location.pathname) ? !document.querySelector('input[type=password]') : undefined,
     });
   };
@@ -44,7 +45,7 @@
       if (document.activeElement !== el) return;
       const r = box(el);
       send('typing', { ...view(), what: nameOf(el), size: getComputedStyle(el).fontSize, ...r, covered: r.bottom > vv.offsetTop + vv.height + 1 || r.top < vv.offsetTop - 1 });
-    }, 2500);
+    }, 3500); // after Safari has finished moving the page
   });
   let quiet;
   const settle = (kind) => { clearTimeout(quiet); quiet = setTimeout(() => measure(kind), 1200); };

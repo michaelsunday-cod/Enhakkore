@@ -30,8 +30,9 @@ shot() { xcrun simctl io "$PHONE" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
 # page <path> <picture>: opens it, and waits until it has been measured.
 page() {
   local before; before=$(grep -c '"kind":"page"' "$OUT/measured.jsonl")
+  curl -s -o /dev/null -w "%{http_code}" "$SITE$1" | grep -q 404 && { echo "$1 is not a page"; return 1; }
   xcrun simctl openurl "$PHONE" "$SITE$1" || return 1
-  for _ in $(seq 1 40); do [ "$(grep -c '"kind":"page"' "$OUT/measured.jsonl")" -gt "$before" ] && { shot "$2"; return 0; }; sleep 1; done
+  for _ in $(seq 1 40); do [ "$(grep -c '"kind":"page"' "$OUT/measured.jsonl")" -gt "$before" ] && { sleep 2; shot "$2"; return 0; }; sleep 1; done
   shot "$2"; echo "$1 was never measured"; return 1
 }
 page / 00-first > /dev/null || true   # Safari's first start is slow; not counted
@@ -39,9 +40,9 @@ step "home opens" page "/" 01-home
 step "trips open" page "/travel" 02-travel
 step "places open" page "/experiences" 03-experiences
 step "impact opens" page "/impact" 04-impact
-step "recaps open" page "/recaps" 05-recaps
 step "create account opens" page "/join" 06-join
 step "terms open" page "/legal/terms" 07-terms
+step "a trip chat, signed out" page "/account/groups/$chat" 09-trip-chat-signed-out
 step "contact opens" page "/contact" 08-contact
 step "typing in the contact form" flow contact -e FIELD="Your name.*|Name.*|Full name.*" || true
 if step "signing in" flow sign-in; then

@@ -13,13 +13,20 @@ appId: com.apple.mobilesafari
 - tapOn:
     text: "Email.*|you@example.com"
     index: 0
-- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 20-email-typing
 - inputText: "photo.check@example.com"
+# Put the keyboard away first: on a small iPhone it lies over the password box.
+- runFlow:
+    when:
+      visible: "Done|selected"
+    commands:
+      - tapOn: "Done|selected"
+- evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
 - tapOn:
     text: "Password.*"
     index: 0
-- evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 21-password-typing
 - inputText: "photo-check-123"
 - pressKey: Enter
@@ -31,3 +38,6 @@ appId: com.apple.mobilesafari
       - tapOn: "Not Now"
 - evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 22-signed-in
+- extendedWaitUntil:
+    notVisible: "Forgot password.*"
+    timeout: 30000
