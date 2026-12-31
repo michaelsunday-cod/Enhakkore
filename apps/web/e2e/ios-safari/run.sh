@@ -42,6 +42,8 @@ page() {
   shot "$2"; echo "$1 was never measured"; return 1
 }
 page / 00-first > /dev/null || true   # Safari's first start is slow; not counted
+# The test tool's first start is slow too, on a new iOS most of all. Nothing is checked here.
+for try in 1 2 3; do (cd "$OUT" && maestro --device "$PHONE" test -e TURN=PORTRAIT "$HERE/turn.yaml" > /dev/null 2>&1) && { echo "The test tool is ready (try $try)"; break; }; done
 step "home opens" page "/" 01-home
 step "trips open" page "/travel" 02-travel
 step "places open" page "/experiences" 03-experiences
