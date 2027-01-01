@@ -47,12 +47,17 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
   const navigation = useNavigation();
   /** Where to go once it is posted; until then, leaving with something added asks first. */
   const [posted, setPosted] = useState<string | null>(null);
-  usePreventRemove(posted === null && (items.length > 0 || caption.trim().length > 0), ({ data }) =>
+  /** The Back that "Leave" agreed to. It runs after the page has stopped asking; sooner, it would only be asked about again. */
+  const [leaving, setLeaving] = useState<Parameters<typeof navigation.dispatch>[0] | null>(null);
+  usePreventRemove(posted === null && !leaving && (items.length > 0 || caption.trim().length > 0), ({ data }) =>
     askFirst(tr('recaps.compose.leaveTitle'), tr('recaps.compose.leaveBody'), [
       { text: tr('common.cancel'), style: 'cancel' },
-      { text: tr('recaps.compose.leave'), style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      { text: tr('recaps.compose.leave'), style: 'destructive', onPress: () => setLeaving(data.action) },
     ]),
   );
+  useEffect(() => {
+    if (leaving) navigation.dispatch(leaving);
+  }, [leaving, navigation]);
   useEffect(() => {
     if (posted === null) return;
     if (posted) router.replace(posted as never);

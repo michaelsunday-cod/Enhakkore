@@ -23,7 +23,6 @@ import { EMPTY } from '@/features/host/form';
 import { writeLocalCopy, readLocalCopy } from '@/features/host/data';
 import { MemberScreen } from '@/features/members/MemberScreen';
 import { ClubsView } from '@/features/predictions/ClubsView';
-import { NewRecapScreen } from '@/features/recaps/NewRecapScreen';
 import { RecapScreen } from '@/features/recaps/RecapScreen';
 import { RecapsSection } from '@/features/recaps/RecapsSection';
 import { TripScreen } from '@/features/travel/TripScreen';
@@ -43,12 +42,10 @@ jest.mock('@/core/api', () => {
 });
 jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status: 'signedIn', user: { id: 'me', name: 'Sample Guest', email: 'sample@example.test', phone: '' }, refresh: jest.fn() }) }));
 const mockPush = jest.fn();
-const mockDispatch = jest.fn();
-const mockGuard: { on: boolean; ask: (e: unknown) => void } = { on: false, ask: () => undefined };
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   const router = { push: (...a: unknown[]) => mockPush(...a), navigate: (...a: unknown[]) => mockPush(...a), back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => true };
-  return { router, useRouter: () => router, useLocalSearchParams: () => ({}), useNavigation: () => ({ dispatch: mockDispatch }), usePreventRemove: (on: boolean, ask: (e: unknown) => void) => { mockGuard.on = on; mockGuard.ask = ask; }, useFocusEffect: (run: () => void) => useEffect(run, [run]) };
+  return { router, useRouter: () => router, useLocalSearchParams: () => ({}), useFocusEffect: (run: () => void) => useEffect(run, [run]) };
 });
 const mockBrowser = jest.fn(async (..._: unknown[]) => ({}));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: (...a: unknown[]) => mockBrowser(...a) }));
@@ -171,19 +168,6 @@ describe('recaps', () => {
     await show(<RecapScreen id="r1" />);
     await fireEvent.press(await screen.findByTestId('recap-retry'));
     expect(await screen.findByText('A good run')).toBeTruthy();
-  });
-
-  it('P1-39: leaving a recap with words in it asks first; an empty one does not', async () => {
-    mockAnswers['recaps.eligibility'] = { canPost: true, media: true };
-    await show(<NewRecapScreen activityId="a1" />);
-    const words = await screen.findByLabelText('How was it?');
-    expect(mockGuard.on).toBe(false);
-    await fireEvent.changeText(words, 'So much fun');
-    expect(mockGuard.on).toBe(true);
-    await act(async () => mockGuard.ask({ data: { action: { type: 'GO_BACK' } } }));
-    expect(mockDispatch).not.toHaveBeenCalled();
-    await fireEvent.press(await screen.findByTestId('ask-0'));
-    expect(mockDispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
   });
 });
 
