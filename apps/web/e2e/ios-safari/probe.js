@@ -31,6 +31,8 @@
       smallText: [...document.querySelectorAll(TYPING)].filter((el) => shown(el) && parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => ({ what: nameOf(el), size: getComputedStyle(el).fontSize })),
       wideBoxes: [...document.querySelectorAll(TYPING)].filter((el) => { const parent = el.parentElement.getBoundingClientRect(); const r = el.getBoundingClientRect(); return shown(el) && (r.right > doc.clientWidth + 1 || r.right > parent.right + 1); }).map((el) => ({ what: nameOf(el), ...box(el) })),
       underCutout: inset.left > 20 ? [...document.querySelectorAll('a, button, h1, h2, input')].filter((el) => { const r = el.getBoundingClientRect(); return shown(el) && r.width < innerWidth * 0.9 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < inset.left - 8; }).slice(0, 6).map((el) => ({ what: nameOf(el) + ' ' + (el.textContent ?? '').trim().slice(0, 30), ...box(el) })) : [],
+      // Nia's icon is a picture for now: a press on it must do nothing.
+      nia: [...document.querySelectorAll('[data-testid=nia-icon], [data-testid=nia-button]')].filter(shown).map((el) => ({ acts: !!el.closest('a, button, [role=button]') || getComputedStyle(el).pointerEvents !== 'none' })),
       bars, title: document.title, signedIn: /account|chats/.test(location.pathname) ? !document.querySelector('input[type=password]') : undefined,
     });
   };

@@ -3,7 +3,9 @@
 //   node ../native/e2e/maestro/test-data.cjs add      before the app opens
 //   node ../native/e2e/maestro/test-data.cjs check    after the flow; fails unless every change reached the server
 //   node ../native/e2e/maestro/test-data.cjs votes    after ../ios/votes-safety.yaml, the same for votes and blocking
+const { readFileSync } = require('node:fs');
 const { createRequire } = require('node:module');
+const { join } = require('node:path');
 
 const url = process.env.DATABASE_URL || 'file:/tmp/app-check.db';
 if (!url.startsWith('file:')) throw new Error('Only a throwaway SQLite file may be used');
@@ -73,9 +75,13 @@ async function add() {
   await db.notification.create({
     data: { userId: me.id, type: 'GAMING_INVITE', category: 'REQUESTS', title: 'Juma invited you to play', body: 'EA FC 26 on PlayStation', link: `/gaming/invites/${invite.id}` },
   });
+  // A real photo at the top of the vote, to see that the phone's clock stays readable over it.
+  const server = new URL(process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000').origin; // as the phone reaches it
+  const photo = readFileSync(join(__dirname, 'sample-photo.jpg'));
+  await db.storedFile.create({ data: { key: 'public/sample/sample-photo.jpg', contentType: 'image/jpeg', size: photo.length, data: photo } });
   await db.votingCampaign.create({
     data: {
-      slug: 'sample-player', title: 'Sample player of the year', description: 'Made up for the app check.', rules: 'One vote each. You can change it until voting closes.',
+      slug: 'sample-player', coverImage: `${server}/uploads/sample/sample-photo.jpg`, title: 'Sample player of the year', description: 'Made up for the app check.', rules: 'One vote each. You can change it until voting closes.',
       organiserName: 'Asha Sample', createdById: asha.id, origin: 'MEMBER', kind: 'AWARD', category: 'Vote', status: 'PUBLISHED', voteRule: 'ONE_PER_CATEGORY', votesChangeable: true,
       resultsVisibility: 'HIDDEN_UNTIL_CLOSE', opensAt: inHours(-1), closesAt: inHours(72),
       candidates: { create: [{ number: '1', name: 'Hamisi Sample', category: 'Best player', sortOrder: 1 }, { number: '2', name: 'Grace Sample', category: 'Best player', sortOrder: 2 }] },

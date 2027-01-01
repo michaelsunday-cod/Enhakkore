@@ -33,6 +33,8 @@ check("a touch on a box opens it", [f'{r["path"]}: {r["box"]} stayed closed afte
 check("text boxes are at least 16px", [f'{r["path"]}: {b["what"]} is {b["size"]}' for r in pages for b in r["smallText"]], len(pages))
 check("every text box fits the screen", [f'{r["path"]} at {r["width"]}: {b["what"]} runs from {b["left"]} to {b["right"]}' for r in pages for b in r.get("wideBoxes", [])], len(pages))
 check("nothing sits under the camera cut-out, sideways", [f'{r["path"]}: {b["what"]} starts at {b["left"]}, safe from {r["inset"]["left"]}' for r in pages for b in r.get("underCutout", [])], len(pages))
+nia = [(r["path"], n) for r in pages for n in r.get("nia", [])]
+check("Nia's icon is there and does nothing", [f"{path}: the icon can be pressed" for path, n in nia if n["acts"]], len(nia))
 check("no page reports an error", [f'{r["path"]}: {r["text"]}' for r in errors], len(pages))
 sizes = sorted({(r["width"], r["height"]) for r in pages})
 print("screen sizes seen by the pages:", ", ".join(f"{w}x{h}" for w, h in sizes))
