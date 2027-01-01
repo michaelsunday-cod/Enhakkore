@@ -3,6 +3,9 @@
 This is the owner's guide: what was built, what was tested, what still needs
 your approval or accounts, and how to run the website from your phone.
 
+*Corrections were added on 1 January 2027. In them, `main` is the released code,
+and "on the review branch, not live yet" means the change is built but not released.*
+
 ---
 
 ## 1. What has been completed
@@ -12,6 +15,11 @@ Travel, Impact** — with Search, Notifications and your account. The homepage
 leads with an interactive globe and the brand message *Travel Further. Connect
 Deeper. Create Impact.* The full requirement-by-requirement check is in
 `docs/REQUIREMENTS-AUDIT.md`.
+
+*Correction, 1 January 2027:* the home page no longer has a globe. It opens on
+Explore (activities, communities and events). The interactive globe is on
+`/explore`, and `/destinations` has a small one. The Home row below describes the
+earlier home page.
 
 | Area | Address | What it does |
 |---|---|---|
@@ -68,6 +76,10 @@ Tanzania +255 672 302 026, and the contact email shown on the old site
   counted as income; contact settings needing confirmation, with history and
   restore; revoked sessions stop working at once; partner roles see only their
   own listings; Connect requests, privacy and blocking.
+  *Correction, 1 January 2027:* these counts are from that round, and there are many more
+  tests now. Community submissions are no longer hidden until published: on
+  `main` only paid activities and those with more than 50 places wait for the
+  team. On the review branch, not live yet, members' activities go live at once.
 - **Browser tests on an emulated Android phone (Pixel 7)**: signing in to the
   control centre, adding an activity in Lagos (including adding the city from
   the form), seeing it on the public site in Lagos time, changing a trip price,
@@ -122,6 +134,11 @@ pins and detail cards, alternating navy and ivory sections, an Explore page with
 tiles, filters and a worldwide country → city location picker (also on Experiences,
 Travel, Gaming, Communities and Search), and a navy-and-gold control centre.
 
+*Correction, 1 January 2027:* this section describes an earlier design. The home page
+has no globe now (see section 1). On the review branch, not live yet, the website
+and the app are black and white by default, in light and dark, with other themes
+to choose from.
+
 ## R6 — members, organisers, passes and chats
 
 - **Accounts:** sign-up asks for a unique **username**, country and city (the default
@@ -133,8 +150,10 @@ Travel, Gaming, Communities and Search), and a navy-and-gold control centre.
   **Password & security**.
 - **Globe Locate**: four groups (Explore, Experiences, Travel, Impact) with
   subcategories; leaves Locate automatically when the visitor scrolls on.
+  *Correction, 1 January 2027:* this globe is now on `/explore`, not on the home page.
 - **Homepage**: Explore Enhakkore (four categories) with a *Discovering in … · Change*
   bar; Discover & Review now comes before Enhakkore Impact.
+  *Correction, 1 January 2027:* the home page now opens on Explore instead.
 - **Experiences**: hero "Discover. Join. Create. Experience More." with three actions —
   **Discover Experiences** (`/experiences/discover`, filters for date, category,
   subcategory, free/paid, online/in person, age, availability, sort), **Host &
@@ -199,6 +218,18 @@ Travel, Gaming, Communities and Search), and a navy-and-gold control centre.
   accounts with several roles each; password links instead of shown passwords.
 - **Accounts:** date of birth at sign-up (13+; under-18s hidden from discovery, no
   nearby features, messages only with friends), signed-in devices, privacy switches.
+  *Correction, 1 January 2027:* the minimum age is still 13. On the review branch, not
+  live yet, seven safety rules replace the under-18 rules above
+  ([member safety policy](nearby/AGE_SAFETY_POLICY.md)):
+  1. Everyone can find everyone in search.
+  2. The profile of someone under 18 is private: others see only the name,
+     username and photo until the young person accepts them.
+  3. An adult cannot send the first private message to someone under 18. They can
+     chat once the young person follows them or accepts their friend request.
+  4. Everyone can take part in groups and communities.
+  5. Either person can block or report the other.
+  6. Nobody's age is shown.
+  7. Features that use location keep their earlier rules.
 - **My Messages:** friends, or mutual follows with a request the recipient accepts;
   text, photos, videos, documents, links, replies, reactions, read receipts (both must
   allow), search, shared media, mute, archive, block, report, delete for me, unsend
@@ -221,6 +252,8 @@ Travel, Gaming, Communities and Search), and a navy-and-gold control centre.
   settings; Activity history.
 - **Nia:** navy-and-gold orb (no face), history (new, rename, reopen, delete, clear, off),
   voice where the browser supports it, real records only, actions confirmed by the member.
+  *Correction, 1 January 2027:* on the review branch, not live yet, the floating orb is
+  gone. Nia is a small icon in the top bar, and for now it does nothing when tapped.
 - **Admin:** Gaming, Reported messages, Nia, Community moderation, Team roles.
 - **Speed:** compressed API responses, short public caching, early connection and a
   background wake-up of the API, and members are no longer signed out when the API is
@@ -274,6 +307,9 @@ Every page has a plain empty state.
   - Members can ask about their own bookings.
   - Voice input is shown for review before sending, and microphone errors are explained.
   - She answers greetings in search mode instead of saying "nothing found".
+- *Correction, 1 January 2027:* on the review branch, not live yet, the orb and its
+  dragging are gone. Nia is an icon in the top bar, and for now it does nothing
+  when tapped.
 
 **Database.**
 - Migration `20261128174102_host_discover_requests` is additive only: activity schedule fields, enquiry decision fields and the Announcement table.
@@ -382,6 +418,9 @@ Menu → Explore → **Add places from the map** (`/admin/places-import`).
    tournaments, 4 communities and a draft demo trip are marked **DEMO** everywhere,
    cannot be joined, and never count as popular. In any list: *DEMO only* →
    *Archive all DEMO* or *Delete all DEMO*.
+   *Correction, 1 January 2027:* the API now archives DEMO content by itself, once, when
+   it starts in production. Whether this has run on the live site was not checked,
+   so look for *DEMO only* in the lists.
 4. **Researched Explore listings** (11 real places in Dar es Salaam, Arusha and
    Zanzibar) show their public source and check date and are marked "Not yet
    verified". No phone numbers, hours or prices were added. Contact each business
@@ -395,9 +434,13 @@ Menu → Explore → **Add places from the map** (`/admin/places-import`).
    `WHATSAPP_TEMPLATE_NAME` on the API. Until then enquiries are still saved and
    marked "Automatic WhatsApp not set up". Which number gets which enquiry type:
    Contacts & social → Routing.
-7. **Password-reset emails** need `RESEND_API_KEY` on the API (Resend, free plan).
-8. **Connect Cloudinary** (free plan) so uploaded photos, videos and chat files
-   survive deploys — `docs/DEPLOYMENT.md` Part G.
+7. **Emails** need `RESEND_API_KEY` on the API (Resend, free plan). They are
+   password resets, security notices and staff invitations. On the review branch,
+   not live yet, they also carry the 6-digit code that confirms an email address,
+   which members need before paying, hosting or voting — `docs/DEPLOYMENT.md` Part F.
+8. **Connect Cloudinary** (free plan) so new photos, videos and chat files stay
+   out of the database, which has limited space. Without it, uploads still survive
+   deploys, because a copy is kept in the database — `docs/DEPLOYMENT.md` Part G.
 9. **Confirm the donation account** (Settings → Impact & donations) and have the
    **25 policy documents** reviewed by a lawyer under Tanzanian law (Settings →
    Policies), then tick "Reviewed". They are drafts — not legal advice.
@@ -425,7 +468,7 @@ Nothing new is required. What the platform uses:
 | Neon | Database | Free plan; paid plans add longer backup history. |
 | Cloudinary | Photos and videos | Free plan (25 credits/month) is plenty to start. |
 | Domain | Your own address | Whatever your registrar charges. |
-| Optional: Resend | Password-reset emails | Free up to 3,000 emails/month. |
+| Resend | Password resets, security notices, staff invitations and, on the review branch (not live yet), email confirmation codes | Free up to 3,000 emails/month. |
 
 No payment gateway is connected and none is pretended: customers pay by the
 methods you list, and you record verified payments.
@@ -436,13 +479,16 @@ Sign in at **`/signin`**, then open **`/admin`** (or tap your name → Control c
 The ☰ button opens the menu; the search box at the top finds any section by
 name ("WhatsApp", "prices", "expenses").
 
-- **Add an activity anywhere (e.g. Nigeria):** Activities → Add → title,
+- **Add an activity anywhere (e.g. Nigeria):** Events & activities → Add → title,
   category, description, organiser → Country "Nigeria" → City → "+ Add a new
   city…" if needed → date and time *in that city's local time* → **Save &
   publish**.
-- **Community submissions:** people send details on WhatsApp → you add the
-  activity with "Who organises it: A community member" and status *Pending
-  review* → check the safety list on the right → publish. Link the organiser's
+- **Activities from members:** members publish their own activities. On the
+  review branch, not live yet, every activity goes live straight away, and the
+  team can act on it afterwards. On `main`, paid activities and those with more
+  than 50 places still wait for the team. You can also add one for somebody who
+  sends the details on WhatsApp: set "Who organises it: A community member",
+  check the safety list on the right, then publish. Link the organiser's
   Enhakkore account and they can approve participants themselves
   (`/account/hosting`).
 - **Change a trip price or date:** Travel — trips → the trip → Price /
@@ -452,10 +498,10 @@ name ("WhatsApp", "prices", "expenses").
   arrives, **Record a verified payment** (it also goes into Finance). When paid
   in full the booking confirms itself and the traveller can open the departure's
   private group. *Roster & budget* shows who has paid, costs and profit.
-- **Publish an event:** Events → Add → poster, date/time, ticket types →
-  Save & publish. Registrations → record payments; at the door type the
+- **Publish an event:** Ticketed events → Add → poster, date/time, ticket types →
+  Save & publish. Event registrations → record payments; at the door type the
   reference to check people in.
-- **Update a business listing:** Discover — places → the place → edit → Save.
+- **Update a business listing:** Explore listings → the place → edit → Save.
   Set "Who provided these details" honestly.
 - **Photos:** Media library → Upload (from your camera roll). Any photo field
   lets you upload or reuse library photos.
@@ -468,7 +514,7 @@ name ("WhatsApp", "prices", "expenses").
   undoes a mistake.
 - **Payment details:** Payment settings — bank/mobile-money accounts and where
   each is shown (trips, events, experiences, catering, donations).
-- **Your team:** Staff & roles → Give someone access → choose a role. Edit what
+- **Your team:** Team & permissions → Give someone access → choose a role. Edit what
   each role can do in the permissions grid. Revoke access any time.
 - **Security:** Security & audit → who changed what, active sessions (sign
   anyone out), failed sign-ins.
@@ -481,17 +527,21 @@ name ("WhatsApp", "prices", "expenses").
 3. Render → enhakkore-api → Environment → `CORS_ORIGIN`: add
    `https://yourdomain.com,https://www.yourdomain.com` (comma-separated,
    keep the old Vercel address too while switching). Redeploy.
-4. Vercel → Environment Variables → add `SITE_URL=https://yourdomain.com`
-   (used for link previews), redeploy.
+4. Vercel → Environment Variables → add `SITE_URL=https://www.yourdomain.com`
+   (used for link previews), redeploy. Use the address people open. Without it,
+   link previews use the old `vercel.app` address.
 
 ## 7. Backups, security and maintenance
 
-- **Backups:** Neon keeps point-in-time history (length depends on plan) —
-  restore from Neon's dashboard. Once a month, export Finance, Donations,
+- **Backups:** Neon keeps point-in-time history (length depends on plan). **No
+  restore has been tried yet**, so do not rely on it until one has worked. Before a
+  release, or if something goes wrong, follow
+  [Releasing a new version](DEPLOYMENT.md#releasing-a-new-version), which says to
+  restore to a separate database, never over the live one. Once a month, export Finance, Donations,
   Members and the Audit log as CSV and keep them safely.
-- **Passwords:** long and unique for the owner; staff get a one-time password
-  and should change it. Everyone with team access should turn on two-factor sign-in (`/admin/two-factor`).
-- **If a phone is lost or an account is misused:** Security → sign that person
+- **Passwords:** long and unique for the owner; staff get
+  an emailed link that works once, and choose their own password. Everyone with team access should turn on two-factor sign-in (`/admin/two-factor`).
+- **If a phone is lost or an account is misused:** Security & audit → sign that person
   out everywhere; suspend or revoke access; reset the password.
 - **Permissions are enforced by the server**, not just hidden buttons. Only the
   owner can create roles or give access.
@@ -504,19 +554,22 @@ name ("WhatsApp", "prices", "expenses").
   hand after checking. Third-party bookings are enquiries only.
 - No live hotel room availability — listings say availability must be
   confirmed with the property.
-- No private chat between individual members; trip departures, events,
-  activities and communities have group chats.
-- **Enhakkore Nearby** does not work on the website: browsers cannot detect nearby
-  phones and GPS cannot tell 4 m from 10 m. The preference is saved for a future
-  mobile app, and the page says so.
+- Private chats between members (My Messages) are encrypted on the server, not
+  end-to-end. Trip departures, events, activities and communities have group chats.
+- **Enhakkore Nearby** is built (`/account/nearby`). The feature is on unless the
+  team switches it off, but each member is left out until they turn it on. It shows
+  only a rough distance, never an exact place, because GPS cannot tell 4 m from 10 m.
 - Camera QR scanning works where the browser has a built-in QR detector (Chrome on
   Android). On other phones, staff type the pass reference.
 - The offline check-in list is kept in the browser's storage on that device (hashed
   pass codes and short names only, valid 12 hours); it is not separately encrypted.
 - Identity checks for organisers happen outside the website; only a note of how it
   was checked is stored.
-- Member notifications are in-app. The team gets WhatsApp notices once the
-  WhatsApp Business Platform is connected; emails are only password resets.
+- Member notifications are in-app, with browser and phone notifications for
+  members who allow them (phone ones need their keys set on the API). The team gets
+  WhatsApp notices once the WhatsApp Business Platform is connected. Emails are
+  password resets, security notices and staff invitations and, on the review
+  branch, not live yet, email confirmation codes.
 - Currency conversion is not done — every total is shown per currency, and trip
   payments are accepted only in the trip's own currency.
 - Render free plan: the API sleeps after 15 minutes idle; the first request after that
@@ -531,17 +584,19 @@ name ("WhatsApp", "prices", "expenses").
   a booking by itself.
 - No new Tanzanian businesses were researched in R7; existing listings are unchanged
   and unverified ones stay marked as such.
-- Study groups have no age verification (no date of birth is collected); safety
-  relies on accounts, moderators, reporting, muting and the team's review.
+- Study groups have no age verification beyond the date of birth given at sign-up;
+  safety relies on accounts, moderators, reporting, muting and the team's review.
 - The older "Ask Enhakkore" question box was removed from public pages because
   it answered from fixed files and could quote out-of-date prices now that
   prices are edited in the control centre.
 - The third-party tour-operator marketplace is a later phase. Its screens were
   removed from the website and operator sign-up is closed; the database and API
   keep the groundwork (set `ENABLE_MARKETPLACE=true` on the API to reopen it).
-- The mobile app is not built; the API is ready to serve one.
-- The globe's close-up street map uses CARTO's free map tiles (© OpenStreetMap,
-  © CARTO) loaded from the internet; country outlines are bundled. Phones
+- The mobile app is built (`apps/native`). Its new design is on the review branch,
+  not live yet. Whether it is in an app store was not checked.
+- The `/explore` globe's close-up street map and the map for choosing a pin use
+  CARTO's free map tiles (© OpenStreetMap, © CARTO) loaded from the internet;
+  country outlines are bundled. Phones
   without WebGL get a simpler animated globe.
 - Worldwide city choice uses the GeoNames dataset (≈135,000 places, CC BY 4.0);
   a missing village can be added by name.
@@ -593,6 +648,8 @@ name ("WhatsApp", "prices", "expenses").
 **Tests:** `apps/api/tests/r12.test.ts` (cards, registration + duplicates, roles/permissions/removal, transfer race, chat history, Match Finder, guild matches, disputes, leaderboards) on SQLite and PostgreSQL; browser journeys A–G (34 checks).
 
 **Limits, stated honestly:** card statistics are what members state (no game publisher API is connected); game artwork must be uploaded by the team; match reminders run while the API is awake; members who are known to be under 18 are not listed in Match Finder and cannot send or receive challenges there.
+
+*Correction, 1 January 2027:* on the review branch, not live yet, the last limit is replaced by the seven safety rules (see R8). Everyone with a gaming card can be found in Match Finder by username, unless they hide their profile. The profile of someone under 18 stays private, and a one-to-one match with an adult is possible only after the young person follows that adult or accepts their friend request.
 
 ## R13 — Game zone, game emblems, recruiting and players' chats
 
