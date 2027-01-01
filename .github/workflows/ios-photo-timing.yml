@@ -1,0 +1,156 @@
+# Where the time goes when a chat photo is sent on an iPhone simulator. A temporary check for one fault:
+# on the small iPhone, Send kept spinning for minutes. The app is built twice with time marks added on the
+# build machine only: as it is, and with the picture work at a higher priority. Nothing here ships.
+# The same throwaway API and made-up member as ios-check.yml; no live data is read or changed.
+
+name: iPhone photo timing
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - '.github/workflows/ios-photo-timing.yml'
+      - 'apps/native/e2e/photo-timing/**'
+
+concurrency:
+  group: ios-photo-timing-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the app (${{ matrix.priority }})
+    runs-on: macos-26
+    timeout-minutes: 80
+    strategy:
+      matrix:
+        priority: [original, prompt]
+    env:
+      # The simulator shares the Mac's network, where the test API runs.
+      EXPO_PUBLIC_API_URL: http://localhost:4000/api
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Install the app
+        working-directory: apps/native
+        run: npm ci
+
+      - name: Add the time marks
+        working-directory: apps/native
+        run: python3 e2e/photo-timing/patch.py ${{ matrix.priority }}
+
+      - name: Generate the iPhone project
+        working-directory: apps/native
+        run: npx expo prebuild --platform ios --no-install
+        env:
+          CI: '1'
+
+      - name: Install the iPhone libraries
+        working-directory: apps/native/ios
+        run: pod install
+
+      # The same release build as a phone gets, for the simulator's processor.
+      - name: Build for the simulator
+        working-directory: apps/native/ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -workspace Enhakkore.xcworkspace -scheme Enhakkore -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            || { grep -nE "error:|fatal|BUILD FAILED" build.log | head -40; tail -60 build.log; exit 1; }
+          tar -czf "$GITHUB_WORKSPACE/app.tar.gz" -C build/Build/Products/Release-iphonesimulator Enhakkore.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-app-${{ matrix.priority }}
+          path: app.tar.gz
+          retention-days: 3
+
+  check:
+    name: ${{ matrix.phone }}, iOS ${{ matrix.ios }}, ${{ matrix.priority }} ${{ matrix.try }}
+    needs: build
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mac: xcode-27, phone: iPhone 17, ios: '27.2', priority: original, try: 1 }
+          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: original, try: 1 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, try: 1 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, try: 1 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, try: 2 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, try: 2 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, try: 3 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, try: 3 }
+    env:
+      # The administrator of the throwaway API. It exists only inside this job.
+      OWNER_EMAIL: check.owner@example.com
+      OWNER_PASSWORD: throwaway-check-only
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Start a throwaway API with a test account
+        run: bash apps/native/e2e/start-api.sh
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-app-${{ matrix.priority }}
+
+      - name: Unpack the app
+        run: mkdir app && tar -xzf app.tar.gz -C app
+
+      - name: Start an iPhone simulator
+        run: python3 apps/native/e2e/ios/start-phone.py "${{ matrix.phone }}" "${{ matrix.ios }}"
+
+      # Maestro taps and types in the app the way a person does. One fixed version, checked before it runs.
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o /tmp/maestro.zip "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  /tmp/maestro.zip" | shasum -a 256 -c -
+          unzip -q /tmp/maestro.zip -d "$HOME/maestro-cli"
+          echo "$HOME/maestro-cli/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Send a photo and time each step
+        run: |
+          xcrun simctl bootstatus "$PHONE" -b
+          bash apps/native/e2e/photo-timing/run.sh "$PHONE" "$PWD/app/Enhakkore.app"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photo-timing-${{ strategy.job-index }}
+          path: photo-timing
+          retention-days: 14
