@@ -14,7 +14,8 @@ import { SectionPager } from '@/ui/SectionPager';
 import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
 import { useAgo, useRecapActions } from './actions';
-import { recapPath, videoPoster } from './data';
+import { videoPoster } from './data';
+import { RecapCommentsSheet } from './RecapComments';
 
 const HEART = RECAP_REACTIONS[0];
 /** How far the shade behind the words reaches up into the photo before the first line. */
@@ -44,6 +45,7 @@ export const RecapReel = memo(function RecapReel({ recap, width, height, full = 
   const { t: tr } = useTranslation();
   const ago = useAgo();
   const { state, react, share, menu, hasMenu, canRestore, hidden, note, who, sheet } = useRecapActions(recap, onRemoved);
+  const [talking, setTalking] = useState(false);
   const [part, setPart] = useState(0);
   const [choosing, setChoosing] = useState(false);
   const progress = useSharedValue(0);
@@ -132,7 +134,7 @@ export const RecapReel = memo(function RecapReel({ recap, width, height, full = 
               onLongPress={() => { selection(); setChoosing((c) => !c); }}
               more={tr('recaps.reactMore')}
             />
-            <Side icon="message-circle" text={String(recap.comments)} label={tr('recaps.commentsCount', { count: recap.comments })} testID="recap-comments" onPress={() => router.push(recapPath(recap) as never)} />
+            <Side icon="message-circle" text={String(recap.comments)} label={tr('recaps.commentsCount', { count: recap.comments })} testID="recap-comments" onPress={() => setTalking(true)} />
             <Side icon="send" text={tr('recaps.send')} label={tr('common.share')} testID="reel-share" onPress={share} />
             {hasMenu ? <Side icon="ellipsis" label={canRestore ? tr('recaps.restore') : recap.canReport ? tr('report.menu') : tr('recaps.removeTitle')} testID="recap-menu" onPress={menu} /> : null}
           </View>
@@ -150,6 +152,7 @@ export const RecapReel = memo(function RecapReel({ recap, width, height, full = 
         {footer}
       </View>
       {sheet}
+      <RecapCommentsSheet recapId={recap.id} count={recap.comments} activity={recap.activity.slug} visible={talking} onClose={() => setTalking(false)} />
     </View>
   );
 });

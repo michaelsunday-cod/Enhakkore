@@ -219,6 +219,17 @@
         "label": "Posts in review",
         "body": "Posts a moderator is checking, and what was decided."
       }
+    },
+    "communities": {
+      "search": "Search my communities",
+      "joined": "Joined {{count}}",
+      "run": "I run {{count}}",
+      "none": "You are not in a community yet.",
+      "noneRun": "You don't run a community yet.",
+      "noMatch": "No community with that name.",
+      "clear": "Clear search",
+      "unread_one": "{{count}} unread message",
+      "unread_other": "{{count}} unread messages"
     }
   },
   "update": {
@@ -1871,7 +1882,8 @@
       "squads": "Squads & teams",
       "profile": "My gaming profile",
       "createTournament": "Create a tournament",
-      "registerGuild": "Register a guild"
+      "registerGuild": "Register a guild",
+      "competitions": "Competitions"
     },
     "communities": "Game communities",
     "gameCommunities": "{{game}} communities",

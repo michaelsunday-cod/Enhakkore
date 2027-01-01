@@ -10,7 +10,8 @@ import { Icon, Text, useTheme } from '@/ui';
 import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
 import { useAgo, useRecapActions } from './actions';
-import { recapPath, videoPoster } from './data';
+import { videoPoster } from './data';
+import { RecapCommentsSheet } from './RecapComments';
 
 export { useAgo, useReportReasons } from './actions';
 
@@ -26,6 +27,7 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
   const [index, setIndex] = useState(0);
   const [width, setWidth] = useState(0);
   const { state, react, share, menu, hasMenu, canRestore, hidden, note, who, sheet } = useRecapActions(recap, onRemoved);
+  const [talking, setTalking] = useState(false);
   const profile = memberPath(recap.author.username);
 
   return (
@@ -115,7 +117,7 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
             );
           })}
           <View style={{ flex: 1 }} />
-          <Pressable onPress={onOpen ?? (() => router.push(recapPath(recap) as never))} accessibilityRole="button" accessibilityLabel={tr('recaps.commentsCount', { count: recap.comments })} hitSlop={6} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6 }} testID="recap-comments">
+          <Pressable onPress={onOpen ?? (() => setTalking(true))} accessibilityRole="button" accessibilityLabel={tr('recaps.commentsCount', { count: recap.comments })} hitSlop={6} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6 }} testID="recap-comments">
             <Icon name="message-circle" size={20} />
             <Text weight="semibold">{recap.comments}</Text>
           </Pressable>
@@ -126,6 +128,7 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
         {note ? <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">{note}</Text> : null}
       </View>
       {sheet}
+      <RecapCommentsSheet recapId={recap.id} count={recap.comments} activity={recap.activity.slug} visible={talking} onClose={() => setTalking(false)} />
     </View>
   );
 }

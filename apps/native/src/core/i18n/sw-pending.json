@@ -413,6 +413,16 @@
     "profile.dobHint",
     "profile.dobLockedHint",
     "profile.dobPaused",
-    "profile.dobSheetNote"
+    "profile.dobSheetNote",
+    "me.communities.search",
+    "me.communities.joined",
+    "me.communities.run",
+    "me.communities.none",
+    "me.communities.noneRun",
+    "me.communities.noMatch",
+    "me.communities.clear",
+    "me.communities.unread_one",
+    "me.communities.unread_other",
+    "gaming.more.competitions"
   ]
 }

@@ -167,11 +167,11 @@ export function useAccountCards(user: PublicUser | null): { cards: StackCard[]; 
     icon: 'users',
     title: tr('acct.experiences.communities'),
     ...(!mine.data
-      ? { ...unready(mine), onPress: () => go('/account/experiences?tab=groups') }
+      ? { ...unready(mine), onPress: () => go('/account/communities') }
       : joinedTo.length
         ? {
             summary: `${tr('me.cards.joined', { count: joinedTo.length })}. ${names}`,
-            onPress: () => go('/account/experiences?tab=groups'),
+            onPress: () => go('/account/communities'),
             render: (ink: CardInk) => <Words ink={ink} title={tr('me.cards.joined', { count: joinedTo.length })} sub={names} extra={<AvatarStack people={joinedTo} max={5} size={32} backdrop={ink.ground} />} />,
           }
         : {

@@ -1,18 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { GamingSessionCard } from '@enhakkore/api-client';
 import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, HRail, Icon, OfflineBanner, PressableScale, Text, useTheme, type IconName } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { Chips } from '../explore/Chips';
 import { absolute } from '../impact/data';
-import { genresOf, go, isLocked, openCommunities, popularGames, useGame, useGamingCommunities, useGamingHub, type CommunityFilters } from './data';
-import { filterGames, paths, type GameSort } from './logic';
+import { genresOf, go, isLocked, openCommunities, popularGames, shortWhen, useGame, useGamingCommunities, useGamingHub, type CommunityFilters } from './data';
+import { drawingsFor } from './GameArt';
+import { filterGames, paths, unlockPercent, type GameSort } from './logic';
 import { ChipRow, FilterChip, GamingPage, Header, Loading, PickSheet, SearchBox } from './ui';
 import { CommunityRow, Empty, GameTile, GuildRow, LeaderRow, MatchRow, Section, SessionRow, TournamentRow } from './parts';
 import { PullRefresh } from '@/ui/PullRefresh';
@@ -22,30 +24,55 @@ export function Tile({ icon, title, note, onPress, locked, testID }: { icon: Com
   const t = useTheme();
   return (
     <Pressable onPress={locked ? undefined : onPress} disabled={locked} accessibilityRole="button" accessibilityState={{ disabled: !!locked }} accessibilityLabel={`${title}. ${note}`} style={{ flex: 1 }} testID={testID}>
-      <View style={{ minHeight: 104, borderRadius: t.radius.card, padding: t.space[3], justifyContent: 'space-between', backgroundColor: locked ? t.colors.surface : t.colors.header, borderWidth: 1, borderColor: t.colors.border, opacity: locked ? 0.92 : 1 }}>
-        <Ionicons name={locked ? 'lock-closed-outline' : icon} size={24} color={locked ? t.colors.textMuted : t.colors.headerAccent} />
+      <View style={{ minHeight: 104, borderRadius: t.radius.card, padding: t.space[2] + 2, gap: t.space[2], justifyContent: 'space-between', backgroundColor: locked ? t.colors.surfaceRaised : t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
+        <Ionicons name={locked ? 'lock-closed-outline' : icon} size={24} color={locked ? t.colors.textMuted : t.colors.text} />
         <View>
           {/* One line that shrinks to the tile: a single long word would otherwise break in the middle. */}
-          <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: locked ? t.colors.text : '#fff' }}>{title}</Text>
-          <Text variant="caption" style={{ color: locked ? t.colors.textMuted : 'rgba(255,255,255,0.75)' }} numberOfLines={2}>{note}</Text>
+          <Text variant="label" weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{title}</Text>
+          <Text variant="caption" tone="muted" numberOfLines={3}>{note}</Text>
         </View>
       </View>
     </Pressable>
   );
 }
 
-function LinkChip({ label, onPress }: { label: string; onPress: () => void }) {
+/** One of the round shortcuts: four in a row, three where the words would not fit. */
+function Shortcut({ icon, label, onPress, testID }: { icon: IconName; label: string; onPress: () => void; testID: string }) {
   const t = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   return (
-    <Pressable onPress={onPress} accessibilityRole="link" style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: t.space[3], borderRadius: 999, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
-      <Text variant="caption" weight="semibold">{label}</Text>
-    </Pressable>
+    <PressableScale onPress={onPress} accessibilityRole="link" accessibilityLabel={label} testID={testID} containerStyle={{ width: width / Math.min(fontScale || 1, 1.3) < 350 ? '33.33%' : '25%' }} style={{ alignItems: 'center', gap: 6, paddingHorizontal: 2 }}>
+      <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
+        <Icon name={icon} size={24} />
+      </View>
+      <Text variant="caption" weight="semibold" center numberOfLines={2} maxFontSizeMultiplier={1.3}>{label}</Text>
+    </PressableScale>
+  );
+}
+
+/** The next gaming session, as one card near the top. */
+function NextSession({ s }: { s: GamingSessionCard }) {
+  const t = useTheme();
+  const { t: tr, i18n } = useTranslation();
+  const when = shortWhen(s.startsAt, i18n.language);
+  const seats = tr('gaming.seats', { players: s.players, capacity: s.capacity });
+  return (
+    <PressableScale onPress={() => go(paths.session(s.slug))} accessibilityRole="button" accessibilityLabel={[s.title, when, seats].filter(Boolean).join(', ')} testID="gaming-next-session">
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          {when ? <Text variant="caption" weight="semibold" tone="muted">{when}</Text> : null}
+          <Text variant="heading" weight="bold" numberOfLines={2}>{s.title}</Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>{[s.game, s.platform, seats].filter(Boolean).join(' · ')}</Text>
+        </View>
+        <Icon name="chevron-right" size={20} color={t.colors.textMuted} />
+      </Card>
+    </PressableScale>
   );
 }
 
 /**
- * The Gaming Hub, as on the website: communities first (one per game,
- * worldwide), popular games, verified guilds, guild challenges and sessions.
+ * The Gaming Hub: the games first, the next session, the three places to go, every
+ * shortcut in view, then communities, guilds, guild challenges and more sessions.
  * Tournaments and the leaderboard open when the gaming communities reach the
  * member threshold. Every link opens an app screen.
  */
@@ -67,61 +94,70 @@ export function GamingHubScreen() {
             const data = hub.data!;
             const locked = isLocked(data.unlock);
             const genres = genresOf(data.games);
-            const more = [
-              { label: tr('gaming.more.guilds'), path: paths.guilds() },
-              { label: tr('gaming.more.matchFinder'), path: paths.matchFinder() },
-              { label: tr('gaming.more.sessions'), path: paths.sessions() },
-              { label: tr('gaming.more.games'), path: paths.games },
-              { label: tr('gaming.more.squads'), path: paths.groups },
-              { label: tr('gaming.more.profile'), path: paths.me() },
-              { label: tr('gaming.more.competitions'), path: paths.competitions },
-              ...(locked ? [] : [{ label: tr('gaming.more.createTournament'), path: paths.newTournament }]),
-              { label: tr('gaming.more.registerGuild'), path: paths.registerGuild() },
+            const games = popularGames(data.games);
+            const drawings = drawingsFor(games);
+            const communityArt = drawingsFor(data.communities, drawings);
+            const [next, ...later] = data.sessions;
+            const shortcuts: { icon: IconName; key: string; path: string }[] = [
+              { icon: 'target', key: 'matchFinder', path: paths.matchFinder() },
+              { icon: 'clock', key: 'sessions', path: paths.sessions() },
+              { icon: 'shield-check', key: 'guilds', path: paths.guilds() },
+              { icon: 'users', key: 'squads', path: paths.groups },
+              { icon: 'gamepad-2', key: 'games', path: paths.games },
+              { icon: 'flag', key: 'competitions', path: paths.competitions },
+              { icon: 'user', key: 'profile', path: paths.me() },
+              { icon: 'plus', key: 'registerGuild', path: paths.registerGuild() },
+              ...(locked ? [] : [{ icon: 'trophy' as const, key: 'createTournament', path: paths.newTournament }]),
             ];
             return (
               <>
-                <View style={{ gap: t.space[2] }}>
-                  <Text variant="heading">{tr('gaming.tagline')}</Text>
-                  {data.stats.players > 0 || data.stats.verifiedGuilds > 0 ? (
-                    <Text variant="caption" tone="muted">{`${tr('gaming.cards', { count: data.stats.players })} · ${tr('gaming.verifiedGuilds', { count: data.stats.verifiedGuilds })}`}</Text>
-                  ) : null}
-                  <Button label={tr('gaming.createProfile')} variant="secondary" onPress={() => go(paths.me({ tab: 'cards', newCard: true }))} />
-                </View>
+                {games.length ? (
+                  <HRail gap={t.space[3]} contentContainerStyle={{ alignItems: 'flex-start' }} accessibilityLabel={tr('gaming.popular')} testID="gaming-games">
+                    {games.map((g) => <GameTile key={g.slug} game={g} width={tile} drawing={drawings[g.slug]} />)}
+                  </HRail>
+                ) : (
+                  <Empty text={tr('gaming.empty.games')} />
+                )}
 
-                <View style={{ gap: t.space[2] }}>
+                {next ? <NextSession s={next} /> : null}
+
+                <View style={{ gap: t.space[3] }}>
                   <View style={{ flexDirection: 'row', gap: t.space[2] }}>
                     <Tile icon="people-outline" title={tr('gaming.tiles.communities')} note={tr('gaming.tiles.communitiesNote')} onPress={() => openCommunities()} testID="gaming-tile-communities" />
                     <Tile icon="trophy-outline" title={tr('gaming.tiles.tournaments')} note={locked ? tr('gaming.tiles.locked') : tr('gaming.tiles.tournamentsNote')} onPress={() => go(paths.tournaments)} locked={locked} testID="gaming-tile-tournaments" />
                     <Tile icon="podium-outline" title={tr('gaming.tiles.leaderboard')} note={locked ? tr('gaming.tiles.locked') : tr('gaming.tiles.leaderboardNote')} onPress={() => go(paths.leaderboards())} locked={locked} testID="gaming-tile-leaderboard" />
                   </View>
                   {locked && data.unlock ? (
-                    <Text variant="caption" tone="muted" testID="gaming-locked">
-                      {tr('gaming.lockedNote', { threshold: data.unlock.threshold.toLocaleString(), members: data.unlock.members.toLocaleString() })}
-                    </Text>
+                    <View style={{ gap: t.space[2] }}>
+                      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: unlockPercent(data.unlock) }} testID="gaming-progress" style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: t.colors.border }}>
+                        <View style={{ width: `${unlockPercent(data.unlock)}%`, height: 8, borderRadius: 4, backgroundColor: t.colors.success }} />
+                      </View>
+                      <Text variant="caption" tone="muted" testID="gaming-locked">
+                        {tr('gaming.lockedNote', { threshold: data.unlock.threshold.toLocaleString(), members: data.unlock.members.toLocaleString() })}
+                      </Text>
+                    </View>
                   ) : null}
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2] }}>
-                    {more.map((m) => <LinkChip key={m.path} label={m.label} onPress={() => go(m.path)} />)}
-                  </ScrollView>
+                </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[4] }}>
+                  {shortcuts.map((x) => <Shortcut key={x.key} icon={x.icon} label={tr(`gaming.more.${x.key}`)} onPress={() => go(x.path)} testID={`gaming-go-${x.key}`} />)}
+                </View>
+
+                <View style={{ gap: t.space[2] }}>
+                  {data.stats.players > 0 || data.stats.verifiedGuilds > 0 ? (
+                    <Text variant="caption" tone="muted" center>{`${tr('gaming.cards', { count: data.stats.players })} · ${tr('gaming.verifiedGuilds', { count: data.stats.verifiedGuilds })}`}</Text>
+                  ) : null}
+                  <Button label={tr('gaming.createProfile')} variant="secondary" onPress={() => go(paths.me({ tab: 'cards', newCard: true }))} />
                 </View>
 
                 <Section title={tr('gaming.communities')} more={tr('gaming.seeAll')} onMore={() => openCommunities()}>
                   {genres.length > 1 ? (
                     <Chips label={tr('gaming.genre')} selected="" onSelect={(g) => openCommunities(g ? { genre: g } : {})} items={[{ key: '', label: tr('gaming.all') }, ...genres.map((g) => ({ key: g, label: g }))]} />
                   ) : null}
-                  {data.communities.length ? data.communities.map((c) => <CommunityRow key={c.slug} c={c} />) : <Empty text={tr('gaming.empty.communities')} />}
+                  {data.communities.length ? data.communities.map((c) => <CommunityRow key={c.slug} c={c} drawing={communityArt[c.slug]} />) : <Empty text={tr('gaming.empty.communities')} />}
                   <Pressable onPress={() => go(paths.suggest('GAMING', 'world'))} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
                     <Text weight="semibold" style={{ color: t.colors.primary }}>{tr('gaming.request')}</Text>
                   </Pressable>
-                </Section>
-
-                <Section title={tr('gaming.popular')} more={tr('gaming.seeAll')} onMore={() => go(paths.games)}>
-                  {data.games.length ? (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[3] }}>
-                      {popularGames(data.games).map((g) => <GameTile key={g.slug} game={g} width={tile} />)}
-                    </ScrollView>
-                  ) : (
-                    <Empty text={tr('gaming.empty.games')} />
-                  )}
                 </Section>
 
                 {!locked ? (
@@ -144,9 +180,9 @@ export function GamingHubScreen() {
                   </Section>
                 ) : null}
 
-                {data.sessions.length ? (
+                {later.length ? (
                   <Section title={tr('gaming.sessions')} more={tr('gaming.seeAll')} onMore={() => go(paths.sessions())}>
-                    {data.sessions.map((s) => <SessionRow key={s.slug} s={s} />)}
+                    {later.map((s) => <SessionRow key={s.slug} s={s} />)}
                   </Section>
                 ) : null}
 

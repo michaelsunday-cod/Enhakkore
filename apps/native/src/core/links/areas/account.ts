@@ -2,6 +2,7 @@
 export const ACCOUNT_ROUTES: readonly string[] = [
   '/account/payments',
   '/account/saved',
+  '/account/communities',
   '/account/experiences',
   '/account/hosting',
   '/account/hosting/:kind/:id',

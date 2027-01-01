@@ -30,6 +30,8 @@ const RGB_CEILING = 56;
 
 const ROOT = path.resolve(__dirname, '..');
 const SKIP = path.join(ROOT, 'src', 'ui');
+/** Pictures, not screens: the colours inside these drawings are the drawing, the same in light and dark like a photo. */
+const PICTURES = [path.join(ROOT, 'src', 'features', 'gaming', 'drawings.ts')];
 const HEX = /(['"`])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\1/g;
 const RGB = /\brgba?\(/g;
 
@@ -38,7 +40,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (full !== SKIP) sourceFiles(full, out);
-    } else if (/\.(tsx?|jsx?)$/.test(entry.name)) {
+    } else if (/\.(tsx?|jsx?)$/.test(entry.name) && !PICTURES.includes(full)) {
       out.push(full);
     }
   }

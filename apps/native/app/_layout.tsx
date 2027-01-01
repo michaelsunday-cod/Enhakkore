@@ -216,6 +216,7 @@ function RootNavigator() {
           <Stack.Screen name="voting/new" />
           <Stack.Screen name="voting/mine/index" />
           <Stack.Screen name="voting/mine/[id]" />
+          <Stack.Screen name="account/communities" />
           <Stack.Screen name="account/experiences" />
           <Stack.Screen name="account/help" />
           <Stack.Screen name="account/hosting/index" />

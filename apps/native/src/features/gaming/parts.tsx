@@ -5,10 +5,12 @@ import { sized } from '@/core/images';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
-import { Card, Text, useTheme } from '@/ui';
+import { Card, PressableScale, Text, useTheme } from '@/ui';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
 import { go, matchTitle, openCommunity, openGame, shortWhen } from './data';
+import type { Drawing } from './drawings';
+import { GameArt } from './GameArt';
 import { counted, paths } from './logic';
 
 /** A section title with an optional "See all". */
@@ -37,14 +39,11 @@ export function Empty({ text }: { text: string }) {
   );
 }
 
-function Thumb({ uri, size = 56, round }: { uri: string | null | undefined; size?: number; round?: boolean }) {
-  const t = useTheme();
+function Thumb({ uri, name, size = 56, round, drawing }: { uri: string | null | undefined; name: string; size?: number; round?: boolean; drawing?: Drawing }) {
   const src = absolute(uri);
-  return src ? (
-    <Image source={{ uri: sized(src, size) }} style={{ width: size, height: size, borderRadius: round ? size / 2 : 12 }} contentFit="cover" accessibilityIgnoresInvertColors />
-  ) : (
-    <View style={{ width: size, height: size, borderRadius: round ? size / 2 : 12, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name="game-controller-outline" size={size * 0.45} color={t.colors.headerAccent} />
+  return (
+    <View style={{ width: size, height: size, borderRadius: round ? size / 2 : 12, overflow: 'hidden' }}>
+      {src ? <Image source={{ uri: sized(src, size) }} style={{ width: size, height: size }} contentFit="cover" accessibilityIgnoresInvertColors /> : <GameArt name={name} size={size} drawing={drawing} />}
     </View>
   );
 }
@@ -61,12 +60,12 @@ function Row({ onPress, testID, children, label }: { onPress: () => void; testID
   );
 }
 
-export function CommunityRow({ c }: { c: GamingCommunityCard }) {
+export function CommunityRow({ c, drawing }: { c: GamingCommunityCard; drawing?: Drawing }) {
   const { t: tr } = useTranslation();
   const lines = [c.game?.name, tr('gaming.members', { count: c.members }), c.groups ? tr('gaming.groups', { count: c.groups }) : null, c.place].filter(Boolean).join(' · ');
   return (
     <Row onPress={() => openCommunity(c.slug)} label={c.name} testID={`gaming-community-${c.slug}`}>
-      <Thumb uri={c.coverImage} />
+      <Thumb uri={c.coverImage} name={c.name} drawing={drawing} />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Text weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{c.name}</Text>
@@ -79,21 +78,22 @@ export function CommunityRow({ c }: { c: GamingCommunityCard }) {
   );
 }
 
-/** A square game tile for the "Popular games" row. */
-export function GameTile({ game, width }: { game: GamingGameTile; width: number }) {
+/** A game: its picture (or our drawing), with the name and how many play under it. */
+export function GameTile({ game, width, drawing }: { game: GamingGameTile; width: number; drawing?: Drawing }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const src = absolute(game.coverImage);
+  const players = game.players ? tr('gaming.players', { count: game.players }) : null;
   return (
-    <Pressable onPress={() => openGame(game.slug)} accessibilityRole="button" accessibilityLabel={game.name} testID={`gaming-game-${game.slug}`} style={{ width }}>
-      <View style={{ width, height: width * 1.25, borderRadius: t.radius.card, overflow: 'hidden', backgroundColor: t.colors.header, justifyContent: 'flex-end' }}>
-        {src ? <Image source={{ uri: src }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
-        <View style={{ padding: t.space[2], backgroundColor: 'rgba(7,9,15,0.72)' }}>
-          <Text weight="bold" numberOfLines={2} style={{ color: '#fff' }}>{game.name}</Text>
-          {game.players ? <Text variant="caption" style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('gaming.players', { count: game.players })}</Text> : null}
-        </View>
+    <PressableScale onPress={() => openGame(game.slug)} accessibilityRole="button" accessibilityLabel={[game.name, players].filter(Boolean).join(', ')} testID={`gaming-game-${game.slug}`} style={{ width, gap: t.space[2] }}>
+      <View style={{ width, height: width, borderRadius: t.radius.card, overflow: 'hidden' }}>
+        {src ? <Image source={{ uri: sized(src, width) }} style={{ width, height: width }} contentFit="cover" accessibilityIgnoresInvertColors /> : <GameArt name={game.name} size={width} drawing={drawing} />}
       </View>
-    </Pressable>
+      <View>
+        <Text weight="bold" numberOfLines={2}>{game.name}</Text>
+        {players ? <Text variant="caption" tone="muted">{players}</Text> : null}
+      </View>
+    </PressableScale>
   );
 }
 
@@ -102,7 +102,7 @@ export function GuildRow({ g }: { g: GamingGuildCard }) {
   const lines = [g.game?.name, tr('gaming.members', { count: g.members }), [g.city, g.country].filter(Boolean).join(', ') || null].filter(Boolean).join(' · ');
   return (
     <Row onPress={() => go(paths.group(g.slug))} label={g.name} testID={`gaming-guild-${g.slug}`}>
-      <Thumb uri={g.logoUrl} size={48} round />
+      <Thumb uri={g.logoUrl} name={g.name} size={48} round />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Text weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{g.name}</Text>
@@ -146,7 +146,7 @@ export function TournamentRow({ x }: { x: GamingTournamentCard }) {
   const state = x.status === 'REGISTRATION_OPEN' ? tr('gaming.tournament.open') : x.status === 'IN_PROGRESS' ? tr('gaming.tournament.live') : tr('gaming.tournament.closed');
   return (
     <Row onPress={() => go(paths.tournament(x.slug))} label={x.title} testID={`gaming-tournament-${x.slug}`}>
-      <Thumb uri={x.coverImage} />
+      <Thumb uri={x.coverImage} name={x.title} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight="semibold" numberOfLines={2}>{x.title}</Text>
         <Text variant="caption" tone="muted">
@@ -180,7 +180,7 @@ export function MatchCard({ m }: { m: GamingMatchCard }) {
   const done = counted(m.resultStatus);
   const side = (s: GamingMatchCard['home']) => (
     <View style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-      <Thumb uri={s?.logoUrl ?? s?.avatarUrl ?? null} size={44} round />
+      <Thumb uri={s?.logoUrl ?? s?.avatarUrl ?? null} name={s?.name ?? '?'} size={44} round />
       <Text variant="caption" weight="semibold" center numberOfLines={2} style={{ color: '#fff' }}>{s?.name ?? '—'}</Text>
     </View>
   );

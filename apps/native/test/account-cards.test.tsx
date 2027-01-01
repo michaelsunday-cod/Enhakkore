@@ -166,7 +166,7 @@ describe('what the cards say', () => {
     expect(label('card-gaming')).toBe('Gaming card. AshaFC. eFootball. W 2 · D 1 · L 0');
     expect(label('card-communities')).toBe('My communities. 1 community. Runners');
     for (const key of ['member', 'pass', 'gaming', 'communities']) await fireEvent.press(screen.getByTestId(`card-${key}`));
-    expect(mockPush.mock.calls.map((c) => c[0])).toEqual(['/members/asha', '/account/passes/PASS-1', '/gaming/me?tab=cards', '/account/experiences?tab=groups']);
+    expect(mockPush.mock.calls.map((c) => c[0])).toEqual(['/members/asha', '/account/passes/PASS-1', '/gaming/me?tab=cards', '/account/communities']);
   });
 
   test('nothing yet: each card says so and leads somewhere; no username leads to choosing one', async () => {

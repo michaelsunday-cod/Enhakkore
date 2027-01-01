@@ -14,7 +14,10 @@ import { growFrom, setFeed } from '@/features/recaps/reels';
 
 const mockList = jest.fn();
 const mockReact = jest.fn();
-jest.mock('@/core/api', () => ({ api: { recaps: { list: (...a: unknown[]) => mockList(...a), react: (...a: unknown[]) => mockReact(...a), remove: jest.fn(), restore: jest.fn() }, report: jest.fn() } }));
+const mockComments = jest.fn();
+const mockComment = jest.fn();
+const mockRemoveComment = jest.fn();
+jest.mock('@/core/api', () => ({ api: { recaps: { list: (...a: unknown[]) => mockList(...a), react: (...a: unknown[]) => mockReact(...a), remove: jest.fn(), restore: jest.fn(), comments: (...a: unknown[]) => mockComments(...a), comment: (...a: unknown[]) => mockComment(...a), removeComment: (...a: unknown[]) => mockRemoveComment(...a) }, report: jest.fn() } }));
 jest.mock('@/ui/motion', () => ({ ...jest.requireActual('@/ui/motion'), useReducedMotion: () => true }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
@@ -66,10 +69,8 @@ test('a heart counts at once and the saved list agrees; holding it offers all fi
   expect(screen.getByTestId('reel-reactions').children).toHaveLength(5);
 });
 
-test('comments, the activity and the author open their own pages', async () => {
+test('the activity and the author open their own pages', async () => {
   await show(<RecapReel recap={recap('r1')} width={360} height={560} />);
-  await fireEvent.press(screen.getByTestId('recap-comments'));
-  expect(router.push).toHaveBeenLastCalledWith(expect.stringContaining('r1'));
   await fireEvent.press(screen.getByTestId('recap-activity'));
   expect(router.push).toHaveBeenLastCalledWith('/activities/run-r1');
 });
@@ -137,4 +138,43 @@ describe('full screen', () => {
     expect(handlers.length).toBeGreaterThan(0);
     expect(handlers.at(-1)!()).toBe(true);
   });
+});
+
+const said = (id: string, body: string, over = {}) => ({ id, body, createdAt: new Date().toISOString(), author: { name: 'Sample Runner', username: 'runner', avatarUrl: null }, canDelete: false, canReport: false, ...over });
+
+test('comments open over the recap: read, write and remove there, and the recap stays where it was', async () => {
+  mockComments.mockReset().mockResolvedValue([said('c1', 'Good run'), said('c2', 'Mine', { canDelete: true })]);
+  mockComment.mockReset().mockResolvedValue(said('c3', 'See you Friday', { canDelete: true }));
+  mockRemoveComment.mockReset().mockResolvedValue({ ok: true });
+  await show(<RecapReel recap={recap('r1')} width={360} height={560} />);
+  expect(mockComments).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('recap-comments'));
+  await screen.findByText(/Good run/);
+  expect(router.push).not.toHaveBeenCalled();
+  expect(screen.getByText('2 comments')).toBeTruthy();
+  expect(mockComments).toHaveBeenCalledWith('r1', 'run-r1');
+
+  await fireEvent.changeText(screen.getByTestId('recap-comment-input'), 'See you Friday');
+  await fireEvent.press(screen.getByTestId('recap-comment-send'));
+  await screen.findByText(/See you Friday/);
+  expect(mockComment).toHaveBeenCalledWith('r1', 'See you Friday', 'run-r1');
+  expect(screen.getByTestId('recap-comment-input').props.value).toBe('');
+
+  // The question is in the row itself: an iPhone cannot show a second window over this one.
+  await fireEvent.press(screen.getAllByTestId('recap-comment-remove')[0]);
+  expect(mockRemoveComment).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('recap-comment-keep'));
+  await fireEvent.press(screen.getAllByTestId('recap-comment-remove')[0]);
+  await fireEvent.press(screen.getByTestId('recap-comment-remove-yes'));
+  await waitFor(() => expect(screen.queryByText(/Mine/)).toBeNull());
+  expect(mockRemoveComment).toHaveBeenCalledWith('r1', 'c2');
+});
+
+test('the comments close before a profile or a report opens', async () => {
+  mockComments.mockReset().mockResolvedValue([said('c1', 'Good run', { canReport: true })]);
+  await show(<RecapReel recap={recap('r1')} width={360} height={560} />);
+  await fireEvent.press(screen.getByTestId('recap-comments'));
+  await fireEvent.press(await screen.findByTestId('recap-comment-report'));
+  await screen.findByTestId('report-send', {}, { timeout: 3000 });
+  await waitFor(() => expect(screen.queryByTestId('recap-comments-sheet')).toBeNull());
 });
