@@ -8,6 +8,11 @@ export async function blockedEither(a: string, b: string) {
   return !!row;
 }
 
+/** Whether `blockerId` has blocked `userId` (one direction only). */
+export async function blockedBy(blockerId: string, userId: string) {
+  return !!(await prisma.block.findUnique({ where: { blockerId_blockedId: { blockerId, blockedId: userId } }, select: { id: true } }));
+}
+
 /** Everyone the member blocked or who blocked them. */
 export async function blockedSet(userId: string) {
   const rows = await prisma.block.findMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] }, select: { blockerId: true, blockedId: true } });

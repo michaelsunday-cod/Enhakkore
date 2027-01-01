@@ -1,6 +1,7 @@
 'use client';
 
 import { forgetChoices } from './voteChoices';
+import { clearLeftBehind } from './leftBehind';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AuthResponse, OrganizerSummary, PublicUser, Role } from '@enhakkore/shared';
 import { ApiError, api, getToken, setToken } from './api';
@@ -55,6 +56,19 @@ const tokenKey = (token: string | null) => {
   for (let i = 0; i < token.length; i++) h = (h * 31 + token.charCodeAt(i)) | 0;
   return `${token.length}:${h}`;
 };
+/** The member last signed in on this device, or null for none (a visitor's own searches are then left alone). */
+const lastMember = (): string | null => {
+  try {
+    return (JSON.parse(window.localStorage.getItem(USER_CACHE_KEY) ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+};
+/** Before someone new is shown as signed in: another member's leftovers go first. */
+const clearIfAnother = (userId: string) => {
+  const last = lastMember();
+  if (last && last !== userId) clearLeftBehind();
+};
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
@@ -63,6 +77,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!getToken()) {
+      // Not kept signed in, and the browser was closed since: the same as signing out.
+      if (lastMember()) clearLeftBehind();
       setUser(null);
       setOrganizer(null);
       setStatus('anonymous');
@@ -81,6 +97,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
           setToken(null);
+          clearLeftBehind();
           setUser(null);
           setOrganizer(null);
           setStatus('anonymous');
@@ -134,6 +151,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string, code?: string, remember = true) => {
     const result = await api.post<AuthResponse>('/auth/login', { email, password, remember, ...(code ? { code } : {}) }, { token: null });
+    clearIfAnother(result.user.id);
     setToken(result.token, { remember });
     setUser(result.user);
     setOrganizer(result.organizer);
@@ -143,6 +161,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(async (input: RegisterInput) => {
     const result = await api.post<AuthResponse>('/auth/register', input, { token: null });
+    clearIfAnother(result.user.id);
     setToken(result.token);
     setUser(result.user);
     setOrganizer(result.organizer);
@@ -151,6 +170,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyAuth = useCallback((result: AuthResponse) => {
+    clearIfAnother(result.user.id);
     setToken(result.token);
     setUser(result.user);
     setOrganizer(result.organizer);
@@ -161,6 +181,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const clear = () => {
       forgetChoices();
       setToken(null);
+      clearLeftBehind();
       setUser(null);
       setOrganizer(null);
       setStatus('anonymous');

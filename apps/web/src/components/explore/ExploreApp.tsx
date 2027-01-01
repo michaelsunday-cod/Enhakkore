@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { readCache, writeCache } from '@/lib/cache';
 import { api } from '@/lib/api';
+import { LEFT_BEHIND_CLEARED } from '@/lib/leftBehind';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
 import { RecapFeed } from '@/components/recaps/Recaps';
@@ -116,6 +117,11 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   const [recent, setRecent] = useState<string[]>([]);
   const [searchFocus, setSearchFocus] = useState(false);
   useEffect(() => { try { setRecent(JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')); } catch { /* private mode */ } }, []);
+  useEffect(() => {
+    const drop = () => setRecent([]);
+    window.addEventListener(LEFT_BEHIND_CLEARED, drop);
+    return () => window.removeEventListener(LEFT_BEHIND_CLEARED, drop);
+  }, []);
   const remember = (text: string) => setRecent((cur) => { const next = addRecent(cur, text); try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* private mode */ } return next; });
   const clearRecent = () => { setRecent([]); try { localStorage.removeItem(RECENT_KEY); } catch { /* private mode */ } };
   const runSearch = (text: string) => { const t = text.trim(); setSearch(t); if (t) remember(t); set({ q: t || null }); setSearchFocus(false); };

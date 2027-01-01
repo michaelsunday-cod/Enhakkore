@@ -21,8 +21,9 @@ import {
 import { ImageUpload } from '@/components/uploads/ImageUpload';
 import { SearchSelect, searchWorldCities, type SearchOption } from '@/components/ui/SearchSelect';
 import { Finish, FINISH_MAIN, FINISH_OTHER } from '@/components/ui/Finish';
-import { ApiError, api } from '@/lib/api';
+import { ApiError, api, getToken } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
+import { LISTING_KEY } from '@/lib/leftBehind';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { AutoText, CoverProgress, DAY_NAMES, DayStrip, Field, INK, MONTHS, Row, Segmented, Sheet, Toggle, addMinutes, hours, input, nice, pad, pill, shrink, textarea, ymd } from '@/components/ui/canvas';
@@ -55,7 +56,7 @@ interface ManagedGroup { id: string; name: string; role: string }
 const DAYS = [['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]] as const;
 /** How long the green "Published" button shows before the success page. */
 const PUBLISHED_PAUSE_MS = 350;
-const LOCAL_KEY = 'enh.host.local.v1';
+const LOCAL_KEY = LISTING_KEY;
 const PLACES_KEY = 'enh.host.places';
 
 /** The six first choices. Admin-added kinds fall in by destination. */
@@ -281,6 +282,7 @@ export function HostBuilder() {
     setSaved('saving');
     const { acceptedRules: _a, ...data } = cur;
     const body = { optionKey: cur.optionKey, destination: opt?.destination ?? 'ACTIVITY', title: cur.title, data };
+    const mine = getToken();
     const job = (async () => {
       try {
         if (draftRef.current) await api.put(`/host/builder/drafts/${draftRef.current}`, body);
@@ -290,7 +292,8 @@ export function HostBuilder() {
           setDraftId(made.id);
         }
         setSaved('saved');
-        writeLocal(LOCAL_KEY, { f: fRef.current, draftId: draftRef.current, savedAt: Date.now() });
+        // Signed out while it was being saved: nothing stays on this device.
+        if (mine && getToken() === mine) writeLocal(LOCAL_KEY, { f: fRef.current, draftId: draftRef.current, savedAt: Date.now() });
       } catch {
         dirty.current = true;
         setSaved('error');
@@ -304,7 +307,7 @@ export function HostBuilder() {
   // Keep a copy on the device at once, and save to the account 1.2 s after the last change.
   useEffect(() => {
     if (!f.optionKey || published) return;
-    if (dirty.current) writeLocal(LOCAL_KEY, { f, draftId, savedAt: Date.now() });
+    if (dirty.current && getToken()) writeLocal(LOCAL_KEY, { f, draftId, savedAt: Date.now() });
     if (!dirty.current) return;
     const t = window.setTimeout(() => void persist(), 1200);
     return () => window.clearTimeout(t);

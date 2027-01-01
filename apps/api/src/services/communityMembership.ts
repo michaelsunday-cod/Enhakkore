@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma';
 import { removeFromConversation } from '../realtime/socket';
 import { assertSpaceAdmits, communitySpaceHost } from './ageSafety';
 import { activityAccessWhere } from './privateCommunityAccess';
+import { blockedBy } from './social';
 import { leaveSubjectChat } from './subjectChat';
 
 /**
@@ -18,6 +19,8 @@ import { leaveSubjectChat } from './subjectChat';
  * - Removed (REMOVED, BANNED, or the older DECLINED + "REMOVED" marker) and
  *   declined people cannot let themselves back in. Only an authorised admin
  *   or the Enhakkore team can.
+ * - A FREE community, group or study group a member made personally is closed to people that member
+ *   has blocked. Those already in keep their place until a manager decides; the reason is never given.
  * - A group inside a community never opens the community: joining or creating
  *   a group under a community that is not FREE needs an ACTIVE membership of
  *   that community first, and the community row is never forced to ACTIVE.
@@ -58,6 +61,13 @@ export interface JoinDecision {
   via: 'PUBLIC' | 'INVITE' | 'PASSWORD' | 'REQUEST';
 }
 
+/** Someone the creator has blocked does not get into a FREE community that creator made personally. */
+export async function assertCreatorAdmits(community: Pick<Community, 'accessType' | 'official' | 'createdById'>, userId: string, unavailable = 'That community is not listed.'): Promise<void> {
+  if (community.accessType !== 'FREE') return;
+  const creator = await communitySpaceHost(community);
+  if (creator && (await blockedBy(creator, userId))) throw ApiError.notFound(unavailable);
+}
+
 /**
  * The one decision on whether `userId` may join `community` on their own, and with which status.
  * Throws when they may not. A valid invitation is counted (atomically) only once every other check passed.
@@ -71,6 +81,7 @@ export async function canJoin(community: JoinTarget, userId: string, options: Jo
   await assertSpaceAdmits(ages ? await communitySpaceHost(ages) : null, userId, () => ApiError.notFound(options.unavailable ?? 'That community is not listed.'), { type: 'COMMUNITY', id: community.id });
   switch (community.accessType) {
     case 'FREE':
+      if (ages && row?.status !== 'ACTIVE') await assertCreatorAdmits({ ...ages, accessType: 'FREE' }, userId, options.unavailable);
       return { status: 'ACTIVE', via: 'PUBLIC' };
     case 'APPROVAL':
       return { status: 'PENDING', via: 'REQUEST' };
@@ -121,6 +132,7 @@ export async function ensureParentAccess(parentId: string, userId: string, autoJ
   if (parent.accessType !== 'FREE' || parent.isDemo || parent.status !== 'PUBLISHED') {
     throw new ApiError(403, `Join ${parent.name} first. Its groups are for its members.`, 'join_parent_first');
   }
+  await assertCreatorAdmits(parent, userId);
   if (!autoJoinFree) return false;
   if (row?.status === 'PENDING') throw new ApiError(403, `Your request to join ${parent.name} is still waiting for an admin.`, 'join_parent_first');
   // FREE community: same as joining it. Only a missing or LEFT row becomes ACTIVE (a running mute is kept).

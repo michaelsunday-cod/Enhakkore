@@ -35,7 +35,7 @@ import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 import { appearsTo, appearsToWhere, assertOldEnough, assertSpaceAdmits, communitySpaceHost, mayPrivatelyInteract, privateProfiles, spaceAdmits, viewerGroup } from '../services/ageSafety';
 import { spaceRecord, gapHiddenWhere } from '../services/spaceAge';
 import { activityAccessWhere, communityListedWhere, maySeeInside } from '../services/privateCommunityAccess';
-import { activeRoleIn, canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
+import { activeRoleIn, assertCreatorAdmits, canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
 
 /**
  * Experiences, restructured: six categories, one shared discovery engine,
@@ -501,6 +501,8 @@ xpMember.post(
       if (isBarred(parentRow)) await canJoin(parent, uid, {}, parentRow);
       if (parent.accessType !== 'FREE') throw new ApiError(403, `Join ${parent.name} first. Its groups are started by its members.`, 'join_parent_first');
       if (parentRow?.status === 'PENDING') throw new ApiError(403, `Your request to join ${parent.name} is still waiting for an admin.`, 'join_parent_first');
+      // Before the group exists: starting one here also joins the community.
+      await assertCreatorAdmits(parent, uid, 'Groups are created inside an existing community.');
     }
     if ((await prisma.community.count({ where: { kind: 'GROUP', createdById: uid, createdAt: { gt: new Date(Date.now() - 86_400_000) } } })) >= 5) throw ApiError.conflict('You have created several groups today. Try again tomorrow.');
     if (await prisma.community.findFirst({ where: { parentId: parent.id, name: textContains(input.name), status: { not: 'ARCHIVED' } } })) throw ApiError.conflict('A group with that name already exists in this community. Join it instead.');
