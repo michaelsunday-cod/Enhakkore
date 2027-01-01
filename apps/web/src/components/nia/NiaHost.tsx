@@ -51,18 +51,24 @@ export function NiaHost({ enabled, children }: { enabled: boolean; children: Rea
   );
 }
 
+/** The owner's choice for now (1 January 2027): the icon is shown and does nothing. `true` makes it open the panel again. */
+const NIA_OPENS: boolean = false;
+
 /** Nia's icon for a top bar. `className` is the bar's own icon style, so it sits with its neighbours. */
 export function NiaButton({ className, size = 22 }: { className: string; size?: number }) {
   const { enabled, open, toggle } = useContext(Context);
   const pathname = usePathname();
   if (!enabled || pathname === '/nia') return null;
+  const icon = (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(45 12 12)" />
+      <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-45 12 12)" />
+      <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
+    </svg>
+  );
+  // A picture, not a button: nothing to press, focus or announce, and no hover or pressed look.
+  if (!NIA_OPENS) return <span aria-hidden data-testid="nia-icon" className={`${className} pointer-events-none`}>{icon}</span>;
   return (
-    <button type="button" onClick={(event) => toggle(event.currentTarget)} aria-label={open ? 'Close Nia' : 'Ask Nia, the Enhakkore assistant'} aria-expanded={open} aria-haspopup="dialog" title="Ask Nia" data-testid="nia-button" className={className}>
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(45 12 12)" />
-        <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(-45 12 12)" />
-        <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
-      </svg>
-    </button>
+    <button type="button" onClick={(event) => toggle(event.currentTarget)} aria-label={open ? 'Close Nia' : 'Ask Nia, the Enhakkore assistant'} aria-expanded={open} aria-haspopup="dialog" title="Ask Nia" data-testid="nia-button" className={className}>{icon}</button>
   );
 }

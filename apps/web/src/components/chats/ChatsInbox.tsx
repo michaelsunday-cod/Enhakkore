@@ -269,8 +269,8 @@ export function ChatsInbox() {
       <div className="mx-auto max-w-3xl">
         <header className="px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6">
           <div className="flex items-center justify-between gap-2">
-            <h1 className="text-[1.85rem] font-extrabold tracking-tight text-white">Messages</h1>
-            <nav aria-label="Shortcuts" className="flex items-center gap-1">
+            <h1 className="min-w-0 text-[1.85rem] font-extrabold tracking-tight text-white max-[359px]:text-2xl">Messages</h1>
+            <nav aria-label="Shortcuts" className="-mr-2 flex shrink-0 items-center gap-1 max-[359px]:gap-0">
               <NiaButton className={ICON} size={24} />
               <Link href="/discovery" className={ICON} aria-label="Discover">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>

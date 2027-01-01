@@ -225,6 +225,9 @@ describe('website wiring', () => {
     assert.equal(nia.match(/\bfixed\b/g)?.length, 1);
     assert.match(nia, /\{open && \(\s*<div [^>]*className="nia-panel fixed /);
     assert.doesNotMatch(nia.slice(nia.indexOf('export function NiaButton')), /\b(fixed|absolute|sticky)\b/);
+    // The owner's choice for now: the icon does nothing when pressed, so it is drawn as a picture, never a button.
+    assert.match(nia, /const NIA_OPENS: boolean = false;/);
+    assert.match(nia, /if \(!NIA_OPENS\) return <span aria-hidden [^>]*pointer-events-none/);
   });
 
   test('Create New: Community asks the team, Group goes to choosing a community for it', () => {
