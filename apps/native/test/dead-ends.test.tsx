@@ -228,7 +228,8 @@ describe('Explore', () => {
     await fireEvent.press(await within(await screen.findByTestId('filters-city')).findByText(/^Arusha/));
     await fireEvent.press(screen.getByTestId('filters-apply'));
     await waitFor(() => expect(screen.queryByTestId('explore-suggestions')).toBeNull());
-    expect(within(screen.getByTestId('explore-list')).getByText('Morning run')).toBeTruthy();
+    // The list opens before its answer arrives; on a busy machine the cards come a moment later.
+    expect(await within(screen.getByTestId('explore-list')).findByText('Morning run')).toBeTruthy();
   });
 });
 
