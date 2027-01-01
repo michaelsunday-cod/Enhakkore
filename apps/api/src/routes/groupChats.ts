@@ -800,11 +800,12 @@ function authorName(user: { id: string; name: string; username: string | null })
 groupChatsRouter.get(
   '/:id',
   route(async (req, res) => {
-    const { conversation, subjectType, info, membership, canPost, canModerate, historyUntil } = await loadConversation(req.params.id, req.auth!);
+    const { conversation, subjectType, info, membership, canPost, canModerate, historyUntil, gapHidden } = await loadConversation(req.params.id, req.auth!);
     const [members, pinned] = await Promise.all([
       // Current members only: people who left or were removed are not listed.
       prisma.conversationMember.findMany({ where: { conversationId: conversation.id, leftAt: null, bannedAt: null }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, role: true, dateOfBirth: true, profileVisibility: true, status: true } } }, orderBy: { joinedAt: 'asc' } }),
-      prisma.message.findMany({ where: { conversationId: conversation.id, pinned: true }, include: { author: true }, orderBy: { createdAt: 'desc' } }),
+      // The same limits as the history below: a former member sees only what was said while they were in.
+      prisma.message.findMany({ where: { AND: [{ conversationId: conversation.id, pinned: true }, ...(historyUntil ? [{ createdAt: { lte: historyUntil } }] : []), ...(gapHidden ? [gapHidden] : [])] }, include: { author: true }, orderBy: { createdAt: 'desc' } }),
     ]);
     // Age safety: the members list follows the same rule as the rosters (services/ageSafety.ts). Everyone
     // is listed, whatever their age. Ordinary members see hidden profiles without a name or link.
