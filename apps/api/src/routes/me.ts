@@ -11,6 +11,7 @@ import { notifyStaff } from '../services/notifications';
 import { ApiError, route } from '../lib/http';
 import { consumeTotp, decryptSecret } from '../lib/totp';
 import { stringify } from '../lib/json';
+import { forgetVotesOfDeleted } from '../services/memberVotes';
 import { announceDebtsOfDeleted, beforeDeletion, debtsToAnnounce } from '../services/accountDeletion';
 import { prisma } from '../lib/prisma';
 import { assertRecentAuth, requireAuth } from '../middleware/auth';
@@ -778,6 +779,7 @@ meRouter.post(
       },
     });
     await disconnectUser(id);
+    await forgetVotesOfDeleted(id).catch((error) => console.error('[delete-account] clearing votes failed', error instanceof Error ? error.message : error));
     // An under-16 host's spaces: members of the other category lose their place, joining pauses until
     // the safety team reviews them, and the team is told (one notice per space, naming no child).
     await settleSpacesOfDeletedHost(id).catch((error) => console.error('[delete-account] settling hosted spaces failed', error instanceof Error ? error.message : error));

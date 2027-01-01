@@ -7,20 +7,25 @@ import { uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { requireConfirmedEmail } from '../services/emailGate';
 import { textContains } from '../lib/search';
+import { blockedSet } from '../services/social';
 import { actionLimiter } from '../middleware/rateLimits';
 import { assertPermission, requireAuth, requirePermission } from '../middleware/auth';
 import { audit } from '../services/audit';
+import { castBallot, isMemberVote, peopleFor, tellCreator } from '../services/memberVotes';
 
 /* ==========================================================================
    Voting (Explore → Events → Voting)
    --------------------------------------------------------------------------
-   Campaigns are created only by authorised staff (permission voting.*).
+   Campaigns here are created by authorised staff (permission voting.*). Votes
+   made by members have their own routes (memberVoting.ts) and share the public
+   pages, the counting and the staff tools below.
    Every vote is checked on the server: signed in, campaign open, candidate
    active, member eligible, and the campaign's rule turned into a "slot key"
    that is unique per campaign — so the same allowed vote can never be stored
    twice, even when two requests arrive together. Counts are always computed
    from stored, counted votes; nothing sent by a browser is trusted. Votes are
-   never deleted or edited: an authorised admin can only void one, with a
+   never deleted, and only a voter in a member's vote can change their own
+   choice, until closing: an authorised admin can only void one, with a
    reason, and every such change is written to the campaign's audit trail.
    Results follow the campaign's visibility setting, and published results
    come from the snapshot taken when an admin verified the count.
@@ -32,6 +37,9 @@ export const votingAdmin = Router();
 const PHASES = ['UPCOMING', 'OPEN', 'PAUSED', 'CLOSED'] as const;
 type Phase = (typeof PHASES)[number];
 const PUBLIC_STATUSES = ['PUBLISHED', 'PAUSED', 'CLOSED'];
+/** A member's cancelled vote still answers at its own address, to say so; it is in no list. */
+const PAGE_STATUSES = [...PUBLIC_STATUSES, 'CANCELLED'];
+const VOTE_CANCELLED = 'This vote was cancelled by its creator.';
 
 interface CampaignRow {
   status: string;
@@ -39,7 +47,7 @@ interface CampaignRow {
   closesAt: Date;
 }
 export function phaseOf(c: CampaignRow, now = new Date()): Phase {
-  if (c.status === 'CLOSED' || c.status === 'ARCHIVED' || now >= c.closesAt) return 'CLOSED';
+  if (c.status === 'CLOSED' || c.status === 'ARCHIVED' || c.status === 'CANCELLED' || now >= c.closesAt) return 'CLOSED';
   if (c.status === 'PAUSED') return 'PAUSED';
   if (now < c.opensAt) return 'UPCOMING';
   return 'OPEN';
@@ -50,9 +58,13 @@ const RULE_TEXT: Record<string, (allowance: number, daily: boolean) => string> =
   ONE_PER_CANDIDATE: () => 'One vote for each candidate you support.',
   ALLOWANCE: (n, daily) => `Up to ${n} vote${n === 1 ? '' : 's'} ${daily ? 'each day' : 'in total'}, for any candidates.`,
 };
-const ruleText = (c: { voteRule: string; allowance: number; allowanceDaily: boolean }) => (RULE_TEXT[c.voteRule] ?? RULE_TEXT.ONE_PER_ACCOUNT)(c.allowance, c.allowanceDaily);
+const MEMBER_RULE: Record<string, string> = { LEADERSHIP: 'One vote for each role.', AWARD: 'One vote in each category.', QUESTION: 'One vote for each member.' };
+RULE_TEXT.ONE_PER_CATEGORY = () => MEMBER_RULE.QUESTION!;
+const ruleText = (c: { voteRule: string; allowance: number; allowanceDaily: boolean; kind?: string | null }) => (c.kind ? MEMBER_RULE[c.kind] : undefined) ?? (RULE_TEXT[c.voteRule] ?? RULE_TEXT.ONE_PER_ACCOUNT)(c.allowance, c.allowanceDaily);
 
 const DISCLAIMER = 'Votes are counted by Enhakkore under the organiser’s published rules. Results are not an official or legally binding election result unless the organiser’s authority says so.';
+
+const MEMBER_DISCLAIMER = 'This vote was made by a member. Enhakkore counts the votes, but does not run or check what it is about.';
 
 /** A hashed request fingerprint for fraud review — never the address itself. */
 function fingerprint(req: Request): string {
@@ -63,7 +75,7 @@ function fingerprint(req: Request): string {
 const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
 
 /** Counted votes per candidate, straight from the vote records. */
-async function liveCounts(campaignId: string) {
+export async function liveCounts(campaignId: string) {
   const rows = await prisma.vote.groupBy({ by: ['candidateId'], where: { campaignId, status: 'COUNTED' }, _count: { _all: true } });
   return new Map(rows.map((r) => [r.candidateId, r._count._all]));
 }
@@ -80,9 +92,11 @@ async function latest(campaignId: string, action: string) {
   const row = await prisma.votingAudit.findFirst({ where: { campaignId, action }, orderBy: { createdAt: 'desc' } });
   return row ? (JSON.parse(row.detail) as Snapshot & { by?: string }) : null;
 }
-async function log(campaignId: string, actorId: string | null, action: string, detail: unknown = {}) {
+export async function logVoting(campaignId: string, actorId: string | null, action: string, detail: unknown = {}) {
   await prisma.votingAudit.create({ data: { campaignId, actorId, action, detail: JSON.stringify(detail) } });
 }
+
+const log = logVoting;
 
 /**
  * What the public may see of the results right now:
@@ -90,8 +104,11 @@ async function log(campaignId: string, actorId: string | null, action: string, d
  * - LIVE: provisional totals while voting runs;
  * - HIDDEN_UNTIL_CLOSE: provisional totals once voting has closed;
  * - AFTER_VERIFICATION: nothing until published.
+ * A member's vote is final as soon as it closes, and a cancelled one never shows a count. While results are
+ * hidden this answers the creator like everyone else: their private totals have their own address.
  */
-async function publicResults(c: { id: string; resultsVisibility: string; resultsPublishedAt: Date | null; status: string; opensAt: Date; closesAt: Date }) {
+async function publicResults(c: { id: string; resultsVisibility: string; resultsPublishedAt: Date | null; status: string; opensAt: Date; closesAt: Date; origin: string }) {
+  if (c.status === 'CANCELLED') return { state: 'HIDDEN' as const, reason: VOTE_CANCELLED };
   if (c.resultsPublishedAt) {
     const snap = await latest(c.id, 'RESULTS_PUBLISHED');
     if (snap) return { state: 'FINAL' as const, counts: snap.counts, total: snap.total, publishedAt: c.resultsPublishedAt.toISOString() };
@@ -100,21 +117,23 @@ async function publicResults(c: { id: string; resultsVisibility: string; results
   const show = c.resultsVisibility === 'LIVE' ? phase !== 'UPCOMING' : c.resultsVisibility === 'HIDDEN_UNTIL_CLOSE' ? phase === 'CLOSED' : false;
   if (!show) return { state: 'HIDDEN' as const, reason: c.resultsVisibility === 'AFTER_VERIFICATION' ? 'Results are shown once the count has been verified and published.' : 'Results are shown when voting closes.' };
   const counts = Object.fromEntries(await liveCounts(c.id));
+  if (isMemberVote(c) && phase === 'CLOSED') return { state: 'FINAL' as const, counts, total: Object.values(counts).reduce((a, b) => a + b, 0), publishedAt: c.closesAt.toISOString() };
   return { state: 'PROVISIONAL' as const, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
 }
 
 /* ------------------------------- Public reads ------------------------------- */
 
 const cardSelect = {
-  id: true, slug: true, title: true, summary: true, coverImage: true, organiserName: true, category: true, status: true, opensAt: true, closesAt: true, featured: true,
+  id: true, slug: true, title: true, summary: true, coverImage: true, organiserName: true, category: true, status: true, opensAt: true, closesAt: true, featured: true, origin: true, kind: true,
   country: { select: { code: true, name: true } },
   _count: { select: { candidates: { where: { status: 'ACTIVE' } } } },
 } as const;
 
-function card(c: { id: string; slug: string; title: string; summary: string | null; coverImage: string | null; organiserName: string; category: string; status: string; opensAt: Date; closesAt: Date; featured: boolean; country: { code: string; name: string } | null; _count: { candidates: number } }) {
+function card(c: { id: string; slug: string; title: string; summary: string | null; coverImage: string | null; organiserName: string; category: string; status: string; opensAt: Date; closesAt: Date; featured: boolean; origin: string; kind: string | null; country: { code: string; name: string } | null; _count: { candidates: number } }) {
   return {
     id: c.id, slug: c.slug, title: c.title, summary: c.summary, coverImage: c.coverImage, organiserName: c.organiserName, category: c.category, featured: c.featured,
     country: c.country, opensAt: c.opensAt.toISOString(), closesAt: c.closesAt.toISOString(), phase: phaseOf(c), candidates: c._count.candidates,
+    byMember: isMemberVote(c), kind: c.kind,
   };
 }
 
@@ -125,10 +144,13 @@ votingRouter.get(
     const country = String(req.query.country ?? '').trim().toUpperCase();
     const category = String(req.query.category ?? '').trim();
     const now = new Date();
+    // Members who blocked each other do not see each other's votes in the list.
+    const blocked = req.auth ? [...(await blockedSet(req.auth.id))] : [];
     const where = {
       status: { in: PUBLIC_STATUSES },
       ...(category ? { category } : {}),
       AND: [
+        ...(blocked.length ? [{ OR: [{ createdById: null }, { createdById: { notIn: blocked } }, { origin: 'STAFF' }] }] : []),
         // A country shows its own campaigns plus worldwide ones (no country set).
         ...(/^[A-Z]{2}$/.test(country) ? [{ OR: [{ country: { code: country } }, { countryId: null }] }] : []),
         ...(q ? [{ OR: [{ title: textContains(q) }, { organiserName: textContains(q) }, { candidates: { some: { status: 'ACTIVE', OR: [{ name: textContains(q) }, { number: q }] } } }] }] : []),
@@ -150,7 +172,7 @@ votingRouter.get(
   }),
 );
 
-async function viewerState(c: { id: string; voteRule: string; allowance: number; allowanceDaily: boolean; eligibleCountryId: string | null; minAge: number | null }, userId: string | undefined) {
+async function viewerState(c: { id: string; origin: string; createdById: string | null; voteRule: string; allowance: number; allowanceDaily: boolean; eligibleCountryId: string | null; minAge: number | null }, userId: string | undefined) {
   if (!userId) return null;
   const [user, mine] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { status: true, country: true, dateOfBirth: true } }),
@@ -160,10 +182,10 @@ async function viewerState(c: { id: string; voteRule: string; allowance: number;
   const today = utcDay();
   const used = c.voteRule === 'ALLOWANCE' && c.allowanceDaily ? mine.filter((v) => utcDay(v.createdAt) === today).length : mine.length;
   const remaining = c.voteRule === 'ONE_PER_ACCOUNT' ? Math.max(0, 1 - mine.length) : c.voteRule === 'ALLOWANCE' ? Math.max(0, c.allowance - used) : null;
-  return { eligible: !problem, problem, votedFor: [...new Set(mine.map((v) => v.candidateId))], votesCast: mine.length, remaining };
+  return { eligible: !problem, problem, votedFor: [...new Set(mine.map((v) => v.candidateId))], votesCast: mine.length, remaining, ...(isMemberVote(c) ? { isCreator: c.createdById === userId, cancelled: mine.filter((v) => v.status !== 'COUNTED').map((v) => v.candidateId) } : {}) };
 }
 
-async function eligibilityProblem(c: { eligibleCountryId: string | null; minAge: number | null }, user: { status: string; country: string | null; dateOfBirth: Date | null }): Promise<string | null> {
+export async function eligibilityProblem(c: { eligibleCountryId: string | null; minAge: number | null }, user: { status: string; country: string | null; dateOfBirth: Date | null }): Promise<string | null> {
   if (user.status !== 'ACTIVE') return 'Your account cannot vote right now.';
   if (c.eligibleCountryId) {
     const country = await prisma.country.findUnique({ where: { id: c.eligibleCountryId }, select: { name: true, code: true } });
@@ -184,21 +206,25 @@ votingRouter.get(
       where: { slug: String(req.params.slug) },
       include: {
         country: { select: { code: true, name: true } },
-        candidates: { where: { status: 'ACTIVE' }, orderBy: [{ sortOrder: 'asc' }, { number: 'asc' }], select: { id: true, number: true, name: true, photo: true, bio: true, category: true, details: true } },
+        candidates: { where: { status: 'ACTIVE' }, orderBy: [{ sortOrder: 'asc' }, { number: 'asc' }], select: { id: true, number: true, name: true, photo: true, bio: true, category: true, details: true, memberId: true } },
       },
     });
-    if (!c || !PUBLIC_STATUSES.includes(c.status)) throw ApiError.notFound('This campaign is not available.');
+    if (!c || !PAGE_STATUSES.includes(c.status)) throw ApiError.notFound('This campaign is not available.');
     const eligibleCountry = c.eligibleCountryId ? await prisma.country.findUnique({ where: { id: c.eligibleCountryId }, select: { name: true } }) : null;
-    const [results, viewer] = await Promise.all([publicResults(c), viewerState(c, req.auth?.id)]);
+    const [results, viewer, people] = await Promise.all([publicResults(c), viewerState(c, req.auth?.id), peopleFor(req.auth, c.candidates.map((x) => x.memberId))]);
+    const byMember = isMemberVote(c);
     res.json({
       campaign: {
         id: c.id, slug: c.slug, title: c.title, summary: c.summary, description: c.description, rules: c.rules, coverImage: c.coverImage, organiserName: c.organiserName,
         category: c.category, country: c.country, opensAt: c.opensAt.toISOString(), closesAt: c.closesAt.toISOString(), phase: phaseOf(c),
         voteRule: c.voteRule, allowance: c.allowance, allowanceDaily: c.allowanceDaily, ruleText: ruleText(c),
         eligibility: [eligibleCountry ? `Members in ${eligibleCountry.name}` : 'Members in any country', c.minAge ? `${c.minAge} or older` : null, 'A signed-in Enhakkore account'].filter(Boolean),
-        resultsVisibility: c.resultsVisibility, disclaimer: DISCLAIMER,
+        resultsVisibility: c.resultsVisibility, disclaimer: byMember ? MEMBER_DISCLAIMER : DISCLAIMER,
+        byMember, kind: c.kind, votesChangeable: c.votesChangeable, cancelled: c.status === 'CANCELLED',
+        // Voters are told who can see totals early (docs/VOTING-ARCHITECTURE.md, 6.5).
+        privacyNote: byMember && c.resultsVisibility === 'HIDDEN_UNTIL_CLOSE' ? 'Until voting closes, only the creator and our safety team can see the totals. Nobody is shown who you voted for.' : null,
       },
-      candidates: c.candidates.map((x) => ({ ...x, details: safeJson(x.details) })),
+      candidates: c.candidates.map(({ memberId, ...x }) => ({ ...x, photo: memberId ? people.get(memberId)?.photo ?? null : x.photo, ...(byMember ? { username: memberId ? people.get(memberId)?.username ?? null : null } : {}), details: safeJson(x.details) })),
       results,
       viewer,
     });
@@ -234,6 +260,13 @@ votingRouter.post(
     if (problem) throw ApiError.forbidden(problem);
 
     const ipHash = fingerprint(req);
+    // Older versions of the app vote one choice at a time: the same rules as the whole ballot.
+    if (isMemberVote(c)) {
+      await castBallot(c.id, userId, [candidate.id], ipHash);
+      const mine = await prisma.vote.findFirstOrThrow({ where: { campaignId: c.id, userId, candidateId: candidate.id } });
+      res.status(201).json({ ok: true, voteId: mine.id, candidate: { id: candidate.id, name: candidate.name, number: candidate.number }, at: (mine.changedAt ?? mine.createdAt).toISOString(), message: 'Your vote has been successfully submitted.', viewer: await viewerState(c, userId) });
+      return;
+    }
     const store = (slotKey: string) => prisma.vote.create({ data: { campaignId: c.id, candidateId: candidate.id, userId, slotKey, ipHash }, select: { id: true, createdAt: true } });
     const taken = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2002';
 
@@ -300,13 +333,17 @@ async function campaignOr404(id: string) {
   if (!c) throw ApiError.notFound('Campaign not found.');
   return c;
 }
+/** What a member wrote is changed by that member; our team pauses, closes, withdraws a name or voids votes. */
+const notOurs = (c: { origin: string }) => {
+  if (isMemberVote(c)) throw ApiError.conflict('A member made this vote, so only they can edit it. You can pause or close it, withdraw a name or void votes.', 'member_vote');
+};
 
 votingAdmin.get(
   '/voting',
   requirePermission('voting.view'),
   route(async (_req, res) => {
     const rows = await prisma.votingCampaign.findMany({ orderBy: [{ createdAt: 'desc' }], include: { country: { select: { name: true, code: true } }, _count: { select: { candidates: true, votes: true } } } });
-    res.json({ items: rows.map((c) => ({ id: c.id, slug: c.slug, title: c.title, coverImage: c.coverImage, organiserName: c.organiserName, category: c.category, status: c.status, phase: phaseOf(c), opensAt: c.opensAt, closesAt: c.closesAt, country: c.country, candidates: c._count.candidates, votes: c._count.votes, verifiedAt: c.verifiedAt, resultsPublishedAt: c.resultsPublishedAt, featured: c.featured })) });
+    res.json({ items: rows.map((c) => ({ id: c.id, slug: c.slug, title: c.title, coverImage: c.coverImage, organiserName: c.organiserName, category: c.category, status: c.status, phase: phaseOf(c), opensAt: c.opensAt, closesAt: c.closesAt, country: c.country, candidates: c._count.candidates, votes: c._count.votes, verifiedAt: c.verifiedAt, resultsPublishedAt: c.resultsPublishedAt, featured: c.featured, byMember: isMemberVote(c), kind: c.kind })) });
   }),
 );
 
@@ -360,6 +397,7 @@ votingAdmin.patch(
   requirePermission('voting.edit'),
   route(async (req, res) => {
     const c = await campaignOr404(String(req.params.id));
+    notOurs(c);
     if (c.status === 'ARCHIVED') throw ApiError.conflict('Archived campaigns cannot be edited.');
     const input = campaignInput.parse(req.body);
     if (input.closesAt <= input.opensAt) throw ApiError.unprocessable('The closing time must be after the opening time.');
@@ -385,7 +423,7 @@ const TRANSITIONS: Record<string, { from: string[]; to: string; permission: stri
   pause: { from: ['PUBLISHED'], to: 'PAUSED', permission: 'voting.edit' },
   resume: { from: ['PAUSED'], to: 'PUBLISHED', permission: 'voting.edit' },
   close: { from: ['PUBLISHED', 'PAUSED'], to: 'CLOSED', permission: 'voting.edit' },
-  archive: { from: ['DRAFT', 'CLOSED'], to: 'ARCHIVED', permission: 'voting.delete' },
+  archive: { from: ['DRAFT', 'CLOSED', 'CANCELLED'], to: 'ARCHIVED', permission: 'voting.delete' },
 };
 
 votingAdmin.post(
@@ -397,6 +435,8 @@ votingAdmin.post(
     assertPermission(req, t.permission);
     const c = await campaignOr404(String(req.params.id));
     if (!t.from.includes(c.status)) throw ApiError.conflict(`A ${c.status.toLowerCase()} campaign cannot be ${action === 'close' ? 'closed' : `${action}d`}.`);
+    // A member's draft is private to them until they publish it.
+    if (isMemberVote(c) && c.status === 'DRAFT') throw ApiError.conflict('This draft belongs to a member. It is not public.', 'member_vote');
     if (action === 'publish') {
       const active = await prisma.votingCandidate.count({ where: { campaignId: c.id, status: 'ACTIVE' } });
       if (active < 2) throw ApiError.unprocessable('Add at least two candidates before publishing.');
@@ -408,6 +448,7 @@ votingAdmin.post(
     await prisma.votingCampaign.update({ where: { id: c.id }, data });
     await log(c.id, req.auth!.id, `STATUS_${t.to}`, { from: c.status, to: t.to, reason: reason || undefined, ...(data.closesAt ? { originalClosesAt: c.closesAt.toISOString() } : {}) });
     await audit(req, { action: `voting.${action}`, entityType: 'VotingCampaign', entityId: c.id, summary: `${action} voting campaign “${c.title}”` });
+    await tellCreator(c, `${{ pause: 'voting is paused', resume: 'voting is open again', close: 'voting is closed', archive: 'it is no longer on Enhakkore', publish: '' }[action]}.${reason ? ` ${reason}` : ''}`);
     res.json({ ok: true, status: t.to });
   }),
 );
@@ -417,6 +458,7 @@ votingAdmin.post(
   requirePermission('voting.edit'),
   route(async (req, res) => {
     const c = await campaignOr404(String(req.params.id));
+    notOurs(c);
     if (phaseOf(c) === 'CLOSED') throw ApiError.conflict('Voting has closed — candidates cannot be added.');
     const input = candidateInput.parse(req.body);
     const clash = await prisma.votingCandidate.findFirst({ where: { campaignId: c.id, number: input.number } });
@@ -434,6 +476,7 @@ votingAdmin.patch(
     const c = await campaignOr404(String(req.params.id));
     const cand = await prisma.votingCandidate.findFirst({ where: { id: String(req.params.candidateId), campaignId: c.id } });
     if (!cand) throw ApiError.notFound('Candidate not found.');
+    notOurs(c);
     const input = candidateInput.parse(req.body);
     if (input.number !== cand.number) {
       const votes = await prisma.vote.count({ where: { candidateId: cand.id } });
@@ -467,6 +510,7 @@ votingAdmin.post(
       await prisma.votingCandidate.update({ where: { id: cand.id }, data: { status: action === 'withdraw' ? 'WITHDRAWN' : 'ACTIVE' } });
     }
     await log(c.id, req.auth!.id, { withdraw: 'CANDIDATE_WITHDRAWN', restore: 'CANDIDATE_RESTORED', remove: 'CANDIDATE_REMOVED' }[action]!, { candidateId: cand.id, number: cand.number, name: cand.name, reason: reason || undefined });
+    await tellCreator(c, `${cand.name} was ${{ withdraw: 'taken out', restore: 'put back', remove: 'taken out' }[action]}.${reason ? ` ${reason}` : ''}`);
     res.json({ ok: true });
   }),
 );
@@ -514,6 +558,7 @@ votingAdmin.post(
   requirePermission('voting.publish'),
   route(async (req, res) => {
     const c = await campaignOr404(String(req.params.id));
+    if (isMemberVote(c)) throw ApiError.conflict('The results of a member\'s vote show by themselves when it closes.', 'member_vote');
     if (phaseOf(c) !== 'CLOSED') throw ApiError.conflict('Close voting before verifying the count.');
     if (c.resultsPublishedAt) throw ApiError.conflict('Results are already published.');
     const snap = await snapshotOf(c.id);

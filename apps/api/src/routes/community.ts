@@ -3,7 +3,7 @@ import { usernameProblem } from '../services/usernames';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { recordActivity } from '../services/activity';
-import { ENQUIRY_TYPES, ENQUIRY_TYPE_LABELS, RESERVATION_TYPES, departureStatus, formatMoney, slugify, type Money, shortenText } from '@enhakkore/shared';
+import { ENQUIRY_TYPES, ENQUIRY_TYPE_LABELS, RESERVATION_TYPES, departureStatus, formatMoney, slugify, type Money, shortenText, VOTE_REPORT_OTHER } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
@@ -1022,7 +1022,7 @@ communityRouter.post(
   route(async (req, res) => {
     const input = z
       .object({
-        targetType: z.enum(['USER', 'ACTIVITY', 'PLACE', 'EVENT', 'STORY', 'REVIEW', 'COMMUNITY', 'MESSAGE', 'TRIP', 'RECAP', 'RECAP_COMMENT']),
+        targetType: z.enum(['USER', 'ACTIVITY', 'PLACE', 'EVENT', 'STORY', 'REVIEW', 'COMMUNITY', 'MESSAGE', 'TRIP', 'RECAP', 'RECAP_COMMENT', 'VOTE', 'VOTE_CANDIDATE']),
         targetId: z.string().min(3).max(60),
         reason: z.string().trim().min(3, 'Choose a reason.').max(120),
         details: z.string().trim().max(2000).optional(),
@@ -1031,6 +1031,7 @@ communityRouter.post(
       })
       .parse(req.body);
     const { activity, ...fields } = input;
+    if (fields.targetType.startsWith('VOTE') && fields.reason === VOTE_REPORT_OTHER && !fields.details) throw ApiError.unprocessable('Tell us what is wrong.');
     // The item must exist; a chat message must be in a chat the reporter is in, and a sealed copy is kept (A-9).
     // A recap or recap comment must be one the reporter can see (A-10, S-2).
     const target =
@@ -1249,7 +1250,7 @@ communityRouter.post(
 /* ---------------------------------- Invites -------------------------------- */
 
 const inviteSchema = z.object({
-  subjectType: z.enum(['ACTIVITY', 'EVENT', 'COMMUNITY', 'TRIP', 'TOURNAMENT']),
+  subjectType: z.enum(['ACTIVITY', 'EVENT', 'COMMUNITY', 'TRIP', 'TOURNAMENT', 'VOTE']),
   subjectId: z.string().min(5).max(60),
   usernames: z.array(z.string().trim().toLowerCase().max(21)).min(1).max(20),
 });
@@ -1279,7 +1280,7 @@ communityRouter.post(
     const hiddenOwners = await ownersHiddenFrom(req.auth);
     const recipients = users.filter((u) => u.id !== req.auth!.id && !avoid.has(u.id) && !hiddenOwners.includes(u.id) && canPrivatelyInteract(mine, ageGroup(u.dateOfBirth)));
     for (const user of recipients) {
-      await notify({ userId: user.id, type: 'INVITATION', title: `${from} invited you`, body: `${target.title} — open it to see the details and register if you would like to go.`, link: target.href });
+      await notify({ userId: user.id, type: 'INVITATION', title: `${from} invited you`, body: input.subjectType === 'VOTE' ? `${target.title}. Open it to vote.` : `${target.title} — open it to see the details and register if you would like to go.`, link: target.href });
     }
     // A username the sender may not reach (other age category, a block, or the invisible website owner) is reported exactly like
     // one that does not exist, so the reply never reveals someone's age category.
@@ -1305,6 +1306,10 @@ async function inviteTarget(type: string, id: string, viewer: PrivateViewer): Pr
   if (type === 'TRIP') {
     const row = await prisma.trip.findFirst({ where: { id, status: 'PUBLISHED' }, select: { title: true, slug: true } });
     return row && { title: row.title, href: `/travel/${row.slug}` };
+  }
+  if (type === 'VOTE') {
+    const row = await prisma.votingCampaign.findFirst({ where: { id, status: { in: ['PUBLISHED', 'PAUSED'] }, closesAt: { gt: new Date() } }, select: { title: true, slug: true } });
+    return row && { title: row.title, href: `/voting/${row.slug}` };
   }
   const row = await prisma.tournament.findFirst({ where: { id, status: { not: 'DRAFT' } }, select: { title: true, slug: true } });
   return row && { title: row.title, href: `/experiences/gaming/${row.slug}` };

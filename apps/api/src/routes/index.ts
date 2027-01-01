@@ -43,6 +43,7 @@ import { centreRouter } from './centre';
 import { discoverPublic } from './discover';
 import { hostRouter } from './host';
 import { hostBuilderRouter } from './hostBuilder';
+import { memberVoting } from './memberVoting';
 import { votingAdmin, votingRouter } from './voting';
 import { mapsPublic } from './maps';
 import { predictionsAdmin, predictionsMember, predictionsPublic } from './predictions';
@@ -214,6 +215,8 @@ apiRouter.use('/public', mapsPublic);
 apiRouter.use('/public', predictionsPublic);
 apiRouter.use('/community', predictionsMember);
 apiRouter.use('/cc', predictionsAdmin);
+// Before the public voting routes, so /voting/mine is never read as a vote's address.
+apiRouter.use('/voting', memberVoting);
 apiRouter.use('/voting', votingRouter);
 apiRouter.use('/cc', votingAdmin);
 apiRouter.use('/cc', controlCentreRouter);

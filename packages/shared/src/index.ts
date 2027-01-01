@@ -25,3 +25,4 @@ export * from './pageRules';
 export * from './brand';
 export * from './weave';
 export * from './invites';
+export * from './memberVotes';

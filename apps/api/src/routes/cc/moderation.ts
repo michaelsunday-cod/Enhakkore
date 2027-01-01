@@ -147,7 +147,7 @@ async function openReports(req: Request) {
   const rows = pageIds.map((id) => found.find((r) => r.id === id)).filter((r): r is (typeof found)[number] => !!r);
   const paging = { page, pageSize, pages, total: order.length, urgent: urgent.size };
   const ids = (type: string) => rows.filter((r) => r.targetType === type).map((r) => r.targetId);
-  const [people, activities, events, trips, places, stories, communities] = await Promise.all([
+  const [people, activities, events, trips, places, stories, communities, votes, names4votes] = await Promise.all([
     names([...rows.map((r) => r.reporterId), ...ids('USER')]),
     prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') } }, select: { id: true, title: true, slug: true, status: true } }),
     prisma.event.findMany({ where: { id: { in: ids('EVENT') } }, select: { id: true, title: true, slug: true, status: true } }),
@@ -155,6 +155,8 @@ async function openReports(req: Request) {
     contentRows('PLACE', ids('PLACE')),
     contentRows('STORY', ids('STORY')),
     contentRows('COMMUNITY', ids('COMMUNITY')),
+    prisma.votingCampaign.findMany({ where: { id: { in: ids('VOTE') } }, select: { id: true, title: true, slug: true, status: true, organiserName: true, description: true } }),
+    prisma.votingCandidate.findMany({ where: { id: { in: ids('VOTE_CANDIDATE') } }, select: { id: true, name: true, bio: true, status: true, campaign: { select: { id: true, title: true, slug: true, organiserName: true } } } }),
   ]);
   const content: Record<ContentKind, typeof places> = { PLACE: places, STORY: stories, COMMUNITY: communities };
   const recapTargetOf = await recapTargets(req, rows.filter((r) => RECAP_TYPES.includes(r.targetType)));
@@ -172,7 +174,13 @@ async function openReports(req: Request) {
       target = { title: item.title, status: item.status, url: CONTENT[kind].url(item), adminUrl: CONTENT[kind].admin(item), actionable: false, canHide: edit && item.status !== HIDDEN, canRestore: edit && item.status === HIDDEN };
     } else if (user) target = { title: user.name, status: null, url: `/admin/members?id=${user.id}`, actionable: false, canSuspend: can(req, 'reviews.act_on_reports') || can(req, 'members.edit') };
     else if (RECAP_TYPES.includes(r.targetType)) target = recapTargetOf.get(`${r.targetType}:${r.targetId}`) ?? null;
-    else if (MESSAGE_TYPES.includes(r.targetType)) target = { title: r.targetType === 'DIRECT_CONVERSATION' ? 'Private conversation' : 'Chat message', status: null, url: `/admin/messages?report=${r.id}`, actionable: false };
+    else if (r.targetType === 'VOTE') {
+      const v = votes.find((x) => x.id === r.targetId);
+      if (v) target = { title: v.title, status: v.status, url: `/voting/${v.slug}`, adminUrl: `/admin/voting?id=${v.id}`, actionable: false, preview: { author: v.organiserName, text: v.description, media: [] } };
+    } else if (r.targetType === 'VOTE_CANDIDATE') {
+      const n = names4votes.find((x) => x.id === r.targetId);
+      if (n) target = { title: `${n.name} in ${n.campaign.title}`, status: n.status, url: `/voting/${n.campaign.slug}`, adminUrl: `/admin/voting?id=${n.campaign.id}`, actionable: false, preview: { author: n.campaign.organiserName, text: n.bio, media: [] } };
+    } else if (MESSAGE_TYPES.includes(r.targetType)) target = { title: r.targetType === 'DIRECT_CONVERSATION' ? 'Private conversation' : 'Chat message', status: null, url: `/admin/messages?report=${r.id}`, actionable: false };
     return {
       id: r.id, reason: r.reason, details: readableDetails(r.details), status: r.status, createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
       // The reporter's name only for those who can act on the report (Repair 3, privacy).
@@ -223,7 +231,7 @@ moderationRouter.get(
 
 /** Voting campaigns waiting for an administrator: drafts to check and publish, closed campaigns to verify or publish results for. */
 async function votingSteps() {
-  const rows = await prisma.votingCampaign.findMany({ where: { status: { in: ['DRAFT', 'CLOSED'] } }, orderBy: { updatedAt: 'asc' }, take: LIMIT, select: { id: true, title: true, coverImage: true, status: true, updatedAt: true } });
+  const rows = await prisma.votingCampaign.findMany({ where: { origin: 'STAFF', status: { in: ['DRAFT', 'CLOSED'] } }, orderBy: { updatedAt: 'asc' }, take: LIMIT, select: { id: true, title: true, coverImage: true, status: true, updatedAt: true } });
   if (!rows.length) return [];
   const audits = await prisma.votingAudit.findMany({ where: { campaignId: { in: rows.map((r) => r.id) }, action: { in: ['RESULTS_VERIFIED', 'RESULTS_PUBLISHED'] } }, select: { campaignId: true, action: true } });
   return rows.flatMap((r) => {

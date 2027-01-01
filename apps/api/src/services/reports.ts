@@ -113,11 +113,13 @@ const ABOUT: Record<string, string> = {
   GATHERING: 'a Social & Nightlife experience',
   RECAP: 'an activity recap',
   RECAP_COMMENT: 'a recap comment',
+  VOTE: 'a vote',
+  VOTE_CANDIDATE: 'a name in a vote',
 };
 const MESSAGE_TYPES = new Set(['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE']);
 
-/** Approved urgent reasons: harassment, hate or violence (threats count as violence). */
-export const URGENT_REASON = /harass|hate|violen|threat/i;
+/** Approved urgent reasons: harassment, hate or violence (threats count as violence), or harm to a child. */
+export const URGENT_REASON = /harass|hate|violen|threat|harm a child/i;
 
 export interface NewReport { id: string; targetType: string; targetId: string; reason: string; reporterId: string | null }
 
@@ -284,14 +286,18 @@ export async function urgentReportIds(rows: { id: string; reason: string; report
   const rest = rows.filter((r) => !urgent.has(r.id));
   if (!rest.length) return urgent;
   const of = (...types: string[]) => [...new Set(rest.filter((r) => types.includes(r.targetType)).map((r) => r.targetId))];
-  const [messages, members, gatherings, recaps, recapComments] = await Promise.all([
+  const [messages, members, gatherings, recaps, recapComments, votes, voteNames] = await Promise.all([
     of('DIRECT_MESSAGE', 'MESSAGE').length ? prisma.message.findMany({ where: { id: { in: of('DIRECT_MESSAGE', 'MESSAGE') } }, select: { id: true, userId: true } }) : [],
     of('DIRECT_CONVERSATION').length ? prisma.conversationMember.findMany({ where: { conversationId: { in: of('DIRECT_CONVERSATION') } }, select: { conversationId: true, userId: true } }) : [],
     of('GATHERING').length ? prisma.gathering.findMany({ where: { id: { in: of('GATHERING') } }, select: { id: true, hostId: true } }) : [],
     of('RECAP').length ? prisma.activityRecap.findMany({ where: { id: { in: of('RECAP') } }, select: { id: true, userId: true } }) : [],
     of('RECAP_COMMENT').length ? prisma.recapComment.findMany({ where: { id: { in: of('RECAP_COMMENT') } }, select: { id: true, userId: true } }) : [],
+    of('VOTE').length ? prisma.votingCampaign.findMany({ where: { id: { in: of('VOTE') }, origin: 'MEMBER' }, select: { id: true, createdById: true } }) : [],
+    of('VOTE_CANDIDATE').length ? prisma.votingCandidate.findMany({ where: { id: { in: of('VOTE_CANDIDATE') } }, select: { id: true, memberId: true, campaign: { select: { origin: true, createdById: true } } } }) : [],
   ]);
   const poster = new Map([...recaps, ...recapComments].map((r) => [r.id, r.userId]));
+  const voteMaker = new Map(votes.map((v) => [v.id, v.createdById]));
+  const named = new Map(voteNames.map((n) => [n.id, [n.memberId, n.campaign.origin === 'MEMBER' ? n.campaign.createdById : null]]));
   const author = new Map(messages.map((m) => [m.id, m.userId]));
   const host = new Map(gatherings.map((g) => [g.id, g.hostId]));
   const people = (r: (typeof rest)[number]): string[] => {
@@ -301,6 +307,8 @@ export async function urgentReportIds(rows: { id: string; reason: string; report
       : r.targetType === 'DIRECT_CONVERSATION' ? members.filter((m) => m.conversationId === r.targetId && m.userId !== r.reporterId).map((m) => m.userId)
       : r.targetType === 'GATHERING' ? [host.get(r.targetId)]
       : r.targetType === 'RECAP' || r.targetType === 'RECAP_COMMENT' ? [poster.get(r.targetId)]
+      : r.targetType === 'VOTE' ? [voteMaker.get(r.targetId)]
+      : r.targetType === 'VOTE_CANDIDATE' ? named.get(r.targetId) ?? []
       : [];
     return [r.reporterId, ...subject].filter((id): id is string => !!id);
   };
@@ -310,6 +318,8 @@ export async function urgentReportIds(rows: { id: string; reason: string; report
   for (const r of rest) if (people(r).some((id) => minors.has(id))) urgent.add(r.id);
   return urgent;
 }
+
+const VOTE_PUBLIC = ['PUBLISHED', 'PAUSED', 'CLOSED', 'CANCELLED'];
 
 /** What a member sees when they report the same thing twice while the first report is open. */
 export const ALREADY_REPORTED = 'You have already reported this. The team will look into it.';
@@ -336,6 +346,9 @@ export async function reportTargetOf(reporterId: string, targetType: string, tar
     case 'REVIEW': await exists(prisma.placeReview.count({ where: { id: targetId } })); return none;
     case 'COMMUNITY': await exists(prisma.community.count({ where: { id: targetId } })); return none;
     case 'TRIP': await exists(prisma.trip.count({ where: { id: targetId } })); return none;
+    // Only what is public: a draft answers like a vote that does not exist.
+    case 'VOTE': await exists(prisma.votingCampaign.count({ where: { id: targetId, status: { in: VOTE_PUBLIC } } })); return none;
+    case 'VOTE_CANDIDATE': await exists(prisma.votingCandidate.count({ where: { id: targetId, campaign: { status: { in: VOTE_PUBLIC } } } })); return none;
     case 'MESSAGE': {
       const message = await prisma.message.findUnique({ where: { id: targetId } });
       const member = message ? await prisma.conversationMember.count({ where: { conversationId: message.conversationId, userId: reporterId } }) : 0;
@@ -379,6 +392,8 @@ async function reportSubjects(rows: ReportRow[]): Promise<Map<string, string[]>>
     load(['STORY'], (ids) => prisma.story.findMany({ where: { id: { in: ids } }, select: { id: true, userId: true } }), (v) => add(['STORY'], v.id, v.userId)),
     load(['PLACE'], (ids) => prisma.place.findMany({ where: { id: { in: ids } }, select: { id: true, managerId: true } }), (v) => add(['PLACE'], v.id, v.managerId)),
     load(['TRIP'], (ids) => prisma.trip.findMany({ where: { id: { in: ids } }, select: { id: true, organizer: { select: { userId: true } } } }), (v) => add(['TRIP'], v.id, v.organizer?.userId)),
+    load(['VOTE'], (ids) => prisma.votingCampaign.findMany({ where: { id: { in: ids }, origin: 'MEMBER' }, select: { id: true, createdById: true } }), (v) => add(['VOTE'], v.id, v.createdById)),
+    load(['VOTE_CANDIDATE'], (ids) => prisma.votingCandidate.findMany({ where: { id: { in: ids } }, select: { id: true, memberId: true, campaign: { select: { origin: true, createdById: true } } } }), (v) => add(['VOTE_CANDIDATE'], v.id, v.memberId, v.campaign.origin === 'MEMBER' ? v.campaign.createdById : null)),
   ]);
   return new Map(rows.map((r) => [r.id, r.targetType === 'USER' ? [r.targetId] : (about.get(`${r.targetType}:${r.targetId}`) ?? []).filter((id) => r.targetType !== 'DIRECT_CONVERSATION' || id !== r.reporterId)]));
 }

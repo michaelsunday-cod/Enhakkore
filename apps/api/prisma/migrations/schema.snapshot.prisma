@@ -3972,7 +3972,8 @@ model HostDraft {
 
 // ---------------------------------------------------------------------------
 // Voting (Explore › Events › Voting). Created only by authorised staff.
-// Votes are never edited or deleted: a correction voids a vote with a reason,
+// Votes are never deleted: a correction voids a vote with a reason,
+// (only the voter can change their own choice, in members' votes, until closing)
 // who did it and when, and every staff action is in VotingAudit.
 // ---------------------------------------------------------------------------
 
@@ -3989,11 +3990,11 @@ model VotingCampaign {
   countryId          String?
   /// e.g. Pageant, People's Choice, Awards, Recognition, Leadership.
   category           String    @default("Awards")
-  /// DRAFT | PUBLISHED | PAUSED | CLOSED | ARCHIVED. Voting is open while PUBLISHED and between opensAt and closesAt.
+  /// DRAFT | PUBLISHED | PAUSED | CLOSED | ARCHIVED, and CANCELLED when a member calls off their own vote. Voting is open while PUBLISHED and between opensAt and closesAt.
   status             String    @default("DRAFT")
   opensAt            DateTime
   closesAt           DateTime
-  /// ONE_PER_ACCOUNT | ONE_PER_CANDIDATE | ALLOWANCE
+  /// ONE_PER_ACCOUNT | ONE_PER_CANDIDATE | ALLOWANCE; members' votes use ONE_PER_CATEGORY (one per role, award or question).
   voteRule           String    @default("ONE_PER_ACCOUNT")
   /// ALLOWANCE: votes each member may cast (in total, or per day when allowanceDaily).
   allowance          Int       @default(1)
@@ -4010,6 +4011,15 @@ model VotingCampaign {
   resultsPublishedAt DateTime?
   featured           Boolean   @default(false)
   createdById        String?
+  /// STAFF (made in the Control Centre) | MEMBER (made by a member, who runs it).
+  origin             String    @default("STAFF")
+  /// Members' votes: LEADERSHIP | AWARD | QUESTION.
+  kind               String?
+  /// Voters may change their vote until closing (members' votes only).
+  votesChangeable    Boolean   @default(false)
+  cancelledAt        DateTime?
+  /// Set when "Voting has closed" was sent, so it is sent once.
+  closeNoticeAt      DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -4019,6 +4029,7 @@ model VotingCampaign {
   audit      VotingAudit[]
 
   @@index([status, closesAt])
+  @@index([createdById])
 }
 
 model VotingCandidate {
@@ -4027,6 +4038,8 @@ model VotingCandidate {
   /// Candidate number shown to voters (unique within the campaign).
   number     String
   name       String
+  /// The member this name belongs to, when its creator picked one. Their picture and profile follow their own privacy settings.
+  memberId   String?
   photo      String?
   bio        String?
   /// e.g. a region, a category of the award.
@@ -4044,6 +4057,7 @@ model VotingCandidate {
 
   @@unique([campaignId, number])
   @@index([campaignId, status])
+  @@index([memberId])
 }
 
 model Vote {
@@ -4061,6 +4075,8 @@ model Vote {
   /// Hashed request fingerprint for fraud review (never the raw address).
   ipHash      String?
   createdAt   DateTime  @default(now())
+  /// When the voter last chose differently (members' votes).
+  changedAt   DateTime?
 
   // Restrict: a campaign or candidate with votes can never be deleted, only archived or withdrawn.
   campaign  VotingCampaign  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
