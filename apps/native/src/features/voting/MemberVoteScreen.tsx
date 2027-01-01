@@ -7,7 +7,7 @@ import { Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstan
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { client } from '@/core/api';
 import { useSession } from '@/core/session/SessionProvider';
-import { Avatar, Button, HeroButton, Icon, IconButton, OfflineBanner, PANEL_LIFT, Sheet, Text, useTheme } from '@/ui';
+import { Avatar, Button, HeroButton, Icon, IconButton, OfflineBanner, PANEL_LIFT, Sheet, StatusShade, Text, useTheme } from '@/ui';
 import { PullRefresh } from '@/ui/PullRefresh';
 import { statusColours } from '@/ui/statusColours';
 import { usePullRefresh } from '@/ui/usePullRefresh';
@@ -253,6 +253,7 @@ export function MemberVoteScreen({ slug, data, refetch }: { slug: string; data: 
           </View>
         </View>
       </ScrollView>
+      <StatusShade />
       <SafeAreaView edges={['top']} style={{ position: 'absolute', left: 0, right: 0, top: 0, pointerEvents: 'box-none' }}>
         <OfflineBanner />
         <View style={{ padding: t.space[3], alignItems: 'flex-start', pointerEvents: 'box-none' }}><HeroButton icon="chevron-left" label={tr('common.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} testID="back-button" /></View>
