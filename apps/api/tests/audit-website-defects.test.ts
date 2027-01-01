@@ -217,9 +217,14 @@ describe('website wiring', () => {
     for (const file of ['app/activities/page.tsx', 'app/activities/host/page.tsx', 'app/faq/page.tsx']) assert.match(web(file), /ACTIVITY_REVIEW_SUMMARY/, file);
   });
 
-  test('the bars pinned at the bottom are marked, and Nia keeps clear of them', () => {
+  test('the bars pinned at the bottom are marked, and nothing of Nia floats over them', () => {
     for (const file of ['components/xp/ActivityJoin.tsx', 'components/host/HostBuilder.tsx', 'app/events/[slug]/page.tsx', 'app/explore/[slug]/page.tsx', 'app/travel/[slug]/page.tsx']) assert.match(web(file), /data-action-bar/, file);
-    assert.match(web('components/nia/NiaLauncher.tsx'), /clamp\(wanted, bars\)/);
+    // Nia is an icon inside the top bar. Only its opened panel is fixed, so no button can cover a pinned bar.
+    assert.deepEqual(readdirSync(path(WEB, 'components/nia')).filter((name) => /launcher/i.test(name)), []);
+    const nia = web('components/nia/NiaHost.tsx');
+    assert.equal(nia.match(/\bfixed\b/g)?.length, 1);
+    assert.match(nia, /\{open && \(\s*<div [^>]*className="nia-panel fixed /);
+    assert.doesNotMatch(nia.slice(nia.indexOf('export function NiaButton')), /\b(fixed|absolute|sticky)\b/);
   });
 
   test('Create New: Community asks the team, Group goes to choosing a community for it', () => {
