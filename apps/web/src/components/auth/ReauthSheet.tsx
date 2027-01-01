@@ -118,7 +118,7 @@ export function ReauthSheetHost() {
 
         <div className="flex flex-col items-center text-center">
           <span aria-hidden className="relative grid h-14 w-14 place-items-center rounded-2xl bg-[#111521]">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e3c891" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="text-[#e3c891]" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
               {needCode ? <path d="M9 12h.01M12 12h.01M15 12h.01" strokeWidth="2.6" /> : <path d="M9 12l2 2 4-4" />}
             </svg>

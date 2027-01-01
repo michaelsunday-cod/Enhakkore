@@ -118,7 +118,7 @@ export function EmailConfirmSheetHost() {
 
         <div className="flex flex-col items-center text-center">
           <span aria-hidden className="grid h-14 w-14 place-items-center rounded-2xl bg-[#111521]">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e3c891" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="text-[#e3c891]" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="5" width="18" height="14" rx="2.5" />
               <path d="M3.5 6.5l8.5 6 8.5-6" />
             </svg>

@@ -47,3 +47,15 @@ test('the page shell runs on the server only: no part that runs in the browser b
   walk(SRC);
   assert.deepEqual(wrong, []);
 });
+
+test('Nia’s round button never floats over the buttons of a vote page', () => {
+  const launcher = fs.readFileSync(path.join(SRC, 'components/nia/NiaLauncher.tsx'), 'utf8');
+  assert.match(launcher, /pathname\.startsWith\('\/voting\/'\)[^\n]*return null/);
+});
+
+test('a rounded field shows its focus along its own corners, not as a square around it', () => {
+  const css = fs.readFileSync(path.join(SRC, 'app/globals.css'), 'utf8');
+  const box = css.match(/:is\(label, div, form\):has\(([^{]*)\{/)[1];
+  assert.equal(box.match(/:not\(\[class\*=rounded\]\)/g)?.length, 2, 'the box around a rounded field is not outlined');
+  assert.match(css, /:is\(label, div, form\) > :is\(input, textarea\)\.outline-none\[class\*=rounded\]:focus-visible \{\s*outline: 2px solid var\(--color-acacia-600\) !important;/);
+});

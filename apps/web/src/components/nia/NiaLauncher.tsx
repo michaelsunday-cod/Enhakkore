@@ -165,7 +165,7 @@ export function NiaLauncher() {
     });
   }, []);
 
-  if (!pos || pathname.startsWith('/nia') || pathname.startsWith('/admin') || pathname.startsWith('/join') || pathname.startsWith('/signin') || pathname.startsWith('/invite/')) return null;
+  if (!pos || pathname.startsWith('/nia') || pathname.startsWith('/admin') || pathname.startsWith('/join') || pathname.startsWith('/signin') || pathname.startsWith('/invite/') || pathname.startsWith('/voting/')) return null;
 
   const onRight = pos.x + SIZE / 2 > window.innerWidth / 2;
   const lowerHalf = pos.y + SIZE / 2 > window.innerHeight / 2;

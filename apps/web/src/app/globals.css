@@ -188,8 +188,13 @@ body {
     border-radius: 4px;
   }
   /* A field drawn without its own outline (a search pill) outlines its box instead. */
-  :is(label, div, form):has(> input.outline-none:focus-visible, > textarea.outline-none:focus-visible) {
+  :is(label, div, form):has(> input.outline-none:not([class*=rounded]):focus-visible, > textarea.outline-none:not([class*=rounded]):focus-visible) {
     outline: 2px solid var(--color-acacia-600);
+    outline-offset: 2px;
+  }
+  /* A field with its own rounded border is outlined along that border, not as a square around it. */
+  :is(label, div, form) > :is(input, textarea).outline-none[class*=rounded]:focus-visible {
+    outline: 2px solid var(--color-acacia-600) !important;
     outline-offset: 2px;
   }
 
