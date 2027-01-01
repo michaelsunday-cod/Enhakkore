@@ -1,0 +1,43 @@
+# iPhone check, a comparison, only after theme-check has failed: the first tap in an app that has just been opened, without
+# the sixty or so pages that the check opens by link before the theme step.
+appId: com.enhakkore.app
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 90000
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- openLink: "enhakkore://account/settings"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+      selected: false
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: "theme-dark"
+    direction: DOWN
+    timeout: 60000
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- tapOn:
+    id: "theme-dark"
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+      selected: true
+    timeout: 10000
+- takeScreenshot: 30-dark-after-restart
+- tapOn:
+    id: "theme-light"
+- extendedWaitUntil:
+    visible:
+      id: "theme-light"
+      selected: true
+    timeout: 10000

@@ -96,7 +96,12 @@ if step "sign in" first sign-in; then
     appearance dark
     step "System, phone in dark" flow system-dark || status=1
     appearance light
-  else status=1; fi
+  else
+    status=1
+    # These only say where to look. Whatever they show, the check above has failed.
+    step "compare: Dark, tapped a second time" flow theme-second-tap || true
+    step "compare: Dark, first tap after a restart" flow theme-after-restart || true
+  fi
   step "administrator switches Raspberry Pink off" bash "$HERE/emulator/switch-theme.sh" raspberry false \
     && step "app moves to Monochrome" flow theme-off || status=1
 else status=1; fi

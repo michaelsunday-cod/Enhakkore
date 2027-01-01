@@ -1,0 +1,24 @@
+# iPhone check, a comparison, only after theme-check has failed: the Settings page is still open. On iPhone 17, iOS 26.5,
+# on 1 Jan 2027 the app's log showed the tap on Dark arriving twice in two runs, and nothing changed. Does a second tap work?
+appId: com.enhakkore.app
+---
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+      selected: false
+    timeout: 10000
+- tapOn:
+    id: "theme-dark"
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+      selected: true
+    timeout: 10000
+- takeScreenshot: 29-dark-second-tap
+- tapOn:
+    id: "theme-light"
+- extendedWaitUntil:
+    visible:
+      id: "theme-light"
+      selected: true
+    timeout: 10000
