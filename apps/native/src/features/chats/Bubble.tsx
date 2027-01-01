@@ -66,6 +66,8 @@ export function Bubble({
   const name = showName && m.authorName ? plainName(m.authorName) : null;
   const picture = Math.round(Math.min(256, width * 0.68 - (face === undefined ? 0 : FACE)));
   const bare = !!photo && !body;
+  // The message menu for a screen reader, on whatever it lands on.
+  const menu = onActions ? { accessibilityActions: [{ name: 'longpress' as const, label: tr('report.menu') }], onAccessibilityAction: onActions } : null;
 
   const time = (color: string, faint = 0.78): ReactNode => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, opacity: faint }}>
@@ -107,6 +109,7 @@ export function Bubble({
           accessibilityRole="imagebutton"
           accessibilityLabel={body || tr('chats.photo')}
           accessibilityHint={tr('chats.viewPhoto')}
+          {...menu}
           testID="chat-bubble-photo"
           style={{ margin: 4 }}
         >
@@ -121,7 +124,7 @@ export function Bubble({
       {bare ? null : (
         <View style={{ paddingHorizontal: 13, paddingTop: photo ? 3 : name || m.replyTo ? 2 : 9, paddingBottom: 7 }}>
           {voice ? (
-            <Pressable onPress={() => onOpenAttachment(file!)} onLongPress={onActions} delayLongPress={350} accessibilityRole="button" accessibilityLabel={tr('chats.voice')} accessibilityHint={tr('chats.openVoice')} testID="chat-voice" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 })}>
+            <Pressable onPress={() => onOpenAttachment(file!)} onLongPress={onActions} delayLongPress={350} accessibilityRole="button" accessibilityLabel={tr('chats.voice')} accessibilityHint={tr('chats.openVoice')} {...menu} testID="chat-voice" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.7 : 1 })}>
               <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: m.mine ? t.colors.onPrimary : t.colors.primary }}>
                 <Icon name="play" size={19} filled color={m.mine ? t.colors.primary : t.colors.onPrimary} />
               </View>
@@ -131,7 +134,7 @@ export function Bubble({
             </Pressable>
           ) : null}
           {file && !voice ? (
-            <Pressable onPress={() => onOpenAttachment(file)} onLongPress={onActions} delayLongPress={350} accessibilityRole="link" hitSlop={6} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, opacity: pressed ? 0.7 : 1 })}>
+            <Pressable onPress={() => onOpenAttachment(file)} onLongPress={onActions} delayLongPress={350} accessibilityRole="link" {...menu} testID="chat-file" hitSlop={6} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, opacity: pressed ? 0.7 : 1 })}>
               <Icon name={m.kind === 'VIDEO' ? 'video' : 'paperclip'} size={19} color={ink} />
               <Text weight="semibold" numberOfLines={2} style={{ color: ink, flexShrink: 1 }}>{body}</Text>
             </Pressable>
@@ -163,8 +166,10 @@ export function Bubble({
     );
   }
   if (!onActions) return placed;
+  // iPhone reads a pressable as one thing and hides what is inside it, so a message with
+  // something to open is not one thing: its photo, recording or file is reached by itself.
   return (
-    <Pressable onLongPress={onActions} delayLongPress={350} accessibilityHint={tr('report.hint')} accessibilityActions={[{ name: 'longpress', label: tr('report.menu') }]} onAccessibilityAction={onActions} testID={`chat-message-${m.id}`}>
+    <Pressable accessible={!photo && !file} onLongPress={onActions} delayLongPress={350} accessibilityHint={tr('report.hint')} {...menu} testID={`chat-message-${m.id}`}>
       {placed}
     </Pressable>
   );
