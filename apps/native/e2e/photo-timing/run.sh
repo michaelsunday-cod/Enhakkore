@@ -17,7 +17,17 @@ flow "$HERE/ios/sign-in.yaml" || { kill "$LOG"; exit 1; }
 sed -n '1,/takeScreenshot: 35-photo-sent/p' "$HERE/ios/journey.yaml" | sed 's/timeout: 180000/timeout: 900000/' > "$OUT/send-photo.yaml"
 grep -q "timeout: 900000" "$OUT/send-photo.yaml" && grep -q "35-photo-sent" "$OUT/send-photo.yaml" || { echo "journey.yaml has changed"; exit 1; }
 (while sleep 10; do echo "$(date '+%T') $(uptime | sed 's/.*load/load/')"; done) > "$OUT/load.txt" & LOAD=$!
-flow "$OUT/send-photo.yaml"; status=$?
+if [ -n "${LEAVE_ALONE:-}" ]; then
+  # Stop right after Send is tapped: the test tool closes, and nobody looks at the phone while the photo goes.
+  awk '{print} /id: "chat-photo-send"/ {exit}' "$OUT/send-photo.yaml" > "$OUT/send-only.yaml"
+  tail -1 "$OUT/send-only.yaml" | grep -q "chat-photo-send" || { echo "journey.yaml has changed"; exit 1; }
+  flow "$OUT/send-only.yaml"; status=$?
+  echo "test tool closed at $(date '+%T')"
+  for _ in $(seq 60); do grep -aq "TIMING app: picture shown in chat" "$OUT/phone.log" && break; sleep 5; done
+  grep -aq "TIMING app: picture shown in chat" "$OUT/phone.log" || { echo "no picture after 5 minutes"; status=1; }
+else
+  flow "$OUT/send-photo.yaml"; status=$?
+fi
 sleep 10; kill "$LOAD" "$LOG" 2> /dev/null
 cp "${API_LOG:-/tmp/android-check-api.log}" "$OUT/api.log"
 echo "===== timing ====="

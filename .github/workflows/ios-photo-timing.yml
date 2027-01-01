@@ -18,85 +18,24 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  build:
-    name: Build the app (${{ matrix.priority }})
-    runs-on: macos-26
-    timeout-minutes: 80
-    strategy:
-      matrix:
-        priority: [original, prompt]
-    env:
-      # The simulator shares the Mac's network, where the test API runs.
-      EXPO_PUBLIC_API_URL: http://localhost:4000/api
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install the repository and build the shared package
-        run: |
-          npm ci
-          npm run build:shared
-
-      - name: Install the app
-        working-directory: apps/native
-        run: npm ci
-
-      - name: Add the time marks
-        working-directory: apps/native
-        run: python3 e2e/photo-timing/patch.py ${{ matrix.priority }}
-
-      - name: Generate the iPhone project
-        working-directory: apps/native
-        run: npx expo prebuild --platform ios --no-install
-        env:
-          CI: '1'
-
-      - name: Install the iPhone libraries
-        working-directory: apps/native/ios
-        run: pod install
-
-      # The same release build as a phone gets, for the simulator's processor.
-      - name: Build for the simulator
-        working-directory: apps/native/ios
-        run: |
-          set -o pipefail
-          xcodebuild -version
-          xcodebuild -workspace Enhakkore.xcworkspace -scheme Enhakkore -configuration Release \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
-            || { grep -nE "error:|fatal|BUILD FAILED" build.log | head -40; tail -60 build.log; exit 1; }
-          tar -czf "$GITHUB_WORKSPACE/app.tar.gz" -C build/Build/Products/Release-iphonesimulator Enhakkore.app
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios-app-${{ matrix.priority }}
-          path: app.tar.gz
-          retention-days: 3
-
   check:
-    name: ${{ matrix.phone }}, iOS ${{ matrix.ios }}, ${{ matrix.priority }} ${{ matrix.try }}
-    needs: build
+    name: ${{ matrix.phone }}, iOS ${{ matrix.ios }}, ${{ matrix.priority }}${{ matrix.alone && ', left alone' }} ${{ matrix.try }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { mac: xcode-27, phone: iPhone 17, ios: '27.2', priority: original, try: 1 }
-          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: original, try: 1 }
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, try: 1 }
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, try: 1 }
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, try: 2 }
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, try: 2 }
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, try: 3 }
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, try: 3 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, alone: 'yes', try: 1 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, alone: 'yes', try: 2 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, alone: 'yes', try: 3 }
+          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: original, alone: '', try: 1 }
+          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: original, alone: '', try: 2 }
     env:
+      LEAVE_ALONE: ${{ matrix.alone }}
       # The administrator of the throwaway API. It exists only inside this job.
       OWNER_EMAIL: check.owner@example.com
       OWNER_PASSWORD: throwaway-check-only
@@ -127,7 +66,10 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
+          # The same app as the first measurement: built from 4f4f6ce in this run.
           name: ios-app-${{ matrix.priority }}
+          run-id: 53103967456
+          github-token: ${{ github.token }}
 
       - name: Unpack the app
         run: mkdir app && tar -xzf app.tar.gz -C app
