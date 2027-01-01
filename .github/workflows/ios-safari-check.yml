@@ -87,8 +87,18 @@ jobs:
           bash apps/web/e2e/ios-safari/run.sh "$PHONE"
 
       - uses: actions/upload-artifact@v4
+        id: evidence
         if: always()
+        continue-on-error: true
         with:
           name: ios-safari-${{ matrix.id }}
           path: ios-safari
           retention-days: 14
+      # GitHub sometimes drops the connection while it stores the pictures: once more, so a check that passed does not end red.
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.evidence.outcome == 'failure'
+        with:
+          name: ios-safari-${{ matrix.id }}
+          path: ios-safari
+          retention-days: 14
+          overwrite: true

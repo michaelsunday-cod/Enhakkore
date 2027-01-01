@@ -11,15 +11,43 @@ appId: com.apple.Preferences
     visible: "About"
     timeout: 20000
 - evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
-- repeat:
-    times: 2
-    while:
+# The film of 1 Jan 2027 showed one kind of swipe never moving the page, in Apple's own Settings too, so several natural
+# ones are tried. Each is judged only after the page has settled: mid-way, both pages count as visible.
+- runFlow:
+    when:
       visible: "About"
     commands:
       - swipe:
           start: "1%, 60%"
           end: "95%, 60%"
           duration: 1200
-      - evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
+      - evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- runFlow:
+    when:
+      visible: "About"
+    commands:
+      - swipe:
+          start: "0%, 60%"
+          end: "90%, 60%"
+          duration: 500
+      - evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- runFlow:
+    when:
+      visible: "About"
+    commands:
+      - swipe:
+          start: "2%, 60%"
+          end: "85%, 60%"
+          duration: 400
+      - evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
+- runFlow:
+    when:
+      visible: "About"
+    commands:
+      - swipe:
+          start: "3%, 60%"
+          end: "80%, 60%"
+          duration: 700
+      - evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 10-after-settings-swipe
 - assertNotVisible: "About"

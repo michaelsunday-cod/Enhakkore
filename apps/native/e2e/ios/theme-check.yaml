@@ -21,10 +21,12 @@ appId: com.enhakkore.app
     id: "colour-theme-champagne-night"
 - evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
 - takeScreenshot: 20-theme-default
+# A small iPhone on a busy Mac needed 27 seconds to get the light and dark cards half into view.
 - scrollUntilVisible:
     element:
       id: "theme-dark"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "theme-dark"
 - extendedWaitUntil:
@@ -38,6 +40,7 @@ appId: com.enhakkore.app
     element:
       id: "theme-light"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "theme-light"
 - extendedWaitUntil:
@@ -49,10 +52,12 @@ appId: com.enhakkore.app
     element:
       id: "colour-theme-raspberry"
     direction: UP
+    timeout: 60000
 - scrollUntilVisible:
     element:
       id: "colour-theme-raspberry"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "colour-theme-raspberry"
 - extendedWaitUntil:
@@ -66,6 +71,7 @@ appId: com.enhakkore.app
     element:
       id: "theme-dark"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "theme-dark"
 - extendedWaitUntil:
@@ -99,6 +105,7 @@ appId: com.enhakkore.app
     element:
       id: "theme-system"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "theme-system"
 - extendedWaitUntil:

@@ -122,8 +122,18 @@ jobs:
         run: cat maestro-check/details.txt maestro-check/*/api-requests.txt || true
 
       - uses: actions/upload-artifact@v4
+        id: evidence
         if: always()
+        continue-on-error: true
         with:
           name: maestro-check
           path: maestro-check
           retention-days: 14
+      # GitHub sometimes drops the connection while it stores the pictures: once more, so a check that passed does not end red.
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.evidence.outcome == 'failure'
+        with:
+          name: maestro-check
+          path: maestro-check
+          retention-days: 14
+          overwrite: true

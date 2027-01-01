@@ -159,8 +159,18 @@ jobs:
           SHOT_WIDTH: '480'
 
       - uses: actions/upload-artifact@v4
+        id: evidence
         if: always()
+        continue-on-error: true
         with:
           name: ios-check-${{ matrix.id }}
           path: ios-check
           retention-days: 14
+      # GitHub sometimes drops the connection while it stores the pictures: once more, so a check that passed does not end red.
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.evidence.outcome == 'failure'
+        with:
+          name: ios-check-${{ matrix.id }}
+          path: ios-check
+          retention-days: 14
+          overwrite: true
