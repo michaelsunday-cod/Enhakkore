@@ -133,16 +133,33 @@ export function outsideLink(text: string): string | null {
   return null;
 }
 
+/** This API's own public address (Render supplies it), never just any site on the same hosting company. */
+function ownApiHost(host: string): boolean {
+  return [env.apiUrl, process.env.RENDER_EXTERNAL_URL].some((address) => {
+    try {
+      return !!address && new URL(address).host.toLowerCase() === host.toLowerCase();
+    } catch {
+      return false;
+    }
+  });
+}
+
 /**
  * Files in chats must be ones uploaded through Enhakkore (re-encoded and
- * checked on the way in), never pictures hot-linked from other sites.
+ * checked on the way in), never pictures hot-linked from other sites. Anyone can
+ * open an account with the same picture store or hosting company, and could then
+ * skip the checks or see who opens a chat: only Enhakkore's own accounts count.
  */
 export function uploadedFile(url: string, ownHost?: string): boolean {
   try {
     const u = new URL(url);
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
-    if (u.hostname === 'res.cloudinary.com') return true;
-    const ours = u.host === ownHost || OWN_SITES.test(u.hostname) || /\.onrender\.com$/i.test(u.hostname);
+    if (u.hostname === 'res.cloudinary.com') {
+      const account = env.storage.cloudinary?.cloudName;
+      // With no account connected nothing can have been uploaded there; only development samples use it then.
+      return account ? u.pathname.split('/')[1] === account : !env.isProduction;
+    }
+    const ours = u.host === ownHost || OWN_SITES.test(u.hostname) || ownApiHost(u.host);
     return ours && (u.pathname.startsWith('/uploads/') || u.pathname.startsWith('/api/uploads/'));
   } catch {
     return false;

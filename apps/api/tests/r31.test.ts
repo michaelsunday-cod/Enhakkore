@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import bcrypt from 'bcryptjs';
 import { ensureOwnerEverywhere, setOwnerVisible } from '../src/services/ownerPresence';
+import { env } from '../src/env';
 import { outsideLink, uploadedFile } from '../src/services/safety';
 import { prisma, startApi, type Api } from './helpers';
 
@@ -50,6 +51,25 @@ describe('R31 safety helpers', () => {
     assert.equal(uploadedFile('https://api.local:4000/uploads/a.webp', 'api.local:4000'), true);
     assert.equal(uploadedFile('https://evil.example.org/uploads/a.webp', 'api.local:4000'), false);
     assert.equal(uploadedFile('javascript:alert(1)'), false);
+  });
+  test('only Enhakkore\u2019s own picture account and server count, not anyone else\u2019s with the same companies', () => {
+    const storage = env.storage as { cloudinary: typeof env.storage.cloudinary };
+    const before = storage.cloudinary;
+    const render = process.env.RENDER_EXTERNAL_URL;
+    try {
+      storage.cloudinary = { cloudName: 'our-cloud', apiKey: 'k', apiSecret: 's' };
+      process.env.RENDER_EXTERNAL_URL = 'https://our-api.onrender.com';
+      assert.equal(uploadedFile('https://res.cloudinary.com/our-cloud/image/upload/v1/enhakkore/recaps/a.jpg'), true);
+      assert.equal(uploadedFile('https://res.cloudinary.com/someone-else/image/upload/v1/enhakkore/recaps/a.jpg'), false);
+      assert.equal(uploadedFile('https://res.cloudinary.com/our-cloud-2/image/upload/a.jpg'), false);
+      assert.equal(uploadedFile('https://our-api.onrender.com/uploads/enhakkore/recaps/a.webp'), true);
+      assert.equal(uploadedFile('https://someone-else.onrender.com/uploads/enhakkore/recaps/a.webp'), false);
+      assert.equal(uploadedFile('https://theenhakkore.com/uploads/enhakkore/recaps/a.webp'), true);
+    } finally {
+      storage.cloudinary = before;
+      if (render === undefined) delete process.env.RENDER_EXTERNAL_URL;
+      else process.env.RENDER_EXTERNAL_URL = render;
+    }
   });
 });
 

@@ -583,7 +583,12 @@ describe('storage delete', () => {
       const photo = `https://res.cloudinary.com/${CLOUD}/image/upload/c_limit,f_auto,q_auto,w_1600/v1712/enhakkore/recaps/${m.id}/${hexA}`;
       const video = `https://res.cloudinary.com/${CLOUD}/video/upload/c_limit,q_auto,w_1280/v1712/enhakkore/recaps/${m.id}/${hexB}.mp4`;
       const foreign = `https://res.cloudinary.com/othercloud/image/upload/v1/enhakkore/recaps/${m.id}/${hexA}`;
-      const id = await heldRecap(m, 'cld', [{ url: photo, kind: 'IMAGE' }, { url: video, kind: 'VIDEO' }, { url: foreign, kind: 'IMAGE' }]);
+      const id = await heldRecap(m, 'cld', [{ url: photo, kind: 'IMAGE' }, { url: video, kind: 'VIDEO' }]);
+      // Another account's picture is refused when posting; one saved before that rule must still be left alone.
+      const saved = JSON.parse((await holdRow(id)).payload) as { media: Array<{ url: string; kind: string }> };
+      assert.ok(Array.isArray(saved.media));
+      saved.media.push({ url: foreign, kind: 'IMAGE' });
+      await prisma.moderationHold.update({ where: { id }, data: { payload: JSON.stringify(saved) } });
       await deleteAccount(m);
 
       calls = [];
