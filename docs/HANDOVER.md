@@ -162,6 +162,8 @@ to choose from.
 - **Create an experience** is a four-step form: details → participation & safety →
   entry check (None / QR pass / manual) → check and publish. Activities go live at once;
   events have their own form (`/host?group=EVENT`) with the event checks.
+  *Correction, 1 January 2027:* this is true on the review branch, not live yet. On `main`,
+  paid activities and those with more than 50 places still wait for the team.
 - **Organiser applications** with per-category approval and a recorded identity check
   (no ID numbers or documents stored) — control centre → Experiences.
 - **Enhakkore Pass** with QR (random token only), issued only where entry is controlled;
@@ -286,6 +288,8 @@ Every page has a plain empty state.
   - Schedules: one-time, recurring (weekly or fortnightly on chosen days, monthly, or chosen dates; one session per date) or ongoing.
   - Save as a draft or publish.
   - Every activity goes live straight away, whatever its price, size or category. The team is alerted and moderates afterwards.
+    *Correction, 1 January 2027:* this is true on the review branch, not live yet. On `main`,
+    paid activities and those with more than 50 places still wait for the team.
 - Managing an activity: publish, unpublish, pause, resume, cancel, complete; cancel a single date; add dates; edit (participants are told when the time or place changes); announcements; approve or waitlist; attendance by name with no double check-in; QR scanner; CSV export with no contact details.
 - Members can now create a **Group** as well as a Community.
 
