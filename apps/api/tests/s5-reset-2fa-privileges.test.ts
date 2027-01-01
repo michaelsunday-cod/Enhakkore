@@ -326,11 +326,13 @@ describe('L-3: sensitive changes need recent re-authentication', () => {
 
   test('step-up on a two-factor account needs a fresh authenticator code', async () => {
     const m = await memberWith2fa('stepup-2fa');
-    const login = await api.request('POST', '/auth/login', { body: { email: m.email, password: 'TestPass-123', code: totpCode(m.secret) } });
+    // Made once: made again, it can be a new, valid code when the 30 seconds turn over in between.
+    const signInCode = totpCode(m.secret);
+    const login = await api.request('POST', '/auth/login', { body: { email: m.email, password: 'TestPass-123', code: signInCode } });
     assert.equal(login.status, 200);
     const noCode = await api.request('POST', '/auth/reauth', { token: login.body.token, body: { password: 'TestPass-123' } });
     assert.equal(noCode.status, 401);
-    const reused = await api.request('POST', '/auth/reauth', { token: login.body.token, body: { password: 'TestPass-123', code: totpCode(m.secret) } });
+    const reused = await api.request('POST', '/auth/reauth', { token: login.body.token, body: { password: 'TestPass-123', code: signInCode } });
     assert.equal(reused.status, 401, 'the sign-in code cannot be replayed for step-up');
   });
 
