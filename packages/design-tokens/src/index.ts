@@ -177,10 +177,12 @@ export interface ThemeColors {
   scrimSoft: string;
   /** Text and icons over photos (on a scrim). */
   onImage: string;
-  /** A heart that is on (liked, saved): always a pink, in every theme. */
+  /** A saved heart that is on: always a pink, in every theme. */
   like: string;
   /** The same over photos and dark veils. */
   likeOnImage: string;
+  /** A liked recap, over its picture or video: always a red, in every theme. */
+  recapLike: string;
   /** What is unread, and links: a fill with onLink, or words on the normal surfaces. */
   link: string;
   onLink: string;
@@ -241,6 +243,7 @@ const midnightHorizon: ThemeColors = {
   skeletonHighlight: horizon.slateHigh,
   like: '#FF6B98',
   likeOnImage: '#FF4F81',
+  recapLike: '#FF3040',
   link: horizon.gold,
   onLink: horizon.obsidian,
   sheet: horizon.slate,

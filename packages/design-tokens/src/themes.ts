@@ -26,10 +26,10 @@ export const meaning = {
   dark: { danger: '#FF8078', dangerSurface: '#3A1B1B', success: '#4CC38A', successSurface: '#12301F' },
 } as const;
 
-/** A heart that is on, in every theme but Midnight Horizon's own file. */
+/** A saved heart (pink) and a liked recap (red) that are on, in every theme but Midnight Horizon's own file. */
 const heart = {
-  light: { like: '#D81B60', likeOnImage: '#FF4F81' },
-  dark: { like: '#FF6B98', likeOnImage: '#FF4F81' },
+  light: { like: '#D81B60', likeOnImage: '#FF4F81', recapLike: '#FF3040' },
+  dark: { like: '#FF6B98', likeOnImage: '#FF4F81', recapLike: '#FF3040' },
 } as const;
 
 /**

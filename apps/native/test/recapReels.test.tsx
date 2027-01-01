@@ -58,6 +58,8 @@ test('a heart counts at once and the saved list agrees; holding it offers all fi
   await fireEvent.press((await screen.findAllByTestId('reel-heart'))[0]);
   await waitFor(() => expect(mockReact).toHaveBeenCalledWith('r1', '❤️', 'run-r1'));
   await waitFor(() => expect(screen.getAllByTestId('reel-heart')[0].props.accessibilityLabel).toMatch(/3$/));
+  // Red on a recap; the saved hearts elsewhere stay pink.
+  expect(JSON.stringify(screen.getAllByTestId('reel-heart')[0].toJSON?.() ?? screen.toJSON())).toContain('#FF3040');
   const saved = client.getQueriesData<{ pages: { items: Recap[] }[] }>({ queryKey: ['recaps'] })[0][1]!;
   expect(saved.pages[0].items[0].mine).toEqual(['❤️']);
   await fireEvent(screen.getAllByTestId('reel-heart')[0], 'longPress');

@@ -168,7 +168,7 @@ function Side({ icon, filled, emoji, text, label, selected, testID, onPress, onL
       hitSlop={5}
       style={{ minWidth: 48, minHeight: 40, alignItems: 'center', justifyContent: 'center', gap: 3 }}
     >
-      {emoji ? <Text style={{ fontSize: 24, lineHeight: 30 }}>{emoji}</Text> : <Icon name={icon} size={28} color={filled && icon === 'heart' ? t.colors.likeOnImage : t.colors.onImage} filled={filled} />}
+      {emoji ? <Text style={{ fontSize: 24, lineHeight: 30 }}>{emoji}</Text> : <Icon name={icon} size={28} color={filled && icon === 'heart' ? t.colors.recapLike : t.colors.onImage} filled={filled} />}
       {text ? <Text variant="caption" weight="semibold" maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ color: t.colors.onImage }}>{text}</Text> : null}
     </PressableScale>
   );

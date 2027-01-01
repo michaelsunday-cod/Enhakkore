@@ -105,7 +105,7 @@ test('the app is dark only: light is the same object as dark', () => {
 });
 
 test('every role is a colour, and none is missing', () => {
-  assert.equal(Object.keys(colors).length, 51);
+  assert.equal(Object.keys(colors).length, 52);
   for (const [role, value] of Object.entries(colors)) {
     assert.match(value, /^(#[0-9A-Fa-f]{6}|rgba\(\d+,\d+,\d+,(0|1|0?\.\d+)\))$/, role);
   }

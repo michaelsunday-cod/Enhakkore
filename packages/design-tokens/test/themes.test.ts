@@ -63,7 +63,7 @@ describe('Monochrome', () => {
   // Red, green and the warning colour carry meaning, a heart is pink, and one blue marks unread, links and typing.
   // The dark greys lean a little to blue; that is not a colour.
   test('has no colour except those with a meaning, the pink heart and one blue', () => {
-    const coloured = ['danger', 'dangerSurface', 'success', 'successSurface', 'warning', 'warningSurface', 'like', 'likeOnImage', 'link', 'focus'];
+    const coloured = ['danger', 'dangerSurface', 'success', 'successSurface', 'warning', 'warningSurface', 'like', 'likeOnImage', 'recapLike', 'link', 'focus'];
     for (const c of [light, dark]) for (const [role, value] of Object.entries(c)) if (value.startsWith('#') && !coloured.includes(role)) assert.ok(spread(value) <= (c === light ? 0 : 11), `${role} ${value}`);
     assert.deepEqual([light.focus, dark.focus], [light.link, dark.link]);
   });
@@ -92,6 +92,11 @@ for (const { id, mode, colors } of all) {
         const [r, g, b] = rgb(heart);
         assert.ok(r > b * 1.3 && b > g * 1.2, heart);
       }
+    });
+    test('a liked recap is red, not the pink of a saved heart, and reads on black', () => {
+      const [r, g, b] = rgb(colors.recapLike);
+      assert.ok(r > g * 1.3 && r > b * 1.3 && Math.abs(g - b) < 40, colors.recapLike);
+      assert.ok(contrastRatio(colors.recapLike, '#000000') >= 3);
     });
     test('danger is red and success is green', () => {
       const [r, g, b] = rgb(colors.danger);
