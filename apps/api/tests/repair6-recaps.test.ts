@@ -404,3 +404,26 @@ describe('A-10: staff review, hide and put back a reported recap or comment', ()
     assert.equal(await recapStatus(recap.id), 'REMOVED');
   });
 });
+
+describe('A comment sent twice at the same moment is saved once', () => {
+  test('a double tap gives one comment; other words, another member and a later repeat are new ones', async () => {
+    const [author, fan, other] = [await member('da'), await member('df'), await member('do')];
+    const recap = await recapBy(author);
+    const say = (who: Who, body: string) => req('POST', `/recaps/${recap.id}/comments`, who, { body });
+    const twice = await Promise.all([say(fan, 'Great day'), say(fan, 'Great day'), say(fan, ' Great day ')]);
+    assert.deepEqual(twice.map((r) => r.status), [201, 201, 201], JSON.stringify(twice.map((r) => r.body)));
+    assert.equal(new Set(twice.map((r) => r.body.id)).size, 1, 'all three answers name the same comment');
+    assert.equal((await commentIds(author, recap.id)).length, 1, 'one comment shows');
+    assert.equal((await say(fan, 'See you next week')).status, 201);
+    assert.equal((await say(other, 'Great day')).status, 201);
+    assert.equal((await commentIds(author, recap.id)).length, 3, 'different words and another member are their own comments');
+    // The same words again later are meant.
+    await prisma.recapComment.updateMany({ where: { recapId: recap.id }, data: { createdAt: new Date(Date.now() - 60_000) } });
+    assert.notEqual((await say(fan, 'Great day')).body.id, twice[0]!.body.id);
+    // Removing it and writing it again is not blocked either.
+    const again = (await say(other, 'Hello')).body.id as string;
+    assert.equal((await req('DELETE', `/recaps/${recap.id}/comments/${again}`, other)).status, 200);
+    assert.notEqual((await say(other, 'Hello')).body.id, again);
+    assert.equal((await commentIds(author, recap.id)).length, 5);
+  });
+});

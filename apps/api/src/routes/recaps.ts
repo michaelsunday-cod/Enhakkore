@@ -2,8 +2,10 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { ACTIVITY_PUBLIC_STATUSES, hasPermission } from '@enhakkore/shared';
 import type { Prisma } from '@prisma/client';
+import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { retryOnConflict } from '../lib/txConflict';
 import { can, fullPermissionsOf, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { tellAuthorRecapHidden } from '../services/recapNotices';
@@ -352,6 +354,31 @@ recapsRouter.get(
   }),
 );
 
+const isPostgres = /^postgres(ql)?:\/\//.test(env.databaseUrl);
+const SAME_COMMENT_MS = 10_000;
+
+/**
+ * Saves a comment once. The same words from the same member on the same recap within a few seconds are one
+ * comment sent twice (a double tap, or a phone sending again after losing the answer): the first one is
+ * returned. On PostgreSQL a lock on "member + recap" makes the second request wait and then find the first;
+ * on SQLite the one that loses the race is tried again and finds it.
+ */
+function saveComment(recapId: string, userId: string, body: string) {
+  const include = { author: { select: { name: true, username: true, avatarUrl: true } } };
+  return retryOnConflict(
+    () =>
+      prisma.$transaction(
+        async (tx) => {
+          if (isPostgres) await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`recap-comment:${userId}:${recapId}`}))`;
+          const same = await tx.recapComment.findFirst({ where: { recapId, userId, body, deletedAt: null, createdAt: { gt: new Date(Date.now() - SAME_COMMENT_MS) } }, orderBy: { createdAt: 'desc' }, include });
+          return same ?? tx.recapComment.create({ data: { recapId, userId, body }, include });
+        },
+        { maxWait: 10_000, timeout: 20_000 },
+      ),
+    6,
+  );
+}
+
 recapsRouter.post(
   '/:id/comments',
   requireAuth,
@@ -363,7 +390,7 @@ recapsRouter.post(
     // Abusive-word moderation: a comment with a listed word waits for a moderator.
     const matches = await screenPost({ body });
     if (matches) return sendHeld(res, await holdPost({ surface: 'RECAP_COMMENT', contextId: row.id, authorId: req.auth!.id, payload: { body }, matches }));
-    const c = await prisma.recapComment.create({ data: { recapId: row.id, userId: req.auth!.id, body }, include: { author: { select: { name: true, username: true, avatarUrl: true } } } });
+    const c = await saveComment(row.id, req.auth!.id, body);
     res.status(201).json({ id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), author: { name: c.author.name.split(' ')[0], username: c.author.username, avatarUrl: c.author.avatarUrl }, canDelete: true, canReport: false });
   }),
 );
