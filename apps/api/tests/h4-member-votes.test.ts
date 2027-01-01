@@ -185,6 +185,22 @@ describe('H4 votes made by members', () => {
     }
   });
 
+  test('our team acting at the same moment as its maker\'s "cancel" never brings the vote back', async () => {
+    for (const action of ['pause', 'close', 'pause', 'close', 'pause', 'close', 'resume', 'resume', 'resume']) {
+      const maker = await member(); const v = await vote(maker);
+      if (action === 'resume') assert.equal((await api.request('POST', `/cc/voting/${v.id}/status`, { token: admin, body: { action: 'pause' } })).status, 200);
+      const [team, own] = await Promise.all([
+        api.request('POST', `/cc/voting/${v.id}/status`, { token: admin, body: { action } }),
+        call(maker, 'POST', `/voting/mine/${v.id}/cancel`),
+      ]);
+      const now = await prisma.votingCampaign.findUniqueOrThrow({ where: { id: v.id } });
+      assert.ok([200, 409].includes(team.status) && [200, 409].includes(own.status), `${action}: ${team.status} ${own.status}`);
+      if (own.status === 200) assert.equal(now.status, 'CANCELLED', `${action}: the maker was told it is cancelled`);
+      else assert.equal(now.status, 'CLOSED', `${action}: only a vote already closed refuses "cancel"`);
+      assert.equal(!!now.cancelledAt, now.status === 'CANCELLED', action);
+    }
+  });
+
   test('a draft is private from our team too, until it is published', async () => {
     const maker = await member();
     const title = `Quiet draft ${stamp}`;

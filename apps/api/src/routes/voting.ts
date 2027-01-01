@@ -11,7 +11,7 @@ import { blockedSet } from '../services/social';
 import { actionLimiter } from '../middleware/rateLimits';
 import { assertPermission, requireAuth, requirePermission } from '../middleware/auth';
 import { audit } from '../services/audit';
-import { castBallot, isMemberVote, peopleFor, tellCreator } from '../services/memberVotes';
+import { castBallot, isMemberVote, peopleFor, tellCreator, withCampaign } from '../services/memberVotes';
 
 /* ==========================================================================
    Voting (Explore → Events → Voting)
@@ -435,18 +435,23 @@ votingAdmin.post(
     const { action, reason } = z.object({ action: z.enum(['publish', 'pause', 'resume', 'close', 'archive']), reason: z.string().trim().max(500).optional().default('') }).parse(req.body);
     const t = TRANSITIONS[action];
     assertPermission(req, t.permission);
-    const c = await campaignOr404(String(req.params.id));
-    if (!t.from.includes(c.status)) throw ApiError.conflict(`A ${c.status.toLowerCase()} campaign cannot be ${action === 'close' ? 'closed' : `${action}d`}.`);
-    if (action === 'publish') {
-      const active = await prisma.votingCandidate.count({ where: { campaignId: c.id, status: 'ACTIVE' } });
-      if (active < 2) throw ApiError.unprocessable('Add at least two candidates before publishing.');
-      if (c.closesAt <= new Date()) throw ApiError.unprocessable('The closing time has passed. Change it before publishing.');
-    }
-    const data: { status: string; closesAt?: Date } = { status: t.to };
-    // Closing early ends voting now; the original closing time is kept in the audit trail.
-    if (action === 'close' && c.closesAt > new Date()) data.closesAt = new Date();
-    await prisma.votingCampaign.update({ where: { id: c.id }, data });
-    await log(c.id, req.auth!.id, `STATUS_${t.to}`, { from: c.status, to: t.to, reason: reason || undefined, ...(data.closesAt ? { originalClosesAt: c.closesAt.toISOString() } : {}) });
+    const { id } = await campaignOr404(String(req.params.id));
+    // Checked and changed with the vote held, as its maker's own actions are: a pause sent at the
+    // same moment as their "cancel" must not bring the vote back.
+    const c = await withCampaign(id, async (tx, now) => {
+      if (!t.from.includes(now.status)) throw ApiError.conflict(`A ${now.status.toLowerCase()} campaign cannot be ${action === 'close' ? 'closed' : `${action}d`}.`);
+      if (action === 'publish') {
+        const active = await tx.votingCandidate.count({ where: { campaignId: id, status: 'ACTIVE' } });
+        if (active < 2) throw ApiError.unprocessable('Add at least two candidates before publishing.');
+        if (now.closesAt <= new Date()) throw ApiError.unprocessable('The closing time has passed. Change it before publishing.');
+      }
+      const data: { status: string; closesAt?: Date } = { status: t.to };
+      // Closing early ends voting now; the original closing time is kept in the audit trail.
+      if (action === 'close' && now.closesAt > new Date()) data.closesAt = new Date();
+      await tx.votingCampaign.update({ where: { id }, data });
+      await log(id, req.auth!.id, `STATUS_${t.to}`, { from: now.status, to: t.to, reason: reason || undefined, ...(data.closesAt ? { originalClosesAt: now.closesAt.toISOString() } : {}) }, tx);
+      return now;
+    });
     await audit(req, { action: `voting.${action}`, entityType: 'VotingCampaign', entityId: c.id, summary: `${action} voting campaign “${c.title}”` });
     await tellCreator(c, `${{ pause: 'voting is paused', resume: 'voting is open again', close: 'voting is closed', archive: 'it is no longer on Enhakkore', publish: '' }[action]}.${reason ? ` ${reason}` : ''}`);
     res.json({ ok: true, status: t.to });
