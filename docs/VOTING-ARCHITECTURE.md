@@ -1,6 +1,6 @@
 # Member voting: architecture for review
 
-Status: **design only, 1 January 2027. Nothing here is built.** Building it, including the database change, waits for the owner's direct approval. It never covers merging to `main`, deploying, a production migration or live data.
+Status: **approved by the owner directly on 1 January 2027, for the review branch and test data only.** The server and the website are built there. The app is not built yet. The approval never covers merging to `main`, deploying, a production migration or live data.
 
 Facts about today's system were read from the code on `review/consolidated-2026-12-30`. Items marked **Proposed** or **Open** are not decisions.
 
@@ -12,7 +12,7 @@ Facts about today's system were read from the code on `review/consolidated-2026-
 | D2 | The creator chooses whether results are hidden or live | Owner, directly |
 | D3 | Everyone on Enhakkore can vote | Owner, through the collaboration note |
 | D4 | A vote can be changed until voting closes | Same |
-| D5 | Anyone of any age can be named, without accepting first | Same. See section 9: direct confirmation needed |
+| D5 | Anyone of any age can be named, without accepting first | Same. Confirmed by the owner. No age is asked, used or shown in voting. See section 9 |
 | D6 | A named person can report it and give a reason. There is no "remove my name" button, and a report never removes anything by itself | Same |
 | D7 | Anyone can send invitations, in the app or by link | Same |
 | D8 | When results are hidden, the creator alone sees them early. No five-vote minimum | Same |
@@ -183,7 +183,7 @@ Result: "Sent", plus usernames that could not be found. People who cannot be inv
 
 | Control | What it does |
 |---|---|
-| Reason | Required. A short list, including "This is about me and I do not agree", "False or harmful", "Bullying", "Someone under 18" and "Something else" |
+| Reason | Required. A short list, including "This is about me and I do not agree", "False or harmful", "Bullying or harassment", "Hate or violence", "It could harm a child" and "Something else" |
 | Details | Optional. Required for "Something else" |
 | Send report (red) | `POST /community/reports` with `VOTE` or `VOTE_CANDIDATE` |
 | Cancel | Closes without sending |
@@ -306,13 +306,23 @@ Each uses the existing notification settings. None contains counts. Swahili stay
 - After an error, focus moves to the first field to fix. Touch areas are at least 44 px. The keyboard never covers the field.
 - Black and white design. Red only for remove, cancel and report. Green only for the finished tick.
 
-## 9. Needs the owner's answer
+## 9. What the owner decided, and what stays separate
 
-1. **Safety of people under 18.** D5 puts a child's name on a public page without asking them. **Proposed protection, which keeps D5:** when the named person is a member known to be under 18, show the first name only, with no photo or profile link, and never to guests. Names typed by hand cannot be checked for age, so "Someone under 18" is a report reason and those reports go to the top of the queue.
-2. **Photos of people.** Proposed: only a linked member's own profile picture, shown by their own privacy settings. Creators cannot upload a picture of a person. Typed names show initials.
-3. **Word filter.** Proposed: member votes pass through the existing filter, which stays OFF.
-4. **Votes inside a community.** Proposed: leave out of the first version, since everyone can vote.
-5. **Creators under 18.** Proposed: allowed, with the same rules.
+**Product choices, decided by the owner on 1 January 2027**
+
+1. Voting has no age rule. Nobody's age, date of birth or age group is asked, used or shown.
+2. One privacy rule for every named person. Members see the name, and the photo and profile link only if that person's own privacy settings allow it. Visitors without an account see the name only.
+3. The earlier proposal to shorten the names of people under 18, and to hide them from visitors, was rejected.
+4. People who are named cannot remove themselves. They, or anyone with an account, can report the name with a reason, and the team decides. A report never removes a name by itself.
+5. The database change is approved for the review branch and test data.
+
+**Product-wide age groups.** The owner also approved replacing the two age groups (under 16, and 16 and over) with seven rules. That is a separate change after voting. Until it is made, invitation search and profile visibility still follow the old groups.
+
+**Safety and legal points, kept apart from the choices above.** None of these is legal advice, and none is settled here:
+
+- A child's name can be typed on a public page without asking them. The protections are reporting ("It could harm a child"), review by the team, and withdrawing a name.
+- Data protection rules on publishing a person's name, and on children's data, need a qualified adviser before public release.
+- The word filter is not connected to votes. It is switched off everywhere.
 
 ## 10. Old versions and safety of release
 
