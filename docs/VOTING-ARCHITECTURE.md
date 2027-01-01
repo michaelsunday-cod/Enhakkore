@@ -1,6 +1,6 @@
 # Member voting: architecture for review
 
-Status: **approved by the owner directly on 1 January 2027, for the review branch and test data only.** The server and the website are built there. The app is not built yet. The approval never covers merging to `main`, deploying, a production migration or live data.
+Status: **approved by the owner directly on 1 January 2027, for the review branch and test data only.** The server, the website and the app are built there. The approval never covers merging to `main`, deploying, a production migration or live data.
 
 Facts about today's system were read from the code on `review/consolidated-2026-12-30`. Items marked **Proposed** or **Open** are not decisions.
 
@@ -15,7 +15,7 @@ Facts about today's system were read from the code on `review/consolidated-2026-
 | D5 | Anyone of any age can be named, without accepting first | Same. Confirmed by the owner. No age is asked, used or shown in voting. See section 9 |
 | D6 | A named person can report it and give a reason. There is no "remove my name" button, and a report never removes anything by itself | Same |
 | D7 | Anyone can send invitations, in the app or by link | Same |
-| D8 | When results are hidden, the creator alone sees them early. No five-vote minimum | Same |
+| D8 | When results are hidden, among members only the creator sees the totals early. No five-vote minimum. Staff with the voting-view permission can also see them, as they can for every vote today. See section 6.1 | Same |
 | D9 | A guest can see the vote, but needs an account with a confirmed email for a vote to count | Same |
 
 ## 2. What exists today
@@ -97,7 +97,7 @@ Every button that sends something shows the Weave loading mark, ignores a second
 |---|---|
 | Voting rule | Shown, not chosen: one vote per role, category or member. "You can change your vote until voting closes" |
 | Who can vote | Shown, not chosen: everyone on Enhakkore |
-| Results: after voting closes | Default. "Only you can see the totals before then. Voters are told this" |
+| Results: after voting closes | Default. "Before then, only you and our safety team can see the totals. Voters are told this" |
 | Results: while people vote | Everyone sees running totals |
 
 ### 4.6 Step 5: check and publish
@@ -159,7 +159,7 @@ Website: uses the existing safe `next` address. App: needs a new, safe return af
 | Delete draft (red) | Draft | Asks, then deletes. Drafts have no votes | `DELETE /voting/mine/:id` |
 | Edit | Published, no votes yet | Everything can change | `PATCH`, `PUT options` |
 | Edit | After the first vote | Only the cover and About can change | `PATCH` |
-| Private totals | While hidden | Totals only, never who voted for whom. "Only you can see this" | `GET /voting/mine/:id/results` |
+| Private totals | While hidden | Totals only, never who voted for whom. "Only you and our safety team can see this" | `GET /voting/mine/:id/results` |
 | Close now | Open | Asks: "Close voting now? This cannot be undone" | `POST /voting/mine/:id/close` |
 | Cancel vote (red) | Published, before closing | Asks. The vote leaves all lists. Records are kept | `POST /voting/mine/:id/cancel` |
 | Invite, Share | Published, before closing | As above | |
@@ -225,7 +225,7 @@ No new table. Roles and categories use the existing `VotingCandidate.category`. 
 | View a published vote | Yes | Yes | Yes | Yes | Yes |
 | Create | No | Confirmed email | | | Existing permission |
 | Vote or change | No | Confirmed email | Yes, as a member | Yes, as a member | Yes, as a member |
-| See totals while hidden | No | No | Own vote only | No | With voting view permission |
+| See totals while hidden | No | No | Own vote only | No | Only with the voting-view permission. Staff without it cannot |
 | See who voted for whom | No | No | No | No | Only the existing suspicious-vote review |
 | Edit, close, cancel | No | No | Own vote only | No | Existing permissions |
 | Invite, report | No | Yes | Yes | Yes | Yes |
