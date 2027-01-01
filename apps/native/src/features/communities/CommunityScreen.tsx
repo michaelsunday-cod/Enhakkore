@@ -202,7 +202,8 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="community-page">
       <ScrollView refreshControl={<PullRefresh {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: t.space[8] }} keyboardShouldPersistTaps="handled">
-        <View style={{ width, height: width * 0.56, backgroundColor: t.colors.header }}>
+        {/* Without a picture the top is light: on black, the white veil behind the iPhone's clock showed as a grey strip. */}
+        <View testID="community-cover" style={{ width, height: width * 0.56, backgroundColor: cover ? t.colors.header : t.colors.surfaceRaised }}>
           {cover ? <Image source={{ uri: sized(cover, width) }} style={{ width, height: width * 0.56 }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors /> : null}
           <SafeAreaView edges={['top']} style={{ position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: t.space[4], paddingTop: t.space[2] }}>
             {back}

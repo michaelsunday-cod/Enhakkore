@@ -9,7 +9,19 @@ HERE="$PWD/apps/native/e2e"
 mkdir -p "$OUT"
 appearance() { xcrun simctl ui "$PHONE" appearance "$1"; sleep 3; }
 # takeScreenshot writes where Maestro runs, so run it from the evidence folder.
-flow() { (cd "$OUT" && maestro --device "$PHONE" test "$HERE/ios/$1.yaml"); }
+flow() { (cd "$OUT" && maestro --device "$PHONE" test "${@:2}" "$HERE/ios/$1.yaml"); }
+# The first flow is tried once more only when the test tool lost the simulator; a failed step is never retried.
+first() {
+  flow "$1" 2>&1 | tee "$OUT/first.log"; local r=${PIPESTATUS[0]}
+  if [ "$r" -ne 0 ] && grep -q "DeviceUnreachableException\|driver not ready in time" "$OUT/first.log"; then
+    echo "The test tool lost the simulator; trying again"; sleep 20; flow "$1"; r=$?; fi
+  return "$r"
+}
+# A film of a failed step goes into the log too, for when the evidence file cannot be downloaded.
+film() {
+  avconvert -p Preset640x480 -s "$OUT/$1" -o "$OUT/small-$1" > /dev/null 2>&1 || cp "$OUT/$1" "$OUT/small-$1"
+  echo "=====FILM $1====="; base64 -b 20000 -i "$OUT/small-$1"; echo "=====END FILM====="
+}
 
 {
   echo "commit: $(git rev-parse HEAD)"
@@ -35,15 +47,17 @@ LOG=$!
 results=""
 step() { local name=$1; shift; if "$@"; then results+="ok   $name"$'\n'; else results+="FAIL $name"$'\n'; return 1; fi; }
 status=0
-if step "sign in" flow sign-in; then
+if step "sign in" first sign-in; then
   step "main tabs, football" flow tabs || status=1
   # Filmed: on the small iPhone the swipe started and was undone, and a picture afterwards cannot say why.
   xcrun simctl io "$PHONE" recordVideo --codec h264 --force "$OUT/swipe.mp4" > /dev/null 2>&1 &
   VIDEO=$!
-  step "swipe from the edge goes back" flow swipe-back || status=1
-  kill -INT "$VIDEO" 2> /dev/null; wait "$VIDEO" 2> /dev/null
-  # The same swipe on a page with nothing else that moves sideways.
-  step "swipe back from a plain page" flow swipe-back-plain || status=1
+  swiped=0
+  step "swipe from the edge goes back" flow swipe-back || swiped=1
+  step "swipe back from a plain page" flow swipe-back-plain || swiped=1
+  step "a quick short swipe goes back" flow swipe-back-quick || swiped=1
+  sleep 2; kill -INT "$VIDEO" 2> /dev/null; wait "$VIDEO" 2> /dev/null
+  [ "$swiped" = 0 ] || { status=1; film swipe.mp4; }
   xcrun simctl io "$PHONE" recordVideo --codec h264 --force "$OUT/journey.mp4" > /dev/null 2>&1 &
   VIDEO=$!
   step "member journey" flow journey || status=1

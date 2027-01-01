@@ -39,7 +39,7 @@ page() {
   curl -s -o /dev/null -w "%{http_code}" "$SITE$1" | grep -q 404 && { echo "$1 is not a page"; return 1; }
   # A free Mac can take longer than simctl waits (code 60) to start Safari; only that is tried again.
   for try in 1 2 3; do xcrun simctl openurl "$PHONE" "$SITE$1" && break; [ "$try" = 3 ] && return 1; echo "Safari did not start in time; trying again"; sleep 10; done
-  for _ in $(seq 1 40); do [ "$(grep -c '"kind":"page"' "$OUT/measured.jsonl")" -gt "$before" ] && { sleep 2; shot "$2"; return 0; }; sleep 1; done
+  for _ in $(seq 1 90); do [ "$(grep -c '"kind":"page"' "$OUT/measured.jsonl")" -gt "$before" ] && { sleep 2; shot "$2"; return 0; }; sleep 1; done
   shot "$2"; echo "$1 was never measured"; return 1
 }
 page / 00-first > /dev/null || true   # Safari's first start is slow; not counted

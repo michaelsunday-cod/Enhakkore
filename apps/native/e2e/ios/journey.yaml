@@ -110,7 +110,8 @@ appId: com.enhakkore.app
     id: "chat-photo-send"
 - extendedWaitUntil:
     visible:
-      id: "chat-photo-image"
+      # iPhone shows a pressable picture as one thing, so its inner picture cannot be found by name.
+      id: "chat-bubble-photo"
     # A free Mac can be slow; phone.log has the real time from Send to the upload.
     timeout: 180000
 - takeScreenshot: 35-photo-sent

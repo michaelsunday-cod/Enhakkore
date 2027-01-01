@@ -1,11 +1,13 @@
 /* Two things the iPhone check found: the community page's Back button had no name for a test to press,
    and the Gaming Hub's tiles broke a long word in the middle ("Communiti-es"). */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { initI18n } from '@/core/i18n';
 import { CommunityScreen } from '@/features/communities/CommunityScreen';
 import { Tile } from '@/features/gaming/GamingScreens';
 import { ConfirmProvider } from '@/ui';
+import { buildTheme } from '@/ui/theme';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => {
@@ -38,4 +40,12 @@ it('a Gaming Hub tile keeps its name on one line and shrinks it to fit', async (
   const name = screen.getByText('Communities');
   expect(name.props.numberOfLines).toBe(1);
   expect(name.props.adjustsFontSizeToFit).toBe(true);
+});
+
+it('a community without a picture has a light top, so no grey strip shows behind the clock', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  await render(<QueryClientProvider client={client}><ConfirmProvider><CommunityScreen slug="runners" /></ConfirmProvider></QueryClientProvider>);
+  const top = StyleSheet.flatten((await screen.findByTestId('community-cover')).props.style);
+  expect(top.backgroundColor).toBe(buildTheme().colors.surfaceRaised);
+  client.clear();
 });

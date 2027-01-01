@@ -1,0 +1,29 @@
+# iPhone check: a quick, short flick from the left edge goes back from a plain page (Create & Host), the way most people do it.
+appId: com.enhakkore.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "explore-football"
+    timeout: 60000
+- tapOn:
+    id: "explore-create"
+- extendedWaitUntil:
+    notVisible:
+      id: "explore-football"
+    timeout: 20000
+- evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
+- repeat:
+    times: 2
+    while:
+      notVisible:
+        id: "explore-football"
+    commands:
+      - swipe:
+          start: "1%, 60%"
+          end: "60%, 60%"
+          duration: 250
+      - evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 09-after-quick-swipe
+- assertVisible:
+    id: "explore-football"
