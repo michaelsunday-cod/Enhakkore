@@ -104,3 +104,48 @@ describe('pinned messages from someone the viewer blocked', () => {
     assert.equal(await sees(ben), true);
   });
 });
+
+describe('the preview above a reply', () => {
+  test('a message the safety team holds back is not shown in a reply to it, nor to someone who replies to it', async () => {
+    const g = await group();
+    const held = await g.say(g.ben, 'zzheld words');
+    await g.say(g.host, 'answer', held.id);
+    await g.holdBack(g.ben);
+    const seen = await g.history(g.ana);
+    assert.ok(seen.some((m) => m.body === 'answer') && !seen.some((m) => m.id === held.id), 'the history shows the reply and holds back the message');
+    assert.ok(!JSON.stringify(seen).includes('zzheld'), 'so the reply does not show its words');
+    assert.equal(seen.find((m) => m.body === 'answer')!.replyTo, null);
+    assert.ok(JSON.stringify(await g.history({ token: admin, id: '' })).includes('zzheld'), 'the team still sees it');
+    const phone = await live(g.chat.id, g.ana);
+    try {
+      const mine = await g.say(g.ana, 'probe', held.id);
+      assert.equal(mine.replyTo ?? null, null, 'replying to it does not give its words away');
+      assert.equal((await phone.hear('probe')).replyTo ?? null, null, 'nor does the live copy');
+    } finally { phone.socket.disconnect(); }
+  });
+
+  test('a blocked person’s words are not shown in someone else’s reply, in the history or live', async () => {
+    const g = await group();
+    const first = await g.say(g.ben, 'zzblocked words');
+    await g.say(g.host, 'reply one', first.id);
+    await block(g.ana, g.ben);
+    const [a, b] = [await live(g.chat.id, g.ana), await live(g.chat.id, g.ben)];
+    try {
+      const sent = await g.say(g.host, 'reply two', first.id);
+      assert.equal(sent.replyTo?.body, 'zzblocked words', 'the sender sees what they replied to');
+      assert.equal((await a.hear('reply two')).replyTo ?? null, null);
+      assert.equal((await b.hear('reply two')).replyTo?.body, 'zzblocked words', 'others still get the preview');
+    } finally { a.socket.disconnect(); b.socket.disconnect(); }
+    const anas = await g.history(g.ana);
+    assert.deepEqual(anas.filter((m) => m.body.startsWith('reply')).map((m) => m.replyTo), [null, null]);
+    assert.ok(!JSON.stringify(anas).includes('zzblocked'));
+    assert.equal((await g.history(g.ben)).filter((m) => m.replyTo?.body === 'zzblocked words').length, 2);
+  });
+
+  test('ordinary replies keep their preview', async () => {
+    const g = await group();
+    const first = await g.say(g.ana, 'hello');
+    await g.say(g.ben, 'hi back', first.id);
+    for (const who of [g.ana, g.ben, g.host]) assert.equal((await g.history(who)).find((m) => m.body === 'hi back')!.replyTo?.body, 'hello');
+  });
+});

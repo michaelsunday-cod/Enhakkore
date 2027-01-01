@@ -904,7 +904,8 @@ groupChatsRouter.get(
     }
     await prisma.conversationMember.updateMany({ where: { conversationId: conversation.id, userId: req.auth!.id }, data: { lastReadAt: new Date() } });
     const replyIds = messages.map((m) => m.replyToId).filter((id): id is string => !!id);
-    const replies = new Map((await prisma.message.findMany({ where: { id: { in: replyIds } }, include: { author: { select: { id: true, name: true, username: true, dateOfBirth: true } } } })).map((m) => [m.id, m]));
+    // A reply does not give away a message this viewer may not read: the same limits as the history itself.
+    const replies = new Map((await prisma.message.findMany({ where: { AND: [{ id: { in: replyIds } }, ...(historyUntil ? [{ createdAt: { lte: historyUntil } }] : []), ...(gapHidden ? [gapHidden] : []), ...(blocked.length ? [{ userId: { notIn: blocked } }] : [])] }, include: { author: { select: { id: true, name: true, username: true, dateOfBirth: true } } } })).map((m) => [m.id, m]));
     res.json({
       items: messages.map((message) => {
         const reply = message.replyToId ? replies.get(message.replyToId) : null;
@@ -1014,13 +1015,19 @@ type ReplyRow = { id: string; body: string; author: { id: string; name: string; 
  * the reply, notifications. Shared by a normal send and by a moderator approving a held message.
  */
 async function deliverGroupMessage(conversation: LoadedChat['conversation'], info: LoadedChat['info'], message: StoredMessage, replyRow: ReplyRow, senderId: string, input: { body: string; kind: string }) {
+  // The preview above a reply follows the history: a message waiting for the safety team is shown to the team
+  // only, and someone's words are not shown to a person who blocked them.
+  const replyTo = replyRow ? { id: replyRow.id, body: shortenText(replyRow.body, 140), author: authorName(replyRow.author) } : null;
+  const waiting = replyRow ? await gapHiddenFor(conversation.subjectType as Subject, conversation.subjectId!, { ...info, isStaff: false }) : null;
+  const heldBack = !!waiting && !(await prisma.message.count({ where: { AND: [{ id: replyRow!.id }, waiting] } }));
+  const senderBlocked = !!replyRow && !!(await prisma.block.count({ where: { blockerId: senderId, blockedId: replyRow.author.id } }));
   const dto = {
     ...toMessage(message, info.organiserUserId), clientId: message.clientId,
     author: { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId },
-    replyTo: replyRow ? { id: replyRow.id, body: shortenText(replyRow.body, 140), author: authorName(replyRow.author) } : null,
+    replyTo: senderBlocked || (heldBack && !info.isStaff) ? null : replyTo,
     reactions: [],
   };
-  broadcastMessage(conversation.id, dto as Parameters<typeof broadcastMessage>[1]);
+  broadcastMessage(conversation.id, { ...dto, replyTo: heldBack ? null : replyTo } as Parameters<typeof broadcastMessage>[1], undefined, heldBack ? null : replyRow?.author.id);
   // After the reply: telling every member (a community can have thousands) never holds up the sender.
   void (async () => {
   const members = await prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { not: senderId }, muted: false, leftAt: null, bannedAt: null }, select: { userId: true, user: { select: { username: true } } } });

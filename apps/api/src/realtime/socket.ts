@@ -362,17 +362,23 @@ async function blockersOf(authorId: string | null): Promise<string[]> {
   return rows.map((r) => r.blockerId);
 }
 
-/** Pushes an already-persisted message to everyone in the group. */
-export function broadcastMessage(conversationId: string, message: MessageDto, redact?: AuthorRedaction) {
+/**
+ * Pushes an already-persisted message to everyone in the group. `repliedToId`: who wrote the message this one
+ * replies to. People who blocked them get the copy without the preview of their words, as in the history.
+ */
+export function broadcastMessage(conversationId: string, message: MessageDto, redact?: AuthorRedaction, repliedToId?: string | null) {
   // Group messages carry author.id; private messages carry authorId.
   const authorId = message.author?.id ?? (message as { authorId?: string }).authorId ?? null;
   void (async () => {
     const skip = await blockersOf(authorId);
     if (redact) return redactedBroadcast(conversationId, message, redact, skip);
     // Match and invitation chats: anyone who has lost their place is taken off the channel before the copy goes out.
-    await roomSocketsWithAccess(conversationId);
-    if (skip.length) io?.to(room(conversationId)).except(skip.map(userRoom)).emit('message:new', { conversationId, message });
+    const sockets = await roomSocketsWithAccess(conversationId);
+    const noPreview = (await blockersOf(repliedToId ?? null)).filter((id) => !skip.includes(id));
+    const apart = [...skip, ...noPreview];
+    if (apart.length) io?.to(room(conversationId)).except(apart.map(userRoom)).emit('message:new', { conversationId, message });
     else io?.to(room(conversationId)).emit('message:new', { conversationId, message });
+    for (const socket of sockets) if (noPreview.includes(socket.data.userId as string)) socket.emit('message:new', { conversationId, message: { ...message, replyTo: null } });
   })().catch((error) => console.error('[realtime] broadcast failed', error));
   void notifyInboxes(conversationId, authorId);
 }
