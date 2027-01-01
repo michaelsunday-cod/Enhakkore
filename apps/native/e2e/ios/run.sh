@@ -23,10 +23,10 @@ film() {
   avconvert -p Preset640x480 -s "$OUT/$1" -o "$OUT/small-$1" > /dev/null 2>&1 || cp "$OUT/$1" "$OUT/small-$1"
   echo "=====FILM $1====="; base64 -b 20000 -i "$OUT/small-$1"; echo "=====END FILM====="
 }
-# What the app is busy with, every 40 seconds: a simulator app is an ordinary Mac program, so it can be looked into.
+# How loaded the Mac is and what the app is busy with, every 40 seconds: a simulator app is an ordinary Mac program, so it can be looked into.
 watch_app() {
   local n=0
-  while sleep 40; do n=$((n + 1)); pgrep -x Enhakkore | head -1 | xargs -I{} sample {} 2 -file "$OUT/busy-$n.txt" > /dev/null 2>&1; done
+  while sleep 40; do n=$((n + 1)); echo "LOAD $(date -u +%T) $(uptime | sed "s/.*load/load/")"; pgrep -x Enhakkore | head -1 | xargs -I{} sample {} 2 -file "$OUT/busy-$n.txt" > /dev/null 2>&1; done
 }
 
 {
