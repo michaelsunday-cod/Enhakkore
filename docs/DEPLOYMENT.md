@@ -398,19 +398,33 @@ For a while the old website may use the new API, or the new website the old API.
 | Website publication | The API and database have changed | Publish again from GitHub Actions |
 
 When a build or start fails, Render should keep the previous API running. Check
-`/api/health` rather than assuming it. Running the previous API on the changed
-database has **not been tested**.
+`/api/health` rather than assuming it.
+
+The previous API was tried on the changed database on 1 January 2027, with
+throwaway test data only:
+
+- **It runs.** Sign-in, booking, payment records, ticket check-in and private
+  messages worked on the four added migrations.
+- **It is not safe once the new features have been used.** It let in 4 people
+  where only 1 ticket was still valid, sold more tickets than an event had
+  places, did not show money owed back, and could not sign in members who had set
+  up two-step sign-in on the new version.
+
+So the previous API may keep running only until the new version has been used. The
+test did not cover QR scanning, background jobs, many people at once, real phones
+or live data.
 
 ### Going back, and its limits
 
 - **Website.** Vercel's **Instant Rollback** puts the previous website back. It
   changes neither the API nor the database, so check that the two still match.
 - **API, if the new version never accepted visitors.** The previous version can
-  stay, within the untested limit above.
+  stay, within the limits above.
 - **API, once the new version has been used: do not go back to a version without
   the key ring.** The old version shows stored code in place of new messages, and
   cannot check the authenticator codes of anyone whose secret was saved by the new
-  version. Keep the key-ring version and release a correction.
+  version. Keep the key-ring version and release a correction. The owner chose
+  this on 1 January 2027: **fix forward only**.
 - **Database.** There are no undo migrations. The only full way back is a backup,
   and restoring one **loses everything saved after it was made**: accounts,
   messages, bookings and payment records. Only the owner can decide that.
