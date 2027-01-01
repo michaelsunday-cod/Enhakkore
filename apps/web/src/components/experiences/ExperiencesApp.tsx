@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { readCache, writeCache } from '@/lib/cache';
-import { api } from '@/lib/api';
+import { api, getToken } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
 import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp';
 import { HeroTop, pagePhoto, type HeroSlide } from '@/components/layout/HeroTop';
@@ -88,12 +88,14 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
     const seenShow = readCache<Showcase>(showKey);
     if (seenShow) setShow(seenShow);
     void api.get<Showcase>(`/public/xp/showcase?${new URLSearchParams(c)}`).then((r) => { if (live) setShow(r); writeCache(showKey, r); }).catch(() => { if (live && !seenShow) setShow({ country: null, sections: [], visits: [], videos: [] }); });
+    // Signed out while it was loading: a search is not kept for the next person.
+    const mine = getToken();
     const seenList = readCache<Paged<PlaceRow>>(listKey);
     setItems(seenList ? seenList.items.map(toCard) : null);
     if (seenList) setTotal(seenList.total);
     setPage(1);
     void api.get<Paged<PlaceRow>>(`/public/places?${listQuery}`)
-      .then((r) => { writeCache(listKey, r); if (!live) return; setItems(r.items.map(toCard)); setTotal(r.total); })
+      .then((r) => { if (getToken() === mine) writeCache(listKey, r); if (!live) return; setItems(r.items.map(toCard)); setTotal(r.total); })
       .catch(() => { if (live && !seenList) { setItems([]); setError('Could not load places. Check your connection and try again.'); } });
     return () => { live = false; };
   }, [effectiveCountry, section, q]);

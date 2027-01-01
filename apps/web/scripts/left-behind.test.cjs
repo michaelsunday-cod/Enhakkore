@@ -24,6 +24,30 @@ test('the unfinished listing and the recent searches go, everything else stays, 
   assert.deepEqual(told, [LEFT_BEHIND_CLEARED]);
 });
 
+test('the saved meeting places, the copy of the drafts list and the pages searched for go too', () => {
+  const { RECENT_KEY } = load('lib/exploreFilters.ts', {});
+  const { clearLeftBehind } = load('lib/leftBehind.ts', { './exploreFilters': { RECENT_KEY } });
+  const gone = ['enh.host.places', 'enh:c:host-drafts:member-1', 'enh:c:host-drafts:member-2', 'enh:c:xp-explore:tab=events&country=TZ&q=private+party', 'enh:c:xp-places:country=TZ&q=clinic&pageSize=24', 'enh:c:voting:q=my+school'];
+  // Public lists without a search stay, so pages still open at once for the next person.
+  const stays = ['enhakkore.theme', 'enh:c:countries', 'enh:c:host-countries', 'enh:c:xp-explore:tab=events&country=TZ', 'enh:c:xp-places:country=TZ&pageSize=24', 'enh:c:voting:'];
+  const store = Object.create({ removeItem(k) { delete this[k]; } });
+  for (const k of [...gone, ...stays]) store[k] = '{}';
+  global.window = { localStorage: store, dispatchEvent: () => true };
+  try { clearLeftBehind(); } finally { delete global.window; }
+  assert.deepEqual(Object.keys(store).sort(), [...stays].sort());
+});
+
+test('an answer that arrives after sign-out is not saved for the next person', () => {
+  const host = src('components/host/HostBuilder.tsx');
+  assert.match(host, /import \{[^}]*PLACES_KEY[^}]*\} from '@\/lib\/leftBehind'/);
+  assert.match(host, /getToken\(\) === signedInAs\.current\) writeCache\(`host-drafts:/);
+  assert.equal(host.match(/writeCache\(`host-drafts:|writeCache\(draftsKey/g).length, 1, 'only through that check');
+  assert.match(host, /if \(openedAs\.current && getToken\(\) === openedAs\.current && f\.mode/);
+  for (const [file, key] of [['explore/ExploreApp', '`xp-explore:'], ['experiences/ExperiencesApp', 'listKey'], ['voting/VotingDiscovery', '`voting:']]) {
+    assert.ok(src(`components/${file}.tsx`).includes(`if (getToken() === mine) writeCache(${key}`), file);
+  }
+});
+
 test('every way a sign-in ends on the website clears them', () => {
   const session = src('lib/session.tsx');
   const between = (from, to) => session.slice(session.indexOf(from), session.indexOf(to, session.indexOf(from)));

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { readCache, writeCache } from '@/lib/cache';
-import { api } from '@/lib/api';
+import { api, getToken } from '@/lib/api';
 import { LEFT_BEHIND_CLEARED } from '@/lib/leftBehind';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
@@ -97,9 +97,11 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
     if (!query) return;
     const id = ++live.current;
     // What this device saw last time for these filters shows at once; the live answer replaces it.
+    // Signed out while it was loading: a search is not kept for the next person.
+    const mine = getToken();
     const seen = readCache<Result>(`xp-explore:${query}`);
     setData(seen); setItems(seen?.items ?? []); setError(null); setPage(1);
-    void api.get<Result>(`/public/xp/explore?${query}`).then((r) => { writeCache(`xp-explore:${query}`, r); if (live.current === id) { setData(r); setItems(r.items); } }).catch(() => { if (live.current === id && !seen) setError('Explore could not load. Check your connection and try again.'); });
+    void api.get<Result>(`/public/xp/explore?${query}`).then((r) => { if (getToken() === mine) writeCache(`xp-explore:${query}`, r); if (live.current === id) { setData(r); setItems(r.items); } }).catch(() => { if (live.current === id && !seen) setError('Explore could not load. Check your connection and try again.'); });
   }, [query]);
   const more = async () => {
     if (!query || !data) return;

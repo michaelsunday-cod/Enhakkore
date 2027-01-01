@@ -2,8 +2,13 @@ import { RECENT_KEY } from './exploreFilters';
 
 /** The listing being written at /host, kept on this device until it is published. */
 export const LISTING_KEY = 'enh.host.local.v1';
+/** The last few meeting places a host used, offered again when they pick a location. */
+export const PLACES_KEY = 'enh.host.places';
 /** Tells an open page to drop what it still shows from the list below. */
 export const LEFT_BEHIND_CLEARED = 'enh:left-behind-cleared';
+
+/** Saved copies of a member's drafts list, and of any page they searched (the words are in the name). */
+const LEFT_COPIES = /^enh:c:(host-drafts:|(xp-explore|xp-places|voting):(.*&)?q=)/;
 
 /**
  * What a member was writing and searching for stays on the device for them only. When their sign-in ends (they
@@ -12,8 +17,11 @@ export const LEFT_BEHIND_CLEARED = 'enh:left-behind-cleared';
  */
 export function clearLeftBehind(): void {
   if (typeof window === 'undefined') return;
-  for (const key of [LISTING_KEY, RECENT_KEY]) {
+  for (const key of [LISTING_KEY, PLACES_KEY, RECENT_KEY]) {
     try { window.localStorage.removeItem(key); } catch { /* private window */ }
   }
+  try {
+    Object.keys(window.localStorage).filter((k) => LEFT_COPIES.test(k)).forEach((k) => window.localStorage.removeItem(k));
+  } catch { /* private window */ }
   window.dispatchEvent(new Event(LEFT_BEHIND_CLEARED));
 }
