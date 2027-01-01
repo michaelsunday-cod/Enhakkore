@@ -792,6 +792,11 @@ function author(user: { id: string; name: string; username: string | null; avata
   return { id: user.id, name: authorName(user), avatarUrl: user.avatarUrl, role: user.role };
 }
 
+/** The people this viewer blocked: their messages are not shown to them. */
+async function blockedBy(viewerId: string): Promise<string[]> {
+  return (await prisma.block.findMany({ where: { blockerId: viewerId }, select: { blockedId: true } })).map((row) => row.blockedId);
+}
+
 /** That name alone, for a reply preview. */
 function authorName(user: { id: string; name: string; username: string | null }): string {
   return isHiddenOwner(user.id) ? OWNER_ALIAS.name : user.username ? `@${user.username}` : user.name.split(' ')[0]!;
@@ -801,11 +806,13 @@ groupChatsRouter.get(
   '/:id',
   route(async (req, res) => {
     const { conversation, subjectType, info, membership, canPost, canModerate, historyUntil, gapHidden } = await loadConversation(req.params.id, req.auth!);
+    const blocked = await blockedBy(req.auth!.id);
     const [members, pinned] = await Promise.all([
       // Current members only: people who left or were removed are not listed.
       prisma.conversationMember.findMany({ where: { conversationId: conversation.id, leftAt: null, bannedAt: null }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, role: true, dateOfBirth: true, profileVisibility: true, status: true } } }, orderBy: { joinedAt: 'asc' } }),
-      // The same limits as the history below: a former member sees only what was said while they were in.
-      prisma.message.findMany({ where: { AND: [{ conversationId: conversation.id, pinned: true }, ...(historyUntil ? [{ createdAt: { lte: historyUntil } }] : []), ...(gapHidden ? [gapHidden] : [])] }, include: { author: true }, orderBy: { createdAt: 'desc' } }),
+      // The same limits as the history below: a former member sees only what was said while they were in,
+      // and nothing from someone they blocked.
+      prisma.message.findMany({ where: { AND: [{ conversationId: conversation.id, pinned: true }, ...(historyUntil ? [{ createdAt: { lte: historyUntil } }] : []), ...(gapHidden ? [gapHidden] : []), ...(blocked.length ? [{ userId: { notIn: blocked } }] : [])] }, include: { author: true }, orderBy: { createdAt: 'desc' } }),
     ]);
     // Age safety: the members list follows the same rule as the rosters (services/ageSafety.ts). Everyone
     // is listed, whatever their age. Ordinary members see hidden profiles without a name or link.
@@ -874,7 +881,7 @@ groupChatsRouter.get(
   route(async (req, res) => {
     const { conversation, info, historyUntil, gapHidden } = await loadConversation(req.params.id, req.auth!);
     const page = await messagePage(conversation.id, req.query);
-    const blocked = (await prisma.block.findMany({ where: { blockerId: req.auth!.id }, select: { blockedId: true } })).map((row) => row.blockedId);
+    const blocked = await blockedBy(req.auth!.id);
     const found = await prisma.message.findMany({
       where: {
         AND: [

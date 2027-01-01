@@ -266,9 +266,11 @@ conversationsRouter.get(
 
     const trip = conversation.departure.trip;
     const vis = await tripVisibility(viewer.id, { isOrganizer, isAdmin, canModerate, organizerUserId });
+    // As in the messages below: no pinned message written by someone the viewer has blocked.
+    const blocked = (await prisma.block.findMany({ where: { blockerId: viewer.id }, select: { blockedId: true } })).map((row) => row.blockedId);
     const [pinned, documents] = await Promise.all([
       prisma.message.findMany({
-        where: { conversationId: conversation.id, pinned: true },
+        where: { conversationId: conversation.id, pinned: true, ...(blocked.length ? { userId: { notIn: blocked } } : {}) },
         include: { author: true },
         orderBy: { createdAt: 'desc' },
       }),
