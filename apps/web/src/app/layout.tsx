@@ -3,6 +3,7 @@ import { preload } from 'react-dom';
 import { DEFAULT_THEME } from '@enhakkore/shared';
 import { colourBootScript } from '@enhakkore/design-tokens/web-theme';
 import { getSite } from '@/lib/site';
+import { NiaHost } from '@/components/nia/NiaHost';
 import { ThemeSync } from '@/components/site/ThemeSync';
 import { SessionProvider } from '@/lib/session';
 import { EmailConfirmSheetHost } from '@/components/auth/EmailConfirmSheet';
@@ -65,7 +66,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   for (const href of PRELOADED_FONTS) preload(href, { as: 'font', type: 'font/woff2', crossOrigin: '' });
-  const { themes } = await getSite();
+  const { themes, nia } = await getSite();
   return (
     // data-scroll-behavior: the page scrolls smoothly (globals.css), and this tells Next.js to switch
     // that off while it moves between pages, as Next.js 15 did on its own.
@@ -98,7 +99,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <NearbyAgent />
           <NativeAgent />
           <PushSync />
-          {children}
+          <NiaHost enabled={nia?.enabled !== false}>{children}</NiaHost>
           <ReauthSheetHost />
           <EmailConfirmSheetHost />
         </SessionProvider>

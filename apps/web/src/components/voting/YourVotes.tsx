@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { NiaButton } from '@/components/nia/NiaHost';
 import { BackLink } from '@/components/ui/BackLink';
 import { askConfirm } from '@/components/ui/AskSheet';
 import { api } from '@/lib/api';
@@ -18,7 +19,7 @@ function useMembersOnly(next: string) {
   useEffect(() => { if (status === 'anonymous') router.replace(`/signin?next=${encodeURIComponent(next)}`); }, [status, router, next]);
   return status === 'authenticated';
 }
-const Top = ({ title, back }: { title: string; back: string }) => <div className="mb-4 flex items-center gap-2"><BackLink fallback={back} className="-ml-2 grid h-11 w-11 place-items-center rounded-full hover:bg-[#f4efe6]"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg></BackLink><h1 className="text-[1.15rem] font-bold">{title}</h1></div>;
+const Top = ({ title, back }: { title: string; back: string }) => <div className="mb-4 flex items-center gap-2"><BackLink fallback={back} className="-ml-2 grid h-11 w-11 place-items-center rounded-full hover:bg-[#f4efe6]"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg></BackLink><h1 className="min-w-0 flex-1 text-[1.15rem] font-bold">{title}</h1><NiaButton className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-[#f4efe6]" /></div>;
 
 /** The votes this member made: drafts to finish, and votes to look after. */
 export function YourVotes() {

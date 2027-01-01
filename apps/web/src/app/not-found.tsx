@@ -1,15 +1,17 @@
 import Link from 'next/link';
 import { Logo } from '@/components/brand/Logo';
+import { NiaButton } from '@/components/nia/NiaHost';
 import { ButtonLink, Icon } from '@/components/ui';
 
 export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-line">
-        <div className="shell flex h-16 items-center md:h-[4.5rem]">
+        <div className="shell flex h-16 items-center justify-between md:h-[4.5rem]">
           <Link href="/" aria-label="Enhakkore — home">
             <Logo size="md" />
           </Link>
+          <NiaButton className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full" />
         </div>
       </header>
 

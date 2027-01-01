@@ -751,14 +751,21 @@ body:has(.zone) .site-footer {
 /* Nia's orb */
 @keyframes nia-orbit { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @keyframes nia-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-.nia-orb .nia-electron { animation: nia-orbit linear infinite; filter: drop-shadow(0 0 2px #ecd9ae); }
+.nia-orb .nia-electron { animation: nia-orbit linear infinite; }
 .nia-orb .nia-pulse { animation: nia-pulse 1.2s ease-in-out infinite; }
-/* Holding the Nia orb: a gold ring fills in over two seconds, then she can be dragged. */
-@keyframes nia-hold { from { --nia-hold: 0deg; } to { --nia-hold: 360deg; } }
-@property --nia-hold { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.nia-hold-ring { background: conic-gradient(#ecd9ae var(--nia-hold), transparent 0); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); animation: nia-hold linear forwards; }
+/* Nia's chat hangs under the top bar, and ends above the keyboard. */
+.nia-panel {
+  --top: calc(env(safe-area-inset-top, 0px) + 4rem);
+  top: var(--top);
+  right: max(0.5rem, env(safe-area-inset-right, 0px));
+  width: min(25rem, calc(100vw - 1rem - env(safe-area-inset-left, 0px)));
+  height: min(35rem, calc(100dvh - var(--top) - var(--kb, 0px) - 0.75rem));
+  animation: nia-in 0.18s ease-out;
+}
+@media (min-width: 64rem) { .nia-panel { --top: 5rem; right: 1.25rem; } }
+@keyframes nia-in { from { opacity: 0; transform: translateY(-0.5rem); } }
 @media (prefers-reduced-motion: reduce) {
-  .nia-orb .nia-electron, .nia-orb .nia-pulse { animation: none; }
+  .nia-orb .nia-electron, .nia-orb .nia-pulse, .nia-panel { animation: none; }
 }
 
 /* ---------- Gaming Hub: the game zone ----------

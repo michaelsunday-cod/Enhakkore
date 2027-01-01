@@ -60,9 +60,9 @@ test('a phone page names itself once, in the bar', () => {
   assert.doesNotMatch(read('src/app/account/study-groups/page.tsx'), /<h2[^>]*>My Study Groups/);
 });
 
-test('sideways, the photo heading fits above the bottom bar and Nia stays out of the cut-out', () => {
+test('sideways, the photo heading fits above the bottom bar and Nia’s chat stays out of the cut-out', () => {
   assert.match(css, /max-height: 500px\) \{\s*\.hero-top \{ height: calc\(100svh/);
-  assert.match(read('src/components/nia/NiaLauncher.tsx'), /cutout\('right'\)/);
+  assert.match(css, /\.nia-panel \{[^}]*right: max\([^)]*safe-area-inset-right/);
 });
 
 test('opening a page never scrolls it down to centre a chip in a row', () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { NiaButton } from '@/components/nia/NiaHost';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -68,7 +69,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
     } finally { setBusy(null); }
   }
 
-  if (error) return <div className="px-6 py-20 text-center"><p className="font-semibold">{error}</p><Link href="/chats?tab=communities" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#d4b07a] px-5 text-sm font-semibold text-[#0b0d14]">Back to Communities</Link></div>;
+  if (error) return <div className="px-6 pb-20 text-center"><header className="-mr-4 mb-14 flex justify-end pt-[calc(env(safe-area-inset-top)+0.5rem)]"><NiaButton className="inline-flex h-11 w-11 items-center justify-center rounded-full" /></header><p className="font-semibold">{error}</p><Link href="/chats?tab=communities" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#d4b07a] px-5 text-sm font-semibold text-[#0b0d14]">Back to Communities</Link></div>;
   if (!d) return <div className="min-h-[100svh] bg-white"><div className="h-16 animate-pulse bg-[#111521]" /></div>;
 
   const c = d.community;
@@ -104,7 +105,8 @@ export function CommunityChatHome({ slug }: { slug: string }) {
     <div className="min-h-[100svh] bg-white text-[#0b0e16]">
       <div className="sticky top-0 z-20 flex items-center gap-2 bg-[#111521] px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-white">
         {back(() => { setInfo(false); setQ(''); })}
-        <p className="truncate font-bold">{kindLabel} info</p>
+        <p className="min-w-0 flex-1 truncate font-bold">{kindLabel} info</p>
+        <NiaButton className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10" />
       </div>
       <div className="mx-auto max-w-3xl px-4 pb-12 sm:px-6">
         <div className="flex flex-col items-center pt-6 text-center">
@@ -174,6 +176,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
             <span className="block truncate text-xs text-white/70">{c.members.toLocaleString()} {c.members === 1 ? 'member' : 'members'} · tap for info</span>
           </span>
         </button>
+        <NiaButton className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10" />
       </div>
 
       <div className="mx-auto max-w-3xl px-4 pb-12 pt-3 sm:px-6">

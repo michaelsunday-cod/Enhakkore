@@ -1,5 +1,6 @@
 'use client';
 
+import { NiaButton } from '@/components/nia/NiaHost';
 import Link from 'next/link';
 import { lineIcon } from '@/lib/lineIcon';
 import { whereComplete, joinComplete, whereLayout, type WhereField } from '@/lib/hostWhere';
@@ -521,8 +522,8 @@ export function HostBuilder() {
   if (status !== 'authenticated') {
     return (
       <Page>
-        <div className="mx-auto max-w-md px-4 pt-16 text-center">
-          <p className="text-4xl" aria-hidden>✨</p>
+        <header className="flex justify-end px-2 pt-[calc(env(safe-area-inset-top)+0.25rem)]"><NiaButton className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0b0e16] hover:bg-[#f4efe6]" /></header>
+        <div className="mx-auto max-w-md px-4 pt-6 text-center">
           <h1 className={`mt-3 text-2xl font-bold ${INK}`}>Host on Enhakkore</h1>
           <p className="mt-1 text-[0.95rem] text-[#5d6474]">Sign in to create activities, events and trips.</p>
           <Link href="/signin?next=/host" className="mt-6 inline-flex h-12 items-center rounded-full bg-[#111521] px-7 text-sm font-bold text-white">Sign in</Link>
@@ -549,7 +550,8 @@ export function HostBuilder() {
       <Page>
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-[#f4efe6] bg-white/95 px-2 backdrop-blur">
           <button type="button" onClick={() => router.back()} className="grid h-11 w-11 place-items-center rounded-full text-xl text-[#0b0e16] hover:bg-[#f4efe6]" aria-label="Back">←</button>
-          <p className={`text-[1rem] font-bold ${INK}`}>Create</p>
+          <p className={`min-w-0 flex-1 text-[1rem] font-bold ${INK}`}>Create</p>
+          <NiaButton className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#0b0e16] hover:bg-[#f4efe6]" />
         </header>
         <div className="mx-auto max-w-[640px] px-4 pb-24 pt-6">
           <h1 className={`text-[1.75rem] font-bold leading-tight tracking-[-0.01em] ${INK}`}>What are you hosting?</h1>
@@ -659,6 +661,7 @@ export function HostBuilder() {
               {{ idle: 'Not saved yet', saving: 'Saving…', saved: 'Draft saved', error: 'Offline — kept on this device' }[saved]}
             </p>
           </div>
+          <NiaButton className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#0b0e16] hover:bg-[#f4efe6]" />
           <button type="button" onClick={() => setPreview('look')} className="h-10 shrink-0 rounded-full px-4 text-[0.85rem] font-semibold text-[#0b0e16] hover:bg-[#f4efe6]">Preview</button>
         </div>
       </header>

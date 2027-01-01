@@ -1,5 +1,6 @@
 'use client';
 
+import { NiaButton } from '@/components/nia/NiaHost';
 import { PendingBubbles } from '@/components/chat/ChatFrame';
 import { useOutbox } from '@/lib/useOutbox';
 import { askConfirm, askText } from '@/components/ui/AskSheet';
@@ -747,12 +748,15 @@ function GroupFrame({ children }: { children: React.ReactNode }) {
           <Link href="/" aria-label="Enhakkore — home">
             <Logo size="sm" />
           </Link>
-          <Link
-            href="/account/groups"
-            className="text-[0.875rem] font-semibold text-ink-muted transition-colors hover:text-ink"
-          >
-            All groups
-          </Link>
+          <div className="flex items-center gap-2">
+            <NiaButton className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-sand" />
+            <Link
+              href="/account/groups"
+              className="text-[0.875rem] font-semibold text-ink-muted transition-colors hover:text-ink"
+            >
+              All groups
+            </Link>
+          </div>
         </div>
       </header>
       <main id="main">{children}</main>

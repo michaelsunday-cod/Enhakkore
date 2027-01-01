@@ -48,9 +48,14 @@ test('the page shell runs on the server only: no part that runs in the browser b
   assert.deepEqual(wrong, []);
 });
 
-test('Nia’s round button never floats over the buttons of a vote page', () => {
-  const launcher = fs.readFileSync(path.join(SRC, 'components/nia/NiaLauncher.tsx'), 'utf8');
-  assert.match(launcher, /pathname\.startsWith\('\/voting\/'\)[^\n]*return null/);
+test('Nia is an icon in every top bar and nothing of her floats over a page', () => {
+  const read = (p) => fs.readFileSync(path.join(SRC, p), 'utf8');
+  assert.ok(!fs.existsSync(path.join(SRC, 'components/nia/NiaLauncher.tsx')), 'the floating button is gone');
+  assert.match(read('app/layout.tsx'), /<NiaHost enabled=\{nia\?\.enabled !== false\}>/);
+  const bars = { 'components/site/Header.tsx': 2, 'components/layout/AppBar.tsx': 1, 'components/layout/DashboardShell.tsx': 2, 'components/chats/ChatsInbox.tsx': 2, 'components/chats/CommunityChatHome.tsx': 3, 'components/host/HostBuilder.tsx': 3, 'app/account/groups/[id]/page.tsx': 1, 'components/voting/YourVotes.tsx': 1, 'components/voting/VoteMaker.tsx': 1, 'app/not-found.tsx': 1 };
+  for (const [file, n] of Object.entries(bars)) assert.equal(read(file).match(/<NiaButton /g)?.length, n, file);
+  // Only the open chat is fixed to the screen; the icon takes its place from the bar it sits in.
+  assert.equal(read('components/nia/NiaHost.tsx').match(/\bfixed\b/g)?.length, 1);
 });
 
 test('a rounded field shows its focus along its own corners, not as a square around it', () => {

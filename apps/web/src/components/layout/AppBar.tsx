@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { NiaButton } from '@/components/nia/NiaHost';
 import { BackLink } from '@/components/ui/BackLink';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
@@ -44,6 +45,7 @@ export function AppBar({ title, back, actions, transparent = false, brand = fals
           <h1 className={`min-w-0 flex-1 truncate text-[1.15rem] font-extrabold tracking-tight ${transparent ? 'text-white drop-shadow' : 'text-[#0b0e16]'}`}>{title}</h1>
         )}
         {actions}
+        <NiaButton className={icon} />
         <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className={`relative ${icon}`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
           {unread > 0 && <span className="absolute right-0.5 top-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#b42318] px-1 text-[0.625rem] font-bold text-white" aria-hidden>{unread > 9 ? '9+' : unread}</span>}

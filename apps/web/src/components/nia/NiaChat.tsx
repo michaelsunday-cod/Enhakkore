@@ -22,7 +22,7 @@ const SUGGESTIONS = ['Find a study group for anatomy', 'Football communities in 
  * acts on her own. Voice uses the browser's own speech features when the
  * team has voice switched on and the browser supports it.
  */
-export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page' | 'panel'; onClose?: () => void; onMove?: (side: 'left' | 'right' | 'reset') => void } = {}) {
+export function NiaChat({ variant = 'page', onClose }: { variant?: 'page' | 'panel'; onClose?: () => void } = {}) {
   const { status } = useSession();
   const panel = variant === 'panel';
   const [heard, setHeard] = useState<string | null>(null);
@@ -208,14 +208,14 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
           <p className={`mt-3 font-semibold ${dark ? 'text-white' : ''}`}>Hello, I’m Nia. What are you looking for?</p>
           {!signedIn && <p className={`mt-1 text-xs ${dark ? 'text-white/60' : 'text-ink-muted'}`}>You can ask without signing in. Sign in to keep your history and ask about your own bookings.</p>}
           <div className="mt-3 flex flex-wrap justify-center gap-2">
-            {SUGGESTIONS.slice(0, panel ? 3 : 5).map((s) => <button key={s} type="button" onClick={() => ask(s)} className={`min-h-10 max-w-full whitespace-normal rounded-full px-3 py-2 text-left text-sm ${dark ? 'border border-[#d4b07a]/40 text-white hover:bg-white/10' : 'chip h-auto'}`}>{s}</button>)}
+            {SUGGESTIONS.slice(0, panel ? 3 : 5).map((s) => <button key={s} type="button" onClick={() => ask(s)} className={`min-h-10 max-w-full whitespace-normal rounded-full px-3 py-2 text-left text-sm ${dark ? 'border border-white/30 text-white hover:bg-white/10' : 'chip h-auto'}`}>{s}</button>)}
           </div>
         </div>
       )}
       {turns.map((turn, index) => (
         <div key={index} className={turn.role === 'USER' ? 'flex justify-end' : ''}>
           {turn.role === 'USER' ? (
-            <p className={`max-w-[85%] break-words rounded-2xl px-4 py-2 ${dark ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-acacia-700 text-white'}`}>{turn.content}</p>
+            <p className={`max-w-[85%] break-words rounded-2xl px-4 py-2 ${dark ? 'bg-[#fff] text-[#0b0d14]' : 'bg-acacia-700 text-white'}`}>{turn.content}</p>
           ) : (
             <div className="max-w-full">
               <div className="flex gap-2">
@@ -223,7 +223,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
                 <p className={`min-w-0 whitespace-pre-line break-words rounded-2xl px-4 py-2 ${dark ? 'bg-white/10 text-white' : 'bg-sand text-ink'}`}>{turn.content}</p>
               </div>
               {turn.guide && turn.guide.length > 0 && (
-                <ul className="ml-9 mt-2 grid gap-1">{turn.guide.map((g) => <li key={g.link}><Link href={g.link} onClick={onClose} className={`text-sm font-semibold underline ${dark ? 'text-[#ecd9ae]' : 'text-acacia-700'}`}>{g.title} ›</Link></li>)}</ul>
+                <ul className="ml-9 mt-2 grid gap-1">{turn.guide.map((g) => <li key={g.link}><Link href={g.link} onClick={onClose} className={`text-sm font-semibold underline ${dark ? 'text-white' : 'text-acacia-700'}`}>{g.title} ›</Link></li>)}</ul>
               )}
               {turn.results && turn.results.length > 0 && (
                 <ul className={`ml-9 mt-2 grid gap-2 ${panel ? '' : 'sm:grid-cols-2'}`}>
@@ -255,15 +255,15 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
 
   const composer = (
     <>
-      {listening && <p role="status" className={`mx-3 mb-1 flex items-center gap-2 text-sm ${dark ? 'text-[#ecd9ae]' : 'text-acacia-700'}`}><span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[#b42318]" /> Listening… speak now, then review and send.</p>}
+      {listening && <p role="status" className={`mx-3 mb-1 flex items-center gap-2 text-sm ${dark ? 'text-white' : 'text-acacia-700'}`}><span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[#b42318]" /> Listening… speak now, then review and send.</p>}
       {heard && !listening && <p className={`mx-3 mb-1 text-xs ${dark ? 'text-white/70' : 'text-ink-muted'}`}>I heard this — edit it if needed, then send.</p>}
       {error && <p role="status" className={`mx-3 mb-2 rounded-xl p-2.5 text-sm ${dark ? 'bg-white/10 text-white' : 'bg-sand text-ink-soft'}`}>{error}</p>}
       <form onSubmit={(event) => { event.preventDefault(); void ask(text); }} className={`flex gap-2 border-t p-2.5 ${dark ? 'border-white/10' : 'border-line'}`}>
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Ask Nia…" aria-label="Ask Nia" className={`h-11 min-w-0 flex-1 rounded-full border px-4 outline-none ${dark ? 'border-white/20 bg-white/10 text-white placeholder:text-white/50 focus:border-[#d4b07a]' : 'border-line focus:border-acacia-600'}`} />
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Ask Nia…" aria-label="Ask Nia" className={`h-11 min-w-0 flex-1 rounded-full border px-4 outline-none ${dark ? 'border-white/20 bg-white/10 text-white placeholder:text-white/50 focus:border-white' : 'border-line focus:border-acacia-600'}`} />
         {config?.voice && (listenSupported ? (
-          <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak to Nia'} className={`h-11 w-11 shrink-0 rounded-full border text-lg ${listening ? 'border-[#b42318] bg-[#b42318]/20' : dark ? 'border-white/20' : 'border-line'}`}>🎙</button>
+          <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak to Nia'} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${listening ? 'border-[#b42318] bg-[#b42318]/20' : dark ? 'border-white/20' : 'border-line'}`}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></button>
         ) : (
-          <button type="button" onClick={() => setError('Voice input is not available in this browser. Chrome, Edge and Safari support it; you can type instead.')} aria-label="Voice input unavailable" className={`h-11 w-11 shrink-0 rounded-full border text-lg opacity-50 ${dark ? 'border-white/20' : 'border-line'}`}>🎙</button>
+          <button type="button" onClick={() => setError('Voice input is not available in this browser. Chrome, Edge and Safari support it; you can type instead.')} aria-label="Voice input unavailable" className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border opacity-50 ${dark ? 'border-white/20' : 'border-line'}`}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></button>
         ))}
         <button disabled={busy || !text.trim()} className="h-11 shrink-0 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 disabled:opacity-50">Send</button>
       </form>
@@ -286,10 +286,6 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
                 <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-sand" onClick={() => { setCurrent(null); setTurns([]); setShowMenu(false); setShowHistory(false); }}>New conversation</button>
                 {signedIn && <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-sand" onClick={() => { setShowHistory((v) => !v); setShowMenu(false); }}>History</button>}
                 {config?.voice && voiceSupported && <label className="flex min-h-10 items-center justify-between rounded-lg px-3 hover:bg-sand">Read replies aloud<input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} className="h-4 w-4" /></label>}
-                {onMove && <>
-                  <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-sand" onClick={() => { onMove('left'); setShowMenu(false); }}>Move Nia to the left</button>
-                  <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-sand" onClick={() => { onMove('reset'); setShowMenu(false); }}>Move Nia back to the right</button>
-                </>}
                 <Link href="/nia" onClick={onClose} className="block min-h-10 rounded-lg px-3 py-2.5 hover:bg-sand">Open full page</Link>
               </div>
             )}
@@ -298,7 +294,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
         </header>
         {showHistory && signedIn ? (
           <div className="flex-1 overflow-y-auto p-3 text-white">
-            <div className="flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wider text-white/60">History</p><button type="button" onClick={() => setShowHistory(false)} className="min-h-9 text-sm text-[#ecd9ae] underline">Back to chat</button></div>
+            <div className="flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wider text-white/60">History</p><button type="button" onClick={() => setShowHistory(false)} className="min-h-9 text-sm text-white underline">Back to chat</button></div>
             {!config?.history ? <p className="mt-2 text-white/70">History saving is off.</p> : conversations.length === 0 ? <p className="mt-2 text-white/70">No saved conversations.</p> : (
               <ul className="mt-2 grid gap-1">
                 {conversations.map((c) => (

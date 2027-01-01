@@ -1,32 +1,19 @@
 /**
- * Nia's appearance: a holographic, atom-inspired orb — navy core, gold
- * orbital rings and a few glowing particles. No face. Pure SVG and CSS (no 3D
- * library), so it costs almost nothing to load; it moves faster while Nia is
- * thinking or speaking, and stays still for people who prefer reduced motion.
+ * Nia's sign: crossed rings around a small core, as in the top bar, in the
+ * colour of the words around it. Pure SVG and CSS; the points on the rings move
+ * faster while Nia is thinking or speaking, and stay still for people who
+ * prefer reduced motion.
  */
 export function NiaOrb({ size = 56, state = 'idle', className = '' }: { size?: number; state?: 'idle' | 'thinking' | 'speaking'; className?: string }) {
   const speed = state === 'idle' ? 18 : state === 'thinking' ? 4 : 7;
   return (
     <span className={`nia-orb relative inline-block shrink-0 ${className}`} style={{ width: size, height: size }} aria-hidden data-state={state}>
-      <svg viewBox="0 0 100 100" width={size} height={size} className="overflow-visible">
-        <defs>
-          <radialGradient id="nia-core" cx="45%" cy="40%" r="60%">
-            <stop offset="0%" stopColor="#b38a52" />
-            <stop offset="55%" stopColor="#111521" />
-            <stop offset="100%" stopColor="#07090f" />
-          </radialGradient>
-          <radialGradient id="nia-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="60%" stopColor="#b38a52" stopOpacity="0" />
-            <stop offset="100%" stopColor="#b38a52" stopOpacity="0.35" />
-          </radialGradient>
-        </defs>
-        <circle cx="50" cy="50" r="49" fill="url(#nia-glow)" className={state !== 'idle' ? 'nia-pulse' : ''} />
-        <circle cx="50" cy="50" r="22" fill="url(#nia-core)" stroke="#b38a52" strokeOpacity="0.6" strokeWidth="1" />
-        <circle cx="44" cy="43" r="6" fill="#ffffff" fillOpacity="0.18" />
-        {[0, 60, 120].map((angle, index) => (
+      <svg viewBox="0 0 100 100" width={size} height={size} fill="none" stroke="currentColor" className="block overflow-visible">
+        <circle cx="50" cy="50" r="6" fill="currentColor" stroke="none" className={state !== 'idle' ? 'nia-pulse' : ''} />
+        {[45, -45].map((angle, index) => (
           <g key={angle} transform={`rotate(${angle} 50 50)`}>
-            <ellipse cx="50" cy="50" rx="44" ry="15" fill="none" stroke="#b38a52" strokeOpacity="0.8" strokeWidth="1.4" />
-            <circle r="3.2" fill="#ecd9ae" className="nia-electron" style={{ offsetPath: 'path("M 6 50 a 44 15 0 1 0 88 0 a 44 15 0 1 0 -88 0")', animationDuration: `${speed + index * 2}s`, animationDelay: `${-index * 1.3}s` }} />
+            <ellipse cx="50" cy="50" rx="42" ry="17" strokeWidth={size < 40 ? 7 : 4.5} />
+            <circle r={size < 40 ? 6 : 5} fill="currentColor" stroke="none" className="nia-electron" style={{ offsetPath: 'path("M 8 50 a 42 17 0 1 0 84 0 a 42 17 0 1 0 -84 0")', animationDuration: `${speed + index * 2}s`, animationDelay: `${-index * 1.3}s` }} />
           </g>
         ))}
       </svg>

@@ -1,5 +1,6 @@
 'use client';
 
+import { NiaButton } from '@/components/nia/NiaHost';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -254,7 +255,8 @@ export function ChatsInbox() {
   if (status === 'loading') return <div className={`th-bar min-h-[60svh] ${PURPLE}`} />;
   if (status !== 'authenticated') {
     return (
-      <div className={`bleed-x th-bar min-h-[100svh] ${PURPLE} px-6 py-16 text-center text-white`}>
+      <div className={`bleed-x th-bar min-h-[100svh] ${PURPLE} px-6 pb-16 pt-[calc(env(safe-area-inset-top)+0.25rem)] text-center text-white`}>
+        <header className="-mr-4 mb-6 flex justify-end"><NiaButton className={ICON} size={24} /></header>
         <h1 className="text-3xl font-extrabold tracking-tight">Messages</h1>
         <p className="mx-auto mt-2 max-w-sm text-white/75">Sign in to see your personal chats, communities and groups in one place.</p>
         <Link href="/signin?next=/chats" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 font-semibold text-[#0b0d14]">Sign in</Link>
@@ -269,6 +271,7 @@ export function ChatsInbox() {
           <div className="flex items-center justify-between gap-2">
             <h1 className="text-[1.85rem] font-extrabold tracking-tight text-white">Messages</h1>
             <nav aria-label="Shortcuts" className="flex items-center gap-1">
+              <NiaButton className={ICON} size={24} />
               <Link href="/discovery" className={ICON} aria-label="Discover">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
               </Link>

@@ -1,5 +1,6 @@
 'use client';
 
+import { NiaButton } from '@/components/nia/NiaHost';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -137,7 +138,7 @@ export function VoteMaker() {
 
   return (
     <Frame>
-      <div className="mb-4 flex items-center gap-2"><button type="button" onClick={leave} aria-label="Back" className="-ml-2 grid h-11 w-11 place-items-center rounded-full hover:bg-[#f4efe6]"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg></button><span className="text-[1rem] font-bold">{live ? 'Change vote' : 'New vote'}</span></div>
+      <div className="mb-4 flex items-center gap-2"><button type="button" onClick={leave} aria-label="Back" className="-ml-2 grid h-11 w-11 place-items-center rounded-full hover:bg-[#f4efe6]"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg></button><span className="text-[1rem] font-bold">{live ? 'Change vote' : 'New vote'}</span><NiaButton className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-[#f4efe6]" /></div>
       {!locked && <Steps at={step} of={5} label={`Step ${step + 1} of 5, ${STEP[step]}`} />}
       <div ref={top} tabIndex={-1} className="mt-5 grid gap-4 outline-none" data-testid={`vote-step-${step}`}>
         {step === 0 && (<>

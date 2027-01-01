@@ -1,5 +1,6 @@
 'use client';
 
+import { NiaButton } from '@/components/nia/NiaHost';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
@@ -77,12 +78,15 @@ export function DashboardShell({
     <div className="min-h-screen bg-sand/40">
       {/* Phones: a compact dark bar — back, the page's name, sign out. */}
       <header className="th-bar sticky top-0 z-40 bg-[#07090f] pt-[env(safe-area-inset-top)] text-white md:hidden">
-        <div className="shell grid h-14 grid-cols-[3rem_1fr_3rem] items-center">
+        <div className="shell grid h-14 grid-cols-[1fr_auto_1fr] gap-1 items-center">
           <Link href={pathname === '/account' ? '/' : '/account'} aria-label={pathname === '/account' ? 'Home' : 'Back to my account'} className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
           </Link>
-          <BarName className="truncate text-center text-[0.9375rem] font-bold">{pathname === '/account' ? 'My account' : title ?? nav.find((item) => (item.exact ? pathname === item.href : pathname.startsWith(item.href)))?.label ?? contextLabel}</BarName>
-          <button type="button" onClick={signOut} className="-mr-2 inline-flex h-11 items-center justify-end text-xs font-semibold text-[#f97066]">Sign out</button>
+          <BarName className="min-w-0 truncate text-center text-[0.9375rem] font-bold">{pathname === '/account' ? 'My account' : title ?? nav.find((item) => (item.exact ? pathname === item.href : pathname.startsWith(item.href)))?.label ?? contextLabel}</BarName>
+          <div className="-mr-2 flex items-center justify-end">
+            <NiaButton className="inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10" />
+            <button type="button" onClick={signOut} className="inline-flex h-11 shrink-0 items-center whitespace-nowrap px-1 text-xs font-semibold text-[#f97066]">Sign out</button>
+          </div>
         </div>
       </header>
 
@@ -99,6 +103,7 @@ export function DashboardShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <NiaButton className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-sand" />
             <Link
               href="/account"
               className="inline-flex items-center gap-2.5 rounded-[var(--radius-field)] px-2 py-1.5 transition-colors hover:bg-sand"
