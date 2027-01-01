@@ -7,7 +7,7 @@ beforeAll(() => initI18n('en'));
 
 it('confirming with the keyboard sends the password and code that are in the boxes', async () => {
   const onDone = jest.fn();
-  await render(<StepUpSheet pending={{ needsCode: false }} onDone={onDone} />);
+  await render(<StepUpSheet pending={{ needsCode: false, problem: null }} onDone={onDone} />);
   await fireEvent.changeText(screen.getByTestId('step-up-password'), 'correct ho');
   await fireEvent(screen.getByTestId('step-up-password'), 'submitEditing', { nativeEvent: { text: 'correct horse' } });
   expect(onDone).toHaveBeenCalledWith({ password: 'correct horse' });
