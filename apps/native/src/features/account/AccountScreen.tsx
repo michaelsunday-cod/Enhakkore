@@ -2,6 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { unsavedListing } from '@/features/host/data';
 import { useSession } from '@/core/session/SessionProvider';
 import { ActionSheet, Icon, IconButton, PressableScale, Screen, Text, useConfirm, usePullRefresh, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
@@ -33,7 +34,7 @@ export function AccountScreen() {
   const nameOf = (item: MenuItem) => t(`me.items.${item.key}.label`);
 
   const confirmSignOut = async () => {
-    if (await confirm({ title: t('me.signOutConfirm'), body: t('me.privacy'), confirmLabel: t('me.signOut'), destructive: true })) void signOut();
+    if (await confirm({ title: t('me.signOutConfirm'), body: unsavedListing() ? `${t('me.signOutListing')}\n\n${t('me.privacy')}` : t('me.privacy'), confirmLabel: t('me.signOut'), destructive: true })) void signOut();
   };
 
   return (

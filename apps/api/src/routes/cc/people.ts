@@ -20,6 +20,7 @@ import { moneyBackFor, outstandingOf, shownStatuses } from '../../services/refun
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../../realtime/socket';
+import { silenceEndedDevices } from '../../services/endedDevices';
 import { sendEmail } from '../../services/email';
 import { env } from '../../env';
 
@@ -244,7 +245,9 @@ peopleRouter.post(
     // `status: not DELETED` in the update itself: an account deleted while this request ran stays deleted.
     const user = await changeAccountKeepingAnOwner(target.id, 'refuse', (tx) => tx.user.update({ where: { id: target.id, status: { not: 'DELETED' } }, data: { status, statusReason: reason } }));
     if (status === 'SUSPENDED') {
-      await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+      const endedAt = new Date();
+      await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: endedAt, revokedBy: req.auth!.id } });
+      await silenceEndedDevices(user.id, endedAt);
       await disconnectUser(user.id);
     }
     await audit(req, { action: 'security', entityType: 'members', entityId: user.id, summary: `${status === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} ${user.name}: ${reason}`, before: { status: target.status }, after: { status }, sensitive: true });
@@ -462,7 +465,9 @@ peopleRouter.post(
     }
     const roles = await setRoles(user.id, roleIds);
     // A change of role takes effect on the next request; signing them out makes it obvious.
-    await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+    const endedAt = new Date();
+    await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: endedAt, revokedBy: req.auth!.id } });
+    await silenceEndedDevices(user.id, endedAt);
     await disconnectUser(user.id);
     await audit(req, { action: 'permissions', entityType: 'staff', entityId: user.id, summary: `Gave ${user.name} (${user.email}) the role(s) ${roles.map((role) => `“${role.name}”`).join(', ')}`, sensitive: true });
     res.status(201).json({
@@ -495,7 +500,9 @@ peopleRouter.patch(
         await tx.userAdminRole.deleteMany({ where: { userId: target.id } });
         await tx.user.update({ where: { id: target.id }, data: { role: 'TRAVELER', adminRoleId: null } });
       });
-      await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+      const endedAt = new Date();
+      await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: endedAt, revokedBy: req.auth!.id } });
+      await silenceEndedDevices(target.id, endedAt);
       await disconnectUser(target.id);
       await audit(req, { action: 'permissions', entityType: 'staff', entityId: target.id, summary: `Revoked control-centre access for ${target.name}`, sensitive: true });
       return res.json({ ok: true });
@@ -569,6 +576,7 @@ peopleRouter.post(
       prisma.passwordResetToken.updateMany({ where: { userId: target.id, usedAt: null }, data: { usedAt: now } }),
       prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: now, revokedBy: req.auth!.id } }),
     ]);
+    await silenceEndedDevices(target.id, now);
     await disconnectUser(target.id);
     void sendEmail({
       to: target.email,
@@ -605,7 +613,9 @@ peopleRouter.post(
     const session = await prisma.session.findUniqueOrThrow({ where: { id: req.params.id }, include: { user: { select: TARGET_SELECT } } });
     if (session.user.role === 'ADMIN' && req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the owner can sign the owner out.');
     if (session.user.id !== req.auth!.id) assertCanActOn(req, session.user);
-    await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+    const endedAt = new Date();
+    await prisma.session.update({ where: { id: session.id }, data: { revokedAt: endedAt, revokedBy: req.auth!.id } });
+    await silenceEndedDevices(session.user.id, endedAt);
     await disconnectSession(session.id);
     await audit(req, { action: 'security', entityType: 'sessions', entityId: session.id, summary: `Signed out a session of ${session.user.name}`, sensitive: true });
     res.json({ ok: true });
@@ -620,10 +630,12 @@ peopleRouter.post(
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: TARGET_SELECT });
     if (user.role === 'ADMIN' && req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the owner can sign the owner out.');
     if (user.id !== req.auth!.id) assertCanActOn(req, user);
+    const endedAt = new Date();
     const result = await prisma.session.updateMany({
       where: { userId: user.id, revokedAt: null, ...(user.id === req.auth!.id ? { id: { not: req.auth!.sessionId } } : {}) },
-      data: { revokedAt: new Date(), revokedBy: req.auth!.id },
+      data: { revokedAt: endedAt, revokedBy: req.auth!.id },
     });
+    await silenceEndedDevices(user.id, endedAt);
     await revalidateUserSockets(user.id);
     await audit(req, { action: 'security', entityType: 'sessions', entityId: user.id, summary: `Signed ${user.name} out of ${result.count} session(s)`, sensitive: true });
     res.json({ revoked: result.count });

@@ -9,6 +9,7 @@ import { textContains } from '../lib/search';
 import { retryOnConflict } from '../lib/txConflict';
 import { assertNotOwnMoney, assertRecentAuth, changeAccountKeepingAnOwner, requireAdmin, requireAuth } from '../middleware/auth';
 import { disconnectUser } from '../realtime/socket';
+import { silenceEndedDevices } from '../services/endedDevices';
 import { DELETED_PERSON, DELETION_IS_FINAL, bookingsWithoutContacts, deletedAmong, isDeletedAccount } from '../services/deletedAccounts';
 import { audit } from '../services/audit';
 import { shownStatuses, tellFinanceOwed } from '../services/refundsDue';
@@ -134,7 +135,9 @@ adminRouter.post(
       });
     const user = input.status === 'SUSPENDED' ? await changeAccountKeepingAnOwner(target.id, 'protect', write) : await write(prisma);
     if (input.status === 'SUSPENDED') {
-      await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+      const endedAt = new Date();
+      await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: endedAt, revokedBy: req.auth!.id } });
+      await silenceEndedDevices(user.id, endedAt);
     }
     await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: `${input.status === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} ${user.name}${input.reason ? `: ${input.reason}` : ''}`, before: { status: target.status }, after: { status: input.status }, sensitive: true });
 

@@ -7,6 +7,7 @@ import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner } from '../../middleware/auth';
 import { disconnectUser } from '../../realtime/socket';
+import { silenceEndedDevices } from '../../services/endedDevices';
 import { audit } from '../../services/audit';
 import { DELETED_PERSON, deletedAmong, listingWithoutContacts, listingsOfDeleted } from '../../services/deletedAccounts';
 import { assertNotOwnReport, withoutOwnReports } from '../../services/reports';
@@ -420,7 +421,9 @@ r8AdminRouter.post(
       if (suspend) {
         if (full && can(req, 'members.edit')) {
           await changeAccountKeepingAnOwner(suspend.id, 'refuse', (tx) => tx.user.update({ where: { id: suspend!.id }, data: { status: 'SUSPENDED', statusReason: input.resolution } }));
-          await prisma.session.updateMany({ where: { userId: suspend.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+          const endedAt = new Date();
+          await prisma.session.updateMany({ where: { userId: suspend.id, revokedAt: null }, data: { revokedAt: endedAt, revokedBy: req.auth!.id } });
+          await silenceEndedDevices(suspend.id, endedAt);
           // Like every other suspension path: open live connections close now, not at the next session re-check.
           await disconnectUser(suspend.id);
         } else {

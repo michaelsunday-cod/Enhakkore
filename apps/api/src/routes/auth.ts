@@ -16,6 +16,7 @@ import { sendSecurityNotice } from '../services/securityNotices';
 import { recordLogin, sessionPayload } from '../services/sessions';
 import { checkLogin, clearLoginFailures, loginThrottleKey, recordLoginFailure } from '../services/loginThrottle';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../realtime/socket';
+import { silenceEndedDevices } from '../services/endedDevices';
 import { audit } from '../services/audit';
 import { consumeTotp, decryptSecret, encryptSecret, generateSecret, otpauthUrl } from '../lib/totp';
 import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
@@ -621,6 +622,7 @@ authRouter.post(
       prisma.user.update({ where: { id: user.id }, data: { totpEnabled: true } }),
       prisma.session.updateMany({ where: { userId: user.id, revokedAt: null, id: { not: req.auth!.sessionId } }, data: { revokedAt: now, revokedBy: user.id } }),
     ]);
+    await silenceEndedDevices(user.id, now);
     await revalidateUserSockets(user.id);
     await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: `Turned on two-factor sign-in (signed out ${revoked.count} other session${revoked.count === 1 ? '' : 's'})`, sensitive: true });
     await sendSecurityNotice(user.id, 'two_factor_on', revoked.count);
@@ -769,6 +771,7 @@ authRouter.post(
     // A reset link or code asked for before the recovery must not open the account afterwards.
     await prisma.passwordResetToken.updateMany({ where: { userId: owner.id, usedAt: null }, data: { usedAt: now } });
     await prisma.session.updateMany({ where: { userId: owner.id, revokedAt: null }, data: { revokedAt: now, revokedBy: owner.id } });
+    await silenceEndedDevices(owner.id, now);
     await disconnectUser(owner.id);
     await audit(req, {
       action: 'security',

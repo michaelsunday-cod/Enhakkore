@@ -27,7 +27,7 @@ import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
-import { locationShown } from '../services/social';
+import { blockedEither, locationShown } from '../services/social';
 import { OWNER_ALIAS, hiddenOwnerIds, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere } from '../services/participantPrivacy';
 import { activityAgeLimit, activitySpaceHost, appearsTo, assertMayRegisterForEvent, assertOldEnough, assertSpaceAdmits, openProfileWhere, privateProfiles, spaceAdmits, viewerGroup } from '../services/ageSafety';
@@ -624,10 +624,13 @@ communityRouter.post(
     }
     if (activity.organiserUserId === req.auth!.id) throw ApiError.badRequest('You are organising this one.');
     // Open to every age. A member-run one whose young host deleted their account waits for the safety team.
-    await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'), { type: 'ACTIVITY', id: activity.id });
+    const host = await activitySpaceHost(activity);
+    await assertSpaceAdmits(host, req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'), { type: 'ACTIVITY', id: activity.id });
     await assertOldEnough(await activityAgeLimit(activity), req.auth!.id, 'activity');
     const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
     const before = await prisma.activityParticipant.findUnique({ where: key });
+    // A block by either side closes a member's own activity. Someone already in keeps the place until the host decides.
+    if (host && before?.status !== 'APPROVED' && (await blockedEither(host, req.auth!.id))) throw ApiError.notFound('That activity is not taking requests.');
     const chatFor = () => addToSubjectChat({ subjectType: 'ACTIVITY', subjectId: activity.id }, activity.title, req.auth!.id, activity.chatEnabled);
     if (before?.status === 'APPROVED') return res.json({ status: 'APPROVED', joined: true, chatId: await chatFor() });
 

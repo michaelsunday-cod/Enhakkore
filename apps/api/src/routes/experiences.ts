@@ -39,7 +39,7 @@ import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
 import { activityAgeLimit, activitySpaceHost, appearsTo, assertOldEnough, assertSpaceAdmits, privateProfiles, viewerGroup } from '../services/ageSafety';
 import { activityAccessWhere, communityListedWhere, maySeeActivity, maySeeInside, type PrivateViewer } from '../services/privateCommunityAccess';
-import { locationShown } from '../services/social';
+import { blockedEither, locationShown } from '../services/social';
 import { defaultHostName, hiddenOwnerIds } from '../services/ownerPresence';
 import { activitiesForPublic } from '../services/deletedAccounts';
 import { participantWhere } from '../services/participantPrivacy';
@@ -620,6 +620,15 @@ const entrySchema = z.object({
   agreedRules: z.literal(true, { errorMap: () => ({ message: 'Please agree to the rules.' }) }),
 });
 
+/** The organiser's own age limit. Every way into a tournament asks this, a team code included. */
+async function assertTournamentAge(minAge: number | null, userId: string) {
+  if (!minAge) return;
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { dateOfBirth: true } });
+  const age = ageFrom(me.dateOfBirth);
+  if (age === null) throw ApiError.forbidden(`This tournament is for players aged ${minAge}+. Add your date of birth to your profile first.`);
+  if (age < minAge) throw ApiError.forbidden(`This tournament is for players aged ${minAge} and over.`);
+}
+
 /** Registers a solo player, or creates a team with the member as captain. Free. */
 experiencesMember.post(
   '/tournaments/:slug/register',
@@ -638,12 +647,7 @@ experiencesMember.post(
       where: { tournamentId: tournament.id, OR: [{ captainId: req.auth!.id }, { members: { some: { userId: req.auth!.id } } }] },
     });
     if (already) throw ApiError.conflict('You are already registered for this tournament.');
-    if (tournament.minAge) {
-      const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
-      const age = ageFrom(me.dateOfBirth);
-      if (age === null) throw ApiError.forbidden(`This tournament is for players aged ${tournament.minAge}+. Add your date of birth to your profile first.`);
-      if (age < tournament.minAge) throw ApiError.forbidden(`This tournament is for players aged ${tournament.minAge} and over.`);
-    }
+    await assertTournamentAge(tournament.minAge, req.auth!.id);
     // Repair 5 (D-5): lock the tournament row first, then check the slots and the
     // person again and write, so players registering at the same moment cannot
     // take more slots than there are, or register the same person twice.
@@ -710,6 +714,7 @@ experiencesMember.post(
       where: { tournamentId: entry.tournamentId, OR: [{ captainId: req.auth!.id }, { members: { some: { userId: req.auth!.id } } }] },
     });
     if (already) throw ApiError.conflict('You are already registered for this tournament.');
+    await assertTournamentAge(entry.tournament.minAge, req.auth!.id);
     // Repair 5 (D-5): under the tournament's lock, count the team and check the
     // person again, so a team cannot grow past its size when several join at once.
     await retryOnConflict(() =>
@@ -794,7 +799,12 @@ experiencesMember.post(
     if (session.activity.status === 'PAUSED') throw ApiError.conflict('The organiser has paused this activity for now.');
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');
     // Open to every age; one whose young host deleted their account waits for the safety team.
-    await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'), { type: 'ACTIVITY', id: session.activity.id });
+    const host = await activitySpaceHost(session.activity);
+    await assertSpaceAdmits(host, req.auth!.id, () => ApiError.notFound('That session is not available.'), { type: 'ACTIVITY', id: session.activity.id });
+    // A block by either side closes a member's own activity. Someone already registered keeps the place until the host decides.
+    if (host && (await blockedEither(host, req.auth!.id)) && !(await prisma.sessionRegistration.count({ where: { sessionId: session.id, userId: req.auth!.id, status: 'REGISTERED' } }))) {
+      throw ApiError.notFound('That session is not available.');
+    }
     await assertOldEnough(await activityAgeLimit(session.activity), req.auth!.id, 'activity');
     const capacity = session.capacity ?? session.activity.capacity;
     // Repair 5 (D-5): lock the session row first, then count and write, as event

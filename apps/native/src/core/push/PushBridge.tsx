@@ -2,10 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { useUnreadCounts } from '@/features/account/data';
 import { api } from '../api';
 import { openLink } from '../links';
-import { pushSupported, sendToken, syncPush } from '.';
+import { pushSupported, refreshPush, sendToken, syncPush } from '.';
 import { pushNotificationId, pushTarget } from './route';
 
 Notifications.setNotificationHandler({
@@ -52,7 +53,11 @@ export function PushBridge() {
     const token = Notifications.addPushTokenListener((event) => {
       if (typeof event.data === 'string') void sendToken(event.data).catch(() => undefined);
     });
+    const front = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshPush();
+    });
     return () => {
+      front.remove();
       tap.remove();
       arrive.remove();
       token.remove();

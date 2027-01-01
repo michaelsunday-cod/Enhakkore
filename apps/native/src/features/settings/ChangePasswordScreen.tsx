@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { ApiError } from '@enhakkore/api-client';
 import { api, client } from '@/core/api';
+import { restorePush } from '@/core/push';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { tokenStore } from '@/core/session/tokenStore';
@@ -45,6 +46,7 @@ export function ChangePasswordScreen() {
   const finish = async (token: string, message: string) => {
     // This phone keeps working with the new session; the old one has ended.
     await tokenStore.set(token);
+    void restorePush().catch(() => undefined);
     setCurrent('');
     setNext('');
     setAgain('');

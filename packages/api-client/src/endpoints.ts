@@ -1369,7 +1369,8 @@ export function endpoints(client: ApiClient) {
         client.post<AuthResponse>('/auth/login', { email, password, remember: true, ...(code ? { code } : {}) }, { token: null }),
       register: (input: RegisterInput) => client.post<AuthResponse>('/auth/register', input, { token: null }),
       session: () => client.get<SessionResponse>('/auth/session'),
-      logout: () => client.post<{ ok: true }>('/auth/logout'),
+      /** `session`: finish an earlier sign-out with its own token instead of the one signed in now. */
+      logout: (session?: string) => client.post<{ ok: true }>('/auth/logout', undefined, session ? { token: session } : undefined),
       renew: () => client.post<{ token: string; expiresAt: string | null }>('/auth/session/renew'),
       forgotPassword: (email: string) =>
         client.post<{ ok: true; message: string; emailConnected: boolean }>('/auth/forgot-password', { email }, { token: null }),
@@ -1666,7 +1667,8 @@ export function endpoints(client: ApiClient) {
       setChannels: (channels: ProfileChannels) => client.patch<Record<string, unknown>>('/me/notification-prefs/channels', channels),
       registerDevice: (token: string, platform: 'IOS' | 'ANDROID', extra: { locale?: string; appVersion?: string } = {}) =>
         client.post<{ ok: true }>('/me/devices', { token, platform, ...extra }),
-      removeDevice: (token: string) => client.post<{ ok: true }>('/me/devices/remove', { token }),
+      /** `session`: for an earlier sign-out, as in auth.logout. */
+      removeDevice: (token: string, session?: string) => client.post<{ ok: true }>('/me/devices/remove', { token }, session ? { token: session } : undefined),
       /** What stays owed or booked, read before deleting: amounts per currency, never added together. */
       beforeDeleteAccount: () => client.get<BeforeDeletion>('/me/delete-account/summary'),
       /** `code`: the authenticator code, required when two-step sign-in is on (API answers two_factor_required). */

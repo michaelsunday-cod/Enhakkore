@@ -7,6 +7,7 @@ import { notify, notifyStaff } from './notifications';
 import { isMinor } from './social';
 import { changeAccountKeepingAnOwner } from '../middleware/auth';
 import { disconnectUser } from '../realtime/socket';
+import { silenceEndedDevices } from './endedDevices';
 import { audit } from './audit';
 import { decryptText, encryptText, tryDecryptText } from '../lib/crypto';
 import { env } from '../env';
@@ -213,7 +214,9 @@ export async function suspendReportedMember(req: Request, target: { id: string; 
     if (now.status !== 'ACTIVE') throw ApiError.conflict('This member is not active (already suspended or closed).', 'wrong_state');
     await tx.user.update({ where: { id: target.id }, data: { status: 'SUSPENDED', statusReason: reason } });
   });
-  await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+  const endedAt = new Date();
+  await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: endedAt, revokedBy: req.auth!.id } });
+  await silenceEndedDevices(target.id, endedAt);
   await disconnectUser(target.id);
   await audit(req, { action: 'security', entityType: 'members', entityId: target.id, summary: `Suspended ${target.name} from report ${reportId}: ${shortenText(reason, 300)}`, before: { status: 'ACTIVE' }, after: { status: 'SUSPENDED', reportId }, sensitive: true });
 }

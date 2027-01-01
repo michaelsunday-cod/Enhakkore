@@ -11,7 +11,11 @@ import { shouldRenew } from './token';
 import { tokenStore } from './tokenStore';
 import { disconnectRealtime } from '../realtime';
 import { outbox } from '@/features/chats/outbox';
-import { disablePushHere } from '../push';
+import { onlineManager } from '@tanstack/react-query';
+import { clearRecentSearches } from '@/features/explore/recent';
+import { putListingAside, takeListingBack, writeLocalCopy } from '@/features/host/data';
+import { disablePushHere, endPushHere, pushToken, restorePush } from '../push';
+import { answered, dropSignOut, finishSignOuts, keepSignOut } from './pendingSignOut';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -53,9 +57,17 @@ function beginNewSession(): void {
   sessionGeneration += 1;
 }
 
-/** Removes this member's session and saved data from the phone. The account on the server is untouched. */
-async function clearLocalSession(): Promise<void> {
+/**
+ * Removes this member's session and saved data from the phone. The account on the server is untouched.
+ * `asked` is false when the server ended the session: an unfinished listing is then put aside for
+ * them instead of deleted, because nobody asked them about it.
+ */
+async function clearLocalSession(asked: boolean, hadPush = pushToken() !== null): Promise<void> {
   beginNewSession();
+  clearRecentSearches();
+  if (asked) writeLocalCopy(null);
+  else putListingAside(readCachedUser()?.id ?? null);
+  await within(endPushHere(hadPush), 3000);
   disconnectRealtime();
   outbox.clear();
   await tokenStore.set(null);
@@ -75,16 +87,34 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
 }
 
 /**
+ * Ends the session on the server: notifications to this phone first, while it is still signed in.
+ * Without internet it is kept and finished later (pendingSignOut). `patience` limits each wait.
+ */
+async function tellServer(patience?: number): Promise<void> {
+  beginNewSession();
+  const wait = <T,>(promise: Promise<T>) => (patience ? within(promise, patience) : promise);
+  const session = await Promise.resolve(tokenStore.get()).catch(() => null);
+  if (session) await keepSignOut(session, pushToken()).catch(() => undefined);
+  const quiet = await wait(disablePushHere().catch(() => false));
+  const ended = await wait(
+    api.auth.logout().then(
+      () => quiet !== false,
+      (error) => answered(error),
+    ),
+  );
+  if (session && ended) await dropSignOut(session).catch(() => undefined);
+}
+
+/**
  * Signs out on this phone from outside the app's screens: the crash screen,
  * where the session context may be gone. The same steps as signOut, but it
  * never waits long on the network and carries on past any step that fails.
  */
 export async function signOutOnThisPhone(): Promise<void> {
-  beginNewSession();
-  await within(disablePushHere().catch(() => undefined), 3000);
-  await within(api.auth.logout().catch(() => undefined), 3000);
+  const hadPush = pushToken() !== null;
+  await tellServer(3000);
   try {
-    await clearLocalSession();
+    await clearLocalSession(true, hadPush);
   } catch {
     // Storage may not have opened. Still drop the session token, which is what keeps the phone signed in.
     try {
@@ -106,8 +136,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     else getStore().remove(USER_KEY);
   }, []);
 
-  const clearLocal = useCallback(async () => {
-    await clearLocalSession();
+  const clearLocal = useCallback(async (asked = false, hadPush?: boolean) => {
+    await clearLocalSession(asked, hadPush);
     setUserState(null);
     setStatus('signedOut');
   }, []);
@@ -115,11 +145,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const applyAuth = useCallback(
     async (result: AuthResponse) => {
       beginNewSession();
+      // Another member than the one this phone last knew: none of what they left is shown.
+      const last = readCachedUser();
+      if (last && last.id !== result.user.id) {
+        clearRecentSearches();
+        writeLocalCopy(null);
+      }
+      takeListingBack(result.user.id);
       await wipeCache(); // never show one member's cached screens to another
       await tokenStore.set(result.token);
       setUser(result.user);
       await syncLanguage(result.user.locale);
       setStatus('signedIn');
+      void restorePush().catch(() => undefined);
+      void finishSignOuts();
     },
     [setUser],
   );
@@ -184,11 +223,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
+    void finishSignOuts();
     const stop = onSessionEnded(() => void clearLocal());
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void maybeRenew();
+      if (state !== 'active') return;
+      void maybeRenew();
+      void finishSignOuts();
+    });
+    const online = onlineManager.subscribe((isOnline) => {
+      if (isOnline) void finishSignOuts();
     });
     return () => {
+      online();
       stop();
       sub.remove();
     };
@@ -202,15 +248,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       register: async (input) => applyAuth(await api.auth.register(input)),
       resetWithCode: async (email, code, password, totpCode) => applyAuth(await api.auth.resetWithCode(email, code, password, totpCode)),
       signOut: async () => {
-        beginNewSession();
-        // Stop notifications to this phone first, while still signed in.
-        await disablePushHere().catch(() => undefined);
-        try {
-          await api.auth.logout();
-        } catch {
-          // Offline: the local copy is still removed; the server session ends at expiry.
-        }
-        await clearLocal();
+        const hadPush = pushToken() !== null;
+        await tellServer();
+        await clearLocal(true, hadPush);
       },
       refresh,
       setUser: (next) => setUser(next),

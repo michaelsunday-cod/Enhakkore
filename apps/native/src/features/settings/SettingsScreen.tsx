@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import { api } from '@/core/api';
+import { restorePush } from '@/core/push';
 import { APP_BUILD, APP_VERSION } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { MenuRow, RowGroup } from '@/features/account/MenuRow';
@@ -72,7 +73,7 @@ export function SettingsScreen() {
   // Signing other devices out needs a recent sign-in: the sheet asks for the password when the server says so.
   const { withStepUp, sheet: stepUpSheet } = useStepUp();
   const signOut = (id: string) =>
-    run(() => withStepUp((headers) => api.settings.signOutDevice(id, headers)), 'devices', tr(id === 'others' ? 'settings.signedOutOthers' : 'settings.signedOutOne'));
+    run(() => withStepUp((headers) => api.settings.signOutDevice(id, headers)).then(() => restorePush().catch(() => undefined)), 'devices', tr(id === 'others' ? 'settings.signedOutOthers' : 'settings.signedOutOne'));
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/me'));
   const switchRow = (key: keyof PrivacySwitches) => (

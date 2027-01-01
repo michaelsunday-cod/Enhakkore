@@ -17,6 +17,7 @@ import { prisma } from '../lib/prisma';
 import { assertRecentAuth, requireAuth } from '../middleware/auth';
 import { sendSecurityNotice } from '../services/securityNotices';
 import { disconnectUser, revalidateUserSockets } from '../realtime/socket';
+import { silenceEndedDevices } from '../services/endedDevices';
 import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
 import { refreshRatings } from '../services/stats';
@@ -656,10 +657,12 @@ meRouter.post(
     const others = req.params.id === 'others';
     const current = !others && req.params.id === req.auth!.sessionId;
     if (!current) await assertRecentAuth(req);
+    const now = new Date();
     const result = await prisma.session.updateMany({
       where: { userId: req.auth!.id, revokedAt: null, ...(others ? { id: { not: req.auth!.sessionId } } : { id: req.params.id }) },
-      data: { revokedAt: new Date(), revokedBy: req.auth!.id },
+      data: { revokedAt: now, revokedBy: req.auth!.id },
     });
+    await silenceEndedDevices(req.auth!.id, now);
     await revalidateUserSockets(req.auth!.id);
     if (!current && result.count > 0) {
       await audit(req, { action: 'security', entityType: 'users', entityId: req.auth!.id, summary: `Signed out ${result.count} other device${result.count === 1 ? '' : 's'}`, sensitive: true });

@@ -57,8 +57,12 @@ export function markPushAsked(): void {
 }
 
 const SENT_KEY = 'enhakkore.push.sent';
-/** The server's copy is refreshed at most once a day when nothing changed. */
-const RESEND_AFTER_MS = 24 * 60 * 60 * 1000;
+/**
+ * The server's copy is refreshed when the app opens or comes back, at most this often. Signing
+ * another device out removes the records of every phone of that kind, so a phone that is still
+ * signed in has to put its own back soon after.
+ */
+const RESEND_AFTER_MS = 10 * 60 * 1000;
 let inFlight: Promise<PushResult> | null = null;
 
 /** Whether this token was already sent to the server recently. */
@@ -123,16 +127,18 @@ export async function syncPush(): Promise<void> {
   await register().catch(() => undefined);
 }
 
-/** Stop notifications to this phone (before signing out, or when the member switches them off here). */
-export async function disablePushHere(): Promise<void> {
-  let token: string | undefined;
+/** This phone's notification token, when it is registered. */
+export function pushToken(): string | null {
   try {
-    token = getStore().getString(TOKEN_KEY);
+    return getStore().getString(TOKEN_KEY) ?? null;
   } catch {
-    token = undefined;
+    return null;
   }
-  if (!token) return;
-  await api.me.removeDevice(token).catch(() => undefined);
+}
+
+export const hasPushToken = (): boolean => pushToken() !== null;
+
+function forgetRegistration(): void {
   try {
     getStore().remove(TOKEN_KEY);
     getStore().remove(SENT_KEY);
@@ -141,10 +147,44 @@ export async function disablePushHere(): Promise<void> {
   }
 }
 
-export function hasPushToken(): boolean {
+/**
+ * Stop notifications to this phone (before signing out, or when the member switches them off here).
+ * False when the server could not be told.
+ */
+export async function disablePushHere(): Promise<boolean> {
+  const token = pushToken();
+  if (!token) return true;
+  const told = await api.me.removeDevice(token).then(
+    () => true,
+    () => false,
+  );
+  forgetRegistration();
+  return told;
+}
+
+/**
+ * The session is over, also when the server ended it and the phone may no longer ask it for
+ * anything. Forgets the registration, so the next member's phone is registered at once, and gives
+ * the token up on the phone itself, so nothing meant for the last member is shown.
+ */
+export async function endPushHere(hadToken = hasPushToken()): Promise<void> {
+  forgetRegistration();
+  if (!pushSupported || !hadToken) return;
+  await Notifications.unregisterForNotificationsAsync().catch(() => undefined);
+}
+
+/** When the app comes back to the front. Only a phone that is registered: one switched off here stays off. */
+export async function refreshPush(): Promise<void> {
+  if (hasPushToken()) await syncPush();
+}
+
+/** After this phone signed other devices out or changed the password: the server dropped this phone's record too. */
+export async function restorePush(): Promise<void> {
+  if (!hasPushToken()) return;
   try {
-    return !!getStore().getString(TOKEN_KEY);
+    getStore().remove(SENT_KEY);
   } catch {
-    return false;
+    /* sent again at the next refresh */
   }
+  await syncPush();
 }

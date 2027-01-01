@@ -53,7 +53,6 @@ const config: ExpoConfig = {
     associatedDomains: APP_LINK_HOSTS.map((host) => `applinks:${host}`),
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
-      NSFaceIDUsageDescription: 'Use Face ID to unlock Enhakkore when you turn on the app lock.',
     },
     // Apple privacy manifest, from the app's real data flows (docs/native-app/STORE_SUBMISSION.md).
     // No tracking, no ads, no third-party analytics. Everything listed is linked to
@@ -95,12 +94,13 @@ const config: ExpoConfig = {
     adaptiveIcon: { foregroundImage: './assets/brand/adaptive-icon.png', backgroundColor: NIGHT },
     // Only what the built features use, each with its own explanation.
     // Location is for Nearby while the app is open; background location is blocked.
-    permissions: ['USE_BIOMETRIC', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'CAMERA'],
-    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.WRITE_EXTERNAL_STORAGE'],
+    permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'CAMERA'],
+    // There is no app lock: the secure storage library would otherwise add the fingerprint permissions.
+    blockedPermissions: ['android.permission.USE_BIOMETRIC', 'android.permission.USE_FINGERPRINT', 'android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.WRITE_EXTERNAL_STORAGE'],
   },
   plugins: [
     'expo-router',
-    'expo-secure-store',
+    ['expo-secure-store', { faceIDPermission: false }],
     'expo-localization',
     'expo-font',
     ['expo-splash-screen', { image: './assets/brand/splash.png', imageWidth: 260, backgroundColor: NIGHT, dark: { image: './assets/brand/splash.png', backgroundColor: NIGHT } }],
@@ -138,7 +138,6 @@ const config: ExpoConfig = {
     // Phone notifications. The Android build needs the owner's Firebase file
     // (google-services.json); without it the app works and simply has no push.
     ['expo-notifications', { defaultChannel: 'enhakkore', color: '#0A0A0A', icon: './assets/brand/notification-icon.png' }],
-    ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
     // Release builds use the Google Play upload key when the build is given one; otherwise the
     // development key, as before. See docs/native-app/PLAY_SIGNING.md.
     './plugins/withPlainAutofill',
@@ -176,7 +175,7 @@ const testApp: ExpoConfig = {
     ].map((name) => `android.permission.${name}`),
   },
   plugins: [
-    'expo-secure-store',
+    ['expo-secure-store', { faceIDPermission: false }],
     'expo-font',
     'expo-image',
     'expo-status-bar',

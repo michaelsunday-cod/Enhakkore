@@ -99,6 +99,44 @@ export interface LocalCopy {
   f: Form;
   draftId: string | null;
   savedAt: number;
+  /** Changes here that the account does not have yet. Missing on copies kept by an older version. */
+  unsaved?: boolean;
+}
+
+/** The listing that signing out would lose, if there is one. */
+export function unsavedListing(): LocalCopy | null {
+  const copy = readLocalCopy();
+  return copy?.f?.optionKey && (copy.unsaved ?? !copy.draftId) ? copy : null;
+}
+
+const KEPT_KEY = 'host.local.kept';
+
+/**
+ * The server ended the session, so the member was never asked about this listing. It is put aside
+ * with their id, out of every screen's reach, until somebody signs in.
+ */
+export function putListingAside(memberId: string | null) {
+  const copy = unsavedListing();
+  writeLocalCopy(null);
+  if (!copy || !memberId) return;
+  try {
+    getStore().set(KEPT_KEY, JSON.stringify({ memberId, copy }));
+  } catch {
+    // Not kept.
+  }
+}
+
+/** Gives a listing put aside back to the member who wrote it. Anyone else signing in deletes it. */
+export function takeListingBack(memberId: string) {
+  try {
+    const raw = getStore().getString(KEPT_KEY);
+    if (!raw) return;
+    getStore().remove(KEPT_KEY);
+    const kept = JSON.parse(raw) as { memberId?: string; copy?: LocalCopy };
+    if (kept.memberId === memberId && kept.copy) writeLocalCopy(kept.copy);
+  } catch {
+    // Nothing to give back.
+  }
 }
 
 export function readLocalCopy(): LocalCopy | null {

@@ -17,7 +17,7 @@ the questionnaires and screenshots of real content. They are marked **Owner**.
 | Google Play icon, 512 × 512 | `apps/native/store/google-play/play-icon-512.png` |
 | Google Play feature graphic, 1024 × 500 | `apps/native/store/google-play/feature-graphic-1024x500.png` (the official logo on navy, no added claims) |
 | iOS privacy manifest | `apps/native/app.config.ts` → `ios.privacyManifests` (see section 4) |
-| Permission texts | `app.config.ts`: Face ID (app lock), location while the app is open (Nearby), camera (organisers' check-in scanner reads pass QR codes only). Background location, microphone and overlay are blocked. |
+| Permission texts | `app.config.ts`: location while the app is open (Nearby), camera (organisers' check-in scanner reads pass QR codes only). Background location, microphone and overlay are blocked. |
 | Account deletion in the app | My Account → Delete account |
 | Account deletion on the web (Google Play asks for this link) | https://theenhakkore.com/account/delete |
 | Privacy policy link | https://theenhakkore.com/legal/privacy |

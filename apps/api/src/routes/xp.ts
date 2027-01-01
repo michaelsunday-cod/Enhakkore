@@ -20,7 +20,7 @@ import { recordEngagement } from '../services/popularity';
 import { addToChat } from './groups';
 import { announceNew } from './host';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
-import { locationShown } from '../services/social';
+import { blockedSet, locationShown } from '../services/social';
 import { TEAM_SPORTS, paidSportsDbKey, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
 import { ownerAccount } from '../services/owner';
 import { imageCheckAvailable } from '../services/safety';
@@ -1084,6 +1084,12 @@ xpMember.post(
     // The host's age restriction is enforced first (it is shown on the page, so it reveals nothing): no Going or Maybe below the age, or without a valid date of birth.
     if (input.status !== 'NOT_GOING') await assertMeetsAgeRestriction(await gatheringMinAge(g), req.auth!.id);
     if (input.status !== 'NOT_GOING') await assertSpaceAdmits(g.hostId, req.auth!.id, () => ApiError.notFound('That experience is not available.'), { type: 'GATHERING', id: g.id });
+    // A block by either side closes a member's own gathering. Someone already going keeps the place until the host
+    // decides, and can always say they are not coming.
+    const blocked = await blockedSet(g.hostId);
+    if (input.status !== 'NOT_GOING' && blocked.has(req.auth!.id) && !(await prisma.gatheringRsvp.count({ where: { gatheringId: g.id, userId: req.auth!.id, status: 'GOING' } }))) {
+      throw ApiError.notFound('That experience is not available.');
+    }
     // Repair 5 (D-5): lock the gathering row first, then read this member's answer,
     // count and write, so simultaneous answers cannot pass the capacity. When places
     // free up, as many people as there are free places move up from the waiting
@@ -1105,7 +1111,7 @@ xpMember.post(
         const moved: string[] = [];
         if (mine?.status === 'GOING' && status !== 'GOING' && g.capacity) {
           const going = await tx.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } });
-          const waiting = await tx.gatheringRsvp.findMany({ where: { gatheringId: g.id, status: 'WAITLIST' }, orderBy: { updatedAt: 'asc' }, take: Math.max(0, g.capacity - going) });
+          const waiting = await tx.gatheringRsvp.findMany({ where: { gatheringId: g.id, status: 'WAITLIST', userId: { notIn: [...blocked] } }, orderBy: { updatedAt: 'asc' }, take: Math.max(0, g.capacity - going) });
           for (const next of waiting) {
             const up = await tx.gatheringRsvp.updateMany({ where: { id: next.id, status: 'WAITLIST' }, data: { status: 'GOING' } });
             if (up.count === 1) moved.push(next.userId);

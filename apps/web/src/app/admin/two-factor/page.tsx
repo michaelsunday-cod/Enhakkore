@@ -1,5 +1,6 @@
 'use client';
 
+import { restorePush } from '@/components/site/PushSync';
 import { useEffect, useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
@@ -60,6 +61,7 @@ export default function TwoFactorPage() {
                 // Turning it on needs a recent sign-in (the sheet asks for the password if not) and signs other devices out.
                 const code = String(form.get('code'));
                 const result = await api.post<{ enabled: true; signedOutOthers?: number }>('/auth/2fa/enable', { code });
+                void restorePush();
                 setSetup(null);
                 const others = result.signedOutOthers ?? 0;
                 setMessage({ tone: 'ok', text: `Two-factor sign-in is on. You will be asked for a code each time you sign in.${others > 0 ? ` Your other ${others === 1 ? 'device was' : `${others} devices were`} signed out.` : ''}` });

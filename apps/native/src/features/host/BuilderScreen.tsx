@@ -200,7 +200,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
           setDraftId(made.id);
         }
         setSaved('saved');
-        writeLocalCopy({ f: fRef.current, draftId: draftRef.current, savedAt: Date.now() });
+        writeLocalCopy({ f: fRef.current, draftId: draftRef.current, savedAt: Date.now(), unsaved: dirty.current });
         void qc.invalidateQueries({ queryKey: hostKeys.drafts });
       } catch (error) {
         dirty.current = true;
@@ -216,7 +216,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
 
   useEffect(() => {
     if (!ready || !f.optionKey || published) return;
-    if (dirty.current) writeLocalCopy({ f, draftId, savedAt: Date.now() });
+    if (dirty.current) writeLocalCopy({ f, draftId, savedAt: Date.now(), unsaved: true });
     if (!dirty.current) return;
     const timer = setTimeout(() => void persist(), 1200);
     return () => clearTimeout(timer);

@@ -90,6 +90,7 @@
     "language": "Language",
     "signOut": "Sign out",
     "signOutConfirm": "Sign out of Enhakkore on this phone?",
+    "signOutListing": "You have a listing that is not saved to your account yet. Signing out deletes it from this phone.",
     "version": "Version {{version}}",
     "account": "Account",
     "website": "Open the Enhakkore website",

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { restorePush } from '@/components/site/PushSync';
 import { savePasswordInBrowser } from '@/components/auth/passwords';
 import { useEffect, useState } from 'react';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
@@ -75,6 +76,7 @@ function DevicesSection() {
     setNote(null);
     try {
       await api.post(`/me/sessions/${encodeURIComponent(id)}/revoke`, {});
+      void restorePush();
       setRows((list) => list?.filter((row) => row.current || (id !== 'others' && row.id !== id)) ?? null);
       setNote({ tone: 'ok', text: id === 'others' ? 'Other devices are signed out.' : 'That device is signed out.' });
     } catch (caught) {
@@ -209,6 +211,7 @@ export default function SettingsPage() {
                 const result = await api.post<{ token: string }>('/auth/password', { currentPassword: password.current, newPassword: password.next, ...(password.code.trim() ? { code: password.code.trim() } : {}) });
                 // Other sessions end; this device keeps working with the fresh token.
                 setToken(result.token);
+                void restorePush();
                 if (user?.email) await savePasswordInBrowser(user.email, password.next, user.name);
                 await refresh();
                 setPassword({ current: '', next: '', code: '' });

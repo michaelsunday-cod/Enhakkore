@@ -7,6 +7,7 @@ import { passwordChangedEmail, passwordResetEmail } from './email/templates';
 import { consumeTotp, decryptSecret } from '../lib/totp';
 import { ApiError } from '../lib/http';
 import { DELETION_IS_FINAL, isDeletedAccount } from './deletedAccounts';
+import { silenceEndedDevices } from './endedDevices';
 
 /**
  * Password reset.
@@ -238,6 +239,7 @@ export async function completePasswordReset(
     prisma.user.update({ where: { id: found.userId }, data: { passwordHash, passwordChangedAt: now } }),
     revokeAllSessions(found.userId, now),
   ]);
+  await silenceEndedDevices(found.userId, now);
 
   // Any other outstanding links for this account are now pointless.
   await prisma.passwordResetToken.updateMany({
@@ -271,6 +273,7 @@ export async function recordPasswordChange(userId: string, newPassword: string) 
     prisma.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: now } }),
     revokeAllSessions(userId, now),
   ]);
+  await silenceEndedDevices(userId, now);
   await prisma.passwordResetToken.updateMany({
     where: { userId, usedAt: null },
     data: { usedAt: new Date() },

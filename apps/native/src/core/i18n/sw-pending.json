@@ -423,6 +423,7 @@
     "me.communities.clear",
     "me.communities.unread_one",
     "me.communities.unread_other",
-    "gaming.more.competitions"
+    "gaming.more.competitions",
+    "me.signOutListing"
   ]
 }

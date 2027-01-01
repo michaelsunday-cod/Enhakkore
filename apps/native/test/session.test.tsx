@@ -89,7 +89,7 @@ describe('Late answers from an earlier session', () => {
   const swahiliMember = { ...savedUser, name: 'Swahili Member', locale: 'sw' };
 
   beforeEach(() => {
-    jest.spyOn(push, 'disablePushHere').mockResolvedValue(undefined);
+    jest.spyOn(push, 'disablePushHere').mockResolvedValue(true);
     jest.spyOn(api.auth, 'logout').mockResolvedValue({ ok: true } as never);
   });
 
