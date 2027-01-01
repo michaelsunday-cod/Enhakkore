@@ -9,6 +9,7 @@ import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth } from '../middleware/auth';
 import { broadcastMessage } from '../realtime/socket';
 import { notify } from '../services/notifications';
+import { ownAttachment } from '../services/safety';
 import { areFriends, blockedEither, mutualFollow } from '../services/social';
 import { MESSAGE_REFUSED, mayPrivatelyMessage, memberUnavailable, privateChatStatus } from '../services/ageSafety';
 import { isMinorGroup, shortenText } from '@enhakkore/shared';
@@ -355,6 +356,8 @@ messagesRouter.post(
     }
     if (input.kind === 'TEXT' && !input.body) throw ApiError.badRequest('Write a message.');
     if (input.kind !== 'TEXT' && input.attachments.length === 0) throw ApiError.badRequest('Attach the file first.');
+    // The same rule as group and trip chats: a picture from another website would tell its owner who opened it, and when.
+    if (input.attachments.some((url) => !ownAttachment(url, req.get('host')))) throw ApiError.badRequest('Send photos and files from your device. Pictures and files from other websites are not allowed in chats.');
     const { conversation, me, other } = await loadDirect(req.params.id, req.auth!.id);
     if (await blockedEither(req.auth!.id, other.userId)) throw ApiError.forbidden('You cannot message this member.');
     if (other.user.status !== 'ACTIVE') throw ApiError.forbidden('This member is not available.');

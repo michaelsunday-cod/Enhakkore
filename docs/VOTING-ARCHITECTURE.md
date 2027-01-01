@@ -273,6 +273,8 @@ DRAFT -> PUBLISHED -> CLOSED
 
 ### 6.5 Keeping hidden results hidden
 
+- A member's draft is private to them until they publish it. Our team's voting list and addresses leave it out.
+- The picture must be a file uploaded to Enhakkore, because everyone who opens the page loads it.
 - `publicResults` stays the only source for public pages and returns no numbers while hidden, **even to the creator**. The creator's numbers come only from their private address.
 - No other answer, notice, error, page title, share preview or list order may hint at counts. That includes "someone voted" messages to other members.
 - The website stores public vote pages for 30 seconds. They are fetched without a member's sign-in, so private totals can never enter that copy.

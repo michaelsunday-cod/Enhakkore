@@ -328,9 +328,11 @@ const candidateInput = z.object({
   sortOrder: z.coerce.number().int().min(0).max(10000).default(100),
 });
 
+/** A member's draft is private to them until they publish it, from our team too. */
+const privateDraft = (c: { origin: string; status: string }) => isMemberVote(c) && c.status === 'DRAFT';
 async function campaignOr404(id: string) {
   const c = await prisma.votingCampaign.findUnique({ where: { id } });
-  if (!c) throw ApiError.notFound('Campaign not found.');
+  if (!c || privateDraft(c)) throw ApiError.notFound('Campaign not found.');
   return c;
 }
 /** What a member wrote is changed by that member; our team pauses, closes, withdraws a name or voids votes. */
@@ -342,7 +344,7 @@ votingAdmin.get(
   '/voting',
   requirePermission('voting.view'),
   route(async (_req, res) => {
-    const rows = await prisma.votingCampaign.findMany({ orderBy: [{ createdAt: 'desc' }], include: { country: { select: { name: true, code: true } }, _count: { select: { candidates: true, votes: true } } } });
+    const rows = await prisma.votingCampaign.findMany({ where: { NOT: { origin: 'MEMBER', status: 'DRAFT' } }, orderBy: [{ createdAt: 'desc' }], include: { country: { select: { name: true, code: true } }, _count: { select: { candidates: true, votes: true } } } });
     res.json({ items: rows.map((c) => ({ id: c.id, slug: c.slug, title: c.title, coverImage: c.coverImage, organiserName: c.organiserName, category: c.category, status: c.status, phase: phaseOf(c), opensAt: c.opensAt, closesAt: c.closesAt, country: c.country, candidates: c._count.candidates, votes: c._count.votes, verifiedAt: c.verifiedAt, resultsPublishedAt: c.resultsPublishedAt, featured: c.featured, byMember: isMemberVote(c), kind: c.kind })) });
   }),
 );
@@ -352,7 +354,7 @@ votingAdmin.get(
   requirePermission('voting.view'),
   route(async (req, res) => {
     const c = await prisma.votingCampaign.findUnique({ where: { id: String(req.params.id) }, include: { candidates: { orderBy: [{ sortOrder: 'asc' }, { number: 'asc' }] } } });
-    if (!c) throw ApiError.notFound('Campaign not found.');
+    if (!c || privateDraft(c)) throw ApiError.notFound('Campaign not found.');
     const [counts, voided, voters, verified, published, auditRows] = await Promise.all([
       liveCounts(c.id),
       prisma.vote.count({ where: { campaignId: c.id, status: 'VOIDED' } }),
@@ -435,8 +437,6 @@ votingAdmin.post(
     assertPermission(req, t.permission);
     const c = await campaignOr404(String(req.params.id));
     if (!t.from.includes(c.status)) throw ApiError.conflict(`A ${c.status.toLowerCase()} campaign cannot be ${action === 'close' ? 'closed' : `${action}d`}.`);
-    // A member's draft is private to them until they publish it.
-    if (isMemberVote(c) && c.status === 'DRAFT') throw ApiError.conflict('This draft belongs to a member. It is not public.', 'member_vote');
     if (action === 'publish') {
       const active = await prisma.votingCandidate.count({ where: { campaignId: c.id, status: 'ACTIVE' } });
       if (active < 2) throw ApiError.unprocessable('Add at least two candidates before publishing.');

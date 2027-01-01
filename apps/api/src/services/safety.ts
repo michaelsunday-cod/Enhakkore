@@ -1,3 +1,4 @@
+import { env } from '../env';
 import Anthropic from '@anthropic-ai/sdk';
 import sharp from 'sharp';
 import { prisma } from '../lib/prisma';
@@ -146,4 +147,11 @@ export function uploadedFile(url: string, ownHost?: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Attachments only from Enhakkore's own storage, over https (plain http only for the API's own host outside production). */
+export function ownAttachment(url: string, host: string | undefined): boolean {
+  if (!uploadedFile(url, host)) return false;
+  const parsed = new URL(url);
+  return parsed.protocol === 'https:' || (!env.isProduction && parsed.host === host);
 }

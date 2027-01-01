@@ -185,6 +185,42 @@ describe('H4 votes made by members', () => {
     }
   });
 
+  test('a draft is private from our team too, until it is published', async () => {
+    const maker = await member();
+    const title = `Quiet draft ${stamp}`;
+    const made = await call(maker, 'POST', '/voting/mine', { kind: 'LEADERSHIP', title, closesAt: hours(48) });
+    const id = made.body.id as string;
+    await call(maker, 'PUT', `/voting/mine/${id}/options`, { groups: ROLES });
+    const listed = async () => JSON.stringify((await api.request('GET', '/cc/voting', { token: admin })).body).includes(title);
+    assert.equal(await listed(), false, 'not in the list');
+    for (const [method, path, body] of [['GET', '', undefined], ['GET', '/suspicious', undefined], ['POST', '/status', { action: 'archive' }]] as const) {
+      const r = await api.request(method, `/cc/voting/${id}${path}`, { token: admin, body });
+      assert.equal(r.status, 404, `${method} ${path}`);
+      assert.equal(JSON.stringify(r.body).includes('Asha'), false);
+    }
+    assert.equal((await call(maker, 'GET', `/voting/mine/${id}`)).body.title, title, 'its maker still sees it');
+    assert.equal((await call(maker, 'POST', `/voting/mine/${id}/publish`)).status, 200);
+    assert.equal(await listed(), true, 'listed once published');
+    assert.equal((await api.request('GET', `/cc/voting/${id}`, { token: admin })).status, 200);
+  });
+
+  test('the picture is one uploaded here, never an address on another website', async () => {
+    const maker = await member();
+    const body = { kind: 'LEADERSHIP', title: `Pictures ${stamp}`, closesAt: hours(48) };
+    const own = `${api.base.replace(/\/api$/, '')}/uploads/vote-${stamp}.jpg`;
+    for (const coverImage of ['https://tracker.example/who.jpg', 'https://tracker.example/uploads/who.jpg']) assert.equal((await call(maker, 'POST', '/voting/mine', { ...body, coverImage })).status, 422, coverImage);
+    const made = await call(maker, 'POST', '/voting/mine', { ...body, coverImage: own });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    const path = `/voting/mine/${made.body.id}`;
+    assert.equal((await call(maker, 'PATCH', path, { coverImage: 'https://tracker.example/who.jpg' })).status, 422);
+    assert.equal((await call(maker, 'GET', path)).body.coverImage, own, 'kept');
+    // A picture saved before this rule does not stop its maker changing the words.
+    const old = 'https://old.example/cover.jpg';
+    await prisma.votingCampaign.update({ where: { id: made.body.id }, data: { coverImage: old } });
+    assert.equal((await call(maker, 'PATCH', path, { about: 'New words', coverImage: old })).status, 200);
+    assert.equal((await call(maker, 'PATCH', path, { coverImage: '' })).body.coverImage, null);
+  });
+
   test('after the first vote only the picture and the description change', async () => {
     const maker = await member(); const v = await vote(maker); const voter = await member();
     assert.equal((await call(maker, 'PATCH', `/voting/mine/${v.id}`, { title: 'A better name' })).status, 200);

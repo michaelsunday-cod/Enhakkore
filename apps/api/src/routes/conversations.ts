@@ -13,7 +13,7 @@ import { audit } from '../services/audit';
 import { parseList, parseObjects } from '../lib/json';
 import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
-import { outsideLink, recordFilterCatch, sexualImages, sexualText, uploadedFile } from '../services/safety';
+import { outsideLink, ownAttachment, recordFilterCatch, sexualImages, sexualText } from '../services/safety';
 import { isUnder18 } from '../services/ageSafety';
 import { locationShown } from '../services/social';
 import { env } from '../env';
@@ -151,13 +151,6 @@ function membersFor(
     const dto = toConversationMember(member);
     return { ...dto, country: self || (!isUnder18(user.dateOfBirth) && locationShown(user)) ? dto.country : null };
   });
-}
-
-/** Attachments only from Enhakkore's own storage, over https (plain http only for the API's own host outside production). */
-function ownAttachment(url: string, host: string | undefined) {
-  if (!uploadedFile(url, host)) return false;
-  const parsed = new URL(url);
-  return parsed.protocol === 'https:' || (!env.isProduction && parsed.host === host);
 }
 
 /** Booking states that keep a traveller in a trip group (the chat row is only added once a booking is confirmed). */

@@ -9,6 +9,7 @@ import { prisma } from '../lib/prisma';
 import { requireConfirmedEmail } from '../services/emailGate';
 import { actionLimiter } from '../middleware/rateLimits';
 import { requireAuth } from '../middleware/auth';
+import { ownAttachment } from '../services/safety';
 import { castBallot, isMemberVote, linkedMembers, tellCancelled, tellNamed, sendVoteClosedNotices, withCampaign } from '../services/memberVotes';
 import { eligibilityProblem, liveCounts, logVoting, phaseOf } from './voting';
 
@@ -58,6 +59,11 @@ const RULES: Record<VoteKind, string> = {
   QUESTION: 'One vote for each member. You can change your vote until voting closes.',
 };
 
+/** A vote's picture is one its maker uploaded: everyone who opens the page loads it, so another website would learn who they are. */
+function assertOwnPicture(req: Request, url: string | undefined, already?: string | null) {
+  if (url && url !== already && !ownAttachment(url, req.get('host'))) throw ApiError.unprocessable('Choose the picture again.');
+}
+
 async function mineOr404(req: Request) {
   const c = await prisma.votingCampaign.findUnique({ where: { id: String(req.params.id) } });
   if (!c || !isMemberVote(c) || c.createdById !== req.auth!.id || c.status === 'ARCHIVED') throw notMine();
@@ -80,6 +86,7 @@ memberVoting.get('/mine', requireAuth, route(async (req, res) => {
 
 memberVoting.post('/mine', requireAuth, requireConfirmedEmail, writeLimiter, route(async (req, res) => {
   const input = createInput.parse(req.body);
+  assertOwnPicture(req, input.coverImage);
   const opensAt = input.opensAt ?? new Date();
   const problem = voteDatesProblem(opensAt, input.closesAt);
   if (problem) throw ApiError.unprocessable(problem);
@@ -112,8 +119,9 @@ memberVoting.get('/mine/:id', requireAuth, route(async (req, res) => {
 }));
 
 memberVoting.patch('/mine/:id', requireAuth, requireConfirmedEmail, writeLimiter, route(async (req, res) => {
-  const { id } = await mineOr404(req);
+  const { id, coverImage: picture } = await mineOr404(req);
   const input = editInput.parse(req.body);
+  assertOwnPicture(req, input.coverImage, picture);
   const c = await withCampaign(id, async (tx, now) => {
     if (now.status !== 'DRAFT' && !isLive(now)) throw ended();
     const { about, coverImage, opensAt, results, ...rest } = input;

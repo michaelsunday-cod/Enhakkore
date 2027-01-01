@@ -147,7 +147,8 @@ export async function acceptLocalUpload(
 export async function readStored(relKey: string): Promise<{ bytes: Buffer; contentType: string } | null> {
   const clean = relKey.split('/').map((s) => s.replace(/[^a-zA-Z0-9_.-]/g, '')).filter((s) => s && s !== '..').join('/');
   const onDisk = path.join(env.storage.localDir, clean);
-  if (fs.existsSync(onDisk)) return { bytes: fs.readFileSync(onDisk), contentType: '' };
+  // A folder's own address is not a file: "not found", never an error.
+  if (fs.statSync(onDisk, { throwIfNoEntry: false })?.isFile()) return { bytes: fs.readFileSync(onDisk), contentType: '' };
   const row = await getStoredFile(clean);
   return row ? { bytes: Buffer.from(row.data), contentType: row.contentType } : null;
 }
