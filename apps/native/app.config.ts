@@ -142,6 +142,7 @@ const config: ExpoConfig = {
     // Release builds use the Google Play upload key when the build is given one; otherwise the
     // development key, as before. See docs/native-app/PLAY_SIGNING.md.
     './plugins/withPlainAutofill',
+    './plugins/withPromptPhotos',
     './plugins/withPlayUploadSigning',
   ],
   experiments: { typedRoutes: true },
