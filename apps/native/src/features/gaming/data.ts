@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import type { GamingGameTile, GamingGuildCard, GamingMatchCard, GamingUnlock } from '@enhakkore/api-client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -52,14 +53,14 @@ export function shortWhen(iso: string | null | undefined, locale: string): strin
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(+d)) return null;
-  return d.toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE });
 }
 
 export function longWhen(iso: string | null | undefined, locale: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(+d)) return null;
-  return d.toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE });
 }
 
 /* ---------------------------------- Types ---------------------------------- */

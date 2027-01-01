@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import type { MemberPass } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -95,7 +96,7 @@ export function PassScreen({ reference }: { reference: string }) {
               <Text>{p.holderName}</Text>
               <View style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: statusColours(t, toneFor(p.status) === 'success' ? 'success' : 'muted').bg }}>
                 <Text variant="caption" weight="bold" style={{ color: statusColours(t, toneFor(p.status) === 'success' ? 'success' : 'muted').fg }}>
-                  {p.status === 'CHECKED_IN' && p.checkedInAt ? tr('bookings.passes.checkedInAt', { time: new Date(p.checkedInAt).toLocaleString(i18n.language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : tr(`bookings.state.${p.status}`, { defaultValue: p.status })}
+                  {p.status === 'CHECKED_IN' && p.checkedInAt ? tr('bookings.passes.checkedInAt', { time: new Date(p.checkedInAt).toLocaleString(i18n.language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE }) }) : tr(`bookings.state.${p.status}`, { defaultValue: p.status })}
                 </Text>
               </View>
               {p.qrValue ? <Text variant="caption" tone="muted" center>{tr('bookings.passes.howTo')}</Text> : null}

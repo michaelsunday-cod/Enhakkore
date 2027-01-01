@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
@@ -174,7 +175,7 @@ export function HostHomeScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text weight="semibold" numberOfLines={1}>{m.title}</Text>
-                  <Text variant="caption" tone="muted" numberOfLines={1}>{[m.type === 'EVENT' ? tr('host.home.event') : tr('host.home.activity'), m.startsAt ? new Date(m.startsAt).toLocaleDateString() : ''].filter(Boolean).join(', ')}</Text>
+                  <Text variant="caption" tone="muted" numberOfLines={1}>{[m.type === 'EVENT' ? tr('host.home.event') : tr('host.home.activity'), m.startsAt ? new Date(m.startsAt).toLocaleDateString(undefined, { timeZone: PLACE_ZONE }) : ''].filter(Boolean).join(', ')}</Text>
                 </View>
                 <Text variant="caption" weight="bold" tone={STATUS_TONE[m.status] ?? 'muted'}>{tr(`host.status.${m.status}`, { defaultValue: m.status })}</Text>
               </Pressable>

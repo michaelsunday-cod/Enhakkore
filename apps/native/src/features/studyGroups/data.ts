@@ -1,3 +1,4 @@
+import { PLACE_ZONE, placeDay, placeInstant } from '@/core/placeTime';
 import type { RsvpStatus, StudyGroupDetail, StudySession } from '@enhakkore/api-client';
 import { client } from '@/core/api';
 
@@ -45,12 +46,12 @@ export function sessionModeKey(mode: StudySession['mode']): string {
 /** "Tue 12 Dec, 18:00 – 19:30" in the member's language. */
 export function sessionWhen(s: Pick<StudySession, 'startsAt' | 'endsAt'>, locale: string): string {
   const start = new Date(s.startsAt);
-  const day = start.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
-  const time = (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const day = start.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: PLACE_ZONE });
+  const time = (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE });
   if (!s.endsAt) return `${day}, ${time(start)}`;
   const end = new Date(s.endsAt);
-  const sameDay = end.toDateString() === start.toDateString();
-  return sameDay ? `${day}, ${time(start)} – ${time(end)}` : `${day}, ${time(start)} – ${end.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${time(end)}`;
+  const sameDay = placeDay(end) === placeDay(start);
+  return sameDay ? `${day}, ${time(start)} – ${time(end)}` : `${day}, ${time(start)} – ${end.toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: PLACE_ZONE })} ${time(end)}`;
 }
 
 /** "Maths · Calculus" from subject and topic, skipping what is missing. */
@@ -163,9 +164,10 @@ export function accessOf(accessType: string | null | undefined): StudyAccess {
   return accessType === 'PRIVATE' ? 'private' : accessType === 'APPROVAL' ? 'approval' : 'open';
 }
 
-/** Days to offer when planning a session: today and the next 13, as Date at local midnight. */
+/** Days to offer when planning a session: today and the next 13, in Tanzania, each as a Date at the phone's midnight. */
 export function planDays(now = new Date(), count = 14): Date[] {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = placeDay(now).split('-').map(Number);
+  const start = new Date(y!, m! - 1, d!);
   return Array.from({ length: count }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
 }
 
@@ -177,10 +179,10 @@ export const PLAN_TIMES: readonly string[] = Array.from({ length: 33 }, (_, i) =
 
 export const PLAN_DURATIONS: readonly number[] = [30, 60, 90, 120, 180];
 
-/** Start and end (ISO) for a day, "HH:MM" and a length in minutes, in the phone's time zone. */
+/** Start and end (ISO) for a day, "HH:MM" and a length in minutes, in Tanzania time. */
 export function sessionTimes(day: Date, time: string, minutes: number): { startsAt: string; endsAt: string } {
-  const [h, m] = time.split(':').map(Number);
-  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h ?? 0, m ?? 0);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const start = placeInstant(`${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`, time)!;
   return { startsAt: start.toISOString(), endsAt: new Date(start.getTime() + minutes * 60_000).toISOString() };
 }
 

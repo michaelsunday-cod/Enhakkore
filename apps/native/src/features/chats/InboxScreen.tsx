@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import { useDockSpace } from '@/ui/dock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
@@ -338,7 +339,7 @@ function Row({ row, onPress, busy, locale, request }: { row: InboxRow; onPress: 
   const dated = row.kind !== 'direct' && !!row.subjectType && !isCommunityChat(row);
   const about = !dated ? '' : [
     tr(`chats.badge.${row.subjectType}`, { defaultValue: '' }),
-    row.archived ? tr('chats.leftReadOnly') : row.startsAt ? new Date(row.startsAt).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }) : '',
+    row.archived ? tr('chats.leftReadOnly') : row.startsAt ? new Date(row.startsAt).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: PLACE_ZONE }) : '',
     !row.archived && row.lifecycle ? tr(`chats.lifecycle.${row.lifecycle}`) : '',
   ].filter(Boolean).join(' · ');
   const ink = unread ? t.colors.text : t.colors.textMuted;

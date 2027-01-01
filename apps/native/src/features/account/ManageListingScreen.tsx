@@ -1,3 +1,4 @@
+import { PLACE_ZONE, placeDay } from '@/core/placeTime';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiError } from '@enhakkore/api-client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -52,7 +53,7 @@ function useStatus() {
 
 function useWhen() {
   const { i18n } = useTranslation();
-  return (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+  return (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE }) : '—');
 }
 
 /** Picture header with the title, state and one line of detail. */
@@ -357,7 +358,7 @@ function ManageActivity({ id }: { id: string }) {
           <>
             {refused}
             <Field label={tr('acct.manage.day')}>
-              <DayStrip value={adding.day} onPick={(day) => setAdding({ ...adding, day })} from={nextDays(1)[0]} />
+              <DayStrip value={adding.day} onPick={(day) => setAdding({ ...adding, day })} from={placeDay(new Date())} />
             </Field>
             <Field label={tr('acct.manage.time')}>
               <Pills items={TIMES.map((x) => [x, x] as [string, string])} value={adding.time} onChange={(time) => setAdding({ ...adding, time })} />

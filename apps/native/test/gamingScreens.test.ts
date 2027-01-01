@@ -62,8 +62,8 @@ describe('gaming routes', () => {
 });
 
 describe('gaming rules', () => {
-  it('turns a local day and time into ISO, or nothing', () => {
-    expect(localIso('2026-12-14', '18:30')).toBe(new Date(2026, 11, 14, 18, 30).toISOString());
+  it('turns a day and time in Tanzania into ISO, or nothing', () => {
+    expect(localIso('2026-12-14', '18:30')).toBe('2026-12-14T15:30:00.000Z');
     expect(localIso('2026-12-14', '25:00')).toBe('');
     expect(localIso('14/12/2026', '18:30')).toBe('');
     expect(monthValue(2024, 3)).toBe('2024-03');

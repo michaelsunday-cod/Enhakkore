@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import { inviteLink } from '@enhakkore/shared';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { CommunityDetail } from '@enhakkore/api-client';
@@ -318,7 +319,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text weight="bold" numberOfLines={2}>{a.title}</Text>
                       {a.host ? <Text variant="caption" tone="muted">{a.host}</Text> : null}
-                      <Text variant="caption">{a.startsAt ? new Date(a.startsAt).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : tr('community.ongoing')}</Text>
+                      <Text variant="caption">{a.startsAt ? new Date(a.startsAt).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE }) : tr('community.ongoing')}</Text>
                       {a.joined > 0 ? <Text variant="caption" weight="semibold">{tr('community.joinedCount', { count: a.joined })}</Text> : null}
                     </View>
                   </Pressable>

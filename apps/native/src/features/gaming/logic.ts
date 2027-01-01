@@ -3,6 +3,8 @@
  * network: everything here is small and tested (test/gamingScreens.test.ts).
  */
 
+import { placeInstant } from '@/core/placeTime';
+
 const enc = encodeURIComponent;
 
 /** "?a=1&b=two" from the values that are set; empty values are left out. */
@@ -47,13 +49,10 @@ export const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0
 
 /* ------------------------------- Date and time ------------------------------ */
 
-/** A local day ("2026-12-14") and time ("18:30") → ISO, or '' if either is missing or wrong. */
+/** A day in Tanzania ("2026-12-14") and time ("18:30") → ISO, or '' if either is missing or wrong. */
 export function localIso(day: string, time: string): string {
-  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  const t = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
-  if (!d || !t) return '';
-  const date = new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(t[1]), Number(t[2]));
-  return Number.isNaN(+date) ? '' : date.toISOString();
+  if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(time)) return '';
+  return placeInstant(day, time)?.toISOString() ?? '';
 }
 
 /** "2026-12" for a month and year, as the guild form sends it. */

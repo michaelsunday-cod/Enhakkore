@@ -1,3 +1,4 @@
+import { PLACE_ZONE, placeDay } from '@/core/placeTime';
 import type { BookingRequestRow, MemberPass, MyTripRow, ReservationRow } from '@enhakkore/api-client';
 import { formatMoney, moneyBackLines, type MoneyBack } from '@enhakkore/shared';
 
@@ -54,11 +55,11 @@ export function dateRange(start: string | null | undefined, end: string | null |
   if (!start) return null;
   const a = new Date(start);
   if (Number.isNaN(+a)) return null;
-  const long: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+  const long: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: PLACE_ZONE };
   const b = end ? new Date(end) : null;
-  if (!b || Number.isNaN(+b) || a.toDateString() === b.toDateString()) return a.toLocaleDateString(locale, long);
-  const sameYear = a.getFullYear() === b.getFullYear();
-  const first = a.toLocaleDateString(locale, sameYear ? { day: 'numeric', month: 'long' } : long);
+  if (!b || Number.isNaN(+b) || placeDay(a) === placeDay(b)) return a.toLocaleDateString(locale, long);
+  const sameYear = placeDay(a).slice(0, 4) === placeDay(b).slice(0, 4);
+  const first = a.toLocaleDateString(locale, sameYear ? { day: 'numeric', month: 'long', timeZone: PLACE_ZONE } : long);
   return `${first} – ${b.toLocaleDateString(locale, long)}`;
 }
 
@@ -83,5 +84,5 @@ export function passWhen(startsAt: string | null, locale: string): string | null
   if (!startsAt) return null;
   const d = new Date(startsAt);
   if (Number.isNaN(+d)) return null;
-  return d.toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE });
 }

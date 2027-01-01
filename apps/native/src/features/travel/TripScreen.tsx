@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -146,7 +147,7 @@ export function TripScreen({ slug }: { slug: string }) {
                       <Text weight="bold" style={{ color: ink }}>{tripDates(d.startDate, d.endDate, locale)}</Text>
                       <Text variant="caption" style={{ color: quiet }}>{tr('travel.seatsOf', { left: d.seatsLeft, total: d.capacity })}</Text>
                       <Text variant="caption" weight="semibold" style={{ color: quiet }}>{`${money(d.price, trip.currency)} ${tr('travel.perPerson')}`}</Text>
-                      {d.bookingDeadline ? <Text variant="caption" style={{ color: quiet }}>{tr('travel.applyBy', { date: new Date(d.bookingDeadline).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}</Text> : null}
+                      {d.bookingDeadline ? <Text variant="caption" style={{ color: quiet }}>{tr('travel.applyBy', { date: new Date(d.bookingDeadline).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: PLACE_ZONE }) })}</Text> : null}
                     </View>
                     {on ? <Icon name="check" size={22} color={t.picked.ink} /> : !d.bookable ? <Text variant="caption" weight="bold" tone="muted">{d.seatsLeft === 0 ? tr('travel.full') : tr('travel.closed')}</Text> : null}
                   </Pressable>

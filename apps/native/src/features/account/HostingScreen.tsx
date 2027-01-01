@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -26,7 +27,7 @@ export function HostingScreen() {
   const [tab, setTab] = useState<HostingTab>('activities');
   const [deciding, setDeciding] = useState<string | null>(null);
   const data = overview.data;
-  const day = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : tr('acct.hosting.noDate'));
+  const day = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE }) : tr('acct.hosting.noDate'));
   const status = (s: string) => tr(`acct.status.${s}`, { defaultValue: plainStatus(s) });
   const refresh = () => Promise.all([overview.refetch(), requests.refetch()]);
 

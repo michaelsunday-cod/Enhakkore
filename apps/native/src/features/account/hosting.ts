@@ -1,3 +1,4 @@
+import { placeInstant } from '@/core/placeTime';
 import type { ScannedPass } from '@enhakkore/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { client } from '@/core/api';
@@ -149,13 +150,13 @@ export function editProblem(form: ActivityEdit, spotsTaken: number): 'title' | '
   return null;
 }
 
-/** A local date and time picked on the phone ("2026-12-20", "18:30") as the ISO time the API stores. */
+/** A date and time in Tanzania picked on the phone ("2026-12-20", "18:30") as the ISO time the API stores. */
 export function localIso(day: string, time: string): string | null {
   const [y, m, d] = day.split('-').map(Number);
   const [h, min] = time.split(':').map(Number);
   if (!y || !m || !d || h === undefined || min === undefined || Number.isNaN(h) || Number.isNaN(min)) return null;
-  const date = new Date(y, m - 1, d, h, min);
-  return Number.isNaN(+date) ? null : date.toISOString();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return placeInstant(`${y}-${pad(m)}-${pad(d)}`, `${pad(h)}:${pad(min)}`)?.toISOString() ?? null;
 }
 
 /** Status pill colours shared by the dashboard and the manage screen. */

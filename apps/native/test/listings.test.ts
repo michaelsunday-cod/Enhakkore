@@ -210,7 +210,7 @@ describe('study groups: create and manage', () => {
     expect(PLAN_TIMES).toHaveLength(33);
     const { startsAt, endsAt } = sessionTimes(new Date(2026, 11, 20), '18:30', 90);
     expect(new Date(endsAt).getTime() - new Date(startsAt).getTime()).toBe(90 * 60_000);
-    expect(new Date(startsAt).getHours()).toBe(18);
+    expect(startsAt).toBe('2026-12-20T15:30:00.000Z'); // 18:30 in Tanzania
     expect(new Date(startsAt).getMinutes()).toBe(30);
   });
 

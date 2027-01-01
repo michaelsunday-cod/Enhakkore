@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import { router } from 'expo-router';
 import { findCommunities } from '../explore/open';
 import { useState } from 'react';
@@ -21,7 +22,7 @@ export function MyExperiencesScreen({ tab: first = 'upcoming' }: { tab?: Experie
   const query = useMyExperiences();
   const [tab, setTab] = useState<ExperienceTab>(first);
   const data = query.data;
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null);
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE }) : null);
   const status = (s: string) => tr(`acct.status.${s}`, { defaultValue: plainStatus(s) });
   const go = (href: string) => {
     const route = appPathFor(href);

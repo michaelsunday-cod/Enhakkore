@@ -1,3 +1,4 @@
+import { placeClock, placeDay, placeInstant } from '@/core/placeTime';
 import { VOTE_KINDS, VOTE_LIMITS, voteDatesProblem, voteGroupsProblem, type VoteKind } from '@enhakkore/shared';
 import { ApiError } from '@enhakkore/api-client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,9 +22,8 @@ type Option = { name: string; about: string; username: string | null };
 type Group = { name: string; options: Option[] };
 type Moment = { d: string; t: string };
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const split = (x: Date): Moment => ({ d: `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`, t: `${pad(x.getHours())}:${pad(x.getMinutes())}` });
-const join = (m: Moment) => new Date(`${m.d}T${m.t}:00`);
+const split = (x: Date): Moment => ({ d: placeDay(x), t: placeClock(x) });
+const join = (m: Moment) => placeInstant(m.d, m.t) ?? new Date(NaN);
 const weekOn = (): Moment => ({ ...split(new Date(Date.now() + 7 * 86_400_000)), t: '20:00' });
 const CHECK = 4;
 

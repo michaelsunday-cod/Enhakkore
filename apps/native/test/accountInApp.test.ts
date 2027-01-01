@@ -195,8 +195,7 @@ describe('hosting', () => {
     expect(peopleCount(detail)).toBe(5);
     expect(peopleCount(undefined)).toBe(0);
     const iso = localIso('2026-12-20', '18:30')!;
-    const back = new Date(iso);
-    expect([back.getFullYear(), back.getMonth(), back.getDate(), back.getHours(), back.getMinutes()]).toEqual([2026, 11, 20, 18, 30]);
+    expect(iso).toBe('2026-12-20T15:30:00.000Z'); // 18:30 in Tanzania
     expect(localIso('2026-12-20', '')).toBeNull();
     expect(localIso('nope', '10:00')).toBeNull();
   });

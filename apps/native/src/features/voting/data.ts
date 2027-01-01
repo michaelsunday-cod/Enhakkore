@@ -1,3 +1,4 @@
+import { PLACE_ZONE } from '@/core/placeTime';
 import type { VoteKind } from '@enhakkore/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@enhakkore/api-client';
@@ -264,19 +265,19 @@ export const countKey = (c: Pick<CampaignCard, 'kind'>) => (c.kind === 'QUESTION
 export const voteFailure = (e: unknown, words: string) => (e instanceof ApiError && !e.isNetwork ? errorMessage(e) : words);
 
 export function voteTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE });
 }
 
 export function shortDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE });
   } catch {
     return iso;
   }
 }
 export function longDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: PLACE_ZONE });
   } catch {
     return iso;
   }
