@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, api } from '@/lib/api';
+import { ApiError, api, getToken } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 
 /** Small building blocks shared by the modern admin screens (voting, hosting builder, review queue). */
@@ -16,7 +16,9 @@ export function useCached<T>(path: string | null) {
   const reload = useCallback(async () => {
     if (!path) return;
     const id = ++live.current;
-    try { const r = await api.get<T>(path); writeCache(`adm:${path}`, r); if (live.current === id) { setData(r); setError(null); } } catch (e) { if (live.current === id) setError(fail(e)); }
+    // Signed out while it was loading: no copy is kept for the next person.
+    const mine = getToken();
+    try { const r = await api.get<T>(path); if (mine && getToken() === mine) writeCache(`adm:${path}`, r); if (live.current === id) { setData(r); setError(null); } } catch (e) { if (live.current === id) setError(fail(e)); }
   }, [path]);
   useEffect(() => { if (path) { setData(readCache<T>(`adm:${path}`)); void reload(); } }, [path, reload]);
   return { data, error, reload, setData };

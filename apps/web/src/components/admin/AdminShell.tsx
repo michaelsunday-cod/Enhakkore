@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Avatar, cx } from '@/components/ui';
 import { MENU, can, canAll, heldForTwoFactor, isPartnerAccount, visibleMenu } from '@/lib/admin';
+import { getToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
 /**
@@ -25,6 +26,22 @@ export function AdminShell({ title, actions, children, permission, team = false 
   useEffect(() => {
     if (status === 'anonymous') router.replace(`/admin/login?next=${encodeURIComponent(pathname)}`);
   }, [status, router, pathname]);
+  // The browser can keep this page as it was and show it again on Back. It is hidden while kept, and after
+  // sign-out (or a different sign-in) it loads afresh, which asks for a sign-in, so nothing from before is seen.
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    const mine = getToken();
+    const root = document.documentElement;
+    const leave = (e: PageTransitionEvent) => { if (e.persisted) root.style.visibility = 'hidden'; };
+    const back = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      if (getToken() === mine) root.style.visibility = '';
+      else window.location.reload();
+    };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', back);
+    return () => { window.removeEventListener('pagehide', leave); window.removeEventListener('pageshow', back); };
+  }, [status]);
   useEffect(() => setOpen(false), [pathname]);
 
   const menu = useMemo(() => visibleMenu(user), [user]);

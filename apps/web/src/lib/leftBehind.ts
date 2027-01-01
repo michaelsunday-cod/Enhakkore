@@ -7,8 +7,8 @@ export const PLACES_KEY = 'enh.host.places';
 /** Tells an open page to drop what it still shows from the list below. */
 export const LEFT_BEHIND_CLEARED = 'enh:left-behind-cleared';
 
-/** Saved copies of a member's drafts list, and of any page they searched (the words are in the name). */
-const LEFT_COPIES = /^enh:c:(host-drafts:|(xp-explore|xp-places|voting):(.*&)?q=)/;
+/** Saved copies of the admin pages, of a member's drafts list, and of any page they searched (the words are in the name). */
+const LEFT_COPIES = /^enh:c:(adm:|host-drafts:|(xp-explore|xp-places|voting):(.*&)?q=)/;
 
 /**
  * What a member was writing and searching for stays on the device for them only. When their sign-in ends (they
