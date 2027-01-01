@@ -29,6 +29,15 @@ appId: com.enhakkore.app
 - evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
 - inputText: "photo-check-123"
 - pressKey: Enter
+# The password box cannot be read back; if nothing of it arrived the app says so, and it is typed once more.
+- runFlow:
+    when:
+      visible: "Please check the highlighted fields."
+    commands:
+      - tapOn:
+          id: "sign-in-password"
+      - inputText: "photo-check-123"
+      - pressKey: Enter
 # iPhone may offer to save the password.
 - runFlow:
     when:

@@ -9,7 +9,8 @@ HERE="$PWD/apps/native/e2e"
 mkdir -p "$OUT"
 appearance() { xcrun simctl ui "$PHONE" appearance "$1"; sleep 3; }
 # takeScreenshot writes where Maestro runs, so run it from the evidence folder.
-flow() { (cd "$OUT" && maestro --device "$PHONE" test "${@:2}" "$HERE/ios/$1.yaml"); }
+# A test tool that has lost the simulator can hang for good, so each flow is stopped after 20 minutes.
+flow() { (cd "$OUT" && perl -e 'alarm shift; exec @ARGV' 1200 maestro --device "$PHONE" test "${@:2}" "$HERE/ios/$1.yaml"); }
 # The first flow is tried once more only when the test tool lost the simulator; a failed step is never retried.
 first() {
   flow "$1" 2>&1 | tee "$OUT/first.log"; local r=${PIPESTATUS[0]}
@@ -21,6 +22,11 @@ first() {
 film() {
   avconvert -p Preset640x480 -s "$OUT/$1" -o "$OUT/small-$1" > /dev/null 2>&1 || cp "$OUT/$1" "$OUT/small-$1"
   echo "=====FILM $1====="; base64 -b 20000 -i "$OUT/small-$1"; echo "=====END FILM====="
+}
+# What the app is busy with, every 40 seconds: a simulator app is an ordinary Mac program, so it can be looked into.
+watch_app() {
+  local n=0
+  while sleep 40; do n=$((n + 1)); pgrep -x Enhakkore | head -1 | xargs -I{} sample {} 2 -file "$OUT/busy-$n.txt" > /dev/null 2>&1; done
 }
 
 {
@@ -56,11 +62,19 @@ if step "sign in" first sign-in; then
   step "swipe from the edge goes back" flow swipe-back || swiped=1
   step "swipe back from a plain page" flow swipe-back-plain || swiped=1
   step "a quick short swipe goes back" flow swipe-back-quick || swiped=1
+  # The same swipe in Apple's own Settings. If that does not go back either, the swipe is at fault, not the app.
+  if [ "$swiped" = 1 ]; then step "compare: the same swipe in Apple Settings" flow swipe-back-settings || true; fi
   sleep 2; kill -INT "$VIDEO" 2> /dev/null; wait "$VIDEO" 2> /dev/null
   [ "$swiped" = 0 ] || { status=1; film swipe.mp4; }
   xcrun simctl io "$PHONE" recordVideo --codec h264 --force "$OUT/journey.mp4" > /dev/null 2>&1 &
   VIDEO=$!
-  step "member journey" flow journey || status=1
+  watch_app & WATCH=$!
+  if ! step "member journey" flow journey; then
+    status=1
+    last=$(ls -t "$OUT"/busy-*.txt 2> /dev/null | head -1)
+    [ -n "$last" ] && { echo "=====BUSY $last====="; awk '/Thread_/ { n = 0 } n++ < 70' "$last" | head -1500 | cut -c1-200; echo "=====END BUSY====="; }
+  fi
+  kill "$WATCH" 2> /dev/null
   kill -INT "$VIDEO" 2> /dev/null; wait "$VIDEO" 2> /dev/null
   step "a picture of every other screen" flow screens || status=1
   # What the app said it did must be what the server has.

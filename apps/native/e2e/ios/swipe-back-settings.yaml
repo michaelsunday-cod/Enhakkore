@@ -1,0 +1,25 @@
+# iPhone check, a comparison: the same swipe from the left edge in Apple's own Settings, which always goes back on a real iPhone.
+appId: com.apple.Preferences
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "General"
+    timeout: 60000
+- tapOn: "General"
+- extendedWaitUntil:
+    visible: "About"
+    timeout: 20000
+- evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
+- repeat:
+    times: 2
+    while:
+      visible: "About"
+    commands:
+      - swipe:
+          start: "1%, 60%"
+          end: "95%, 60%"
+          duration: 1200
+      - evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 10-after-settings-swipe
+- assertNotVisible: "About"
