@@ -984,8 +984,7 @@ communityRouter.get(
     const rows = await prisma.block.findMany({ where: { blockerId: req.auth!.id }, include: { blocked: { select: { id: true, name: true, dateOfBirth: true } } } });
     // Blocked from a chat, an invisible website owner keeps the name they had there.
     const hiddenOwners = await ownersHiddenFrom(req.auth);
-    // Any account id can be blocked (a photo's address holds its uploader's), so the list must not turn
-    // an id into a name: a member of the other age category is "Member", as in chats.
+    // Members see each other by name, whatever their age (rule 1).
     const viewer = await viewerGroup(req.auth!.id);
     const staff = can(req, 'members.view');
     const nameOf = ({ blocked: b }: (typeof rows)[number]) =>

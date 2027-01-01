@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { ageGroup } from '@enhakkore/shared';
+import { mayPrivatelyMessage, openProfileWhere } from '../src/services/ageSafety';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
 /**
@@ -314,5 +315,28 @@ describe('date of birth: concurrent first writes', () => {
       }
     }
     assert.equal(row.ageCategoryChangedAt, null);
+  });
+});
+
+describe('a block closes a private profile again', () => {
+  test('someone under 18 follows an adult, then either of them blocks the other: only the private card is left', async () => {
+    const kid = await member('x9k', 15);
+    const adult = await member('x9a', 30);
+    await prisma.user.update({ where: { id: kid.id }, data: { headline: `Blockwords${stamp}`, city: 'Arusha' } });
+    assert.equal((await api.request('POST', `/social/follows/${adult.id}`, { token: kid.token })).status, 201);
+    const card = async () => (await api.request('GET', `/public/u/${kid.username}`, { token: adult.token })).body;
+    assert.equal((await card()).headline, `Blockwords${stamp}`, 'open while they follow the adult');
+    for (const [from, to] of [[kid, adult], [adult, kid]] as const) {
+      assert.equal((await api.request('POST', '/community/blocks', { token: from.token, body: { userId: to.id } })).status, 201);
+      const closed = await card();
+      assert.equal(closed.private, true);
+      assert.equal(closed.headline ?? null, null);
+      assert.equal(closed.city ?? null, null);
+      // Nor does a list that looks for open profiles find them by what the card hides.
+      assert.equal(await prisma.user.count({ where: { AND: [{ id: kid.id }, openProfileWhere(adult.id)] } }), 0);
+      assert.equal(await mayPrivatelyMessage(adult.id, kid.id), false);
+      assert.equal((await api.request('DELETE', `/community/blocks/${to.id}`, { token: from.token })).status, 200);
+    }
+    assert.equal(await prisma.user.count({ where: { AND: [{ id: kid.id }, openProfileWhere(adult.id)] } }), 1);
   });
 });

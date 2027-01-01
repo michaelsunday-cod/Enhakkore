@@ -54,7 +54,7 @@ The owner also decided that voting has no age rule (`docs/VOTING-ARCHITECTURE.md
 | `appearsTo`, `appearsToWhere` | Visitors without an account |
 | `ageGroup`, `canPrivatelyInteract`, `dobWhere`, `nearbyGroupOf` | Location only (section 4) |
 
-Blocks are checked before all of these. A block, a hidden website owner and a member who does not exist get the same answer.
+Blocks are checked before all of these. A block, a hidden website owner and a member who does not exist get the same answer. A block by either person also closes a private profile again, even if the young person once followed the other.
 
 ## 4. Location: Nearby, gaming Nearby and friends' distance (unchanged)
 

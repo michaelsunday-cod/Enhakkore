@@ -13,7 +13,7 @@ import { type SpaceRef, spaceCategory } from './spaceAge';
  *  3. An adult cannot send the first private message to someone under 18. They can chat once the young
  *     person follows them or accepts their friend request. See mayPrivatelyMessage().
  *  4. Everyone can take part in groups and communities together.
- *  5. Either person can block or report the other.
+ *  5. Either person can block or report the other. A block also closes a private profile again.
  *  6. Nobody's age is shown, and no refusal mentions it.
  *  7. Anything that uses location (Nearby, gaming Nearby, friends' distance) keeps the two earlier groups,
  *     under 16 and 16 or over, and the 14-day pause after a corrected date of birth. Only those features
@@ -83,14 +83,19 @@ export const INVITE_REFUSED = "You can't join this invitation.";
 export const MEMBER_UNAVAILABLE = 'That member is not available.';
 export const memberUnavailable = () => ApiError.notFound(MEMBER_UNAVAILABLE);
 
-/** Which of these people have accepted `viewerId`: they are friends, or that person follows the viewer. */
+/**
+ * Which of these people have accepted `viewerId`: they are friends, or that person follows the viewer. A block
+ * between the two ends it, whoever made it: blocking leaves an old follow in place.
+ */
 export async function acceptedBy(viewerId: string, ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const [friends, follows] = await Promise.all([
+  const [blocks, friends, follows] = await Promise.all([
+    prisma.block.findMany({ where: { OR: [{ blockerId: viewerId, blockedId: { in: ids } }, { blockedId: viewerId, blockerId: { in: ids } }] }, select: { blockerId: true, blockedId: true } }),
     prisma.connection.findMany({ where: { status: 'ACCEPTED', OR: [{ requesterId: viewerId, addresseeId: { in: ids } }, { addresseeId: viewerId, requesterId: { in: ids } }] }, select: { requesterId: true, addresseeId: true } }),
     prisma.follow.findMany({ where: { followingId: viewerId, followerId: { in: ids } }, select: { followerId: true } }),
   ]);
-  return new Set([...friends.map((f) => (f.requesterId === viewerId ? f.addresseeId : f.requesterId)), ...follows.map((f) => f.followerId)]);
+  const blocked = new Set(blocks.map((b) => (b.blockerId === viewerId ? b.blockedId : b.blockerId)));
+  return new Set([...friends.map((f) => (f.requesterId === viewerId ? f.addresseeId : f.requesterId)), ...follows.map((f) => f.followerId)].filter((id) => !blocked.has(id)));
 }
 
 /** Rule 2: the ids of those people whose profile is private to this viewer (under 18, and they have not accepted the viewer). */
@@ -109,9 +114,15 @@ export function openProfileWhere(viewerId: string | null | undefined, at = new D
     OR: [
       ...adult,
       { id: viewerId },
-      { following: { some: { followingId: viewerId } } },
-      { connectionsSent: { some: { addresseeId: viewerId, status: 'ACCEPTED' } } },
-      { connectionsReceived: { some: { requesterId: viewerId, status: 'ACCEPTED' } } },
+      {
+        blocksMade: { none: { blockedId: viewerId } },
+        blocksReceived: { none: { blockerId: viewerId } },
+        OR: [
+          { following: { some: { followingId: viewerId } } },
+          { connectionsSent: { some: { addresseeId: viewerId, status: 'ACCEPTED' } } },
+          { connectionsReceived: { some: { requesterId: viewerId, status: 'ACCEPTED' } } },
+        ],
+      },
     ],
   };
 }
