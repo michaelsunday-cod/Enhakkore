@@ -24,6 +24,7 @@ import { Finish, FINISH_MAIN, FINISH_OTHER } from '@/components/ui/Finish';
 import { ApiError, api, getToken } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 import { LISTING_KEY, PLACES_KEY } from '@/lib/leftBehind';
+import { sameMember } from '@/lib/sameMember';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { AutoText, CoverProgress, DAY_NAMES, DayStrip, Field, INK, MONTHS, Row, Segmented, Sheet, Toggle, addMinutes, hours, input, nice, pad, pill, shrink, textarea, ymd } from '@/components/ui/canvas';
@@ -172,6 +173,11 @@ export function HostBuilder() {
 
   // The drafts list is kept on this device only while the same sign-in lasts.
   const signedInAs = useRef<string | null>(null);
+  // The listing on this page belongs to the member it was opened for: once someone else is signed in
+  // (from another tab) it is not saved or published any more.
+  const openedFor = useRef<string | null>(null);
+  const stillTheirs = useCallback(() => sameMember(openedFor.current, signedInAs.current, getToken()), []);
+  const openAfresh = useCallback(() => { dirty.current = false; window.location.reload(); }, []);
   const keepDrafts = (memberId: string | undefined, list: Draft[]) => {
     if (memberId && signedInAs.current && getToken() === signedInAs.current) writeCache(`host-drafts:${memberId}`, list);
   };
@@ -180,6 +186,8 @@ export function HostBuilder() {
   // Show what this device saw last time at once, then refresh quietly in the background.
   useEffect(() => {
     if (status !== 'authenticated' || !user?.id) return;
+    if (openedFor.current && openedFor.current !== user.id) return openAfresh();
+    openedFor.current = user.id;
     signedInAs.current = getToken();
     const configKey = `host-config:${user.id}`;
     const draftsKey = `host-drafts:${user.id}`;
@@ -197,7 +205,7 @@ export function HostBuilder() {
       .catch(() => undefined);
     api.get<Country[]>('/public/countries').then((c) => { setCountries(c); writeCache('host-countries', c); }).catch(() => undefined);
     setLocalDraft(readLocal(LOCAL_KEY, null));
-  }, [status, user?.id]);
+  }, [status, user?.id, openAfresh]);
 
   // Start from ?kind=running or resume ?draft=…
   useEffect(() => {
@@ -283,12 +291,12 @@ export function HostBuilder() {
     if (saving.current) await saving.current;
     const cur = fRef.current;
     if (!cur.optionKey || !dirty.current) return;
+    if (!stillTheirs()) return setSaved('idle');
     const opt = config?.options.find((o) => o.key === cur.optionKey);
     dirty.current = false;
     setSaved('saving');
     const { acceptedRules: _a, ...data } = cur;
     const body = { optionKey: cur.optionKey, destination: opt?.destination ?? 'ACTIVITY', title: cur.title, data };
-    const mine = getToken();
     const job = (async () => {
       try {
         if (draftRef.current) await api.put(`/host/builder/drafts/${draftRef.current}`, body);
@@ -299,7 +307,7 @@ export function HostBuilder() {
         }
         setSaved('saved');
         // Signed out while it was being saved: nothing stays on this device.
-        if (mine && getToken() === mine) writeLocal(LOCAL_KEY, { f: fRef.current, draftId: draftRef.current, savedAt: Date.now() });
+        if (stillTheirs()) writeLocal(LOCAL_KEY, { f: fRef.current, draftId: draftRef.current, savedAt: Date.now() });
       } catch {
         dirty.current = true;
         setSaved('error');
@@ -308,16 +316,16 @@ export function HostBuilder() {
     saving.current = job;
     await job;
     saving.current = null;
-  }, [config]);
+  }, [config, stillTheirs]);
 
   // Keep a copy on the device at once, and save to the account 1.2 s after the last change.
   useEffect(() => {
     if (!f.optionKey || published) return;
-    if (dirty.current && getToken()) writeLocal(LOCAL_KEY, { f, draftId, savedAt: Date.now() });
+    if (dirty.current && stillTheirs()) writeLocal(LOCAL_KEY, { f, draftId, savedAt: Date.now() });
     if (!dirty.current) return;
     const t = window.setTimeout(() => void persist(), 1200);
     return () => window.clearTimeout(t);
-  }, [f, draftId, published, persist]);
+  }, [f, draftId, published, persist, stillTheirs]);
 
   // Save when the tab is hidden, and warn before leaving with unsaved changes.
   useEffect(() => {
@@ -422,6 +430,7 @@ export function HostBuilder() {
     setPreview('final');
   }
   async function saveNow() {
+    if (!stillTheirs()) return openAfresh();
     dirty.current = true;
     await persist();
     say(fRef.current.optionKey && draftRef.current ? 'Draft saved to your account' : 'Saved on this device — will sync when online', draftRef.current ? 'ok' : 'bad');
@@ -429,6 +438,7 @@ export function HostBuilder() {
 
   async function publish() {
     if (busyRef.current) return;
+    if (!stillTheirs()) return openAfresh();
     if (!f.acceptedRules) return setErrors({ acceptedRules: 'Tick the box to agree to the hosting rules.' });
     busyRef.current = true;
     setBusy(true);

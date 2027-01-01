@@ -2,6 +2,7 @@
 
 import { forgetChoices } from './voteChoices';
 import { clearLeftBehind } from './leftBehind';
+import { USER_CACHE_KEY, tokenKey } from './sameMember';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AuthResponse, OrganizerSummary, PublicUser, Role } from '@enhakkore/shared';
 import { ApiError, api, getToken, setToken } from './api';
@@ -47,15 +48,6 @@ export interface RegisterInput {
 }
 
 const SessionContext = createContext<SessionState | null>(null);
-/** The signed-in member's own details, kept on their device so pages open without waiting for the API. */
-const USER_CACHE_KEY = 'enhakkore.session-user';
-/** A short fingerprint of the sign-in token (not the token itself), to match the saved details to it. */
-const tokenKey = (token: string | null) => {
-  if (!token) return '';
-  let h = 0;
-  for (let i = 0; i < token.length; i++) h = (h * 31 + token.charCodeAt(i)) | 0;
-  return `${token.length}:${h}`;
-};
 /** The member last signed in on this device, or null for none (a visitor's own searches are then left alone). */
 const lastMember = (): string | null => {
   try {

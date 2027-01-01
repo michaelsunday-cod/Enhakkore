@@ -81,6 +81,32 @@ test('an answer that arrives after sign-out is not saved for the next person', (
   }
 });
 
+test('a listing left open in an old tab is not saved or published once someone else is signed in', () => {
+  const { sameMember, tokenKey, USER_CACHE_KEY } = load('lib/sameMember.ts', {});
+  const kept = {};
+  global.window = { localStorage: { getItem: (k) => kept[k] ?? null } };
+  try {
+    assert.equal(sameMember('ana', 'token-a', 'token-a'), true, 'the same sign-in');
+    assert.equal(sameMember('ana', 'token-a', null), false, 'signed out');
+    assert.equal(sameMember('ana', 'token-a', 'token-b'), false, 'someone else, before their details are kept');
+    kept[USER_CACHE_KEY] = JSON.stringify({ user: { id: 'ana' }, key: tokenKey('token-a') });
+    assert.equal(sameMember('ana', 'token-a', 'token-b'), false, 'someone else, with the first member\'s details still there');
+    kept[USER_CACHE_KEY] = JSON.stringify({ user: { id: 'ben' }, key: tokenKey('token-b') });
+    assert.equal(sameMember('ana', 'token-a', 'token-b'), false, 'someone else');
+    kept[USER_CACHE_KEY] = JSON.stringify({ user: { id: 'ana' }, key: tokenKey('token-c') });
+    assert.equal(sameMember('ana', 'token-a', 'token-c'), true, 'the same member after a new password');
+  } finally { delete global.window; }
+
+  const host = src('components/host/HostBuilder.tsx');
+  const body = (from, to) => host.slice(host.indexOf(from), host.indexOf(to, host.indexOf(from)));
+  const persist = body('const persist = useCallback', 'const job =');
+  assert.match(persist, /if \(!stillTheirs\(\)\) return setSaved\('idle'\);/, 'nothing is sent to the other account');
+  for (const name of ['saveNow', 'publish']) assert.match(body(`async function ${name}() {`, 'try {').slice(0, 260), /if \(!stillTheirs\(\)\) return openAfresh\(\);/, name);
+  const writes = host.split('\n').filter((l) => l.includes('writeLocal(LOCAL_KEY, {'));
+  assert.equal(writes.length, 2);
+  for (const l of writes) assert.match(l, /if \((dirty\.current && )?stillTheirs\(\)\) writeLocal/, 'every copy on the device is checked');
+});
+
 test('every way a sign-in ends on the website clears them', () => {
   const session = src('lib/session.tsx');
   const between = (from, to) => session.slice(session.indexOf(from), session.indexOf(to, session.indexOf(from)));
