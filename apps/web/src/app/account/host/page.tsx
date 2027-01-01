@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { STATUS_LABELS } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { useApi } from '@/lib/useApi';
+import { pluralise } from '@/lib/format';
 
 interface Overview {
   organiser: { approvedSections: string[]; application: string | null };
@@ -85,7 +86,7 @@ export default function HostDashboard() {
             {data.gaming.map((g) => <li key={g.id}><Link href={g.href} className="flex justify-between gap-3 rounded-2xl border border-line bg-white p-3"><span className="min-w-0"><span className="block truncate font-semibold">{g.title}</span><span className="text-xs text-ink-muted">{g.kind} · {day(g.startsAt)}</span></span><span className="shrink-0 text-xs text-ink-muted">{g.count} {g.kind === 'Tournament' ? 'entries' : 'players'}</span></Link></li>)}
           </Section>
           <Section title="My communities & groups" count={data.groups.length} empty="You don’t manage a community, group or study group yet.">
-            {data.groups.map((g) => <li key={g.id}><Link href={`/experiences/communities/${g.slug}`} className="flex justify-between gap-3 rounded-2xl border border-line bg-white p-3"><span className="min-w-0"><span className="block truncate font-semibold">{g.name}</span><span className="text-xs text-ink-muted">{g.kind === 'STUDY_GROUP' ? 'Study group' : g.kind === 'GROUP' ? 'Group' : 'Community'} · {g.role.toLowerCase()}</span></span><span className="shrink-0 text-xs text-ink-muted">{g.members} members</span></Link></li>)}
+            {data.groups.map((g) => <li key={g.id}><Link href={`/experiences/communities/${g.slug}`} className="flex justify-between gap-3 rounded-2xl border border-line bg-white p-3"><span className="min-w-0"><span className="block truncate font-semibold">{g.name}</span><span className="text-xs text-ink-muted">{g.kind === 'STUDY_GROUP' ? 'Study group' : g.kind === 'GROUP' ? 'Group' : 'Community'} · {g.role.toLowerCase()}</span></span><span className="shrink-0 text-xs text-ink-muted">{pluralise(g.members, 'member')}</span></Link></li>)}
           </Section>
         </>
       )}

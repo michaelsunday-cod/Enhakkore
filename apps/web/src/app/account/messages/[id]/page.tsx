@@ -117,6 +117,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     `dm:${id}`,
     (item) => api.post<Message>(`/messages/${id}/messages`, { body: item.body, kind: item.kind, attachments: item.attachments, replyToId: item.replyToId ?? undefined, clientId: item.clientId }, { signal: AbortSignal.timeout(20000) }),
     (message) => merge({ ...message, mine: true }),
+    live,
   );
   const settle = outbox.settle;
 

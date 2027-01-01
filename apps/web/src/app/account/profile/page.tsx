@@ -140,7 +140,7 @@ export default function ProfilePage() {
             ))}
           </div>
           <div className="mt-2 flex gap-2">
-            <input value={custom} onChange={(event) => setCustom(event.target.value)} placeholder="Add your own (e.g. PUBG Mobile)" className="field" maxLength={40} />
+            <input value={custom} onChange={(event) => setCustom(event.target.value)} placeholder="Add your own (e.g. PUBG Mobile)" aria-label="Add your own" className="field" maxLength={40} />
             <button type="button" onClick={() => { if (custom.trim()) { toggle(custom.trim()); setCustom(''); } }} className="chip">Add</button>
           </div>
         </div>

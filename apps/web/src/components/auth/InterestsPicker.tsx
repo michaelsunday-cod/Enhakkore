@@ -89,7 +89,7 @@ export function InterestsPicker() {
   const sheetAll = sheet ? sheet.items.every((i) => chosen.includes(i)) : false;
 
   return (
-    <div className={`${WELCOME_BG} bleed-x min-h-[100svh] text-white`}>
+    <main id="main" className={`${WELCOME_BG} bleed-x min-h-[100svh] text-white`}>
       <div className="mx-auto w-full max-w-xl px-4 pb-32 pt-[calc(0.5rem+env(safe-area-inset-top))]">
         <div className="grid grid-cols-[2.75rem_1fr_2.75rem] items-center">
           <button type="button" aria-label="Back" onClick={() => router.push(`/welcome${next ? `?next=${encodeURIComponent(next)}` : ''}`)} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-white/85 hover:bg-white/10">
@@ -123,7 +123,7 @@ export function InterestsPicker() {
                   ) : (
                     <span aria-hidden className="absolute inset-0 flex items-center justify-center pb-6 text-3xl opacity-90">{lineIcon(m.icon)}</span>
                   )}
-                  <span className="absolute inset-x-2 bottom-2 text-[0.78rem] font-bold leading-tight">{m.label}</span>
+                  <span className="absolute inset-x-2 bottom-2 text-[0.78rem] [overflow-wrap:anywhere] font-bold leading-tight">{m.label}</span>
                   {count > 0 && <span className="absolute right-1.5 top-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-[0.7rem] font-extrabold text-[#141414]">{count}</span>}
                 </button>
               </li>
@@ -182,6 +182,6 @@ export function InterestsPicker() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

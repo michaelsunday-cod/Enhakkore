@@ -65,7 +65,10 @@ function isNetwork(error: unknown) {
   return !(error instanceof ApiError) || error.status === 0 || error.status >= 500 || error.status === 429;
 }
 
-export function useOutbox<T extends Sent>(key: string | null, post: (item: Outgoing) => Promise<T>, onSent: (result: T, item: Outgoing) => void) {
+/** How long to wait before sending again by itself after the connection dropped. */
+const RETRY_MS = [10_000, 30_000, 60_000];
+
+export function useOutbox<T extends Sent>(key: string | null, post: (item: Outgoing) => Promise<T>, onSent: (result: T, item: Outgoing) => void, live = false) {
   const [items, setItems] = useState<Outgoing[]>([]);
   const list = useRef<Outgoing[]>([]);
   const running = useRef(false);
@@ -118,16 +121,33 @@ export function useOutbox<T extends Sent>(key: string | null, post: (item: Outgo
     if (saved.some((o) => o.status === 'sending')) void pump();
   }, [key, pump]);
 
-  // Back online: try the failed network sends again (same ids, so never twice).
+  // Try the failed network sends again (same ids, so never twice).
+  const again = useCallback(() => {
+    if (!list.current.some((o) => o.status === 'failed' && o.retryable)) return;
+    commit(list.current.map((o) => (o.status === 'failed' && o.retryable ? { ...o, status: 'sending', error: null } : o)));
+    void pump();
+  }, [commit, pump]);
+
+  // This device is back online.
   useEffect(() => {
-    const again = () => {
-      if (!list.current.some((o) => o.status === 'failed' && o.retryable)) return;
-      commit(list.current.map((o) => (o.status === 'failed' && o.retryable ? { ...o, status: 'sending', error: null } : o)));
-      void pump();
-    };
     window.addEventListener('online', again);
     return () => window.removeEventListener('online', again);
-  }, [commit, pump]);
+  }, [again]);
+
+  // The chat's live connection is back: it was the server that was away, so this device never went offline.
+  useEffect(() => {
+    if (live) again();
+  }, [live, again]);
+
+  // Neither signal came (the live channel may be blocked): look again now and then, less often each time.
+  const stuck = items.some((o) => o.status === 'failed' && o.retryable);
+  const tries = useRef(0);
+  useEffect(() => {
+    if (!items.length) tries.current = 0;
+    if (!stuck) return;
+    const timer = window.setTimeout(() => { tries.current += 1; again(); }, RETRY_MS[Math.min(tries.current, RETRY_MS.length - 1)]);
+    return () => window.clearTimeout(timer);
+  }, [items, stuck, again]);
 
   const enqueue = useCallback((item: Omit<Outgoing, 'clientId' | 'createdAt' | 'status'>) => {
     const out: Outgoing = { ...item, clientId: newClientId(), createdAt: new Date().toISOString(), status: 'sending' };

@@ -18,6 +18,7 @@ export default async function ExplorePage() {
   return (
     <PublicShell app footer={false}>
       <div className="min-h-[80svh] bg-[#f7f4ee]">
+        <h1 className="sr-only">Explore</h1>
         <Suspense fallback={null}><ExploreApp heroImage={settings.pages?.exploreHeroImage} /></Suspense>
       </div>
     </PublicShell>

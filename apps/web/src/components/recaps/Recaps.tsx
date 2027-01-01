@@ -226,7 +226,7 @@ function Comments({ recapId, via, activitySlug, onCount }: { recapId: string; vi
       setText('');
       // Held for a moderator: not shown in the list until it is approved.
       if (heldForReview(c)) return;
-      setList((cur) => { const n = [...(cur ?? []), c]; onCount(n.length); return n; });
+      setList((cur) => { const n = [...(cur ?? []).filter((x) => x.id !== c.id), c]; onCount(n.length); return n; });
     } catch (e) { setError(e instanceof ApiError ? e.message : 'Not sent. Try again.'); } finally { setBusy(false); }
   };
   const remove = async (id: string) => {
@@ -235,7 +235,7 @@ function Comments({ recapId, via, activitySlug, onCount }: { recapId: string; vi
   return (
     <div className="mt-2 border-t border-[#f7f4ee] pt-2" data-testid="recap-comments">
       {list === null ? <p className="text-[0.78rem] text-[#5d6474]">Loading…</p> : list.map((c) => (
-        <p key={c.id} className="py-1 text-[0.84rem] text-[#232838]">
+        <p key={c.id} className="py-1 text-[0.84rem] text-[#232838] [overflow-wrap:anywhere]">
           <strong className="text-[#111521]">{c.author.username ? c.author.username : c.author.name}</strong> {c.body}
           {c.canDelete && <button type="button" onClick={() => void remove(c.id)} className="ml-2 text-[0.7rem] text-danger underline">remove</button>}
           {c.canReport && <button type="button" onClick={() => setReporting(c.id)} className="ml-2 text-[0.7rem] text-[#5d6474] underline" data-testid="recap-comment-report">report</button>}

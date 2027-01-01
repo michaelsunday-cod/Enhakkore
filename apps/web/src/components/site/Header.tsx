@@ -158,8 +158,8 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
         )}
       >
         {/* Phones and tablets */}
-        <div className="shell grid h-14 grid-cols-[auto_1fr_auto] items-center md:h-16 lg:hidden">
-          <div className="-ml-2 flex items-center">
+        <div className="shell max-md:!px-[20px] grid h-14 grid-cols-[auto_1fr_auto] items-center md:h-16 lg:hidden">
+          <div className="-ml-[8px] flex items-center">
             <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className={BAR_ICON}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                 <path d="M4 7h16M4 12h16M4 17h16" />
@@ -174,21 +174,21 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
               // eslint-disable-next-line @next/next/no-img-element
               <img src={emblem} alt="" width={52} height={35} className="h-9 w-auto max-w-full object-contain" />
             ) : (
-              <span className="whitespace-nowrap text-[clamp(0.75rem,calc(11.2vw-1.5rem),1.125rem)] font-bold tracking-[-0.02em] text-white/90">{wordmark}</span>
+              <span className="whitespace-nowrap text-[clamp(12px,calc(11.2vw-24px),18px)] font-bold tracking-[-0.02em] text-white/90">{wordmark}</span>
             )}
           </Link>
-          <div className="-mr-2 flex items-center justify-end">
+          <div className="-mr-[8px] flex items-center justify-end">
             <NiaButton className={BAR_ICON} />
             <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className={`relative ${BAR_ICON}`}>
               {BELL}
-              {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#b42318] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
+              {unread > 0 && <span className="absolute right-[6px] top-[6px] min-w-[17.6px] rounded-full bg-[#b42318] px-[4px] text-center text-[10px] font-bold leading-[17.6px]">{unread > 9 ? '9+' : unread}</span>}
             </Link>
             <Link href="/discovery" aria-label="Discover" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx(BAR_ICON, isActive('/discovery') && 'text-clay-400')}>
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
             </Link>
             <Link href={status === 'authenticated' ? accountHref : '/signin?next=/account'} aria-label={status === 'authenticated' ? 'Account Centre' : 'Sign in'} className={BAR_ICON}>
               {status === 'authenticated' && user ? (
-                <span className="rounded-full ring-2 ring-clay-400"><Avatar name={user.name} src={user.avatarUrl} size="xs" /></span>
+                <span className="flex rounded-full ring-2 ring-clay-400"><Avatar name={user.name} src={user.avatarUrl} size="xs" className="!h-[28px] !w-[28px] !text-[10px]" /></span>
               ) : (
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
               )}

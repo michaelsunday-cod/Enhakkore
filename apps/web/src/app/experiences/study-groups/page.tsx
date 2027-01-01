@@ -10,6 +10,7 @@ import { RecommendedCommunities } from '@/components/public/RecommendedCommuniti
 import { apiGet, query } from '@/lib/api';
 import { pick } from '@/lib/public';
 import { getSite } from '@/lib/site';
+import { pluralise } from '@/lib/format';
 
 export const metadata: Metadata = { title: 'Study groups', description: 'Find or start a study group — medicine, programming, languages, maths and more.' };
 export const revalidate = 30;
@@ -91,7 +92,7 @@ export default async function StudyGroupsPage({ searchParams }: { searchParams: 
                         <span className="mt-1 block text-lg font-bold text-ink">{hit.name}</span>
                         <span className="block text-sm text-ink-muted">{[hit.subject, hit.topic, hit.course, hit.institution].filter(Boolean).join(' · ')}</span>
                         {hit.summary && <span className="mt-1 block text-sm text-ink-soft">{hit.summary}</span>}
-                        <span className="mt-2 block text-xs text-ink-muted">{hit.memberCount} members · {hit.mode === 'ONLINE' ? 'Online' : hit.mode === 'BOTH' ? 'Online & in person' : 'In person'}{hit.matchedIn.length ? ` · matched in ${hit.matchedIn.slice(0, 3).join(', ')}` : ''}</span>
+                        <span className="mt-2 block text-xs text-ink-muted">{pluralise(hit.memberCount, 'member')} · {hit.mode === 'ONLINE' ? 'Online' : hit.mode === 'BOTH' ? 'Online & in person' : 'In person'}{hit.matchedIn.length ? ` · matched in ${hit.matchedIn.slice(0, 3).join(', ')}` : ''}</span>
                       </Link>
                     </li>
                   ))}

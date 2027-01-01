@@ -84,3 +84,15 @@ test('Explore: no Discover/Upcoming/Recaps or All/Voting rows on the page; they 
   assert.match(page, /data-testid="explore-active-filters"/);
   assert.match(page, /data-testid="explore-recent"/);
 });
+
+test('small repairs from the release review stay in place', () => {
+  const outbox = read('lib/useOutbox.ts');
+  assert.match(outbox, /if \(live\) again\(\)/, 'waiting messages go again when the live connection is back');
+  assert.match(outbox, /setTimeout\(\(\) => \{ tries\.current \+= 1; again\(\); \}/, 'and by themselves, less often each time');
+  for (const page of ['chats', 'messages', 'groups']) assert.match(read(`app/account/${page}/[id]/page.tsx`), /useOutbox<[\s\S]*?\n    live,\n  \);/, `${page} tells the outbox when it is live`);
+  const vote = read('components/voting/MemberVote.tsx');
+  assert.match(vote, /lost && chosen\.length && chosen\.every/, 'a vote that was saved is never reported as not sent');
+  assert.match(vote, /\{open && changing && <button/, 'nothing to keep once voting has closed');
+  assert.match(read('components/recaps/Recaps.tsx'), /<p key=\{c\.id\} className="[^"]*\[overflow-wrap:anywhere\]/, 'a long word wraps');
+  for (const f of ['components/xp/LegacyCommunity.tsx', 'components/gaming/Social.tsx', 'app/experiences/study-groups/page.tsx', 'app/account/gaming/page.tsx', 'app/account/host/page.tsx', 'app/admin/gaming/page.tsx']) assert.match(read(f), /pluralise\([\w.]+, 'member'\)/, `${f}: one member, two members`);
+});

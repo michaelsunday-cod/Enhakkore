@@ -39,7 +39,7 @@ export function AppHero({
         <h1 className="text-[clamp(1.35rem,5.2vw,2.6rem)] font-bold leading-tight tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 text-[0.8125rem] text-white/70 md:text-base">{subtitle}</p>}
         {search && (
-          <form action={search.action} role="search" className="mx-auto mt-4 flex h-11 max-w-2xl items-center gap-2 rounded-full bg-white pl-4 pr-1 text-ink md:mx-0 md:h-12">
+          <form action={search.action} role="search" className="mx-auto mt-4 flex h-11 max-w-2xl items-center gap-2 rounded-full bg-white pl-4 pr-1 text-ink has-[input:focus-visible]:!outline-white md:mx-0 md:h-12">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-ink-muted" aria-hidden>
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />

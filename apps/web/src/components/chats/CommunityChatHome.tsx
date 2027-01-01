@@ -219,7 +219,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
                 </details>
               </li>
             ))}
-            {!d.activities.length && !d.announcements.length && <p className="py-8 text-center text-sm text-[#5d6474]">No announcements yet. Admins’ news and upcoming activities will show here.</p>}
+            {!d.activities.length && !d.announcements.length && <li className="py-8 text-center text-sm text-[#5d6474]">No announcements yet. Admins’ news and upcoming activities will show here.</li>}
           </ul>
         )}
         {tab === 'groups' && showGroups && (

@@ -50,8 +50,10 @@ export function NearbyFinder() {
             <div className="mt-5"><DarkEmpty title="Sign in to find players near you" action={<Link href="/signin?next=/experiences/gaming/nearby" className={GOLD_BTN}>Sign in</Link>} /></div>
           ) : (
             <>
-              <div className="mt-4 flex flex-wrap gap-2" role="tablist">
+              <div className="mt-4 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2" role="tablist" aria-label="Nearby">
                 {(['players', 'guilds', 'sessions', 'events'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`inline-flex h-10 items-center rounded-full px-4 text-sm font-bold ${tab === t ? 'bg-zone-cyan text-zone-bg' : 'bg-white/10'}`}>{{ players: 'Players', guilds: 'Guilds', sessions: 'Gaming Sessions', events: 'Events' }[t]}</button>)}
+                </div>
                 <Select value={game} onChange={(e) => setGame(e.target.value)} aria-label="Game" className={`${FIELD} w-auto`}><option value="">All games</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</Select>
               </div>
               {msg && <p role="status" className="mt-3 text-sm text-zone-cyan">{msg}</p>}

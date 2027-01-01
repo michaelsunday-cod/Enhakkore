@@ -72,7 +72,7 @@ export function DashboardShell({
 
   // On a phone the bar already carries the page's name, so it is not repeated below; a long one is still written out in full.
   const namedInBar = !!title && title.length <= 26 && pathname !== '/account';
-  const BarName = namedInBar ? 'h1' : 'p';
+  const BarName = namedInBar || pathname === '/account' ? 'h1' : 'p';
 
   return (
     <div className="min-h-screen bg-sand/40">

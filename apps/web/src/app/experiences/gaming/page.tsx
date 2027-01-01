@@ -135,7 +135,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
         </section>
 
         {/* Communities first; tournaments and leaderboards open when the communities are big enough. */}
-        <nav aria-label="Gaming Hub" className="shell -mt-2 pb-4">
+        <nav aria-label="Gaming Hub" className="shell relative -mt-2 pb-4">
           <ul className="grid grid-cols-3 gap-2.5">
             <li>
               <Link href="/experiences/gaming/communities" className="flex h-full min-h-[6.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br from-[#e3c891]/35 to-zone-panel p-3 transition hover:-translate-y-0.5 hover:border-zone-cyan/60">

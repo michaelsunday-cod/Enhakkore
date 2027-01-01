@@ -141,10 +141,10 @@ export default function NotificationsPage() {
               {items === null ? <li className="p-4 text-sm text-ink-muted">Loading…</li> : items.length === 0 ? (
                 <li className="p-2"><EmptyState className="border-0 bg-transparent py-10" title={tab === 'archived' ? 'Nothing archived' : 'You are all caught up'} description="Messages, requests, invitations and updates appear here." /></li>
               ) : items.map((note) => (
-                <li key={note.id} className={`flex gap-3 px-4 py-3 ${note.read ? '' : 'bg-[#fbf6ec]'}`}>
+                <li key={note.id} className={`flex flex-wrap justify-end gap-3 px-4 py-3 ${note.read ? '' : 'bg-[#fbf6ec]'}`}>
                   <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#07090f] text-base" aria-hidden>{ICON[note.category] ?? '🔔'}</span>
-                  <button type="button" onClick={() => open(note)} className="min-w-0 flex-1 text-left">
-                    <span className="flex items-start justify-between gap-2">
+                  <button type="button" onClick={() => open(note)} className="min-w-[8rem] flex-1 text-left">
+                    <span className="flex flex-wrap items-start justify-between gap-x-2">
                       <span className={`text-[0.9375rem] ${note.read ? 'text-ink' : 'font-bold text-ink'}`}>{note.title}</span>
                       <span className="shrink-0 text-xs text-ink-muted">{ago(note.createdAt)}</span>
                     </span>

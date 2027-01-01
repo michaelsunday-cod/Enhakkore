@@ -10,6 +10,7 @@ import { ApiError, api } from '@/lib/api';
 import { useQueryParam } from '@/lib/useApi';
 import { MyGamingCards, MyGuilds, MyMatches } from '@/components/gaming/HubClient';
 import { Select } from '@/components/ui/Select';
+import { pluralise } from '@/lib/format';
 
 interface Registered { slug: string; title: string; game: string | null; startsAt: string | null; status: string; phase: 'UPCOMING' | 'CURRENT' | 'COMPLETED'; reference: string; teamName: string | null; nextMatch: { round: number; stage: string } | null; played: number; won: number; result: string | null }
 interface Created { slug: string; title: string; game: string | null; startsAt: string | null; status: string; phase: string; entries: number; slots: number | null; checked: boolean; registrationRestricted: boolean }
@@ -62,7 +63,7 @@ export default function GamingHubPage() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-zone-cyan">Gaming Hub</p>
-              <h1 className="zone-glow mt-1 text-2xl font-bold">Compete. Connect. Play.</h1>
+              <h2 className="zone-glow mt-1 text-2xl font-bold">Compete. Connect. Play.</h2>
             </div>
             <Link href="/experiences/gaming" className="inline-flex min-h-10 items-center rounded-full border border-white/25 px-3 text-xs font-semibold hover:bg-white/10">Public Gaming Hub →</Link>
           </div>
@@ -350,7 +351,7 @@ function SquadsAndGuilds() {
             <Link href={`/experiences/gaming/groups/${g.slug}`} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-3">
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{g.name}</span>
-                <span className="block truncate text-xs text-ink-muted">{g.kind === 'GUILD' ? 'Guild' : g.kind === 'SQUAD' ? 'Squad' : 'Team'}{g.guild ? ` in ${g.guild.name}` : ''} · {g.members} members{g.kind === 'GUILD' ? ` · ${g.squads} squads` : ''}{g.game ? ` · ${g.game}` : ''}</span>
+                <span className="block truncate text-xs text-ink-muted">{g.kind === 'GUILD' ? 'Guild' : g.kind === 'SQUAD' ? 'Squad' : 'Team'}{g.guild ? ` in ${g.guild.name}` : ''} · {pluralise(g.members, 'member')}{g.kind === 'GUILD' ? ` · ${g.squads} squads` : ''}{g.game ? ` · ${g.game}` : ''}</span>
               </span>
               <span className="shrink-0 text-xs font-bold text-acacia-700">{g.status === 'INVITED' ? 'Invitation' : g.status === 'PENDING' ? 'Requested' : g.role === 'OWNER' ? 'Owner' : g.role === 'CAPTAIN' ? 'Captain' : 'Member'}</span>
             </Link>

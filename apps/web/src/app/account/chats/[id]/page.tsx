@@ -124,6 +124,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       }
     },
     (message) => { if (message.id) merge(message); },
+    live,
   );
   const settle = outbox.settle;
   useEffect(() => { settle(messages.map((m) => m.clientId)); }, [messages, settle]);

@@ -666,7 +666,7 @@ export function HostBuilder() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[640px] px-4 pb-48 pt-4">
+      <div className="mx-auto max-w-[640px] px-4 pb-48 pt-4">
         {/* Cover */}
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickCover(e.target.files?.[0]); e.target.value = ''; }} data-testid="host-cover-input" />
         {f.coverImage ? (
@@ -736,7 +736,7 @@ export function HostBuilder() {
           {(added.has('options') || f.chatEnabled || f.verification !== 'NONE') && !isTrip && <Row icon="⚙︎" title={[f.chatEnabled ? 'Group chat on' : 'No group chat', f.verification !== 'NONE' ? `${f.verification === 'QR' ? 'QR' : 'Name'} check-in` : ''].filter(Boolean).join(' · ')} sub={f.attendeesVisible ? 'Guest list visible' : 'Guest list hidden'} onClick={() => setSheet('options')} />}
           {(f.videoUrl || added.has('media')) && <Row icon="🎬" title={f.videoUrl ? 'Video added' : ''} empty="Add photos & video" sub={`${f.gallery.length} extra photos`} onClick={() => setSheet('media')} />}
         </ul>
-      </main>
+      </div>
 
       {/* + Add */}
       {!sheet && !preview && (
@@ -903,7 +903,7 @@ export function HostBuilder() {
 /* ============================== Pieces ============================== */
 
 function Page({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-[100dvh] bg-white">{children}</div>;
+  return <main id="main" className="min-h-[100dvh] bg-white">{children}</main>;
 }
 
 const TIMES = ['06:00', '07:00', '09:00', '12:00', '15:00', '17:00', '18:00', '19:00', '20:00', '21:00'];

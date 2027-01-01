@@ -94,6 +94,7 @@ export default function TripGroupPage() {
     `group:${params.id}`,
     (item) => api.post<MessageDto>(`/conversations/${params.id}/messages`, { body: item.body, kind: item.kind, attachments: item.attachments, clientId: item.clientId }, { signal: AbortSignal.timeout(20000) }),
     (message) => setMessages((current) => (current.some((m) => m.id === message.id) ? current : [...current, message])),
+    live,
   );
 
   const loadMessages = useCallback(async () => {

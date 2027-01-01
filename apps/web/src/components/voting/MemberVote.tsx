@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { VoteKind } from '@enhakkore/shared';
 import { Finish } from '@/components/ui/Finish';
 import { Sheet } from '@/components/ui/canvas';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 import { useSession } from '@/lib/session';
 import { forgetChoices, keepChoices, keptChoices } from '@/lib/voteChoices';
@@ -87,16 +87,19 @@ export function MemberVote({ slug, initial }: { slug: string; initial: CampaignD
   const signIn = (join?: boolean) => { keepChoices(slug, pick); window.location.href = `${join ? '/join' : '/signin'}?next=${encodeURIComponent(`/voting/${slug}`)}`; };
   const send = async () => {
     setBusy(true); setError('');
+    const done = () => { forgetChoices(slug); setSent(true); setChanging(false); setWaiting(false); setAt(0); };
     try {
       const r = await api.put<{ choices: string[] }>(`/voting/${slug}/ballot`, { choices: chosen });
-      forgetChoices(slug);
       const next = { ...data, viewer: { ...(data.viewer ?? { eligible: true, problem: null, remaining: null }), votedFor: r.choices, votesCast: r.choices.length } as CampaignData['viewer'] };
       setData(next); writeCache(cacheKey, next);
-      setSent(true); setChanging(false); setWaiting(false); setAt(0);
+      done();
       void load().catch(() => undefined);
     } catch (e) {
-      setError(failure(e, 'Your vote was not sent. Your choices are still here. Check your connection and try again.'));
-      void load().catch(() => undefined);
+      const now = await load().catch(() => null);
+      // Only the answer was lost on the way back: the vote itself is saved.
+      const lost = !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+      if (lost && chosen.length && chosen.every((id) => now?.viewer?.votedFor.includes(id))) done();
+      else setError(failure(e, 'Your vote was not sent. Your choices are still here. Check your connection and try again.'));
     } finally { setBusy(false); }
   };
 
@@ -163,7 +166,7 @@ export function MemberVote({ slug, initial }: { slug: string; initial: CampaignD
           )}
           {choosing && waiting && <Note role="status" data-testid="vote-waiting">Not sent yet. Check your {many ? 'choices' : 'choice'}, then press {many ? w.send : 'Vote'}.</Note>}
           {error && <Note tone="bad" role="alert" data-testid="vote-error">{error}</Note>}
-          {changing && <button type="button" onClick={() => { setChanging(false); setWaiting(false); setError(''); forgetChoices(slug); }} className="min-h-11 justify-self-start text-[0.9rem] font-semibold underline">Keep my vote as it is</button>}
+          {open && changing && <button type="button" onClick={() => { setChanging(false); setWaiting(false); setError(''); forgetChoices(slug); }} className="min-h-11 justify-self-start text-[0.9rem] font-semibold underline">Keep my vote as it is</button>}
 
           {open && voted && !changing && (
             <section data-testid="vote-mine">

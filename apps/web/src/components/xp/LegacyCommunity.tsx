@@ -13,6 +13,7 @@ import { SmartImage } from '@/components/public/SmartImage';
 import { GroupChatLink, ShareButton, TrackView } from '@/components/public/Track';
 import { apiGet } from '@/lib/api';
 import type { Listing } from '@/lib/public';
+import { pluralise } from '@/lib/format';
 
 
 interface Data {
@@ -45,7 +46,7 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
           </div>
           <h1 className="display-lg mt-2">{c.name}</h1>
           {c.summary && <p className="mt-3 max-w-2xl text-white/80">{c.summary}</p>}
-          <p className="mt-3 text-sm text-white/70">{[c.category?.name, [c.city?.name, c.country?.name].filter(Boolean).join(', '), `${c.memberCount} members`].filter(Boolean).join(' · ')}</p>
+          <p className="mt-3 text-sm text-white/70">{[c.category?.name, [c.city?.name, c.country?.name].filter(Boolean).join(', '), pluralise(c.memberCount, 'member')].filter(Boolean).join(' · ')}</p>
         </div>
       </section>
       <section className="shell grid gap-10 py-10 lg:grid-cols-[1.45fr_1fr]">

@@ -8,6 +8,7 @@ import { AdminShell, Panel } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
 import { useApi, useQueryParam } from '@/lib/useApi';
 import { GamesAdmin, GuildApplicationsAdmin, MatchesAdmin, RankingAdmin, VerifiedGuildsAdmin } from '@/components/admin/GamingHubAdmin';
+import { pluralise } from '@/lib/format';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -299,7 +300,7 @@ function Groups() {
       <ul className="grid gap-2 text-sm">
         {!data ? <li className="text-ink-muted">Loading…</li> : data.items.length === 0 ? <li className="text-ink-muted">None yet.</li> : data.items.map((g) => (
           <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
-            <span><Link href={`/experiences/gaming/groups/${g.slug}`} target="_blank" className="font-semibold underline">{g.name}</Link><span className="block text-xs text-ink-muted">{g.kind.toLowerCase()}{g.guild ? ` in ${g.guild}` : ''} · {g.members} members{g.kind === 'GUILD' ? ` · ${g.squads} squads` : ''} · owner {g.owner?.username ? `@${g.owner.username}` : g.owner?.name}</span></span>
+            <span><Link href={`/experiences/gaming/groups/${g.slug}`} target="_blank" className="font-semibold underline">{g.name}</Link><span className="block text-xs text-ink-muted">{g.kind.toLowerCase()}{g.guild ? ` in ${g.guild}` : ''} · {pluralise(g.members, 'member')}{g.kind === 'GUILD' ? ` · ${g.squads} squads` : ''} · owner {g.owner?.username ? `@${g.owner.username}` : g.owner?.name}</span></span>
             <span className="flex gap-2"><span className="text-xs font-bold">{g.status.toLowerCase()}</span>{g.status === 'ACTIVE' ? <button type="button" onClick={() => set(g.id, 'SUSPENDED')} className="text-xs text-danger underline">Suspend</button> : <button type="button" onClick={() => set(g.id, 'ACTIVE')} className="text-xs underline">Restore</button>}</span>
           </li>
         ))}

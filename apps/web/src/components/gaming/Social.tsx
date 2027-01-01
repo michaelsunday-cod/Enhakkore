@@ -9,6 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { Select } from '@/components/ui/Select';
+import { pluralise } from '@/lib/format';
 
 function SignInPrompt({ next, text }: { next: string; text: string }) {
   return (
@@ -174,7 +175,7 @@ export function GroupsBrowser() {
             <li key={g.slug}><Link href={`/experiences/gaming/groups/${g.slug}`} className="card-lift block h-full rounded-2xl border border-line bg-white p-4">
               <span className="text-xs font-bold uppercase tracking-wider text-clay-700">{KIND[g.kind]}{g.guild ? ` · ${g.guild.name}` : ''}</span>
               <span className="mt-1 block text-lg font-bold">{g.name}</span>
-              <span className="block text-sm text-ink-muted">{g.members} members{g.kind === 'GUILD' ? ` · ${g.squads} squads` : ''}{g.game ? ` · ${g.game}` : ''}{g.privacy === 'INVITE' ? ' · invitation only' : ''}</span>
+              <span className="block text-sm text-ink-muted">{pluralise(g.members, 'member')}{g.kind === 'GUILD' ? ` · ${g.squads} squads` : ''}{g.game ? ` · ${g.game}` : ''}{g.privacy === 'INVITE' ? ' · invitation only' : ''}</span>
             </Link></li>
           ))}
         </ul>

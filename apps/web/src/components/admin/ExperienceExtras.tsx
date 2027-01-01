@@ -6,6 +6,7 @@ import { ENTRY_STATUSES, SESSION_STATUSES, formatInZone, utcToLocalInput } from 
 import { ApiError, api } from '@/lib/api';
 import { Panel, StatusPill, btn } from './AdminShell';
 import { Select } from '@/components/ui/Select';
+import { pluralise } from '@/lib/format';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -140,7 +141,7 @@ export function CommunityPanel({ communityId }: { communityId: string }) {
     void load();
   }, [load]);
   return (
-    <Panel title={`Members & announcements${data ? ` (${data.members.filter((m) => !m.status || m.status === 'ACTIVE').length} members${data.members.some((m) => m.status === 'PENDING') ? `, ${data.members.filter((m) => m.status === 'PENDING').length} waiting` : ''})` : ''}`}>
+    <Panel title={`Members & announcements${data ? ` (${pluralise(data.members.filter((m) => !m.status || m.status === 'ACTIVE').length, 'member')}${data.members.some((m) => m.status === 'PENDING') ? `, ${data.members.filter((m) => m.status === 'PENDING').length} waiting` : ''})` : ''}`}>
       <form
         className="grid gap-2"
         onSubmit={async (event) => {
