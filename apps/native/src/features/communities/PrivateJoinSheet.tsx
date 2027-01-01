@@ -23,14 +23,15 @@ export function PrivateJoinSheet({ visible, slug, name, initialInvite, onClose, 
     if (visible) setProblem(null);
   }, [visible]);
 
-  const submit = async () => {
-    const invite = mode === 'invite' ? inviteToken(value) : null;
+  // The keyboard hands over the box's own text: the state can still miss the last letters on a busy phone.
+  const submit = async (typed = value) => {
+    const invite = mode === 'invite' ? inviteToken(typed) : null;
     if (mode === 'invite' && !invite) return setProblem(tr('listing.private.badInvite'));
-    if (mode === 'password' && !value) return;
+    if (mode === 'password' && !typed) return;
     setBusy(true);
     setProblem(null);
     try {
-      const r = await joinPrivate(slug, invite ? { invite } : { password: value });
+      const r = await joinPrivate(slug, invite ? { invite } : { password: typed });
       setValue('');
       onJoined(r);
     } catch (error) {
@@ -70,7 +71,7 @@ export function PrivateJoinSheet({ visible, slug, name, initialInvite, onClose, 
         placeholder={tr(mode === 'password' ? 'listing.private.passwordPlaceholder' : 'listing.private.invitePlaceholder')}
         placeholderTextColor={t.colors.textFaint}
         accessibilityLabel={tr(mode === 'password' ? 'listing.private.password' : 'listing.private.invite')}
-        onSubmitEditing={() => void submit()}
+        onSubmitEditing={(e) => void submit(e.nativeEvent.text)}
         style={{ minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4], color: t.colors.text, fontSize: 16 }}
       />
       {problem ? <Note tone="danger">{problem}</Note> : null}

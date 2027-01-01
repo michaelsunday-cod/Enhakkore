@@ -18,6 +18,8 @@ import type { TextFieldHandle } from '@/ui/TextField';
 /** The widest the card gets, on tablets and the web. */
 const CARD_MAX = 440;
 
+const codeDigits = (text: string) => text.replace(/\D/g, '').slice(0, 6);
+
 /**
  * Black in every theme, like the icon and the opening: the mark gathers, one line says what
  * Enhakkore is for, and a single card holds everything there is to do. The email form is there
@@ -37,12 +39,14 @@ export default function SignInScreen() {
   const heroIn = useRiseIn(1);
   const cardIn = useRiseIn(3);
 
-  const submit = async () => {
+  // `typed` is the box's own text, which the keyboard's Go hands over. On a busy phone the form's copy can
+  // still miss the last letters then, and a right password would be refused.
+  const submit = async (typed: { password?: string; code?: string } = {}) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await signIn(email.trim(), password, needsCode ? code.trim() : undefined);
+      await signIn(email.trim(), typed.password ?? password, needsCode ? (typed.code ?? code).trim() : undefined);
     } catch (e) {
       const outcome = signInFailure(e, needsCode);
       if (outcome.kind === 'needsCode') setNeedsCode(true);
@@ -113,7 +117,10 @@ export default function SignInScreen() {
               keyboardType="email-address"
               textContentType="username"
               returnKeyType="next"
-              onSubmitEditing={() => passwordRef.current?.focus()}
+              onSubmitEditing={(e) => {
+                setEmail(e.nativeEvent.text);
+                passwordRef.current?.focus();
+              }}
             />
             <TextField
               ref={passwordRef}
@@ -127,7 +134,7 @@ export default function SignInScreen() {
               autoComplete="current-password"
               textContentType="password"
               returnKeyType={needsCode ? 'next' : 'go'}
-              onSubmitEditing={needsCode ? undefined : submit}
+              onSubmitEditing={needsCode ? undefined : (e) => void submit({ password: e.nativeEvent.text })}
             />
             {needsCode ? (
               <View style={{ gap: theme.space[2] }}>
@@ -137,13 +144,13 @@ export default function SignInScreen() {
                   label={t('auth.code')}
                   testID="two-factor-code"
                   value={code}
-                  onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+                  onChangeText={(v) => setCode(codeDigits(v))}
                   keyboardType="number-pad"
                   autoComplete="one-time-code"
                   textContentType="oneTimeCode"
                   autoFocus
                   returnKeyType="go"
-                  onSubmitEditing={submit}
+                  onSubmitEditing={(e) => void submit({ code: codeDigits(e.nativeEvent.text) })}
                 />
               </View>
             ) : null}
@@ -152,7 +159,7 @@ export default function SignInScreen() {
                 {error}
               </Text>
             ) : null}
-            <Button label={t('auth.signIn')} onPress={submit} loading={busy} disabled={!email || !password || (needsCode && code.length !== 6)} />
+            <Button label={t('auth.signIn')} onPress={() => void submit()} loading={busy} disabled={!email || !password || (needsCode && code.length !== 6)} />
             <ProviderButtons providers={SIGN_IN_PROVIDERS} disabled={busy} onStart={startWith} />
             <Link href="/sign-up" asChild>
               <Button label={t('auth.signUp')} variant="secondary" />

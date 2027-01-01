@@ -34,4 +34,25 @@ describe('sign-in screen', () => {
     await fillAndSubmit();
     await waitFor(() => expect(screen.getByTestId('sign-in-error')).toHaveTextContent(/do not match/));
   });
+
+  // A busy phone can hand over the keyboard's Go before the last letters reach the form.
+  it('the keyboard\'s Go sends what is in the box, not what the form had caught up with', async () => {
+    mockSignIn.mockResolvedValueOnce(undefined);
+    await render(<SignInScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'member@exam');
+    await fireEvent(screen.getByLabelText('Email'), 'submitEditing', { nativeEvent: { text: 'member@example.com' } });
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'correct ho');
+    await fireEvent(screen.getByLabelText('Password'), 'submitEditing', { nativeEvent: { text: 'correct horse' } });
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith('member@example.com', 'correct horse', undefined));
+  });
+
+  it('the same holds for the code', async () => {
+    mockSignIn.mockRejectedValueOnce(new ApiError(401, 'two_factor_required', 'Enter the code')).mockResolvedValueOnce(undefined);
+    await render(<SignInScreen />);
+    await fillAndSubmit();
+    await waitFor(() => expect(screen.getByTestId('two-factor-code')).toBeTruthy());
+    await fireEvent.changeText(screen.getByTestId('two-factor-code'), '1234');
+    await fireEvent(screen.getByTestId('two-factor-code'), 'submitEditing', { nativeEvent: { text: '123456' } });
+    await waitFor(() => expect(mockSignIn).toHaveBeenLastCalledWith('member@example.com', 'correct horse', '123456'));
+  });
 });

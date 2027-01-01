@@ -51,6 +51,8 @@ export function useStepUp() {
   return { withStepUp, sheet: <StepUpSheet pending={pending} onDone={finish} /> };
 }
 
+const codeDigits = (text: string) => text.replace(/\D/g, '').slice(0, 6);
+
 export function StepUpSheet({ pending, onDone }: { pending: StepUpPrompt | null; onDone: (answer: StepUpAnswer | null) => void }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
@@ -61,7 +63,8 @@ export function StepUpSheet({ pending, onDone }: { pending: StepUpPrompt | null;
   useEffect(() => {
     if (pending && !pending.needsCode) setPassword('');
   }, [pending]);
-  const ready = password.length > 0 && (!needsCode || /^\d{6}$/.test(code));
+  const complete = (p: string, c: string) => p.length > 0 && (!needsCode || /^\d{6}$/.test(c));
+  const ready = complete(password, code);
 
   const close = (answer: StepUpAnswer | null) => {
     setCode('');
@@ -69,9 +72,11 @@ export function StepUpSheet({ pending, onDone }: { pending: StepUpPrompt | null;
     if (!answer) setPassword('');
     onDone(answer);
   };
-  const submit = () => {
-    if (!ready) return;
-    close(needsCode ? { password, code } : { password });
+  // `typed` is the box's own text from the keyboard: the state can still miss the last letters on a busy phone.
+  const submit = (typed: { password?: string; code?: string } = {}) => {
+    const answer = { password, code, ...typed };
+    if (!complete(answer.password, answer.code)) return;
+    close(needsCode ? answer : { password: answer.password });
   };
 
   return (
@@ -87,7 +92,7 @@ export function StepUpSheet({ pending, onDone }: { pending: StepUpPrompt | null;
             <Button label={tr('common.cancel')} variant="dangerText" onPress={() => close(null)} testID="step-up-cancel" />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label={tr('settings.stepUp.confirm')} onPress={submit} disabled={!ready} testID="step-up-confirm" />
+            <Button label={tr('settings.stepUp.confirm')} onPress={() => submit()} disabled={!ready} testID="step-up-confirm" />
           </View>
         </View>
       }
@@ -106,19 +111,19 @@ export function StepUpSheet({ pending, onDone }: { pending: StepUpPrompt | null;
           autoCapitalize="none"
           autoComplete="current-password"
           textContentType="password"
-          onSubmitEditing={submit}
+          onSubmitEditing={(e) => submit({ password: e.nativeEvent.text })}
           testID="step-up-password"
         />
         {needsCode ? (
           <TextField
             label={tr('settings.stepUp.code')}
             value={code}
-            onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+            onChangeText={(v) => setCode(codeDigits(v))}
             keyboardType="number-pad"
             autoComplete="one-time-code"
             textContentType="oneTimeCode"
             maxLength={6}
-            onSubmitEditing={submit}
+            onSubmitEditing={(e) => submit({ code: codeDigits(e.nativeEvent.text) })}
             testID="step-up-code"
           />
         ) : null}

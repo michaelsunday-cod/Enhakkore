@@ -326,7 +326,7 @@ function PasswordModal({ visible, busy, error, onClose, onSubmit }: { visible: b
             placeholder={tr('studyGroups.password')}
             placeholderTextColor={t.colors.textFaint}
             accessibilityLabel={tr('studyGroups.password')}
-            onSubmitEditing={() => pw && onSubmit(pw)}
+            onSubmitEditing={(e) => e.nativeEvent.text && onSubmit(e.nativeEvent.text)}
             style={{ borderWidth: 1, borderColor: t.colors.border, borderRadius: 12, padding: t.space[3], color: t.colors.text, backgroundColor: t.colors.background }}
           />
           {error ? <Text tone="danger">{error}</Text> : null}
