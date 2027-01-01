@@ -154,7 +154,7 @@ describe('hosting builder in the app', () => {
   test('small date and time helpers', () => {
     expect(addMinutes('23:30', 90)).toBe('01:00');
     expect(addMinutes('09:00', 120)).toBe('11:00');
-    const days = nextDays(3, new Date(2026, 11, 31));
+    const days = nextDays(3, new Date('2026-12-31T09:00:00Z'));
     expect(days).toEqual(['2026-12-31', '2027-01-01', '2027-01-02']);
   });
 

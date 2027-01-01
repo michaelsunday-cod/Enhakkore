@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { formatWhen } from '@/features/explore/data';
 import { dateRange, passWhen } from '@/features/bookings/data';
 import { localIso as hostIso } from '@/features/account/hosting';
+import { nextDays } from '@/features/host/form';
 import { longWhen, shortWhen } from '@/features/gaming/data';
 import { localIso as gameIso } from '@/features/gaming/logic';
 import { planDays, sessionTimes, sessionWhen } from '@/features/studyGroups/data';
@@ -33,6 +34,13 @@ test('a time a host types is the time everybody sees', () => {
   expect(startsAt).toBe('2026-12-20T15:30:00.000Z');
   for (const iso of [hostIso('2026-12-20', '18:30')!, gameIso('2026-12-20', '18:30'), startsAt]) expect(formatWhen(iso)).toMatch(/20 Dec.*18:30/);
   expect(planDays(new Date(LATE), 2).map((d) => d.getDate())).toEqual([20, 21]);
+});
+
+test('the days to choose from start with today in Tanzania', () => {
+  // 20 Dec 00:30 in Tanzania, still the 19th on a phone set to UTC or further west.
+  expect(nextDays(3, new Date(LATE))).toEqual(['2026-12-20', '2026-12-21', '2026-12-22']);
+  // 31 Dec 22:57 in Tanzania, already the 1st on a phone set further east.
+  expect(nextDays(2, new Date('2026-12-31T19:57:00Z'))).toEqual(['2026-12-31', '2027-01-01']);
 });
 
 /** Screens that write the time themselves. */

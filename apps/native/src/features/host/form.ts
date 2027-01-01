@@ -1,3 +1,4 @@
+import { placeDay } from '@/core/placeTime';
 import type { IconName } from '@/ui';
 import { hostDecision, localToUtc, missingDetails, toMinor, type HostContext, type HostDecision, type HostField, type HostOption } from '@enhakkore/shared';
 
@@ -402,14 +403,16 @@ export function fieldSummary(fd: HostField, value: unknown): string {
   return String(value);
 }
 
-/** "2026-12-18" for a day n days from today in the phone's own calendar. */
+/** "2026-12-18" for a calendar day. */
 export function ymd(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-export function nextDays(count: number, from = new Date()): string[] {
-  return Array.from({ length: count }, (_, i) => ymd(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i)));
+/** The next days to choose from, today first: today in Tanzania, where the times are told, whatever the phone is set to. */
+export function nextDays(count: number, now = new Date()): string[] {
+  const [y, m, d] = placeDay(now).split('-').map(Number) as [number, number, number];
+  return Array.from({ length: count }, (_, i) => ymd(new Date(y, m - 1, d + i)));
 }
 
 /** "HH:MM" plus minutes, wrapping at midnight. */
