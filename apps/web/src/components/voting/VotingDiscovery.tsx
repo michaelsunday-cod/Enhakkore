@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, getToken } from '@/lib/api';
 import type { VoteKind } from '@enhakkore/shared';
 import { readCache, writeCache } from '@/lib/cache';
 import { useSession } from '@/lib/session';
@@ -67,10 +67,12 @@ export function VotingDiscovery({ q, country }: { q: string; country: string }) 
 
   useEffect(() => {
     const id = ++live.current;
+    // Signed out while it was loading: a search is not kept for the next person.
+    const mine = getToken();
     const seen = readCache<Discovery>(`voting:${key}`);
     setData(seen); setError(false);
     void api.get<Discovery>(`/voting${key ? `?${key}` : ''}`)
-      .then((r) => { writeCache(`voting:${key}`, r); if (live.current === id) setData(r); })
+      .then((r) => { if (getToken() === mine) writeCache(`voting:${key}`, r); if (live.current === id) setData(r); })
       .catch(() => { if (live.current === id && !seen) setError(true); });
   }, [key]);
 

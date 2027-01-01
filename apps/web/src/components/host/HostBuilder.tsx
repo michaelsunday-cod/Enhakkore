@@ -23,7 +23,7 @@ import { SearchSelect, searchWorldCities, type SearchOption } from '@/components
 import { Finish, FINISH_MAIN, FINISH_OTHER } from '@/components/ui/Finish';
 import { ApiError, api, getToken } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
-import { LISTING_KEY } from '@/lib/leftBehind';
+import { LISTING_KEY, PLACES_KEY } from '@/lib/leftBehind';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { AutoText, CoverProgress, DAY_NAMES, DayStrip, Field, INK, MONTHS, Row, Segmented, Sheet, Toggle, addMinutes, hours, input, nice, pad, pill, shrink, textarea, ymd } from '@/components/ui/canvas';
@@ -57,7 +57,6 @@ const DAYS = [['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat'
 /** How long the green "Published" button shows before the success page. */
 const PUBLISHED_PAUSE_MS = 350;
 const LOCAL_KEY = LISTING_KEY;
-const PLACES_KEY = 'enh.host.places';
 
 /** The six first choices. Admin-added kinds fall in by destination. */
 const GROUPS: { key: string; label: string; blurb: string; icon: string; keys?: string[]; destination?: Destination }[] = [
@@ -171,10 +170,17 @@ export function HostBuilder() {
     window.setTimeout(() => setToast((cur) => (cur?.text === text ? null : cur)), 3200);
   }, []);
 
+  // The drafts list is kept on this device only while the same sign-in lasts.
+  const signedInAs = useRef<string | null>(null);
+  const keepDrafts = (memberId: string | undefined, list: Draft[]) => {
+    if (memberId && signedInAs.current && getToken() === signedInAs.current) writeCache(`host-drafts:${memberId}`, list);
+  };
+
   /* ---------------------------- Load everything ---------------------------- */
   // Show what this device saw last time at once, then refresh quietly in the background.
   useEffect(() => {
     if (status !== 'authenticated' || !user?.id) return;
+    signedInAs.current = getToken();
     const configKey = `host-config:${user.id}`;
     const draftsKey = `host-drafts:${user.id}`;
     const seenConfig = readCache<Config>(configKey);
@@ -187,7 +193,7 @@ export function HostBuilder() {
       .then((c) => { setConfig(c); writeCache(configKey, c); })
       .catch(() => { if (!seenConfig) setLoadError('The builder could not load. Check your connection and try again.'); });
     api.get<{ items: Draft[] }>('/host/builder/drafts')
-      .then((r) => { const open = r.items.filter((d) => !d.publishedId); setDrafts(open); writeCache(draftsKey, open); })
+      .then((r) => { const open = r.items.filter((d) => !d.publishedId); setDrafts(open); keepDrafts(user.id, open); })
       .catch(() => undefined);
     api.get<Country[]>('/public/countries').then((c) => { setCountries(c); writeCache('host-countries', c); }).catch(() => undefined);
     setLocalDraft(readLocal(LOCAL_KEY, null));
@@ -269,7 +275,7 @@ export function HostBuilder() {
   }
   async function discardDraft(id: string) {
     await api.delete(`/host/builder/drafts/${id}`).catch(() => undefined);
-    setDrafts((cur) => { const next = cur.filter((d) => d.id !== id); if (user?.id) writeCache(`host-drafts:${user.id}`, next); return next; });
+    setDrafts((cur) => { const next = cur.filter((d) => d.id !== id); keepDrafts(user?.id, next); return next; });
     if (localDraft?.draftId === id) { writeLocal(LOCAL_KEY, null); setLocalDraft(null); }
   }
 
@@ -483,7 +489,7 @@ export function HostBuilder() {
       }
       setPublished(result);
       setPreview(null);
-      setDrafts((cur) => { const next = cur.filter((d) => d.id !== draftRef.current); if (user?.id) writeCache(`host-drafts:${user.id}`, next); return next; });
+      setDrafts((cur) => { const next = cur.filter((d) => d.id !== draftRef.current); keepDrafts(user?.id, next); return next; });
       window.scrollTo({ top: 0 });
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -1045,6 +1051,7 @@ function WhereSheet({ kind, f, set, patch, isTrip, countries, cities, country, e
   const [extra, setExtra] = useState('');
   const layout = whereLayout(kind, f);
   const [moreWhere, setMoreWhere] = useState(false);
+  const openedAs = useRef(getToken());
   const recent = useMemo(() => readLocal<Place[]>(PLACES_KEY, []).filter((p) => p.countryId === f.countryId), [f.countryId]);
 
   useEffect(() => {
@@ -1086,7 +1093,8 @@ function WhereSheet({ kind, f, set, patch, isTrip, countries, cities, country, e
   };
 
   const close = () => {
-    if (f.mode === 'IN_PERSON' && (f.venue.trim() || f.meetingPoint.trim())) {
+    // Signed out while this was open: the place is not kept for the next person.
+    if (openedAs.current && getToken() === openedAs.current && f.mode === 'IN_PERSON' && (f.venue.trim() || f.meetingPoint.trim())) {
       const place: Place = { cityId: f.cityId, cityName: f.cityName, countryId: f.countryId, venue: f.venue.trim(), meetingPoint: f.meetingPoint.trim() };
       const list = [place, ...readLocal<Place[]>(PLACES_KEY, []).filter((p) => !(p.venue === place.venue && p.meetingPoint === place.meetingPoint && p.cityId === place.cityId))].slice(0, 8);
       writeLocal(PLACES_KEY, list);
