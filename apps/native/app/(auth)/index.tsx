@@ -39,14 +39,20 @@ export default function SignInScreen() {
   const heroIn = useRiseIn(1);
   const cardIn = useRiseIn(3);
 
-  // `typed` is the box's own text, which the keyboard's Go hands over. On a busy phone the form's copy can
-  // still miss the last letters then, and a right password would be refused.
+  // What is in the boxes right now. On a busy phone the last letters and a tap can arrive together, before the
+  // form has redrawn with them, and a right password would be refused.
+  const latest = useRef({ email: '', password: '', code: '' });
+  const typeEmail = (v: string) => { latest.current.email = v; setEmail(v); };
+  const typePassword = (v: string) => { latest.current.password = v; setPassword(v); };
+  const typeCode = (v: string) => { latest.current.code = codeDigits(v); setCode(codeDigits(v)); };
+
+  // `typed` is the box's own text, which the keyboard's Go hands over.
   const submit = async (typed: { password?: string; code?: string } = {}) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await signIn(email.trim(), typed.password ?? password, needsCode ? (typed.code ?? code).trim() : undefined);
+      await signIn(latest.current.email.trim(), typed.password ?? latest.current.password, needsCode ? (typed.code ?? latest.current.code).trim() : undefined);
     } catch (e) {
       const outcome = signInFailure(e, needsCode);
       if (outcome.kind === 'needsCode') setNeedsCode(true);
@@ -111,14 +117,14 @@ export default function SignInScreen() {
               testID="sign-in-email"
               label={t('auth.email')}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={typeEmail}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
               textContentType="username"
               returnKeyType="next"
               onSubmitEditing={(e) => {
-                setEmail(e.nativeEvent.text);
+                typeEmail(e.nativeEvent.text);
                 passwordRef.current?.focus();
               }}
             />
@@ -127,14 +133,14 @@ export default function SignInScreen() {
               testID="sign-in-password"
               label={t('auth.password')}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={typePassword}
               secret
               showLabel={t('auth.showPassword')}
               hideLabel={t('auth.hidePassword')}
               autoComplete="current-password"
               textContentType="password"
               returnKeyType={needsCode ? 'next' : 'go'}
-              onSubmitEditing={needsCode ? undefined : (e) => void submit({ password: e.nativeEvent.text })}
+              onSubmitEditing={needsCode ? undefined : (e) => void submit({ password: (latest.current.password = e.nativeEvent.text) })}
             />
             {needsCode ? (
               <View style={{ gap: theme.space[2] }}>
@@ -144,7 +150,7 @@ export default function SignInScreen() {
                   label={t('auth.code')}
                   testID="two-factor-code"
                   value={code}
-                  onChangeText={(v) => setCode(codeDigits(v))}
+                  onChangeText={typeCode}
                   keyboardType="number-pad"
                   autoComplete="one-time-code"
                   textContentType="oneTimeCode"
