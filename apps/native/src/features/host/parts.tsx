@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, TextInput, View, type TextInputProps, type ScrollViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon, Switch, Text, useTheme, type IconName } from '@/ui';
+import { Icon, Switch, Text, useTheme, type IconName, useWindowOnScreen } from '@/ui';
 import { nextDays } from './form';
 
 /** Small building blocks for the hosting builder: sheets, rows, pills and steppers. */
@@ -16,6 +16,7 @@ export const tap = () => {
 export function Sheet({ visible, title, onClose, children, footer, testID }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; testID?: string }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
+  useWindowOnScreen(visible);
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID={testID}>

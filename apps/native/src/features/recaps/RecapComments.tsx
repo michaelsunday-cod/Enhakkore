@@ -38,7 +38,7 @@ export function useRecapComments(id: string, activity: string | undefined, { ena
       setText('');
       // Held for a moderator: not shown in the list until it is approved.
       if (isHeldPostReply(c)) return held(c);
-      setList((list) => [...list, c]);
+      setList((list) => [...list.filter((x) => x.id !== c.id), c]);
     } catch (e) {
       setError(errorMessage(e));
     } finally {

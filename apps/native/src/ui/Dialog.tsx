@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue, type WithTimingConfig } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -36,15 +36,81 @@ export interface OverlayMotion {
   panel: SharedValue<number>;
 }
 
+/*
+ * An iPhone refuses to open a window while another one is still closing, and never tries again: the
+ * question after a menu ("Block this member?") would simply not appear. So on an iPhone an overlay
+ * that opens as another one leaves waits for that one to be gone.
+ */
+interface OnScreen {
+  visible: boolean;
+}
+const onScreen = new Set<OnScreen>();
+const waiting = new Set<() => void>();
+/** The iPhone needs a moment after a window is removed before it opens the next one. */
+const WINDOW_GONE_MS = 60;
+/** Never waits longer than this, whatever the other one does. */
+const WINDOW_WAIT_MAX_MS = 800;
+
+/** For a window with the phone's own opening and closing movement: overlays wait until it has left (`leaveMs`). */
+export function useWindowOnScreen(visible: boolean, leaveMs = 500): void {
+  useEffect(() => {
+    if (!visible) return;
+    const me: OnScreen = { visible: true };
+    onScreen.add(me);
+    return () => {
+      me.visible = false;
+      setTimeout(() => {
+        onScreen.delete(me);
+        for (const look of [...waiting]) look();
+      }, leaveMs);
+    };
+  }, [visible, leaveMs]);
+}
+
 /**
  * Opening and closing for an overlay. It stays mounted while it animates out,
  * so the Modal only goes away once the closing animation has finished.
  */
 export function useOverlayMotion(visible: boolean): OverlayMotion {
   const reduce = useReducedMotion();
-  const [mounted, setMounted] = useState(visible);
+  const [mounted, setMounted] = useState(visible && !(Platform.OS === 'ios' && onScreen.size > 0));
+  const self = useRef<OnScreen>({ visible });
   // Opening mounts at once, in the same render, so the first frame already has it.
-  if (visible && !mounted) setMounted(true);
+  if (visible && !mounted && !(Platform.OS === 'ios' && onScreen.size > 0)) setMounted(true);
+
+  useEffect(() => {
+    self.current.visible = visible;
+  }, [visible]);
+  useEffect(() => {
+    if (!mounted) return;
+    const me = self.current;
+    onScreen.add(me);
+    return () => {
+      onScreen.delete(me);
+      for (const look of [...waiting]) look();
+    };
+  }, [mounted]);
+  useEffect(() => {
+    if (!visible || mounted) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const open = () => {
+      waiting.delete(look);
+      setMounted(true);
+    };
+    const look = () => {
+      clearTimeout(timer);
+      const leaving = [...onScreen].some((o) => !o.visible);
+      timer = setTimeout(open, leaving ? WINDOW_WAIT_MAX_MS : WINDOW_GONE_MS);
+    };
+    waiting.add(look);
+    // After this render has settled: the other one may be told to close in the same moment.
+    timer = setTimeout(look, 0);
+    return () => {
+      clearTimeout(timer);
+      waiting.delete(look);
+    };
+  }, [visible, mounted]);
+
   const scrim = useSharedValue(0);
   const panel = useSharedValue(0);
 

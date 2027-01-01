@@ -16,7 +16,7 @@ export interface SheetAction {
 /**
  * A short menu in the app's own look, in place of the phone's grey pop-up: one full-width
  * row per action (icon + words, 56 points tall), red for the ones that cannot be undone.
- * The sheet closes first, then the action runs.
+ * The sheet is told to close, then the action runs; what the action opens waits for the sheet to be gone.
  */
 export function ActionSheet({ visible, title, actions, onClose, testID = 'action-sheet' }: { visible: boolean; title?: string; actions: SheetAction[]; onClose: () => void; testID?: string }) {
   const t = useTheme();

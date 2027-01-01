@@ -62,7 +62,7 @@ export { DetailHero, DetailPanel, FactRow, FootBar, HeroButton, QuickTiles, PANE
 
 // Overlays: sheets, dialogs, confirmations and toasts.
 export { Sheet, type SheetProps, type SheetSnap } from './Sheet';
-export { Dialog, DialogFrame, OverlayScrim, useOverlayMotion, DIALOG_RADIUS, type DialogProps, type DialogAction, type DialogFrameProps, type OverlayScrimProps, type OverlayMotion } from './Dialog';
+export { Dialog, DialogFrame, OverlayScrim, useOverlayMotion, useWindowOnScreen, DIALOG_RADIUS, type DialogProps, type DialogAction, type DialogFrameProps, type OverlayScrimProps, type OverlayMotion } from './Dialog';
 export { Confirmation, type ConfirmationProps, type ConfirmationAction } from './Confirmation';
 /** The full-screen end of something that matters, only after the server has answered. */
 export { Finish, type FinishProps, type FinishFact, type FinishAction } from './Finish';
