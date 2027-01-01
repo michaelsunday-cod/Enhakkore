@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { readCache, writeCache } from '@/lib/cache';
+import { useSearchWords } from '@/lib/pastSearch';
 import { api, getToken } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
 import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp';
@@ -46,7 +47,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const section = SECTIONS.find((s) => s.key === (params.get('section') ?? '').toUpperCase())?.key ?? '';
-  const q = params.get('q') ?? '';
+  const { q, ready } = useSearchWords();
   const [country, setCountryState] = useState<string | null>(params.has('country') ? (params.get('country') ?? '').toUpperCase() : null);
   useEffect(() => { if (country === null) setCountryState(readCountry()); }, [country]);
   const effectiveCountry = country === 'ALL' ? '' : country;
@@ -63,7 +64,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState(q);
-  useEffect(() => setSearch(q), [q]);
+  useEffect(() => { if (ready) setSearch(q); }, [q, ready]);
 
   const set = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -77,7 +78,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
   };
 
   useEffect(() => {
-    if (effectiveCountry === null) return;
+    if (effectiveCountry === null || !ready) return;
     let live = true;
     setError(null);
     const c: Record<string, string> = effectiveCountry ? { country: effectiveCountry } : {};
@@ -98,7 +99,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
       .then((r) => { if (getToken() === mine) writeCache(listKey, r); if (!live) return; setItems(r.items.map(toCard)); setTotal(r.total); })
       .catch(() => { if (live && !seenList) { setItems([]); setError('Could not load places. Check your connection and try again.'); } });
     return () => { live = false; };
-  }, [effectiveCountry, section, q]);
+  }, [effectiveCountry, section, q, ready]);
 
   const more = () => {
     const next = page + 1;

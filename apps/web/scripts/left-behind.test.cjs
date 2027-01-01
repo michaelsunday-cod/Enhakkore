@@ -116,3 +116,31 @@ test('every way a sign-in ends on the website clears them', () => {
   for (const name of ['signIn', 'register', 'applyAuth']) assert.match(between(`const ${name} = useCallback`, '}, []);'), /clearIfAnother\(result\.user\.id\)/, name);
   assert.match(src('components/host/HostBuilder.tsx'), /const LOCAL_KEY = LISTING_KEY;/);
 });
+
+test('an address searched from before the sign-in ended is not searched again; a visitor’s own search is', () => {
+  const store = new Map();
+  let state = { __NA: true };
+  const left = load('lib/leftBehind.ts', { './exploreFilters': load('lib/exploreFilters.ts', {}) });
+  const past = load('lib/pastSearch.ts', { react: {}, 'next/navigation': {}, './api': {}, './leftBehind': left });
+  global.window = {
+    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
+    history: { get state() { return state; }, replaceState: (s) => { state = s; } },
+    dispatchEvent: () => true,
+  };
+  try {
+    past.markSearch(false);
+    assert.deepEqual(state, { __NA: true }, 'a visitor’s search is not marked');
+    assert.equal(past.fromEndedSignIn(false), false, 'so Back shows it again');
+    past.markSearch(true);
+    assert.equal(state.__NA, true, 'what the browser needs for Back stays');
+    assert.equal(past.fromEndedSignIn(true), false, 'still signed in');
+    left.clearLeftBehind();
+    assert.equal(past.fromEndedSignIn(false), true, 'signed out');
+    assert.equal(past.fromEndedSignIn(true), true, 'another member signed in since');
+    assert.ok(![...store.values()].some((v) => /\D/.test(v)), 'only a number is kept');
+  } finally { delete global.window; }
+  for (const file of ['explore/ExploreApp', 'experiences/ExperiencesApp']) {
+    const page = src(`components/${file}.tsx`);
+    assert.ok(page.includes('const { q, ready } = useSearchWords();') && !page.includes("params.get('q')"), file);
+  }
+});

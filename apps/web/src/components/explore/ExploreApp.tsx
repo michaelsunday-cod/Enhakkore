@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { readCache, writeCache } from '@/lib/cache';
 import { api, getToken } from '@/lib/api';
 import { LEFT_BEHIND_CLEARED } from '@/lib/leftBehind';
+import { useSearchWords } from '@/lib/pastSearch';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
 import { RecapFeed } from '@/components/recaps/Recaps';
@@ -49,7 +50,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   const tab = (['activities', 'communities', 'events'].includes(params.get('tab') ?? '') ? params.get('tab') : 'activities') as Tab;
   const cat = params.get('cat') ?? '';
   const city = params.get('city') ?? '';
-  const q = params.get('q') ?? '';
+  const { q, ready } = useSearchWords();
   const from = params.get('from') ?? '';
   const whenAll = params.get('when') === 'all';
   const view = (['upcoming', 'recaps'].includes(params.get('view') ?? '') ? params.get('view') : 'discover') as 'discover' | 'upcoming' | 'recaps';
@@ -71,7 +72,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState(false);
   const [search, setSearch] = useState(q);
-  useEffect(() => setSearch(q), [q]);
+  useEffect(() => { if (ready) setSearch(q); }, [q, ready]);
 
   const set = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -86,10 +87,10 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   const effectiveCountry = country === 'ALL' ? '' : country;
 
   const query = useMemo(() => {
-    if (effectiveCountry === null || voting) return null;
+    if (effectiveCountry === null || voting || !ready) return null;
     const s = new URLSearchParams({ tab, ...(effectiveCountry ? { country: effectiveCountry } : {}), ...(cat ? { cat } : {}), ...(city ? { city } : {}), ...(q ? { q } : {}), ...(from ? { from } : {}), ...(whenAll ? { when: 'all' } : {}), ...(tab === 'activities' && view === 'upcoming' ? { view } : {}) });
     return s.toString();
-  }, [tab, effectiveCountry, cat, city, q, from, whenAll, view, voting]);
+  }, [tab, effectiveCountry, cat, city, q, from, whenAll, view, voting, ready]);
 
   // First page whenever the filters change; later pages append.
   const live = useRef(0);
@@ -219,7 +220,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
         </div>
       )}
 
-      {voting ? <VotingDiscovery q={q} country={effectiveCountry ?? ''} /> : tab === 'activities' && view === 'recaps' ? (
+      {voting ? ready && <VotingDiscovery q={q} country={effectiveCountry ?? ''} /> : tab === 'activities' && view === 'recaps' ? (
         <div className="mt-3"><RecapFeed empty={<div className="rounded-2xl border border-dashed border-[#e9e4da] bg-white p-6 text-center" data-testid="recaps-empty"><p className="font-bold text-[#111521]">No recaps yet.</p><p className="mt-1 text-[0.85rem] text-[#5d6474]">After an activity, people who took part can share photos and short videos from its page.</p></div>} /></div>
       ) : (<>
       <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Category">

@@ -4,6 +4,8 @@ import { RECENT_KEY } from './exploreFilters';
 export const LISTING_KEY = 'enh.host.local.v1';
 /** The last few meeting places a host used, offered again when they pick a location. */
 export const PLACES_KEY = 'enh.host.places';
+/** Changes each time a sign-in ends, so an address searched from before then is told apart (lib/pastSearch.ts). */
+export const SIGN_IN_ROUND_KEY = 'enh.sign-in-round';
 /** Tells an open page to drop what it still shows from the list below. */
 export const LEFT_BEHIND_CLEARED = 'enh:left-behind-cleared';
 
@@ -23,5 +25,6 @@ export function clearLeftBehind(): void {
   try {
     Object.keys(window.localStorage).filter((k) => LEFT_COPIES.test(k)).forEach((k) => window.localStorage.removeItem(k));
   } catch { /* private window */ }
+  try { window.localStorage.setItem(SIGN_IN_ROUND_KEY, String(Date.now())); } catch { /* private window */ }
   window.dispatchEvent(new Event(LEFT_BEHIND_CLEARED));
 }
