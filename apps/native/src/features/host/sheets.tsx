@@ -21,7 +21,7 @@ interface Common {
   onClose: () => void;
 }
 
-const TIMES = ['06:00', '07:00', '09:00', '12:00', '15:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
+export const TIMES = ['06:00', '07:00', '09:00', '12:00', '15:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
 const LENGTHS = [60, 90, 120, 180, 240, 480];
 const WEEK: [number, string][] = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
 
@@ -31,7 +31,7 @@ function Done({ label, onPress }: { label?: string; onPress: () => void }) {
 }
 
 /** "HH:MM" typed by hand, applied when valid. */
-function TimeInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+export function TimeInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   return (

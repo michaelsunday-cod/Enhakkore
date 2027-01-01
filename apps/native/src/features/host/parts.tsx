@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, TextInput, View, type TextInputProps } from 'react-native';
+import { Modal, Pressable, ScrollView, TextInput, View, type TextInputProps, type ScrollViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, Switch, Text, useTheme, type IconName } from '@/ui';
@@ -209,8 +209,16 @@ export function DayStrip({ value, onPick, from, testID }: { value: string; onPic
     const all = nextDays(120);
     return from ? all.filter((d) => d >= from) : all;
   }, [from]);
+  // Opens with the chosen day in sight, not on today. Only once: picking a day never moves the strip.
+  const strip = useRef<ScrollViewInstance>(null);
+  const placed = useRef(false);
+  const place = () => {
+    const at = days.indexOf(value);
+    if (!placed.current && at > 2) strip.current?.scrollTo({ x: (at - 2) * 66, animated: false });
+    placed.current = true;
+  };
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} testID={testID}>
+    <ScrollView ref={strip} onContentSizeChange={place} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} testID={testID}>
       {days.map((d, i) => {
         const [y, m, dd] = d.split('-').map(Number);
         const date = new Date(y, m - 1, dd);

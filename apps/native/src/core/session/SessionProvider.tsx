@@ -6,6 +6,7 @@ import { api, onSessionEnded } from '../api';
 import { wipeCache } from '../cache';
 import { resetLanguage, syncLanguage } from '../settings/language';
 import { getStore } from '../storage/store';
+import { forgetVote } from '@/features/voting/pendingVote';
 import { shouldRenew } from './token';
 import { tokenStore } from './tokenStore';
 import { disconnectRealtime } from '../realtime';
@@ -59,6 +60,7 @@ async function clearLocalSession(): Promise<void> {
   outbox.clear();
   await tokenStore.set(null);
   getStore().remove(USER_KEY);
+  forgetVote();
   await wipeCache();
   resetLanguage();
 }

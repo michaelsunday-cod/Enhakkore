@@ -65,7 +65,7 @@ export function ManageVote({ id }: { id: string }) {
     <Frame>
       <Top title="Manage vote" back="/voting/mine" />
       <div className="grid gap-5" data-testid="manage-vote">
-        <div className="relative h-48 overflow-hidden rounded-[20px] text-white"><VoteArt kind={v.kind} cover={v.coverImage} /><span className="absolute inset-0 bg-gradient-to-b from-transparent from-35% to-black/90 to-85%" /><span className="absolute inset-x-[18px] bottom-4"><b className="block break-words text-[1.25rem] leading-tight">{v.title}</b><span className="mt-0.5 block text-[0.88rem]" data-testid="manage-state">{stateOf(v)}</span></span></div>
+        <div className="relative h-48 overflow-hidden rounded-[20px] text-white"><VoteArt kind={v.kind} cover={v.coverImage} under /><span className="absolute inset-0 bg-gradient-to-b from-transparent from-35% to-black/90 to-85%" /><span className="absolute inset-x-[18px] bottom-4"><b className="block break-words text-[1.25rem] leading-tight">{v.title}</b><span className="mt-0.5 block text-[0.88rem]" data-testid="manage-state">{stateOf(v)}</span></span></div>
         {error && <Note tone="bad" role="alert">{error}</Note>}
         {draft ? <Link href={`/voting/new?id=${v.id}`} className={MAIN}>Continue</Link>
           : <div className={`grid gap-2 ${ended ? '' : 'grid-cols-2'}`}>{!ended && <button type="button" className={MAIN} onClick={() => setInvite(true)}>Invite people</button>}<Link href={`/voting/${v.slug}`} className={QUIET}>Open the vote</Link></div>}

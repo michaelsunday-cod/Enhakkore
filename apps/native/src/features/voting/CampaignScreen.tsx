@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Share, View } from 'react-native';
 import Animated, { LinearTransition, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -14,6 +14,8 @@ import { AnimatedCounter, Button, Card, FootBar, Icon, IconButton, OfflineBanner
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Sheet } from '../host/parts';
 import { filterCandidates, longDate, resultsLabel, share as shareOf, shortDate, standing, useCampaign, useCastVote, viewerLine, voteBlock, type Candidate, type Msg } from './data';
+import { MemberVoteScreen } from './MemberVoteScreen';
+import { keepVote } from './pendingVote';
 import { usePhaseColors } from './VotingList';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
@@ -27,10 +29,24 @@ const MOVE = 420;
  * appear only when the organiser's results setting allows.
  */
 export function CampaignScreen({ slug }: { slug: string }) {
+  const query = useCampaign(slug);
+  const { status } = useSession();
+  // Who asks changes the answer (their choices, whose photo they may see), so a new sign-in asks again.
+  const asked = useRef(status);
+  const { refetch } = query;
+  useEffect(() => {
+    if (asked.current !== status) void refetch();
+    asked.current = status;
+  }, [status, refetch]);
+  if (query.data?.campaign.byMember) return <MemberVoteScreen slug={slug} data={query.data} refetch={query.refetch} />;
+  return <TeamCampaign slug={slug} query={query} />;
+}
+
+/** A campaign run by our team or an approved organisation. */
+function TeamCampaign({ slug, query }: { slug: string; query: ReturnType<typeof useCampaign> }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const { status } = useSession();
-  const query = useCampaign(slug);
   const cast = useCastVote(slug);
   const phaseColors = usePhaseColors();
   const [looking, setLooking] = useState(false);
@@ -50,6 +66,12 @@ export function CampaignScreen({ slug }: { slug: string }) {
   const webUrl = `${WEBSITE_URL}/voting/${slug}`;
   const say = (m: Msg) => m.text ?? tr(m.key, { ...m.params, ...(m.params?.when ? { when: m.key.includes('final') ? shortDate(String(m.params.when)) : longDate(String(m.params.when)) } : {}) });
   const signedIn = status === 'signedIn';
+  /** To sign in, and back to this campaign. */
+  const toSignIn = () => {
+    setOpen(null);
+    keepVote(slug, {});
+    router.replace('/(auth)');
+  };
 
   if (!data) {
     return (
@@ -207,7 +229,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
             {signedIn ? (
               <Button label={pick ? tr('voting.voteFor', { name: pick.name }) : tr('voting.chooseOne')} disabled={!pick} onPress={() => pick && vote(pick)} testID="voting-cast" />
             ) : (
-              <Button label={tr('voting.signInButton')} onPress={() => router.push('/' as never)} testID="voting-cast" />
+              <Button label={tr('voting.signInButton')} onPress={toSignIn} testID="voting-cast" />
             )}
           </View>
         </FootBar>
@@ -246,7 +268,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
               return signedIn ? (
                 <Button label={tr('voting.voteFor', { name: open.name })} onPress={() => vote(open)} testID="voting-vote" />
               ) : (
-                <Button label={tr('voting.signInButton')} onPress={() => router.push('/' as never)} testID="voting-vote" />
+                <Button label={tr('voting.signInButton')} onPress={toSignIn} testID="voting-vote" />
               );
             })()}
           </>

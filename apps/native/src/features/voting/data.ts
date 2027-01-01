@@ -1,5 +1,8 @@
+import type { VoteKind } from '@enhakkore/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@enhakkore/api-client';
 import { client } from '@/core/api';
+import { errorMessage } from '@/core/errors';
 
 export type Phase = 'UPCOMING' | 'OPEN' | 'PAUSED' | 'CLOSED';
 
@@ -17,6 +20,9 @@ export interface CampaignCard {
   closesAt: string;
   phase: Phase;
   candidates: number;
+  /** Made by a member, not by our team. Missing from older servers, like the fields below. */
+  byMember?: boolean;
+  kind?: VoteKind | null;
 }
 export interface Discovery {
   featured: CampaignCard[];
@@ -35,6 +41,8 @@ export interface Candidate {
   bio: string | null;
   category: string | null;
   details: Record<string, string>;
+  /** Only when this person's own privacy settings let the viewer open their profile. */
+  username?: string | null;
 }
 export type Results =
   | { state: 'HIDDEN'; reason: string }
@@ -45,6 +53,9 @@ export interface Viewer {
   votedFor: string[];
   votesCast: number;
   remaining: number | null;
+  isCreator?: boolean;
+  /** Choices our team cancelled. */
+  cancelled?: string[];
 }
 export interface Campaign {
   id: string;
@@ -67,6 +78,10 @@ export interface Campaign {
   eligibility: string[];
   resultsVisibility: string;
   disclaimer: string;
+  byMember?: boolean;
+  kind?: VoteKind | null;
+  cancelled?: boolean;
+  privacyNote?: string | null;
 }
 export interface CampaignData {
   campaign: Campaign;
@@ -83,7 +98,35 @@ export interface VoteResult {
   viewer: Viewer;
 }
 
+/** A vote the member made, as its own pages read it. */
+export interface MyVote {
+  id: string;
+  slug: string;
+  title: string;
+  kind: VoteKind;
+  status: string;
+  phase: Phase | null;
+  coverImage: string | null;
+  opensAt: string;
+  closesAt: string;
+  results: 'HIDDEN_UNTIL_CLOSE' | 'LIVE';
+}
+export interface VoteDetail extends MyVote {
+  about: string;
+  /** Somebody has voted: only the picture and the description can change. */
+  locked: boolean;
+  groups: { name: string; options: { id?: string; name: string; about: string; username: string | null; withdrawn?: boolean }[] }[];
+}
+export interface VoteTotals {
+  counts: Record<string, number>;
+  voters: number;
+  final: boolean;
+}
+
 export const votingKeys = {
+  mine: ['voting', 'mine'] as const,
+  mineOne: (id: string) => ['voting', 'mine', id] as const,
+  totals: (id: string) => ['voting', 'mine', id, 'totals'] as const,
   list: (q: string, country: string, category: string) => ['voting', 'list', q, country, category] as const,
   campaign: (slug: string) => ['voting', 'campaign', slug] as const,
 };
@@ -115,6 +158,11 @@ export function useCastVote(slug: string) {
     void qc.invalidateQueries({ queryKey: votingKeys.campaign(slug) });
     return r;
   };
+}
+
+/** The votes this member made. */
+export function useMyVotes() {
+  return useQuery({ queryKey: votingKeys.mine, queryFn: () => client.get<{ items: MyVote[] }>('/voting/mine') });
 }
 
 /* ------------------------------ Pure helpers ------------------------------ */
@@ -195,6 +243,28 @@ export function standing(list: Candidate[], results: Results): { order: Candidat
   const place = new Map<string, number>();
   order.forEach((c, i) => place.set(c.id, i > 0 && votes(order[i - 1]!) === votes(c) ? place.get(order[i - 1]!.id)! : i + 1));
   return { order, place, most: order[0] ? votes(order[0]) : 0 };
+}
+
+/** The names in the order their creator gave them, by role or category. A question has one group without a name. */
+export function groupsOf<T extends { category: string | null }>(options: T[]): { name: string; options: T[] }[] {
+  const out: { name: string; options: T[] }[] = [];
+  for (const o of options) {
+    const name = o.category ?? '';
+    const g = out.find((x) => x.name === name);
+    if (g) g.options.push(o);
+    else out.push({ name, options: [o] });
+  }
+  return out;
+}
+
+/** "3 answers", "3 nominees" or "3 candidates". */
+export const countKey = (c: Pick<CampaignCard, 'kind'>) => (c.kind === 'QUESTION' ? 'memberVote.answers' : c.kind === 'AWARD' ? 'memberVote.nominees' : 'voting.candidates');
+
+/** What the server said; when it was never reached, what happened to this action. */
+export const voteFailure = (e: unknown, words: string) => (e instanceof ApiError && !e.isNetwork ? errorMessage(e) : words);
+
+export function voteTime(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 }
 
 export function shortDate(iso: string): string {

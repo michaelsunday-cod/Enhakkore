@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Button, Card, Icon, Text, useTheme, statusColours, type StatusTone } from '@/ui';
 import { Chips } from '../explore/Chips';
-import { FILTERS, sectionsFor, shortDate, useVotingList, type CampaignCard, type FilterKey, type Phase } from './data';
+import { FILTERS, countKey, sectionsFor, shortDate, useMyVotes, useVotingList, type CampaignCard, type FilterKey, type Phase } from './data';
+import { VoteArt } from './memberParts';
 import { Loader } from '@/ui/Loader';
 import { PullRefresh } from '@/ui/PullRefresh';
 import { usePullRefresh } from '@/ui/usePullRefresh';
@@ -30,7 +31,9 @@ export function VotingList({ header, q, country }: { header: ReactElement; q: st
   const [filter, setFilter] = useState<FilterKey>('all');
   const [category, setCategory] = useState('');
   const list = useVotingList(q, country, category);
-  const pull = usePullRefresh(list.refetch);
+  const own = useMyVotes();
+  const mine = (own.data?.items ?? []).length > 0;
+  const pull = usePullRefresh(() => Promise.all([list.refetch(), own.refetch()]));
   const data = list.data;
   const sections = sectionsFor(data, filter);
 
@@ -42,6 +45,10 @@ export function VotingList({ header, q, country }: { header: ReactElement; q: st
       testID="voting-list"
     >
       {header}
+      <View style={{ flexDirection: 'row', gap: t.space[2] }}>
+        <Button grow icon="plus" label={tr('memberVote.newVote')} onPress={() => router.push('/voting/new' as never)} testID="voting-new" />
+        {mine ? <Button grow variant="secondary" label={tr('memberVote.yourVotes')} onPress={() => router.push('/voting/mine' as never)} testID="voting-mine-list" /> : null}
+      </View>
       <Chips label={tr('voting.status')} selected={filter} onSelect={(k) => setFilter(k as FilterKey)} items={FILTERS.map((k) => ({ key: k, label: tr(`voting.filters.${k}`) }))} />
       {data && data.categories.length > 1 ? (
         <Chips label={tr('explore.category')} selected={category} onSelect={setCategory} items={[{ key: '', label: tr('voting.allCategories') }, ...data.categories.map((c) => ({ key: c.key, label: c.key, count: c.count }))]} />
@@ -57,7 +64,7 @@ export function VotingList({ header, q, country }: { header: ReactElement; q: st
       ) : sections.length === 0 ? (
         <Card testID="voting-empty">
           <Text weight="bold">{tr('voting.emptyTitle')}</Text>
-          <Text tone="muted">{tr('voting.emptyBody')}</Text>
+          <Text tone="muted">{tr('memberVote.emptyBody')}</Text>
         </Card>
       ) : (
         sections.map(([key, items]) => (
@@ -80,12 +87,12 @@ function CampaignRow({ c }: { c: CampaignCard }) {
     <Pressable onPress={() => router.push(`/voting/${c.slug}` as never)} accessibilityRole="link" accessibilityLabel={c.title} testID={`voting-card-${c.slug}`} style={({ pressed }) => ({ borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.9 : 1 })}>
       <View style={{ flexDirection: 'row', gap: 12, padding: 12 }}>
         <View style={{ width: 84, height: 84, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
-          {c.coverImage ? <Image source={{ uri: sized(c.coverImage, 84) }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={150} recyclingKey={c.id} accessibilityIgnoresInvertColors /> : <Icon name="trophy" size={28} color={t.colors.textMuted} />}
+          {c.byMember && !c.coverImage ? <View style={{ position: 'absolute', inset: 0 }}><VoteArt kind={c.kind} cover={null} width={84} /></View> : c.coverImage ? <Image source={{ uri: sized(c.coverImage, 84) }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={150} recyclingKey={c.id} accessibilityIgnoresInvertColors /> : <Icon name="trophy" size={28} color={t.colors.textMuted} />}
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <Text weight="bold" numberOfLines={2}>{c.title}</Text>
           <Text variant="caption" tone="muted" numberOfLines={1}>{tr('voting.by', { name: c.organiserName })}</Text>
-          <Text variant="caption" tone="muted" numberOfLines={1}>{[c.category, c.country?.name, tr('voting.candidates', { count: c.candidates })].filter(Boolean).join(', ')}</Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>{[c.category, c.country?.name, tr(countKey(c), { count: c.candidates })].filter(Boolean).join(', ')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 2 }}>
             <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.bg }}>
               <Text variant="caption" weight="bold" style={{ color: colors.fg }}>{tr(`voting.phase.${c.phase}`)}</Text>

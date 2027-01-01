@@ -4,13 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { FavouriteButton, GradientFill, Icon, ImageWithFallback, PressableScale, Text, useTheme, type IconName } from '@/ui';
 import { SideStretch } from '@/ui/SideStretch';
-import type { CampaignCard } from '../voting/data';
+import { countKey, type CampaignCard } from '../voting/data';
+import { VoteArt } from '../voting/memberParts';
 
 /** One picture card in a row, already in the member's language. */
 export interface RailItem {
   key: string;
   title: string;
   image: string | null;
+  /** Drawn instead of a photo when there is none. */
+  art?: ReactNode;
   /** The day it happens (or closes), for the badge. */
   date?: string | null;
   line?: string;
@@ -86,9 +89,10 @@ export function useVoteItem() {
       key: `VOTE:${c.id}`,
       title: c.title,
       image: c.coverImage,
+      art: c.byMember && !c.coverImage ? <VoteArt kind={c.kind} cover={null} width={220} /> : undefined,
       line: tr('voting.closes', { when: closes ? `${closes.day} ${closes.month}` : '' }),
       lineIcon: 'clock',
-      count: tr('voting.candidates', { count: c.candidates }),
+      count: tr(countKey(c), { count: c.candidates }),
       action: tr('voting.vote'),
       onPress,
     };
@@ -103,6 +107,7 @@ export function RailCard({ item, width }: { item: RailItem; width: number }) {
   const white = t.colors.onImage;
   // Without a picture a dark page needs a lighter card with an edge, or the card disappears into it.
   const bare = t.name === 'dark' ? 0.3 : 0.9;
+  const pictured = !!item.image || !!item.art;
   return (
     <View style={{ width, height: RAIL_HEIGHT }}>
       <PressableScale
@@ -111,10 +116,11 @@ export function RailCard({ item, width }: { item: RailItem; width: number }) {
         accessibilityLabel={[item.title, when ? `${when.day} ${when.month}` : null, item.line, item.count, item.quiet ? item.action : null].filter(Boolean).join('. ')}
         testID="explore-rail-card"
         scaleTo={t.motion.scale.card}
-        style={{ width, height: RAIL_HEIGHT, borderRadius: 15, overflow: 'hidden', borderWidth: item.image ? 0 : 1, borderColor: t.colors.border }}
+        style={{ width, height: RAIL_HEIGHT, borderRadius: 15, overflow: 'hidden', borderWidth: pictured ? 0 : 1, borderColor: t.colors.border }}
       >
         <ImageWithFallback uri={item.image} width={width} radius={0} fallback="gradient" recyclingKey={item.key} style={{ height: RAIL_HEIGHT }}>
-          <GradientFill stops={[{ offset: 0, color: t.colors.scrim, opacity: item.image ? 0.25 : bare }, { offset: 0.34, color: t.colors.scrim, opacity: item.image ? 0.12 : bare }, { offset: 0.62, color: t.colors.scrim, opacity: 0.95 }, { offset: 1, color: t.colors.scrim, opacity: 1.15 }]} />
+          {item.art ? <View style={{ position: 'absolute', inset: 0 }}>{item.art}</View> : null}
+          <GradientFill stops={[{ offset: 0, color: t.colors.scrim, opacity: pictured ? 0.25 : bare }, { offset: 0.34, color: t.colors.scrim, opacity: pictured ? 0.12 : bare }, { offset: 0.62, color: t.colors.scrim, opacity: 0.95 }, { offset: 1, color: t.colors.scrim, opacity: 1.15 }]} />
           <View style={{ flex: 1, justifyContent: 'flex-end', padding: 10, gap: 3 }}>
             <Text weight="bold" numberOfLines={2} maxFontSizeMultiplier={1.2} style={{ color: white, fontSize: 15, lineHeight: 18 }}>{item.title}</Text>
             {item.line ? (

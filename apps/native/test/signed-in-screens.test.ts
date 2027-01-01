@@ -7,7 +7,7 @@ const files = (dir: string, at = ''): string[] =>
   readdirSync(join(dir, at), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(dir, `${at}${e.name}/`) : [`${at}${e.name}`]));
 
 /** Readable without an account, or only passes a link on. */
-const OPEN = ['legal/index', 'legal/[doc]', 'invite/[kind]/[slug]', 'onboarding', 'open'];
+const OPEN = ['legal/index', 'legal/[doc]', 'invite/[kind]/[slug]', 'voting/[slug]', 'onboarding', 'open'];
 
 test('every private screen is in the signed-in group', () => {
   const layout = readFileSync(join(app, '_layout.tsx'), 'utf8');

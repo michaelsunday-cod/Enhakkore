@@ -82,6 +82,7 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/nia', app: '/nia' },
   { web: '/host', app: '/host' },
   { web: '/voting/:slug', app: '/voting/:slug' },
+  { web: '/voting/mine/:id', app: '/voting/mine/:id' },
   // My Account screens in the app.
   { web: '/account/payments', app: '/account/payments' },
   { web: '/account/saved', app: '/account/saved' },

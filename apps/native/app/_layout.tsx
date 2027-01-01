@@ -158,6 +158,8 @@ function RootNavigator() {
         <Stack.Screen name="legal/[doc]" />
         {/* An invitation opens its card for everyone; joining is what needs an account. */}
         <Stack.Screen name="invite/[kind]/[slug]" />
+        {/* A vote can be read, and a choice made, by anyone with its link; voting is what needs an account. */}
+        <Stack.Screen name="voting/[slug]" />
         <Stack.Protected guard={access.onboarding} redirectTo={landing}>
           <Stack.Screen name="onboarding" />
         </Stack.Protected>
@@ -211,7 +213,9 @@ function RootNavigator() {
           <Stack.Screen name="clubs/match/[id]" />
           <Stack.Screen name="host/index" />
           <Stack.Screen name="host/new" />
-          <Stack.Screen name="voting/[slug]" />
+          <Stack.Screen name="voting/new" />
+          <Stack.Screen name="voting/mine/index" />
+          <Stack.Screen name="voting/mine/[id]" />
           <Stack.Screen name="account/experiences" />
           <Stack.Screen name="account/help" />
           <Stack.Screen name="account/hosting/index" />

@@ -45,7 +45,7 @@ import { Loader } from '@/ui/Loader';
 type SheetId = 'kind' | 'when' | 'where' | 'join' | 'host' | 'more' | 'trip' | 'preview' | `field:${string}`;
 
 /** A picked photo as a small JPEG (2048 px on the long side), then uploaded. */
-async function pickAndUpload(onProgress: (p: number) => void, multiple = false): Promise<string[]> {
+export async function pickAndUpload(onProgress: (p: number) => void, multiple = false): Promise<string[]> {
   const ImagePicker = await import('expo-image-picker');
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: multiple, selectionLimit: multiple ? 6 : 1, quality: 1 });
   if (result.canceled || !result.assets?.length) return [];

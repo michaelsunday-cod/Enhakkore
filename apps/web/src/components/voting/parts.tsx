@@ -27,8 +27,9 @@ export function groupsOf<T extends { category: string | null }>(options: T[]): {
   return out;
 }
 
-/** The vote's own cover, or the drawing for its kind. */
-export function VoteArt({ kind, cover, className = '' }: { kind: VoteKind | null; cover: string | null; className?: string }) {
+/** The vote's own cover, or the drawing for its kind. `under`: words lie on its lower part, so the speaker, drawn low, is moved up and the face stays clear. */
+export function VoteArt({ kind, cover, className = '', under }: { kind: VoteKind | null; cover: string | null; className?: string; under?: boolean }) {
+  if (under && !cover && kind === 'LEADERSHIP') return <span className="absolute inset-0 -mt-[26%]"><VoteArt kind={kind} cover={null} /></span>;
   // eslint-disable-next-line @next/next/no-img-element
   if (cover) return <img src={cover} alt="" loading="lazy" className={`h-full w-full object-cover ${className}`} />;
   return <span aria-hidden className={`block h-full w-full ${className}`} dangerouslySetInnerHTML={{ __html: VOTE_ART[kind ?? 'QUESTION'] }} />;

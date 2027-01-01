@@ -144,7 +144,7 @@ export function VoteMaker() {
           <H>What are you voting on?</H>
           {(['LEADERSHIP', 'AWARD'] as const).map((x) => (
             <button key={x} type="button" onClick={() => choose(x)} data-testid={`vote-kind-${x}`} className="relative block h-[15.5rem] w-full overflow-hidden rounded-[20px] text-left text-white transition active:scale-[0.985]">
-              <VoteArt kind={x} cover={null} /><span className="absolute inset-0 bg-gradient-to-b from-transparent from-35% to-black/90 to-75%" />
+              <VoteArt kind={x} cover={null} under /><span className="absolute inset-0 bg-gradient-to-b from-transparent from-35% to-black/90 to-75%" />
               <span className="absolute inset-x-[18px] bottom-4"><b className="block text-[1.3rem]">{KINDS[x].title}</b><span className="mt-0.5 block text-[0.92rem] leading-snug">{KINDS[x].line}</span><span className="mt-1 block text-[0.82rem]">{KINDS[x].eg}</span></span>
             </button>
           ))}
@@ -192,7 +192,7 @@ export function VoteMaker() {
 
         {step === 4 && k && (<>
           <H>{live ? 'What would you like to change?' : 'Check before it goes out'}</H>
-          <div className="relative h-52 overflow-hidden rounded-[20px] text-white"><VoteArt kind={kind} cover={f.cover || null} /><span className="absolute inset-0 bg-gradient-to-b from-transparent from-35% to-black/90 to-85%" /><span className="absolute inset-x-[18px] bottom-4"><span className="block text-[0.85rem]">{k.title}</span><b className="block break-words text-[1.25rem] leading-tight">{f.title}</b></span></div>
+          <div className="relative h-52 overflow-hidden rounded-[20px] text-white"><VoteArt kind={kind} cover={f.cover || null} under /><span className="absolute inset-0 bg-gradient-to-b from-transparent from-35% to-black/90 to-85%" /><span className="absolute inset-x-[18px] bottom-4"><span className="block text-[0.85rem]">{k.title}</span><b className="block break-words text-[1.25rem] leading-tight">{f.title}</b></span></div>
           <ul className="divide-y divide-[#f4efe6] rounded-2xl border border-[#e9e4da]">
             <Line big={f.opens ? `${voteTime(opensAt.toISOString())}` : live ? 'Open' : 'Opens when you publish'} small={`Closes ${voteTime(closesAt.toISOString())}`} under onClick={() => { setBack(true); setStep(1); }} edit />
             <Line big={kind === 'QUESTION' ? groups.flatMap((g) => g.options.map((o) => o.name)).join(', ') || 'No answers yet' : groups.map((g) => g.name).join(', ') || 'Nobody yet'} small={`${groups.reduce((n, g) => n + g.options.length, 0)} ${k.person}s`} under onClick={() => { setBack(true); setStep(2); }} edit />
