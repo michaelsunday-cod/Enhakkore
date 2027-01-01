@@ -92,7 +92,7 @@ jobs:
     name: ${{ matrix.phone }}, iOS ${{ matrix.ios }}
     needs: build
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 70
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:

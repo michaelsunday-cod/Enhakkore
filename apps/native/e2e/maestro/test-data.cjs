@@ -2,6 +2,7 @@
 // Works only on the throwaway database of start-api.sh. Run from apps/api:
 //   node ../native/e2e/maestro/test-data.cjs add      before the app opens
 //   node ../native/e2e/maestro/test-data.cjs check    after the flow; fails unless every change reached the server
+//   node ../native/e2e/maestro/test-data.cjs votes    after ../ios/votes-safety.yaml, the same for votes and blocking
 const { createRequire } = require('node:module');
 
 const url = process.env.DATABASE_URL || 'file:/tmp/app-check.db';
@@ -27,6 +28,9 @@ async function add() {
   const juma = await person('Juma Sample', 'juma_sample');
   const tanzania = await db.country.findFirst({ where: { name: 'Tanzania' } });
   const city = await db.city.findFirst({ where: { name: 'Arusha' } });
+  // Fifteen years old all year round: the app must keep this profile private.
+  const neema = await person('Neema Sample', 'neema_sample');
+  await db.user.update({ where: { id: neema.id }, data: { dateOfBirth: new Date(Date.now() - 15.5 * 365.25 * 24 * HOUR), bio: 'Only for followers' } });
   const place = { countryId: tanzania?.id ?? null, cityId: city?.id ?? null };
 
   await db.connection.create({ data: { requesterId: asha.id, addresseeId: me.id, status: 'ACCEPTED', respondedAt: new Date() } });
@@ -69,6 +73,14 @@ async function add() {
   await db.notification.create({
     data: { userId: me.id, type: 'GAMING_INVITE', category: 'REQUESTS', title: 'Juma invited you to play', body: 'EA FC 26 on PlayStation', link: `/gaming/invites/${invite.id}` },
   });
+  await db.votingCampaign.create({
+    data: {
+      slug: 'sample-player', title: 'Sample player of the year', description: 'Made up for the app check.', rules: 'One vote each. You can change it until voting closes.',
+      organiserName: 'Asha Sample', createdById: asha.id, origin: 'MEMBER', kind: 'AWARD', category: 'Vote', status: 'PUBLISHED', voteRule: 'ONE_PER_CATEGORY', votesChangeable: true,
+      resultsVisibility: 'HIDDEN_UNTIL_CLOSE', opensAt: inHours(-1), closesAt: inHours(72),
+      candidates: { create: [{ number: '1', name: 'Hamisi Sample', category: 'Best player', sortOrder: 1 }, { number: '2', name: 'Grace Sample', category: 'Best player', sortOrder: 2 }] },
+    },
+  });
   console.log('Made-up people and things added');
 }
 
@@ -94,8 +106,27 @@ async function check() {
     'the other community kept': !(await left('sample-runners')),
     'gaming invitation accepted': (await db.gameInviteResponse.count({ where: { inviteId: invite.id, userId: me.id, status: 'ACCEPTED' } })) === 1,
   };
+  report(results);
+}
+
+function report(results) {
   for (const [what, ok] of Object.entries(results)) console.log(`${ok ? 'yes' : 'NO '}  ${what}`);
   if (Object.values(results).includes(false)) process.exitCode = 1;
 }
 
-({ add, check })[process.argv[2]]().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => db.$disconnect());
+/** After ../ios/votes-safety.yaml. */
+async function votes() {
+  const me = await tester();
+  const cast = await db.vote.findMany({ where: { userId: me.id, campaign: { slug: 'sample-player' } }, include: { candidate: true } });
+  const made = await db.votingCampaign.findMany({ where: { createdById: me.id }, include: { candidates: true } });
+  const neema = await db.user.findUniqueOrThrow({ where: { username: 'neema_sample' } });
+  report({
+    'one vote counted, for the second choice': cast.length === 1 && cast[0].status === 'COUNTED' && cast[0].candidate.name === 'Grace Sample',
+    'the new question is open, once, with both answers': made.length === 1 && made[0].status === 'PUBLISHED' && made[0].candidates.map((c) => c.name).sort().join() === 'Lake,Mountain',
+    'its maker chose live results': made[0]?.resultsVisibility === 'LIVE',
+    'the young person was blocked, then unblocked': (await db.block.count({ where: { blockerId: me.id, blockedId: neema.id } })) === 0,
+    'no private message reached the young person': (await db.conversation.count({ where: { kind: 'DIRECT', AND: [{ members: { some: { userId: me.id } } }, { members: { some: { userId: neema.id } } }] } })) === 0,
+  });
+}
+
+({ add, check, votes })[process.argv[2]]().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => db.$disconnect());

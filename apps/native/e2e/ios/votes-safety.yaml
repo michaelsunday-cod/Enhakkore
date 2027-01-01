@@ -1,0 +1,205 @@
+# iPhone and Android check: a member votes, changes the vote, makes a vote, and meets the private profile of a
+# made-up 15-year-old. People come from ../maestro/test-data.cjs, whose "votes" then checks the server.
+appId: com.enhakkore.app
+---
+# Vote for the first name, then change it to the second.
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 60000
+- openLink: "enhakkore://voting/sample-player"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "member-vote"
+    timeout: 30000
+- takeScreenshot: 60-vote
+- scrollUntilVisible:
+    element:
+      id: "vote-option"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-option"
+    index: 0
+- scrollUntilVisible:
+    element:
+      id: "vote-send"
+    timeout: 30000
+    centerElement: true
+- takeScreenshot: 61-vote-chosen
+- tapOn:
+    id: "vote-send"
+- extendedWaitUntil:
+    visible:
+      id: "vote-done"
+    timeout: 30000
+- takeScreenshot: 62-vote-in
+- scrollUntilVisible:
+    element:
+      id: "vote-change"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-change"
+- scrollUntilVisible:
+    element:
+      id: "vote-option"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-option"
+    index: 1
+- scrollUntilVisible:
+    element:
+      id: "vote-send"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-send"
+- extendedWaitUntil:
+    visible:
+      id: "vote-done"
+    timeout: 30000
+# Make a question with two answers and live results.
+- openLink: "enhakkore://voting/new"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "vote-kind-.*"
+    timeout: 30000
+- takeScreenshot: 63-new-vote
+- scrollUntilVisible:
+    element:
+      id: "vote-kind-QUESTION"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-kind-QUESTION"
+- extendedWaitUntil:
+    visible:
+      id: "vote-title"
+    timeout: 30000
+- tapOn:
+    id: "vote-title"
+- inputText: "Where shall we go"
+- takeScreenshot: 64-vote-name
+- pressKey: Enter
+- scrollUntilVisible:
+    element:
+      id: "vote-continue"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-continue"
+- extendedWaitUntil:
+    visible:
+      id: "vote-add"
+    timeout: 30000
+- tapOn:
+    id: "vote-add"
+- extendedWaitUntil:
+    visible:
+      id: "vote-add-name"
+    timeout: 30000
+- tapOn:
+    id: "vote-add-name"
+- inputText: "Mountain"
+- pressKey: Enter
+- tapOn:
+    id: "vote-add-more"
+- tapOn:
+    id: "vote-add-name"
+- inputText: "Lake"
+- pressKey: Enter
+- takeScreenshot: 65-vote-answers
+- tapOn:
+    id: "vote-add-save"
+- extendedWaitUntil:
+    notVisible:
+      id: "vote-add-sheet"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "vote-continue"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-continue"
+- extendedWaitUntil:
+    visible:
+      id: "vote-results-LIVE"
+    timeout: 30000
+- tapOn:
+    id: "vote-results-LIVE"
+- takeScreenshot: 66-vote-results-choice
+- scrollUntilVisible:
+    element:
+      id: "vote-continue"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-continue"
+- extendedWaitUntil:
+    visible:
+      id: "vote-edit-3"
+    timeout: 30000
+- takeScreenshot: 67-vote-check
+- scrollUntilVisible:
+    element:
+      id: "vote-continue"
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: "vote-continue"
+- extendedWaitUntil:
+    visible:
+      id: "vote-ready"
+    timeout: 30000
+- takeScreenshot: 68-vote-ready
+# A 15-year-old: found by name, but private, and an adult cannot write first.
+- openLink: "enhakkore://members/neema_sample"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "member-private"
+    timeout: 30000
+- takeScreenshot: 69-young-profile
+- assertVisible: ".*neema_sample.*"
+- assertNotVisible:
+    id: "member-message"
+- assertNotVisible: ".*Only for followers.*"
+- assertNotVisible: "(Age:? ?)?15( years.*)?|.*years old.*"
+# Anyone can be blocked, after a question, and unblocked.
+- tapOn:
+    id: "member-menu"
+- tapOn: "Block neema_sample"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-ok"
+    timeout: 10000
+- takeScreenshot: 70-block-question
+- tapOn:
+    id: "confirm-ok"
+- extendedWaitUntil:
+    visible: "You blocked this member."
+    timeout: 20000
+- takeScreenshot: 71-blocked
+- tapOn: "Unblock"
+- extendedWaitUntil:
+    visible:
+      id: "member-follow"
+    timeout: 20000

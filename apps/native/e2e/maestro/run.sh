@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the emulator step of .github/workflows/maestro-check.yml: installs the
-# app, runs signed-out.yaml then signed-in.yaml, and keeps the evidence in ./maestro-check.
+# app, runs signed-out.yaml, signed-in.yaml and ../ios/votes-safety.yaml (shared with the iPhone
+# check), and keeps the evidence in ./maestro-check.
 set -u
 OUT="$PWD/maestro-check"
 FLOWS="$PWD/apps/native/e2e/maestro"
@@ -44,20 +45,20 @@ done
 echo "gallery: sample photo listed" | tee -a "$OUT/details.txt"
 adb logcat -c || true
 failed=0
-# run <flow> <first digit of its screenshots> <how many there must be>
+# run <flow> <first digits of its screenshots> <how many there must be> [folder of the flow; only flows in $FLOWS film themselves]
 run() {
-  local name=$1 dir="$OUT/$1" before status reads writes
+  local name=$1 dir="$OUT/$1" from=${4:-$FLOWS} before status reads writes
   mkdir -p "$dir"
   # Only what the app asks for from here on counts, not the server's own setup.
   before=$(wc -l < "$API_LOG")
   touch "$OUT/.started"
-  (cd "$dir" && maestro test --format junit --output "$dir/result.xml" --debug-output "$dir/debug" "$FLOWS/$name.yaml")
+  (cd "$dir" && maestro test --format junit --output "$dir/result.xml" --debug-output "$dir/debug" "$from/$name.yaml")
   status=$?
   # The pictures and the video, wherever this Maestro keeps them (often a hidden
   # folder, which the upload leaves out).
   find "$dir/debug" "$HOME/.maestro/tests" -type f -newer "$OUT/.started" \( -name '*.png' -o -name '*.mp4' -o -name 'maestro.log' \) -exec cp -n {} "$dir/" \; 2>/dev/null
   [ "$(find "$dir" -maxdepth 1 -name "[$2]*.png" | wc -l)" -ge "$3" ] || { echo "Screenshots are missing"; [ "$status" -ne 0 ] || status=1; }
-  [ -s "$dir/$name.mp4" ] || { echo "The video is missing"; [ "$status" -ne 0 ] || status=1; }
+  [ "$from" != "$FLOWS" ] || [ -s "$dir/$name.mp4" ] || { echo "The video is missing"; [ "$status" -ne 0 ] || status=1; }
   tail -n "+$((before + 1))" "$API_LOG" | sed 's/\x1b\[[0-9;]*m//g' > "$dir/api-requests.txt"
   reads=$(grep -cE '^(GET|HEAD) ' "$dir/api-requests.txt")
   writes=$(grep -cE '^(POST|PUT|PATCH|DELETE) ' "$dir/api-requests.txt")
@@ -75,6 +76,9 @@ run signed-in 12 14
 # What the app said it did must be what the server has.
 echo "on the server after signing in:" >> "$OUT/details.txt"
 data check >> "$OUT/details.txt" 2>&1 || { echo "A change did not reach the server"; failed=1; }
+run votes-safety 67 12 "$PWD/apps/native/e2e/ios"
+echo "on the server after voting:" >> "$OUT/details.txt"
+data votes >> "$OUT/details.txt" 2>&1 || { echo "A vote or a block did not reach the server"; failed=1; }
 rm -f "$OUT/.started"
 { echo "IPv4"; adb shell iptables -L OUTPUT -v -n; echo "IPv6"; adb shell ip6tables -L OUTPUT -v -n; } > "$OUT/network.txt" 2>&1
 adb logcat -d > "$OUT/logcat.txt" || true

@@ -11,6 +11,13 @@ appearance() { xcrun simctl ui "$PHONE" appearance "$1"; sleep 3; }
 # takeScreenshot writes where Maestro runs, so run it from the evidence folder.
 # A test tool that has lost the simulator can hang for good, so each flow is stopped after 20 minutes.
 flow() { (cd "$OUT" && perl -e 'alarm shift; exec @ARGV' 1200 maestro --device "$PHONE" test "${@:2}" "$HERE/ios/$1.yaml"); }
+# A Mac that is still busy starting the simulator answers sign-in too slowly to judge the app: wait, up to 5 minutes, until it is calm.
+settle() {
+  local load cores; cores=$(sysctl -n hw.ncpu)
+  for _ in $(seq 1 30); do
+    load=$(sysctl -n vm.loadavg | awk '{ print int($2) }'); echo "LOAD $(date -u +%T) $load on $cores cores"
+    [ "$load" -le "$cores" ] && break; sleep 10; done
+}
 # The first flow is tried once more only when the test tool lost the simulator; a failed step is never retried.
 first() {
   flow "$1" 2>&1 | tee "$OUT/first.log"; local r=${PIPESTATUS[0]}
@@ -53,6 +60,7 @@ LOG=$!
 results=""
 step() { local name=$1; shift; if "$@"; then results+="ok   $name"$'\n'; else results+="FAIL $name"$'\n'; return 1; fi; }
 status=0
+settle
 if step "sign in" first sign-in; then
   step "main tabs, football" flow tabs || status=1
   # Filmed: on the small iPhone the swipe started and was undone, and a picture afterwards cannot say why.
@@ -76,6 +84,9 @@ if step "sign in" first sign-in; then
   fi
   kill "$WATCH" 2> /dev/null
   kill -INT "$VIDEO" 2> /dev/null; wait "$VIDEO" 2> /dev/null
+  step "voting and the private young profile" flow votes-safety || status=1
+  data votes | tee "$OUT/server-votes.txt"
+  step "votes and blocking reached the server" test "${PIPESTATUS[0]}" -eq 0 || status=1
   step "a picture of every other screen" flow screens || status=1
   # What the app said it did must be what the server has.
   data check | tee "$OUT/server.txt"

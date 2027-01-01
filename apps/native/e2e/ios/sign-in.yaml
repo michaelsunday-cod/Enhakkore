@@ -47,6 +47,39 @@ appId: com.enhakkore.app
 - extendedWaitUntil:
     notVisible:
       id: "sign-in-email"
+    timeout: 30000
+    optional: true
+# The app waits 20 seconds for an answer. If a busy Mac was slower, press Sign in again, as a person would;
+# the picture keeps this visible in the evidence.
+- runFlow:
+    when:
+      visible: "That took too long. Please try again."
+    commands:
+      - takeScreenshot: 00-sign-in-too-slow
+      - tapOn: "Sign in"
+      - extendedWaitUntil:
+          notVisible:
+            id: "sign-in-email"
+          timeout: 30000
+          optional: true
+# The server refused the password. Show what the simulator really typed: if it is the right password the
+# app or server is at fault and the check stops here; if letters were mistyped it is typed once more, and read.
+- runFlow:
+    when:
+      visible: "That email and password do not match."
+    commands:
+      - tapOn: "Show password"
+      - takeScreenshot: 00-password-as-typed
+      - assertNotVisible: "photo-check-123"
+      - tapOn:
+          id: "sign-in-password"
+      - eraseText: 40
+      - inputText: "photo-check-123"
+      - assertVisible: "photo-check-123"
+      - pressKey: Enter
+- extendedWaitUntil:
+    notVisible:
+      id: "sign-in-email"
     timeout: 60000
 - runFlow:
     when:
