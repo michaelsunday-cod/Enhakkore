@@ -18,14 +18,15 @@ import { CommunityRow, Empty, GameTile, GuildRow, LeaderRow, MatchRow, Section, 
 import { PullRefresh } from '@/ui/PullRefresh';
 
 /** One of the three big tiles: Communities, Tournaments, Leaderboard (the last two locked until the threshold). */
-function Tile({ icon, title, note, onPress, locked, testID }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; note: string; onPress?: () => void; locked?: boolean; testID: string }) {
+export function Tile({ icon, title, note, onPress, locked, testID }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; note: string; onPress?: () => void; locked?: boolean; testID: string }) {
   const t = useTheme();
   return (
     <Pressable onPress={locked ? undefined : onPress} disabled={locked} accessibilityRole="button" accessibilityState={{ disabled: !!locked }} accessibilityLabel={`${title}. ${note}`} style={{ flex: 1 }} testID={testID}>
       <View style={{ minHeight: 104, borderRadius: t.radius.card, padding: t.space[3], justifyContent: 'space-between', backgroundColor: locked ? t.colors.surface : t.colors.header, borderWidth: 1, borderColor: t.colors.border, opacity: locked ? 0.92 : 1 }}>
         <Ionicons name={locked ? 'lock-closed-outline' : icon} size={24} color={locked ? t.colors.textMuted : t.colors.headerAccent} />
         <View>
-          <Text weight="bold" style={{ color: locked ? t.colors.text : '#fff' }}>{title}</Text>
+          {/* One line that shrinks to the tile: a single long word would otherwise break in the middle. */}
+          <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: locked ? t.colors.text : '#fff' }}>{title}</Text>
           <Text variant="caption" style={{ color: locked ? t.colors.textMuted : 'rgba(255,255,255,0.75)' }} numberOfLines={2}>{note}</Text>
         </View>
       </View>

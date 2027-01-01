@@ -10,12 +10,20 @@ appId: com.apple.mobilesafari
 - extendedWaitUntil:
     visible: "Forgot password.*|Sign in"
     timeout: 60000
-- tapOn:
-    text: "Email.*|you@example.com"
-    index: 0
-- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+# The simulator sometimes drops a touch, so it is repeated until the keyboard is up. A touch that reached the
+# page and opened nothing is the website's fault, and verdict.py fails the run for it.
+- repeat:
+    times: 3
+    while:
+      notVisible: "Done|selected"
+    commands:
+      - tapOn:
+          text: "you@example.com"
+          index: 0
+      - evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 20-email-typing
 - inputText: "photo.check@example.com"
+- assertVisible: ".*photo.check@example.com.*"
 # Put the keyboard away first: on a small iPhone it lies over the password box.
 - runFlow:
     when:
@@ -23,10 +31,20 @@ appId: com.apple.mobilesafari
     commands:
       - tapOn: "Done|selected"
 - evalScript: "${(function () { var end = Date.now() + 2000; while (Date.now() < end) {} })()}"
-- tapOn:
-    text: "Password.*"
-    index: 0
-- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+# On a small iPhone the password box starts under Safari's own bar, so scroll as a person would.
+- swipe:
+    start: 50%,60%
+    end: 50%,40%
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- repeat:
+    times: 3
+    while:
+      notVisible: "Done|selected"
+    commands:
+      - tapOn:
+          text: "Password.*"
+          index: 0
+      - evalScript: "${(function () { var end = Date.now() + 4000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 21-password-typing
 - inputText: "photo-check-123"
 - pressKey: Enter

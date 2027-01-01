@@ -59,12 +59,12 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
     if (c?.kind === 'STUDY_GROUP') router.replace(`/study-groups/${encodeURIComponent(slug)}` as never);
   }, [c?.kind, slug]);
 
-  const circle = (icon: 'chevron-back' | 'share-outline', label: string, onPress: () => void) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}>
+  const circle = (icon: 'chevron-back' | 'share-outline', label: string, onPress: () => void, testID?: string) => (
+    <Pressable onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}>
       <Ionicons name={icon} size={icon === 'chevron-back' ? 22 : 20} color="#17212b" />
     </Pressable>
   );
-  const back = circle('chevron-back', tr('common.back'), () => (router.canGoBack() ? router.back() : router.replace('/')));
+  const back = circle('chevron-back', tr('common.back'), () => (router.canGoBack() ? router.back() : router.replace('/')), 'back-button');
 
   if (!data || !c) {
     return (

@@ -50,6 +50,13 @@
       send('typing', { ...view(), what: nameOf(el), size: getComputedStyle(el).fontSize, ...r, covered: (r.top + r.bottom) / 2 > vv.height || (r.top + r.bottom) / 2 < 0 });
     }, 3500); // after Safari has finished moving the page
   });
+  // A touch on a box or its label must open it: otherwise a person would press and nothing would happen.
+  addEventListener('click', (e) => {
+    const el = e.target instanceof Element ? e.target : null;
+    if (!el) return;
+    const want = el.closest('label')?.control ?? (el.matches(TYPING) ? el : null);
+    setTimeout(() => send('touch', { ...view(), x: round(e.clientX), y: round(e.clientY), what: `${nameOf(el)} .${String(el.className).slice(0, 50)}`, box: want instanceof HTMLElement && want.matches(TYPING) ? nameOf(want) : null, opened: want ? document.activeElement === want : null }), 400);
+  }, true);
   let quiet;
   const settle = (kind) => { clearTimeout(quiet); quiet = setTimeout(() => measure(kind), 1200); };
   addEventListener('scroll', () => settle('scrolled'), { passive: true });

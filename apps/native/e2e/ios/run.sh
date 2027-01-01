@@ -37,7 +37,13 @@ step() { local name=$1; shift; if "$@"; then results+="ok   $name"$'\n'; else re
 status=0
 if step "sign in" flow sign-in; then
   step "main tabs, football" flow tabs || status=1
+  # Filmed: on the small iPhone the swipe started and was undone, and a picture afterwards cannot say why.
+  xcrun simctl io "$PHONE" recordVideo --codec h264 --force "$OUT/swipe.mp4" > /dev/null 2>&1 &
+  VIDEO=$!
   step "swipe from the edge goes back" flow swipe-back || status=1
+  kill -INT "$VIDEO" 2> /dev/null; wait "$VIDEO" 2> /dev/null
+  # The same swipe on a page with nothing else that moves sideways.
+  step "swipe back from a plain page" flow swipe-back-plain || status=1
   xcrun simctl io "$PHONE" recordVideo --codec h264 --force "$OUT/journey.mp4" > /dev/null 2>&1 &
   VIDEO=$!
   step "member journey" flow journey || status=1
