@@ -6,9 +6,9 @@ import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 /**
  * H-5 (security audit 2026-12-14): members could change their date of birth at
  * will and so switch age category. Now a member adds it once; afterwards only a
- * reviewed correction request can change it, and an approved change of
- * category applies the consequences and a 14-day discovery pause
- * (docs/nearby/AGE_SAFETY_POLICY.md).
+ * reviewed correction request can change it. An approved change across 16
+ * switches Nearby off for 14 days; the rules for under-18s follow the new date
+ * at once (docs/nearby/AGE_SAFETY_POLICY.md).
  */
 let api: Api;
 let admin: string;
@@ -91,7 +91,7 @@ describe('members: first date of birth, then locked', () => {
 });
 
 describe('a change of category is never applied directly', () => {
-  test('an adult asking for an under-16 date: a request is created, the date is unchanged, they still cannot find minors', async () => {
+  test('an adult asking for an under-16 date: a request is created and the date is unchanged', async () => {
     const adult = await member('h5d', 30);
     const minor = await member('h5e', 14);
     const otherAdult = await member('h5f', 28);
@@ -99,10 +99,7 @@ describe('a change of category is never applied directly', () => {
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.status, 'PENDING');
     assert.equal(ageGroup(await dobOf(adult)), 'SIXTEEN_PLUS');
-    assert.equal((await finds(adult, minor)).found, false);
-    assert.equal((await finds(adult, otherAdult)).found, true);
-    // Round 48: a cross-category request gets the same 404 as a missing member (no age oracle).
-    assert.equal((await api.request('POST', '/social/friends', { token: adult.token, body: { userId: minor.id } })).status, 404);
+    for (const other of [minor, otherAdult]) assert.equal((await finds(adult, other)).found, true, 'search has no age groups');
     const status = await api.request('GET', '/me/date-of-birth', { token: adult.token });
     assert.equal(status.body.request.status, 'PENDING');
     assert.equal(status.body.ageCategory, 'SIXTEEN_PLUS');
@@ -112,13 +109,16 @@ describe('a change of category is never applied directly', () => {
     assert.ok(!log.summary.includes(day(14).slice(0, 4)));
   });
 
-  test('a minor asking for a 16+ date: same — request only, still under 16, cannot find adults', async () => {
+  test('a minor asking for an adult date: same, a request only; their profile stays private meanwhile', async () => {
     const minor = await member('h5g', 14);
     const adult = await member('h5h', 30);
     const r = await ask(minor, day(20));
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(ageGroup(await dobOf(minor)), 'UNDER16');
-    assert.equal((await finds(minor, adult)).found, false);
+    assert.equal((await finds(minor, adult)).found, true);
+    const card = await api.request('GET', `/public/u/${minor.username}`, { token: adult.token });
+    assert.equal(card.status, 200, JSON.stringify(card.body));
+    assert.equal(card.body.private, true);
   });
 
   test('only one pending request at a time, and at most three a year', async () => {
@@ -188,14 +188,14 @@ describe('staff review', () => {
     assert.equal((await api.request('GET', '/me/date-of-birth', { token: m.token })).body.request.note, 'Please send proof of age to support.');
   });
 
-  test('approving a change of category applies it with every consequence and a 14-day pause', async () => {
+  test('approving a change across 16: Nearby goes off for 14 days, refused message requests close; friends, requests, chats and visibility are kept', async () => {
     const a = await member('h5p', 30);
     const reviewer = await staff('h5q', ['ages.edit', 'ages.view']);
     const adultFriendReq = await member('h5r', 28); // sent a request to a
     const adultTarget = await member('h5s', 27); // a sent a request to them
-    const adultDm = await member('h5t', 26); // a sent them a message request
+    const adultDm = await member('h5t', 26); // sent a a message request
     const adultFriend = await member('h5u', 25); // an existing friendship and chat
-    const minorTarget = await member('h5v', 14); // same category as a after the change
+    const minorTarget = await member('h5v', 14); // asked a to be friends
     const minorPeer = await member('h5w', 15);
 
     assert.equal((await nearbyOn(a)).status, 200);
@@ -203,9 +203,8 @@ describe('staff review', () => {
     assert.equal(await prisma.nearbyLocation.count({ where: { userId: a.id } }), 1);
     const c1 = await prisma.connection.create({ data: { requesterId: adultFriendReq.id, addresseeId: a.id } });
     const c2 = await prisma.connection.create({ data: { requesterId: a.id, addresseeId: adultTarget.id } });
-    // A pending request with a member who will be in the same category after the change is kept.
     const c3 = await prisma.connection.create({ data: { requesterId: minorTarget.id, addresseeId: a.id } });
-    const dmReq = await prisma.conversation.create({ data: { kind: 'DIRECT', title: 'Private conversation', directKey: [a.id, adultDm.id].sort().join(':'), requestStatus: 'PENDING', requestedById: a.id, members: { create: [{ userId: a.id }, { userId: adultDm.id }] } } });
+    const dmReq = await prisma.conversation.create({ data: { kind: 'DIRECT', title: 'Private conversation', directKey: [a.id, adultDm.id].sort().join(':'), requestStatus: 'PENDING', requestedById: adultDm.id, members: { create: [{ userId: a.id }, { userId: adultDm.id }] } } });
     await prisma.connection.create({ data: { requesterId: a.id, addresseeId: adultFriend.id, status: 'ACCEPTED', respondedAt: new Date() } });
     const chat = await prisma.conversation.create({ data: { kind: 'DIRECT', title: 'Private conversation', directKey: [a.id, adultFriend.id].sort().join(':'), requestStatus: 'ACCEPTED', requestedById: a.id, members: { create: [{ userId: a.id }, { userId: adultFriend.id }] } } });
     await prisma.message.create({ data: { conversationId: chat.id, userId: a.id, body: 'Hi from before', kind: 'TEXT' } });
@@ -218,7 +217,7 @@ describe('staff review', () => {
 
     const user = await prisma.user.findUniqueOrThrow({ where: { id: a.id } });
     assert.equal(user.dateOfBirth?.toISOString().slice(0, 10), day(14));
-    assert.equal(user.profileVisibility, 'HIDDEN', 'under-16 profiles are hidden');
+    assert.equal(user.profileVisibility, 'MEMBERS', 'their own visibility choice is kept; the profile is private by rule');
     assert.equal(user.nearbyGaming, false);
     assert.ok(user.ageCategoryChangedAt);
     const pref = await prisma.nearbyPreference.findUniqueOrThrow({ where: { userId: a.id } });
@@ -226,41 +225,29 @@ describe('staff review', () => {
     assert.equal(pref.consentVersion, null, 'consent withdrawn');
     assert.equal(pref.consentAt, null);
     assert.equal(await prisma.nearbyLocation.count({ where: { userId: a.id } }), 0, 'position deleted');
-    assert.equal(await prisma.connection.count({ where: { id: { in: [c1.id, c2.id] } } }), 0, 'cross-category requests cancelled');
-    assert.equal(await prisma.connection.count({ where: { id: c3.id } }), 1, 'same-category request kept');
-    assert.equal((await prisma.conversation.findUniqueOrThrow({ where: { id: dmReq.id } })).requestStatus, 'DECLINED');
-    // The existing cross-category chat is kept but read-only.
+    assert.equal(await prisma.connection.count({ where: { id: { in: [c1.id, c2.id, c3.id] } } }), 3, 'friend requests kept: the young person answers them');
+    assert.equal((await prisma.conversation.findUniqueOrThrow({ where: { id: dmReq.id } })).requestStatus, 'DECLINED', 'an adult they have not accepted cannot be the first to write');
+    // An accepted friend keeps the chat.
     assert.equal(await prisma.message.count({ where: { conversationId: chat.id } }), 1);
-    const send = await api.request('POST', `/messages/${chat.id}/messages`, { token: adultFriend.token, body: { body: 'still there?' } });
-    assert.equal(send.status, 403);
+    assert.equal((await api.request('POST', `/messages/${chat.id}/messages`, { token: adultFriend.token, body: { body: 'still there?' } })).status, 201);
     assert.equal((await prisma.dobCorrectionRequest.findUniqueOrThrow({ where: { id: req.body.id } })).status, 'APPROVED');
 
-    // The pause: no discovery, no Nearby, no new friend requests either way, and not findable.
-    const own = await finds(a, minorPeer);
-    assert.equal(own.status, 403);
-    assert.equal(own.code, 'age_cooldown');
-    assert.equal((await api.request('GET', '/community/members', { token: a.token })).status, 403);
+    // The pause covers the location features only.
     const near = await nearbyOn(a);
     assert.equal(near.status, 403);
     assert.match(near.body.error.message, /paused/);
-    const fr = await api.request('POST', '/social/friends', { token: a.token, body: { userId: minorPeer.id } });
-    assert.equal(fr.status, 403);
-    assert.equal(fr.body.error.code, 'age_cooldown');
-    // The other member's pause is never revealed: the same 404 as a missing member (round 48).
-    assert.equal((await api.request('POST', '/social/friends', { token: minorPeer.token, body: { userId: a.id } })).status, 404);
     assert.equal((await api.request('PUT', '/social/me', { token: a.token, body: { nearbyGaming: true } })).body.error?.code, 'age_cooldown');
     assert.equal((await api.request('GET', '/gaming/nearby?tab=players', { token: a.token })).body.needs, 'age_cooldown');
-    await prisma.user.update({ where: { id: a.id }, data: { profileVisibility: 'MEMBERS' } });
-    assert.equal((await finds(minorPeer, a)).found, false, 'not findable by the new category during the pause');
+    for (const other of [minorPeer, adultTarget]) {
+      assert.equal((await finds(a, other)).found, true);
+      assert.equal((await finds(other, a)).found, true);
+    }
+    assert.equal((await api.request('POST', '/social/friends', { token: a.token, body: { userId: minorPeer.id } })).status, 201);
     const me = await api.request('GET', '/me/date-of-birth', { token: a.token });
     assert.ok(me.body.discoveryPausedUntil);
-
-    // After 14 days everything opens again, in the new category only.
+    // After 14 days Nearby opens again.
     await prisma.user.update({ where: { id: a.id }, data: { ageCategoryChangedAt: new Date(Date.now() - 15 * 86_400_000) } });
-    assert.equal((await finds(minorPeer, a)).found, true);
-    assert.equal((await finds(a, minorPeer)).found, true);
-    assert.equal((await finds(a, adultTarget)).found, false);
-    assert.equal((await api.request('POST', '/social/friends', { token: a.token, body: { userId: minorPeer.id } })).status < 300, true);
+    assert.equal((await nearbyOn(a)).status, 200);
 
     // Audited, never with the dates.
     const logs = await prisma.auditLog.findMany({ where: { OR: [{ entityId: a.id }, { entityId: req.body.id }] }, select: { summary: true, sensitive: true } });

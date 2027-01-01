@@ -11,7 +11,7 @@ import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
 import { removeMember } from '../services/communityMembership';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
-import { communityIsMixedAge, communitySpaceHost, rosterFilter, spaceAdmits } from '../services/ageSafety';
+import { communitySpaceHost, spaceAdmits } from '../services/ageSafety';
 import { hiddenOwnerIds } from '../services/ownerPresence';
 
 /**
@@ -140,16 +140,14 @@ studyGroupsRouter.get(
     const { group, role, staff } = await managed(req.params.slug, req.auth!);
     const rows = await prisma.communityMember.findMany({
       where: { communityId: group.id, status: { in: ['ACTIVE', 'PENDING'] } },
-      include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } } },
+      include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } },
       orderBy: [{ status: 'desc' }, { joinedAt: 'asc' }],
     });
-    // Age safety: a member-created study group is single-category; its managers see only their own category.
-    const sees = staff ? () => true : await rosterFilter(req.auth!.id, await communityIsMixedAge(group));
     // The group's managers do not see the invisible website owner; Enhakkore's team does.
     const hiddenOwners = staff ? new Set<string>() : await hiddenOwnerIds();
     res.json({
       viewerRole: role ?? (staff ? 'STAFF' : null),
-      items: rows.filter((row) => sees(row.user) && !hiddenOwners.has(row.user.id)).map((row) => ({
+      items: rows.filter((row) => !hiddenOwners.has(row.user.id)).map((row) => ({
         userId: row.user.id,
         name: row.user.username ? `@${row.user.username}` : row.user.name.split(' ')[0],
         avatarUrl: row.user.avatarUrl,

@@ -41,14 +41,15 @@ after(async () => {
 });
 
 describe('1A accounts', () => {
-  test('registration needs a date of birth; under-13s are refused; under-18s start hidden from discovery', async () => {
+  test('registration needs a date of birth; under-13s are refused; under-18s can be found, with a private profile', async () => {
     const missing = await api.request('POST', '/auth/register', { body: { name: 'No Dob', email: `nodob-${stamp}@test.local`, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania' } });
     assert.equal(missing.status, 422);
     const child = await api.request('POST', '/auth/register', { body: { name: 'Too Young', email: `young-${stamp}@test.local`, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania', dateOfBirth: `${new Date().getUTCFullYear() - 10}-01-01` } });
     assert.equal(child.status, 422);
     const teen = await member('teen', `${new Date().getUTCFullYear() - 15}-01-01`);
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: teen.id } });
-    assert.equal(stored.profileVisibility, 'HIDDEN');
+    assert.equal(stored.profileVisibility, 'MEMBERS');
+    assert.equal((await api.request('GET', `/public/u/${stored.username}`)).body.private, true);
     const me = await api.request('GET', '/auth/session', { token: teen.token });
     assert.ok(me.body.user?.dateOfBirth, 'the member sees their own date of birth');
   });
@@ -140,7 +141,7 @@ describe('1D private messages', () => {
     assert.ok(await prisma.auditLog.findFirst({ where: { entityType: 'private_messages', entityId: mine.id } }), 'opening is audited');
   });
 
-  test('friends can message straight away; under-16s cannot be messaged by 16+ members', async () => {
+  test('friends can message straight away; an adult can write to someone under 18 only once that person follows them or is their friend', async () => {
     const a = await member('fra');
     const b = await member('frb');
     const teen = await member('frteen', `${new Date().getUTCFullYear() - 15}-01-01`); // 15 all year
@@ -153,9 +154,9 @@ describe('1D private messages', () => {
     const conv = await prisma.conversation.findUniqueOrThrow({ where: { id: chat.body.id } });
     assert.equal(conv.requestStatus, 'ACCEPTED');
     await api.request('POST', `/social/follows/${teen.id}`, { token: a.token });
+    assert.ok((await api.request('POST', '/messages/start', { token: a.token, body: { userId: teen.id } })).status >= 400);
     await api.request('POST', `/social/follows/${a.id}`, { token: teen.token });
-    const toTeen = await api.request('POST', '/messages/start', { token: a.token, body: { userId: teen.id } });
-    assert.equal(toTeen.status, 404);
+    assert.ok((await api.request('POST', '/messages/start', { token: a.token, body: { userId: teen.id } })).status < 300);
     const activity = await api.request('GET', '/me/activity', { token: a.token });
     assert.ok(activity.body.items.some((i: { action: string }) => i.action === 'FRIEND_ADDED'));
   });

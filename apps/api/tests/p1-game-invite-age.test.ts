@@ -1,20 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, mock, test } from 'node:test';
 import { ACCOUNTS, prisma } from './helpers';
-import { dobFor, harness, type Harness, type Member } from './p1-child-helpers';
+import { dobFor, harness, settle, type Harness, type Member } from './p1-child-helpers';
 
 /**
- * Follow-up to A2-3: gaming invitation chats (GAME_INVITE) are small private chats, so after a
- * change of age category they follow the private-interaction rule live, on every access (REST and the
- * live channel), exactly like Match Finder chats.
- *
- * Before: leaveCrossCategoryChats marked the seat left, but the next REST read re-admitted the host
- * (the requester counts as "organiser", which skipped the category check) and cleared leftAt, after
- * which the live channel let them back in too. A host whose 16th birthday arrived (no correction, so no
- * seat change at all) kept posting to under-16 guests.
- *
- * Now: a participant (host or guest) is admitted only while they may privately interact with every
- * other live participant of the chat, and guests only while they are in the host's category.
+ * Gaming invitation chats (GAME_INVITE) are small private chats: a guest takes part only while the one-to-one
+ * rule holds between them and the host now (docs/nearby/AGE_SAFETY_POLICY.md, rules 2 and 3). Two young
+ * people or two adults always may; an adult and someone under 18 only while the young one follows the other or
+ * is their friend. It is checked on every access (REST, the live channel and notices), so a corrected date of
+ * birth or an 18th birthday takes effect at once, and reading never re-opens a closed seat.
  */
 let h: Harness;
 let admin = '';
@@ -78,7 +72,7 @@ after(async () => {
 });
 
 describe('GAME_INVITE chat after an approved date-of-birth correction', () => {
-  test('the HOST corrected to under-16: not re-admitted by REST or the live channel; adult guests lose live access; staff still moderate', async () => {
+  test('the HOST turns out to be 14: adult guests lose the chat (REST, live and notices) until the host accepts them; staff still moderate', async () => {
     const host = await h.member('gih', 30);
     const b = await h.member('gib', 30);
     const c = await h.member('gic', 31);
@@ -86,21 +80,18 @@ describe('GAME_INVITE chat after an approved date-of-birth correction', () => {
     assert.equal((await post(host.token, chat, 'before')).status, 201);
 
     await correct(host, 14);
-    assert.ok((await prisma.conversationMember.findFirstOrThrow({ where: { conversationId: chat, userId: host.id } })).leftAt, 'leaveCrossCategoryChats marked the seat left');
-
-    await assertShutOut(host, chat, 'host (now under 16)');
-    for (const g of [b, c]) {
-      const sent = await post(g.token, chat, 'hello?');
-      assert.equal(sent.status, 403, `adult guest ${g.username} can no longer post to the under-16 host's chat`);
-      const s = await h.open(g.token);
-      assert.equal((await h.join(s.s, chat)).ok, false, `adult guest ${g.username} cannot join live`);
-      s.s.close();
-    }
-    const staff = await get(admin, chat);
-    assert.equal(staff.status, 200, 'staff keep moderation access');
+    await prisma.notification.deleteMany({ where: { userId: { in: [b.id, c.id] } } });
+    assert.equal((await post(host.token, chat, 'just me now')).status, 201, 'it is still the host’s own invitation');
+    await settle(300);
+    assert.equal(await prisma.notification.count({ where: { userId: { in: [b.id, c.id] }, type: 'CHAT_MESSAGE' } }), 0, 'no notice to a guest who may not take part');
+    for (const g of [b, c]) await assertShutOut(g, chat, 'adult guest');
+    assert.equal((await get(admin, chat)).status, 200, 'staff keep moderation access');
+    await prisma.follow.create({ data: { followerId: host.id, followingId: b.id } });
+    assert.equal((await post(b.token, chat, 'thanks')).status, 201, 'the host follows this guest');
+    await assertShutOut(c, chat, 'the other guest');
   });
 
-  test('a GUEST corrected to under-16: not re-admitted (REST and live); the host and the other guest keep their chat', async () => {
+  test('a GUEST turns out to be 14: out until they follow the adult host; the host and the other guest keep their chat', async () => {
     const host = await h.member('gih', 30);
     const b = await h.member('gib', 30);
     const c = await h.member('gic', 31);
@@ -108,8 +99,7 @@ describe('GAME_INVITE chat after an approved date-of-birth correction', () => {
     assert.equal((await post(b.token, chat, 'before')).status, 201);
 
     await correct(b, 14);
-    assert.ok((await prisma.conversationMember.findFirstOrThrow({ where: { conversationId: chat, userId: b.id } })).leftAt);
-    await assertShutOut(b, chat, 'guest (now under 16)');
+    await assertShutOut(b, chat, 'guest (now 14)');
 
     for (const p of [host, c]) {
       const view = await get(p.token, chat);
@@ -120,46 +110,47 @@ describe('GAME_INVITE chat after an approved date-of-birth correction', () => {
       assert.deepEqual(await h.join(s.s, chat), { ok: true });
       s.s.close();
     }
+    await prisma.follow.create({ data: { followerId: b.id, followingId: host.id } });
+    assert.equal((await post(b.token, chat, 'back')).status, 201, 'the young guest chose to follow the host');
   });
 
-  test('an under-16 GUEST corrected to 16+: not re-admitted into the under-16 host chat', async () => {
+  test('a young GUEST turns out to be 30: out of the young host’s chat', async () => {
     const host = await h.member('gih', 14);
     const b = await h.member('gib', 15);
     const { chat } = await inviteChat(host, [b]);
     await correct(b, 30);
-    await assertShutOut(b, chat, 'guest (now 16+)');
-    assert.equal((await post(host.token, chat, 'anyone?')).status, 201, 'the under-16 host, alone with no one across, keeps the chat');
+    await assertShutOut(b, chat, 'guest (now 30)');
+    assert.equal((await post(host.token, chat, 'anyone?')).status, 201, 'the young host keeps the chat');
   });
 });
 
-describe('GAME_INVITE chat after a natural 16th birthday (no correction, no seat change)', () => {
-  test('the host turning 16 with an under-16 guest: neither can post, neither joins live, reading does not re-open', async () => {
-    const host = await h.member('gih', 15);
+describe('GAME_INVITE chat after an 18th birthday (no correction, no seat change)', () => {
+  test('the host turning 18 with a young guest: the guest is out, cannot join live, and reading does not re-open', async () => {
+    const host = await h.member('gih', 17);
     const b = await h.member('gib', 14);
-    await prisma.user.update({ where: { id: host.id }, data: { dateOfBirth: dobYearsAgo(16, 1) } });
+    await prisma.user.update({ where: { id: host.id }, data: { dateOfBirth: dobYearsAgo(18, 1) } });
     const { chat } = await inviteChat(host, [b]);
-    assert.equal((await post(host.token, chat, 'still 15')).status, 201, 'the day before, the chat works');
+    assert.equal((await post(host.token, chat, 'still 17')).status, 201, 'the day before, the chat works');
     assert.equal((await get(b.token, chat)).body.canPost, true);
     // The clock reaches the birthday; nothing is written anywhere (the chat itself is still open).
     mock.timers.enable({ apis: ['Date'], now: Date.now() + 86_400_000 });
     try {
-      await assertShutOut(host, chat, 'host (now 16)');
-      await assertShutOut(b, chat, 'under-16 guest');
+      await assertShutOut(b, chat, 'young guest');
     } finally {
       mock.timers.reset();
     }
   });
 
-  test('a GUEST turning 16 in an under-16 invitation: that guest is out; the host and the other guest carry on', async () => {
+  test('a GUEST turning 18 in a young member’s invitation: that guest is out; the host and the other guest carry on', async () => {
     const host = await h.member('gih', 14);
-    const b = await h.member('gib', 15);
+    const b = await h.member('gib', 17);
     const c = await h.member('gic', 13);
-    await prisma.user.update({ where: { id: b.id }, data: { dateOfBirth: dobYearsAgo(16, 1) } });
+    await prisma.user.update({ where: { id: b.id }, data: { dateOfBirth: dobYearsAgo(18, 1) } });
     const { chat } = await inviteChat(host, [b, c]);
-    assert.equal((await post(b.token, chat, 'still 15')).status, 201);
+    assert.equal((await post(b.token, chat, 'still 17')).status, 201);
     mock.timers.enable({ apis: ['Date'], now: Date.now() + 86_400_000 });
     try {
-      await assertShutOut(b, chat, 'guest (now 16)');
+      await assertShutOut(b, chat, 'guest (now 18)');
       for (const p of [host, c]) {
         const view = await get(p.token, chat);
         assert.equal(view.body.canPost, true, `${p.username} keeps the chat`);
@@ -172,8 +163,8 @@ describe('GAME_INVITE chat after a natural 16th birthday (no correction, no seat
 });
 
 describe('GAME_INVITE legitimate use', () => {
-  test('same-category invitations work (REST and live), for under-16s and for 16+', async () => {
-    for (const ages of [[14, 15, 13], [17, 30, 45]]) {
+  test('invitations among young people and among adults work (REST and live)', async () => {
+    for (const ages of [[14, 17, 13], [18, 30, 45]]) {
       const host = await h.member('gil', ages[0]!);
       const b = await h.member('gim', ages[1]!);
       const c = await h.member('gin', ages[2]!);
@@ -190,12 +181,16 @@ describe('GAME_INVITE legitimate use', () => {
     }
   });
 
-  test('accepting across categories is still refused by the invitation itself', async () => {
+  test('a young guest can accept an adult’s invitation only once they follow the adult', async () => {
     const host = await h.member('gio', 30);
     const kid = await h.member('gip', 14);
     const { invite } = await inviteChat(host, []);
     await prisma.gameInviteRecipient.create({ data: { inviteId: invite.id, userId: kid.id } });
-    const r = await h.api.request('POST', `/gaming/invites/${invite.id}/accept`, { token: kid.token, body: {} });
-    assert.equal(r.status, 403, JSON.stringify(r.body));
+    const accept = () => h.api.request('POST', `/gaming/invites/${invite.id}/accept`, { token: kid.token, body: {} });
+    const refused = await accept();
+    assert.equal(refused.status, 403, JSON.stringify(refused.body));
+    assert.doesNotMatch(JSON.stringify(refused.body), /\bage\b|16|18|adult|young/i, 'the refusal says nothing about age');
+    await prisma.follow.create({ data: { followerId: kid.id, followingId: host.id } });
+    assert.equal((await accept()).status, 200);
   });
 });

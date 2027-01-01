@@ -66,9 +66,7 @@ export async function canJoin(community: JoinTarget, userId: string, options: Jo
   if (community.isDemo) throw ApiError.conflict('This is an example (DEMO) community, so it cannot be joined.');
   const row = existing !== undefined ? existing : await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: community.id, userId } } });
   if (isBarred(row)) refuse(row, community.name);
-  // Age safety: a member-created community, group or study group belongs to its creator's category
-  // (single-category member space). Someone from the other category is refused exactly as if it
-  // were not listed. Official, seeded and staff-created communities stay mixed-age.
+  // Open to every age. A member-made one whose young host deleted their account waits for the safety team.
   const ages = await prisma.community.findUnique({ where: { id: community.id }, select: { official: true, createdById: true } });
   await assertSpaceAdmits(ages ? await communitySpaceHost(ages) : null, userId, () => ApiError.notFound(options.unavailable ?? 'That community is not listed.'), { type: 'COMMUNITY', id: community.id });
   switch (community.accessType) {

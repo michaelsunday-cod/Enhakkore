@@ -7,8 +7,8 @@ import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { dayOf, dobProblem, writeDateOfBirth } from '../../services/dobCorrection';
 import { notify } from '../../services/notifications';
-import { mixedCommunity, mixedSpacesToReview, recordClosure, sendClosureNotices, unsentClosureNotices } from '../../services/mixedSpaceReview';
-import { activeMemberIds, endOtherCategoryPlaces, isSpaceType, saveSpaceRecord, spaceCategory, spaceLabel, spaceName, spaceRecord, spacesHostedBy } from '../../services/spaceAge';
+import { sendClosureNotices, unsentClosureNotices } from '../../services/mixedSpaceReview';
+import { activeMemberIds, isSpaceType, saveSpaceRecord, spaceCategory, spaceLabel, spaceName, spaceRecord, spacesHostedBy } from '../../services/spaceAge';
 
 /**
  * Admin → Date-of-birth corrections. Members cannot change a saved date of
@@ -100,8 +100,8 @@ ageReviewRouter.post('/age-reviews/:id/approve', route(async (req, res) => {
     throw error;
   }
   await audit(req, { action: 'status', entityType: 'dobCorrection', entityId: request.id, summary: `Date-of-birth correction approved for member ${user.id} (category ${result.before} → ${result.after})`, sensitive: true });
-  void notify({ userId: user.id, type: 'SYSTEM_ALERT', title: 'Date of birth updated', body: result.categoryChanged ? 'Your correction was approved. Finding people, Nearby and new friend requests are paused for 14 days while your account moves to its new age group.' : 'Your date-of-birth correction was approved.', link: '/account/profile' }).catch(() => undefined);
-  res.json({ ok: true, status: 'APPROVED', ageCategory: result.after, categoryChanged: result.categoryChanged, friendRequestsCancelled: result.friendRequestsCancelled, messageRequestsCancelled: result.messageRequestsCancelled });
+  void notify({ userId: user.id, type: 'SYSTEM_ALERT', title: 'Date of birth updated', body: result.categoryChanged ? 'Your correction was approved. Nearby is switched off and stays paused for 14 days.' : 'Your date-of-birth correction was approved.', link: '/account/profile' }).catch(() => undefined);
+  res.json({ ok: true, status: 'APPROVED', ageCategory: result.after, categoryChanged: result.categoryChanged, messageRequestsCancelled: result.messageRequestsCancelled });
 }));
 
 ageReviewRouter.post('/age-reviews/:id/reject', route(async (req, res) => {
@@ -117,9 +117,9 @@ ageReviewRouter.post('/age-reviews/:id/reject', route(async (req, res) => {
 
 /**
  * Spaces without a host (Repair 4 Part B, B2 and the start of B15): member-run spaces whose host
- * deleted their account. An under-16 one has joining paused until the safety team reviews it here;
- * the team keeps it as an under-16 space (joining resumes) and may show the messages that members of
- * the other category posted while it had no host. Marking a space official or closing it stays with
+ * deleted their account. One a child under 16 was running takes no new members until the safety team
+ * reviews it here (joining then resumes). Records made before 1 January 2027 may hold back messages, which
+ * the team can show. Marking a space official or closing it stays with
  * the existing community and gaming tools. Counts only: no child is named.
  */
 ageReviewRouter.get('/age-reviews/spaces', route(async (req, res) => {
@@ -149,7 +149,6 @@ ageReviewRouter.get('/age-reviews/spaces', route(async (req, res) => {
       id: space.id,
       kind: spaceLabel(space.type),
       name: await spaceName(space),
-      category: category.group,
       paused: category.paused,
       reviewedAt: record?.reviewedAt ?? null,
       hostGoneAt: record?.hostGoneAt ?? null,
@@ -176,75 +175,22 @@ ageReviewRouter.post('/age-reviews/spaces/:type/:id/review', route(async (req, r
     action: 'status',
     entityType: 'ageSafetySpace',
     entityId: `${space.type}:${space.id}`,
-    summary: `${firstReview ? 'Reviewed an under-16 space without a host: kept for under 16, joining resumes' : 'Changed a reviewed under-16 space without a host'}; messages from the other category ${showHiddenMessages ? 'shown' : 'stay hidden'}`,
+    summary: `${firstReview ? 'Reviewed a space whose young host deleted their account: joining resumes' : 'Changed a reviewed space without a host'}${record.gapAuthorIds.length ? `; earlier hidden messages ${showHiddenMessages ? 'shown' : 'stay hidden'}` : ''}`,
   });
   res.json({ ok: true, paused: false, hiddenShown: showHiddenMessages });
 }));
 
-/**
- * Spaces to review for age safety (Repair 4 Part B, B15): member-run communities, groups, study groups and
- * activities with a live host who is not the team (a partner account, a former staff member, an organiser no
- * longer verified, or a member) that still hold members of the other age group from the host. Those members
- * joined while the space mixed ages; they are still listed but can no longer take part. Space name, the host's
- * account type and counts only: no member is named and there is no member search. Opening it changes nothing.
- */
-ageReviewRouter.get('/age-reviews/mixed-spaces', route(async (req, res) => {
+/** Closures made before spaces were opened to every age whose notices were never all sent. Space name and a count only. */
+ageReviewRouter.get('/age-reviews/closure-notices', route(async (req, res) => {
   assertPermission(req, 'ages.view');
-  const [items, unsentNotices] = await Promise.all([mixedSpacesToReview(), unsentClosureNotices()]);
-  res.json({ items, unsentNotices, canDecide: can(req, 'ages.edit'), canMarkOfficial: can(req, 'ages.edit') && can(req, 'communities.edit') });
-}));
-
-const SpaceDecision = z.object({ reason: z.string().trim().min(5, 'Write a short reason for the record.').max(500) });
-
-/** The team's explicit decision: this community, group or study group becomes official, so it mixes ages as approved. */
-ageReviewRouter.post('/age-reviews/mixed-spaces/COMMUNITY/:id/official', route(async (req, res) => {
-  assertPermission(req, 'ages.edit');
-  assertPermission(req, 'communities.edit');
-  const { reason } = SpaceDecision.parse(req.body ?? {});
-  const entry = await mixedCommunity(req.params.id);
-  if (!entry) throw ApiError.notFound('That space is not on the review list now.');
-  const won = await prisma.community.updateMany({ where: { id: entry.id, official: false }, data: { official: true } });
-  if (won.count !== 1) throw ApiError.conflict('This space has already been decided.', 'already_decided');
-  await audit(req, {
-    action: 'status',
-    entityType: 'communities',
-    entityId: entry.id,
-    summary: `Age-safety review: marked the ${entry.kind} “${entry.name}” official (run by: ${entry.ownerTypeLabel}; ${entry.cutOff} member(s) of the other age group can take part again). Reason: ${reason}`,
-    before: { official: false },
-    after: { official: true },
-  });
-  res.json({ ok: true, official: true });
-}));
-
-/** The team's explicit decision: members of the other age group from the host leave the space (their messages stay). */
-ageReviewRouter.post('/age-reviews/mixed-spaces/COMMUNITY/:id/close', route(async (req, res) => {
-  assertPermission(req, 'ages.edit');
-  const { reason } = SpaceDecision.parse(req.body ?? {});
-  const entry = await mixedCommunity(req.params.id);
-  if (!entry) throw ApiError.notFound('That space is not on the review list now.');
-  const community = await prisma.community.findUniqueOrThrow({ where: { id: entry.id }, select: { createdById: true } });
-  const space = { type: 'COMMUNITY' as const, id: entry.id };
-  const membersBefore = await activeMemberIds(space);
-  const ended = await endOtherCategoryPlaces(space, entry.hostCategory, [community.createdById!]);
-  // Only the people who actually lost their place are told; members who stay eligible are not.
-  const stillIn = new Set(await activeMemberIds(space));
-  await recordClosure(entry.id, entry, membersBefore.filter((id) => id !== community.createdById && !stillIn.has(id)));
-  const notices = (await sendClosureNotices(entry.id)) ?? { recipients: 0, notified: 0, notSent: 0 };
-  const closedTo = entry.hostCategory === 'UNDER16' ? 'members aged 16 and over' : 'under-16 members';
-  await audit(req, {
-    action: 'status',
-    entityType: 'communities',
-    entityId: entry.id,
-    summary: `Age-safety review: closed the ${entry.kind} “${entry.name}” to ${closedTo} (run by: ${entry.ownerTypeLabel}; ${ended} place(s) ended, messages kept; ${noticeOutcome(notices)}). Reason: ${reason}`,
-  });
-  res.json({ ok: true, ended, notified: notices.notified, notSent: notices.notSent });
+  res.json({ items: await unsentClosureNotices(), canDecide: can(req, 'ages.edit') });
 }));
 
 const noticeOutcome = (n: { notified: number; notSent: number }) =>
   `${n.notified} member(s) told${n.notSent ? `, ${n.notSent} notice(s) not sent yet` : ''}`;
 
 /** Sends again the closure notices that could not be written. Members who already have theirs get nothing more. */
-ageReviewRouter.post('/age-reviews/mixed-spaces/COMMUNITY/:id/notices', route(async (req, res) => {
+ageReviewRouter.post('/age-reviews/closure-notices/:id', route(async (req, res) => {
   assertPermission(req, 'ages.edit');
   const notices = await sendClosureNotices(req.params.id);
   if (!notices) throw ApiError.notFound('No closure of that space is waiting for notices.');

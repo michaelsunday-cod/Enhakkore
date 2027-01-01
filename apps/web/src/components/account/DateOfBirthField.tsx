@@ -36,7 +36,7 @@ export function DateOfBirthField({ saved }: { saved: string | null }) {
   }, [saved]);
 
   const locked = status?.locked ?? !!saved;
-  const hint = 'Never shown to other members. It decides your age group (under 16 or 16 and over), which controls who you can find and message.';
+  const hint = 'Never shown to other members. If you are under 18, your profile is private until you accept someone. Nearby also uses it.';
 
   if (!locked) {
     return (
@@ -98,7 +98,7 @@ export function DateOfBirthField({ saved }: { saved: string | null }) {
       )}
       {status?.discoveryPausedUntil && (
         <p className="rounded-xl bg-[#f4efe6] px-3 py-2 text-xs text-ink-soft">
-          Your age group changed recently. Finding people, Nearby and new friend requests are paused until {new Date(status.discoveryPausedUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.
+          Your date of birth was corrected recently. Nearby is paused until {new Date(status.discoveryPausedUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.
         </p>
       )}
       <div className={`grid overflow-hidden transition-all duration-300 ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} onKeyDown={stopEnter}>
@@ -116,7 +116,7 @@ export function DateOfBirthField({ saved }: { saved: string | null }) {
             <button type="button" disabled={busy} onClick={submit} className="h-11 w-fit rounded-full bg-[#111521] px-6 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-50" data-testid="dob-correction-send">
               {busy ? 'Sending…' : 'Send for review'}
             </button>
-            <p className="text-[0.7rem] text-ink-muted">One request at a time. If it moves you to another age group, Nearby is switched off and finding people pauses for 14 days.</p>
+            <p className="text-[0.7rem] text-ink-muted">One request at a time. A correction can switch Nearby off and pause it for 14 days.</p>
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { hashPassword } from '../lib/passwords';
 import { locationShown } from '../services/social';
 import { Router } from 'express';
-import { communityIsMixedAge, communitySpaceHost, rosterFilter, spaceAdmits } from '../services/ageSafety';
+import { communitySpaceHost, privateProfiles, spaceAdmits } from '../services/ageSafety';
 import { actionLimiter } from '../middleware/rateLimits';
 import { z } from 'zod';
 import { COUNTRIES, slugify } from '@enhakkore/shared';
@@ -644,11 +644,9 @@ groupsMember.get(
   route(async (req, res) => {
     const { group, staff } = await manager(req.params.slug, req.auth!);
     const rows = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'PENDING' }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true, dateOfBirth: true } } }, orderBy: { joinedAt: 'asc' } });
-    // Age safety: managers of a member-created group never see the other category (requests from
-    // before a change of category included); in an approved mixed-age community they see everyone.
-    const sees = staff ? () => true : await rosterFilter(req.auth!.id, await communityIsMixedAge(group));
-    // "Location: private" is respected for managers too (M-9).
-    res.json({ items: rows.filter((r) => sees(r.user)).map((r) => ({ userId: r.userId, message: r.message, requestedAt: r.joinedAt, member: { name: r.user.username ? `@${r.user.username}` : r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl, city: locationShown(r.user) ? r.user.city : null } })) });
+    // "Location: private" is respected for managers too (M-9), and a private profile shows no city.
+    const closed = staff ? new Set<string>() : await privateProfiles(req.auth!.id, rows.map((r) => r.user));
+    res.json({ items: rows.map((r) => ({ userId: r.userId, message: r.message, requestedAt: r.joinedAt, member: { name: r.user.username ? `@${r.user.username}` : r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl, city: !closed.has(r.user.id) && locationShown(r.user) ? r.user.city : null } })) });
   }),
 );
 

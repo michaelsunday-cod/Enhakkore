@@ -27,15 +27,15 @@ before(async () => {
 after(async () => { await d.api.close(); });
 
 describe('appointing keeps the space rules', () => {
-  test('an adult cannot be made admin of an under-16 member group, and nothing is written', async () => {
+  test('an adult can be made admin of a group a young member made: groups are open to every age', async () => {
     const child = await person('fvkid', 13);
     const adult = await person('fvadult', 30);
     const group = await prisma.community.create({ data: { slug: `fv-kids-${uniq()}`.toLowerCase(), name: `FV kids ${uniq()}`, status: 'PUBLISHED', official: false, createdById: child.id } });
     await prisma.communityMember.create({ data: { communityId: group.id, userId: child.id, role: 'OWNER', status: 'ACTIVE' } });
 
     const answer = await d.call('POST', `/cc/xp/communities/${group.slug}/appoint`, manager, { username: adult.username, role: 'ADMIN' });
-    assert.equal(answer.status, 409, JSON.stringify(answer.body));
-    assert.equal(await prisma.communityMember.count({ where: { communityId: group.id, userId: adult.id } }), 0);
+    assert.ok(answer.status < 300, JSON.stringify(answer.body));
+    assert.equal(await prisma.communityMember.count({ where: { communityId: group.id, userId: adult.id, role: 'ADMIN', status: 'ACTIVE' } }), 1);
   });
 
   test("the owner's role is not overwritten, and a banned member is not reinstated", async () => {

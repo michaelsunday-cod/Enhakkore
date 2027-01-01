@@ -12,7 +12,7 @@ import { dobFor, eventually, harness, settle, type Harness, type Member } from '
  *
  * Now every live copy in these chats is sent only to sockets that pass the conversation:join rules at
  * that moment; a socket that fails is taken off the channel. Covered: players and staff, and every way
- * access ends: an age change by birthday or by approved correction, removal (a seat removed, a guild
+ * access ends: an 18th birthday or an approved correction, removal (a seat removed, a guild
  * Leader stepping down), the match being closed, and a staff permission taken away.
  */
 let h: Harness;
@@ -82,16 +82,16 @@ after(async () => {
 });
 
 describe('match sockets after an age change', () => {
-  test('16th birthday (nothing else changes): both players stop receiving staff messages and typing; staff still receive', async () => {
-    const a = await h.member('msa', 15);
+  test('18th birthday (nothing else changes): both players stop receiving staff messages and typing; staff still receive', async () => {
+    const a = await h.member('msa', 17);
     const b = await h.member('msb', 14);
-    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(16, 1) } });
+    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(18, 1) } });
     const { chat } = await playerMatch(a, b);
     const staff = await staffWith('ms-gm', ['gaming.view', 'gaming.edit']);
     const [la, lb, ls] = [await live(a.token, chat), await live(b.token, chat), await live(staff.token, chat)];
     await deliver(staff.token, chat, 'before the birthday', [la, lb], []);
 
-    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(16) } });
+    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(18) } });
     await deliver(staff.token, chat, 'after the birthday', [ls], [la, lb]);
     assert.deepEqual(await typing(ls, chat), { ok: true }, 'staff keep the live channel');
     await settle(300);
@@ -113,11 +113,11 @@ describe('match sockets after an age change', () => {
     await deliver(staff.token, chat, 'after the correction', [ls], [la, lb]);
   });
 
-  test('gaming invitation: a guest whose 16th birthday arrives stops receiving the under-16 chat; the others carry on', async () => {
+  test('gaming invitation: a guest whose 18th birthday arrives stops receiving a young host’s chat; the others carry on', async () => {
     const host = await h.member('mse', 14);
-    const g1 = await h.member('msf', 15);
+    const g1 = await h.member('msf', 17);
     const g2 = await h.member('msg', 13);
-    await prisma.user.update({ where: { id: g1.id }, data: { dateOfBirth: dobYearsAgo(16, 1) } });
+    await prisma.user.update({ where: { id: g1.id }, data: { dateOfBirth: dobYearsAgo(18, 1) } });
     const invite = await prisma.gameInvite.create({ data: { kind: 'FRIENDS', requesterId: host.id, game: 'eFootball', platform: 'PlayStation', slotsNeeded: 2, slotsRemaining: 0, expiresAt: new Date(Date.now() + 3 * 3600_000), status: 'FULL' } });
     const conv = await prisma.conversation.create({ data: { kind: 'GAMING', subjectType: 'GAME_INVITE', subjectId: invite.id, title: 'invite', expiresAt: new Date(Date.now() + 15 * 3600_000), members: { create: [{ userId: host.id, role: 'ORGANIZER' }, { userId: g1.id }, { userId: g2.id }] } } });
     await prisma.gameInvite.update({ where: { id: invite.id }, data: { conversationId: conv.id } });
@@ -125,12 +125,12 @@ describe('match sockets after an age change', () => {
     const [lh, l1, l2] = [await live(host.token, conv.id), await live(g1.token, conv.id), await live(g2.token, conv.id)];
     await deliver(host.token, conv.id, 'invite before', [l1, l2], []);
 
-    await prisma.user.update({ where: { id: g1.id }, data: { dateOfBirth: dobYearsAgo(16) } });
+    await prisma.user.update({ where: { id: g1.id }, data: { dateOfBirth: dobYearsAgo(18) } });
     await deliver(host.token, conv.id, 'invite after', [l2], [l1]);
     assert.deepEqual(await typing(lh, conv.id), { ok: true });
     await settle(300);
     assert.ok(typingFrom(l2, conv.id, host.id) >= 1, 'the remaining guest hears typing');
-    assert.equal(typingFrom(l1, conv.id, host.id), 0, 'the guest who crossed does not');
+    assert.equal(typingFrom(l1, conv.id, host.id), 0, 'the guest who turned 18 does not');
     assert.equal((await typing(l1, conv.id)).ok, false, 'and cannot signal typing');
   });
 });

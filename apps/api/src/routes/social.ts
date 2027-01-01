@@ -19,7 +19,7 @@ import {
 } from '../services/social';
 import { ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { checkMove, recordMove } from '../services/locationPrivacy';
-import { inAgeCategoryCooldown, ageGroup, assertCanConnect, assertNoAgeCooldown, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, memberUnavailable, userInAgeCooldown } from '../services/ageSafety';
+import { ageGroup, assertNoAgeCooldown, canPrivatelyInteract, inAgeCategoryCooldown, mayPrivatelyMessage, openProfileWhere, privateChatStatus, privateProfiles } from '../services/ageSafety';
 
 /**
  * Friends (Game Friends), follows, player discovery and the member's
@@ -45,9 +45,11 @@ const limiter = rateLimit({
 });
 
 /** What a member card needs: the public fields plus the privacy settings that decide which are shown. */
-const CARD_MEMBER = { ...PUBLIC_MEMBER, profileFields: true } as const;
+const CARD_MEMBER = { ...PUBLIC_MEMBER, profileFields: true, dateOfBirth: true } as const;
 
-const card = (user: { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; country: string | null; headline: string | null; profileFields?: string | null; gamingProfile?: string }) => {
+const card = (user: { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; country: string | null; headline: string | null; profileFields?: string | null; gamingProfile?: string }, closed?: Set<string>) => {
+  // A private profile: name, username and photo only.
+  if (closed?.has(user.id)) return { id: user.id, name: user.name, username: user.username, avatarUrl: user.avatarUrl, city: null, country: null, headline: null, games: [] as string[], platforms: [] as string[] };
   // "Location: private" is respected on every card (M-9).
   const where = locationShown(user);
   let gaming: { games?: string[]; platforms?: string[] } = {};
@@ -104,11 +106,12 @@ socialRouter.get(
     const rows = await prisma.connection.findMany({
       where: { OR: [{ requesterId: req.auth!.id }, { addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } },
       include: {
-        requester: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, ageCategoryChangedAt: true } },
-        addressee: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, ageCategoryChangedAt: true } },
+        requester: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, ageCategoryChangedAt: true } },
+        addressee: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, ageCategoryChangedAt: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+    const closed = await privateProfiles(req.auth!.id, rows.flatMap((row) => [row.requester, row.addressee]));
     const fresh = (at: Date | null) => !!at && Date.now() - at.getTime() < LOCATION_FRESH_MS;
     const view = (row: (typeof rows)[number]) => {
       const other = row.requesterId === req.auth!.id ? row.addressee : row.requester;
@@ -116,18 +119,13 @@ socialRouter.get(
       // are recent, and the pair may share location (never adult–minor or unknown–minor).
       // Bands come from snapped cells plus a per-pair offset; under-16 pairs get "Within 2 km" only.
       const otherGroup = ageGroup(other.dateOfBirth);
-      // Age safety: a friendship from before one of them changed category (or any adult–minor pair)
-      // stays as a row, but shows nothing about the other member: no name, username, id or picture.
-      if (!canPrivatelyInteract(myGroup, otherGroup)) {
-        return { id: row.id, status: row.status, since: row.respondedAt ?? row.createdAt, member: { id: '', name: 'Member unavailable', username: null, avatarUrl: null, city: null, country: null, headline: null, games: [], platforms: [] }, distance: null, unavailable: true };
-      }
       // No distance band while either friend is inside the pause after a change of category.
       const paused = inAgeCategoryCooldown(me.ageCategoryChangedAt) || inAgeCategoryCooldown(other.ageCategoryChangedAt);
       const distance =
         row.status === 'ACCEPTED' && !paused && canPrivatelyInteract(myGroup, otherGroup) && me.friendLocation && other.friendLocation && fresh(other.approxLocatedAt) && fresh(me.approxLocatedAt) && other.approxLat !== null && other.approxLng !== null && me.approxLat !== null && me.approxLng !== null
           ? approxBand({ id: req.auth!.id, lat: me.approxLat, lng: me.approxLng, group: myGroup }, { id: other.id, lat: other.approxLat, lng: other.approxLng, group: otherGroup }, 'friends').band
           : null;
-      return { id: row.id, status: row.status, since: row.respondedAt ?? row.createdAt, member: card(other), distance };
+      return { id: row.id, status: row.status, since: row.respondedAt ?? row.createdAt, member: card(other, closed), distance };
     };
     res.json({
       friends: rows.filter((row) => row.status === 'ACCEPTED').map(view),
@@ -148,8 +146,6 @@ socialRouter.post(
     if (await blockedEither(req.auth!.id, target.id)) throw ApiError.notFound('That member is not available.');
     const reverse = await prisma.connection.findUnique({ where: { requesterId_addresseeId: { requesterId: target.id, addresseeId: req.auth!.id } } });
     if (reverse?.status === 'ACCEPTED') return res.json({ id: reverse.id, status: 'ACCEPTED' });
-    // Age safety: no new adult–minor, unknown–minor or cross-band teen requests.
-    await assertCanConnect(req.auth!.id, target.id);
     if (reverse?.status === 'PENDING') {
       // They already asked: sending one back accepts it.
       const accepted = await prisma.connection.update({ where: { id: reverse.id }, data: { status: 'ACCEPTED', respondedAt: new Date() } });
@@ -164,11 +160,13 @@ socialRouter.post(
       : await prisma.connection.create({ data: { requesterId: req.auth!.id, addresseeId: target.id } });
     if (connection.status === 'PENDING') {
       const sender = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { username: true, avatarUrl: true } });
+      // The sender's own words are left out when they may not write to this member yet: a request is not a message.
+      const context = input.context && (await mayPrivatelyMessage(req.auth!.id, target.id)) ? input.context : null;
       await notify({
         userId: target.id,
         type: 'FRIEND_REQUEST',
         title: 'New friend request',
-        body: `${req.auth!.name} sent you a friend request${input.context ? ` after ${input.context}` : ''}.`,
+        body: `${req.auth!.name} sent you a friend request${context ? ` after ${context}` : ''}.`,
         link: '/chats?tab=requests',
         entityId: connection.id,
         dedupeKey: `friend-request:${connection.id}:${connection.createdAt.getTime()}`,
@@ -211,8 +209,6 @@ socialRouter.post(
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id }, include: { requester: { select: { name: true } } } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound('That request is no longer open.');
-    // An old pending request that age safety no longer allows cannot be accepted; the row is left as it is.
-    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId, 'forbidden');
     await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
     const conversationId = accept ? await afterAccepted(req.auth!.id, req.auth!.name, connection.requesterId, connection.requester.name) : null;
     res.json({ ok: true, status: accept ? 'ACCEPTED' : 'DECLINED', conversationId });
@@ -239,11 +235,12 @@ socialRouter.get(
       prisma.follow.findMany({ where: { followerId: req.auth!.id }, include: { following: { select: CARD_MEMBER } }, orderBy: { createdAt: 'desc' }, take: 500 }),
       prisma.follow.findMany({ where: { followingId: req.auth!.id }, include: { follower: { select: CARD_MEMBER } }, orderBy: { createdAt: 'desc' }, take: 500 }),
     ]);
+    const closed = await privateProfiles(req.auth!.id, [...following.map((row) => row.following), ...followers.map((row) => row.follower)]);
     const followingIds = new Set(following.map((row) => row.followingId));
     const followerIds = new Set(followers.map((row) => row.followerId));
     res.json({
-      following: following.map((row) => ({ ...card(row.following), mutual: followerIds.has(row.followingId) })),
-      followers: followers.map((row) => ({ ...card(row.follower), mutual: followingIds.has(row.followerId) })),
+      following: following.map((row) => ({ ...card(row.following, closed), mutual: followerIds.has(row.followingId) })),
+      followers: followers.map((row) => ({ ...card(row.follower, closed), mutual: followingIds.has(row.followerId) })),
     });
   }),
 );
@@ -256,14 +253,6 @@ socialRouter.post(
     if (target.id === req.auth!.id) throw ApiError.badRequest('That is you.');
     await assertFindable(req, target.id);
     if (await blockedEither(req.auth!.id, target.id)) throw ApiError.notFound('That member is not available.');
-    // Age safety: following sends a personal notification and can lead to a message request,
-    // so it stays within one age category (existing follows are kept).
-    // The same answer as for a member that does not exist, so the refusal reveals nothing.
-    if (!(await mayPrivatelyInteract(req.auth!.id, target.id))) throw memberUnavailable();
-    // The 14-day pause after a change of age category covers new follows too (like friend requests):
-    // the actor is told about their own pause; the other member's is never revealed.
-    await assertUserNotInAgeCooldown(req.auth!.id);
-    if (await userInAgeCooldown(target.id)) throw memberUnavailable();
     const existing = await prisma.follow.findUnique({ where: { followerId_followingId: { followerId: req.auth!.id, followingId: target.id } } });
     if (!existing) {
       await prisma.follow.create({ data: { followerId: req.auth!.id, followingId: target.id } });
@@ -293,30 +282,21 @@ socialRouter.get(
       prisma.connection.findFirst({ where: { OR: [{ requesterId: req.auth!.id, addresseeId: other }, { requesterId: other, addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } } }),
       prisma.block.findUnique({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: other } } }),
       prisma.conversation.findUnique({ where: { directKey: [req.auth!.id, other].sort().join(':') }, select: { id: true, requestStatus: true } }),
-      prisma.user.findUnique({ where: { id: other }, select: { username: true, dateOfBirth: true, status: true } }),
+      prisma.user.findUnique({ where: { id: other }, select: { username: true, status: true } }),
     ]);
-    const [mine, theirs] = await Promise.all([
-      prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }),
-      prisma.user.findUnique({ where: { id: other }, select: { dateOfBirth: true } }),
-    ]);
-    // A member that does not exist (or is not active) answers exactly like one across the age
-    // boundary: no username, cannot connect, cannot message. So the answer is no age oracle.
+    // A member that does not exist (or is not active): no username, cannot connect, cannot message.
     // So does an invisible website owner, to anyone who has no link with them already.
     const linked = !!iFollow || !!followsMe || !!friendship || !!conversation;
     const exists = !!person && person.status === 'ACTIVE' && (linked || !(await ownerHiddenFrom(req.auth, other)));
-    const privateAllowed = exists && canPrivatelyInteract(ageGroup(mine?.dateOfBirth), ageGroup(theirs?.dateOfBirth));
-    // An under-16's username is never given to a 16+ or unknown-age viewer who only has their id.
-    const theirGroup = ageGroup(person?.dateOfBirth);
-    const nameVisible = other === req.auth!.id || (exists && canPrivatelyInteract(ageGroup(mine?.dateOfBirth), theirGroup));
     res.json({
-      username: nameVisible ? (person?.username ?? null) : null,
+      username: exists || other === req.auth!.id ? (person?.username ?? null) : null,
       following: !!iFollow,
       followsYou: !!followsMe,
       friend: friendship?.status === 'ACCEPTED',
       friendRequest: friendship?.status === 'PENDING' ? { id: friendship.id, incoming: friendship.addresseeId === req.auth!.id } : null,
       blocked: !!blocked,
-      canMessage: !blocked && privateAllowed && (friendship?.status === 'ACCEPTED' || (!!iFollow && !!followsMe)),
-      canConnect: !blocked && privateAllowed,
+      canMessage: !blocked && exists && (await privateChatStatus(req.auth!.id, other)) !== null,
+      canConnect: !blocked && exists,
       conversation,
     });
   }),
@@ -330,11 +310,10 @@ socialRouter.get(
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
     const game = typeof req.query.game === 'string' ? req.query.game.trim().slice(0, 60) : '';
     const blocked = await blockedSet(req.auth!.id);
-    // Age safety: a valid date of birth is needed; results are the viewer's own category only.
-    const group = await discoveryGroupOf(req.auth!.id);
     const rows = await prisma.user.findMany({
       where: {
-        AND: [discoverableWhere(group)],
+        // A private profile is found by name or username, never by what it plays (its card does not say).
+        ...(q && !game ? {} : { AND: [openProfileWhere(req.auth!.id)] }),
         status: 'ACTIVE',
         id: { notIn: [req.auth!.id, ...blocked, ...(await ownersHiddenFrom(req.auth))] },
         profileVisibility: { not: 'HIDDEN' },
@@ -346,7 +325,8 @@ socialRouter.get(
       orderBy: { lastLoginAt: 'desc' },
       take: 40,
     });
-    res.json({ items: rows.map(card) });
+    const closed = await privateProfiles(req.auth!.id, rows);
+    res.json({ items: rows.map((row) => card(row, closed)) });
   }),
 );
 

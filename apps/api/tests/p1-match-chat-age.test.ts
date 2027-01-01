@@ -5,11 +5,13 @@ import { dobFor, harness, type Harness, type Member } from './p1-child-helpers';
 
 /**
  * P1 / A2-3: 1:1 Match Finder chats (GAME_MATCH, kind PLAYER) check the age rule live, every time:
- * the viewer is a player, the match is open, and mayPrivatelyInteract(home, away) holds now, from the
- * current dates of birth and today's date. An approved correction or a natural 16th birthday takes effect
+ * the viewer is a player, the match is open, and mayPrivatelyInteract(home, away) holds now: an adult and
+ * someone under 18 share a one-to-one chat only while the young player follows the adult or is their friend
+ * (docs/nearby/AGE_SAFETY_POLICY.md, rules 2 and 3). An approved correction or an 18th birthday takes effect
  * at once: the chat becomes history up to that moment (REST read keeps history, posting is refused), the
- * seat is not re-opened by reading it, and the live channel refuses to join. Accepting and creating a
- * challenge re-check the rule. Same-category players and guild matches are unaffected.
+ * seat is not re-opened by reading it, and the live channel refuses to join. Once the young player accepts,
+ * the chat opens again. Accepting and creating a challenge re-check the rule. Two young players, two adults
+ * and guild matches are unaffected.
  */
 let h: Harness;
 let admin = '';
@@ -61,11 +63,10 @@ describe('A2-3 after an approved date-of-birth correction', () => {
     const req = await h.api.request('POST', '/me/date-of-birth/correction', { token: a.token, body: { dateOfBirth: dobFor(30), reason: 'I typed the wrong year when I signed up.' } });
     assert.equal(req.status, 201, JSON.stringify(req.body));
     assert.equal((await h.api.request('POST', `/cc/age-reviews/${req.body.id}/approve`, { token: admin, body: { note: 'checked' } })).status, 200);
-    assert.ok((await prisma.conversationMember.findFirstOrThrow({ where: { conversationId: chat, userId: a.id } })).leftAt, 'the correction marked the seat left');
 
-    // The under-16 player's live join is refused before any REST visit (the live check, not the seat).
+    // The young player's live join is refused before any REST visit (the live check, not the seat).
     const bSocket = await h.open(b.token);
-    assert.equal((await h.join(bSocket.s, chat)).ok, false, 'the under-16 cannot join the live channel');
+    assert.equal((await h.join(bSocket.s, chat)).ok, false, 'the young player cannot join the live channel');
 
     for (const p of [a, b]) {
       const view = await get(p.token, chat);
@@ -80,27 +81,34 @@ describe('A2-3 after an approved date-of-birth correction', () => {
     const seat = await prisma.conversationMember.findFirstOrThrow({ where: { conversationId: chat, userId: a.id } });
     assert.ok(seat.leftAt, 'reading the chat did not clear leftAt');
     const aSocket = await h.open(a.token);
-    assert.equal((await h.join(aSocket.s, chat)).ok, false, 'the 16+ player cannot join the live channel');
+    assert.equal((await h.join(aSocket.s, chat)).ok, false, 'the adult cannot join the live channel');
     const inbox = await h.api.request('GET', '/experience-chats', { token: a.token });
     const row = inbox.body.items.find((c: { id: string | null }) => c.id === chat);
     assert.ok(!row || row.archived === true, 'listed only as read-only history');
+
+    // The young player decides: following the adult opens the chat to both again; unfollowing closes it.
+    assert.equal((await h.api.request('POST', `/social/follows/${a.id}`, { token: b.token })).status, 201);
+    for (const p of [a, b]) assert.equal((await post(p.token, chat, 'hello again')).status, 201, 'open again once accepted');
+    assert.deepEqual(await h.join(aSocket.s, chat), { ok: true });
+    await prisma.follow.deleteMany({ where: { followerId: b.id, followingId: a.id } });
+    for (const p of [a, b]) assert.equal((await post(p.token, chat, 'still?')).status, 403, 'closed again');
   });
 });
 
-describe('A2-3 after a natural 16th birthday', () => {
+describe('A2-3 after an 18th birthday', () => {
   test('REGRESSION (sec-final VULN birthday): the day before, the chat works; once the clock reaches the birthday, posting is refused, reading is history-only and the live join is refused', async () => {
-    const a = await h.member('mcc', 15);
+    const a = await h.member('mcc', 17);
     const b = await h.member('mcd', 14);
-    // a turns 16 tomorrow (UTC calendar date, the same everywhere).
-    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(16, 1) } });
+    // a turns 18 tomorrow (UTC calendar date, the same everywhere).
+    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(18, 1) } });
     const { chat } = await playerMatch(a, b);
-    assert.equal((await post(a.token, chat, 'still 15')).status, 201, 'the day before the birthday the chat works');
+    assert.equal((await post(a.token, chat, 'still 17')).status, 201, 'the day before the birthday the chat works');
     assert.equal((await get(b.token, chat)).body.canPost, true);
 
     // The test moves the clock to the birthday itself.
     mock.timers.enable({ apis: ['Date'], now: Date.now() + 86_400_000 });
     try {
-      const sent = await post(a.token, chat, 'now 16');
+      const sent = await post(a.token, chat, 'now 18');
       assert.equal(sent.status, 403, JSON.stringify(sent.body));
       assert.equal((await post(b.token, chat, 'hello?')).status, 403);
       const view = await get(a.token, chat);
@@ -115,30 +123,30 @@ describe('A2-3 after a natural 16th birthday', () => {
     }
   });
 
-  test('a socket that joined before the birthday loses the private typing signal at once; 16 since midnight UTC is 16+', async () => {
-    const a = await h.member('mce', 15);
+  test('a socket that joined before the birthday loses the private typing signal at once; 18 since midnight UTC is an adult', async () => {
+    const a = await h.member('mce', 17);
     const b = await h.member('mcf', 14);
-    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(16, 1) } });
+    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(18, 1) } });
     const { chat } = await playerMatch(a, b);
     const aLive = await h.open(a.token);
     assert.deepEqual(await h.join(aLive.s, chat), { ok: true });
     const typing = () => aLive.s.timeout(4000).emitWithAck('conversation:typing', chat).catch((e: Error) => ({ ok: false, error: `no ack: ${e.message}` })) as Promise<{ ok: boolean; error?: string }>;
     assert.deepEqual(await typing(), { ok: true }, 'typing works the day before');
-    // The birthday arrives (stored date of birth now 16 years ago today); nothing else changes.
-    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(16) } });
-    assert.deepEqual(await typing(), { ok: false, error: 'not_allowed' }, 'the live channel re-checks the age rule');
+    // The birthday arrives (stored date of birth now 18 years ago today); nothing else changes.
+    await prisma.user.update({ where: { id: a.id }, data: { dateOfBirth: dobYearsAgo(18) } });
+    assert.deepEqual(await typing(), { ok: false, error: 'not_allowed' }, 'the live channel re-checks the one-to-one rule');
     assert.equal((await post(a.token, chat, 'still here')).status, 403);
     assert.equal((await post(b.token, chat, 'still here')).status, 403);
   });
 });
 
 describe('A2-3 challenges', () => {
-  test('accepting a challenge re-checks the age rule (neutral 404, still pending); declining still works', async () => {
+  test('accepting a challenge re-checks the one-to-one rule (neutral 404, still pending); declining still works', async () => {
     const a = await h.member('mcg', 14);
-    const b = await h.member('mch', 15);
+    const b = await h.member('mch', 17);
     const { match } = await playerMatch(a, b, 'PENDING');
-    // b turned 16 since the challenge was sent.
-    await prisma.user.update({ where: { id: b.id }, data: { dateOfBirth: dobYearsAgo(16) } });
+    // b turned 18 since the challenge was sent.
+    await prisma.user.update({ where: { id: b.id }, data: { dateOfBirth: dobYearsAgo(18) } });
     const accept = await h.api.request('POST', `/gaming/challenges/${match.id}/respond`, { token: b.token, body: { accept: true } });
     assert.equal(accept.status, 404, JSON.stringify(accept.body));
     const still = await prisma.gameMatch.findUniqueOrThrow({ where: { id: match.id } });
@@ -148,7 +156,7 @@ describe('A2-3 challenges', () => {
     assert.equal(decline.status, 200, JSON.stringify(decline.body));
   });
 
-  test('creating a challenge across categories is refused (404); within a category it works and accepting opens the chat', async () => {
+  test('a challenge between an adult and a young player who has not accepted them is refused (404); between two young players, or once accepted, it works', async () => {
     const kid = await h.member('mci', 14);
     const kid2 = await h.member('mcj', 15);
     const adult = await h.member('mck', 30);
@@ -157,6 +165,9 @@ describe('A2-3 challenges', () => {
     const adultCard = await card(adult.token, `adult ${adult.username}`);
     const across = await h.api.request('POST', '/gaming/challenges', { token: kid.token, body: { kind: 'PLAYER', gameId, opponentCardId: adultCard.id } });
     assert.equal(across.status, 404, JSON.stringify(across.body));
+    assert.equal((await h.api.request('POST', '/gaming/challenges', { token: adult.token, body: { kind: 'PLAYER', gameId, opponentCardId: kid2Card.id } })).status, 404, 'nor the other way');
+    await prisma.follow.create({ data: { followerId: kid2.id, followingId: adult.id } });
+    assert.equal((await h.api.request('POST', '/gaming/challenges', { token: adult.token, body: { kind: 'PLAYER', gameId, opponentCardId: kid2Card.id } })).status, 201, 'the young player follows them');
     const within = await h.api.request('POST', '/gaming/challenges', { token: kid.token, body: { kind: 'PLAYER', gameId, opponentCardId: kid2Card.id } });
     assert.equal(within.status, 201, JSON.stringify(within.body));
     const ok = await h.api.request('POST', `/gaming/challenges/${within.body.id}/respond`, { token: kid2.token, body: { accept: true } });
@@ -167,8 +178,8 @@ describe('A2-3 challenges', () => {
 });
 
 describe('A2-3 legitimate use', () => {
-  test('same-category players keep their chat (REST and live); the 16+ pair too', async () => {
-    for (const [ageA, ageB] of [[14, 15], [17, 34]]) {
+  test('two young players and two adults keep their chat (REST and live)', async () => {
+    for (const [ageA, ageB] of [[14, 17], [18, 34]]) {
       const a = await h.member('mcl', ageA);
       const b = await h.member('mcm', ageB);
       const { chat } = await playerMatch(a, b);

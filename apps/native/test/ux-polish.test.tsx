@@ -93,6 +93,19 @@ describe('themed menu (ActionSheet)', () => {
 });
 
 describe('member profile as a card', () => {
+  test('a private profile gives the name, the actions and one line that says how to see more', async () => {
+    const members = jest.requireMock('@/core/api').api.members;
+    jest.spyOn(members, 'card').mockResolvedValueOnce({ id: 'u3', username: 'tatu', name: 'Tatu', avatarUrl: null, coverImage: null, headline: null, bio: null, interests: [], city: null, country: null, memberSince: null, private: true });
+    jest.spyOn(members, 'relationship').mockResolvedValueOnce({ following: false, followsYou: false, friend: false, friendRequest: null, canMessage: false, conversation: null, blocked: false });
+    await withQueries(<MemberScreen username="tatu" />);
+    expect(await screen.findByTestId('member-private')).toBeTruthy();
+    expect(await screen.findByTestId('member-follow')).toBeTruthy();
+    expect(screen.getByTestId('member-friend')).toBeTruthy();
+    expect(screen.queryByTestId('member-message')).toBeNull();
+    expect(screen.queryByText(/members who follow you back/)).toBeNull();
+    expect(screen.queryByText(/Member since/)).toBeNull();
+  });
+
   test('identity and actions sit in one card; actions on one row; Block and Report live in the menu', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await withQueries(<MemberScreen username="skade" />);

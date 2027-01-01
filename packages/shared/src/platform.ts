@@ -989,7 +989,7 @@ export function ageFrom(dateOfBirth: string | Date | null | undefined, at = new 
 }
 
 /**
- * Age safety categories (see docs/nearby/AGE_SAFETY_POLICY.md). Exactly two:
+ * The two groups used only by features that use location, such as Nearby (docs/nearby/AGE_SAFETY_POLICY.md):
  *   UNDER16      under 16 (minors)
  *   SIXTEEN_PLUS 16 and above (platform classification)
  * plus UNKNOWN when no date of birth is on file. Always computed on the server
@@ -1004,6 +1004,11 @@ export function ageGroup(dateOfBirth: string | Date | null | undefined, at = new
   const age = ageFrom(dateOfBirth, at);
   if (age === null || age < 0 || age > MAX_VALID_AGE) return 'UNKNOWN';
   return age < AGE_SAFETY_SPLIT ? 'UNDER16' : 'SIXTEEN_PLUS';
+}
+/** Under 18, from a valid date of birth. Decides private profiles and who may write first (docs/nearby/AGE_SAFETY_POLICY.md). */
+export function isUnder18(dateOfBirth: string | Date | null | undefined, at = new Date()): boolean {
+  const age = ageFrom(dateOfBirth, at);
+  return age !== null && age >= 0 && age < 18;
 }
 export const isMinorGroup = (g: AgeGroup) => g === 'UNDER16';
 /**
@@ -1025,10 +1030,8 @@ export function inAgeCategoryCooldown(changedAt: string | Date | null | undefine
   return at.getTime() - t < AGE_CATEGORY_CHANGE_COOLDOWN_DAYS * 86_400_000;
 }
 /**
- * Whether two members may have a private relationship (new friend request,
- * direct messages, location sharing, private invite chats): only within the
- * same category. Unknown age is never paired with an under-16; with 16+ the
- * existing rules apply.
+ * Whether two members may be matched by, or share, location: only within the same
+ * group. Unknown age is never paired with an under-16. Nothing else uses this.
  */
 export function canPrivatelyInteract(a: AgeGroup, b: AgeGroup): boolean {
   if (a === 'UNDER16' || b === 'UNDER16') return a === b;

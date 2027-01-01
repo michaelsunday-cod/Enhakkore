@@ -167,10 +167,11 @@ describe('the commenter is still eligible: approval works as before', () => {
     await assertApproved(holdId, recap.id, author.id);
   });
 
-  test('two under-16 members: allowed (no new age restriction)', async () => {
+  test('two young members, the recap’s author follows the commenter: allowed', async () => {
     const author = await person('m12kra');
     const commenter = await person('m12kca');
     await prisma.user.updateMany({ where: { id: { in: [author.id, commenter.id] } }, data: { dateOfBirth: dobFor(14) } });
+    await prisma.follow.create({ data: { followerId: author.id, followingId: commenter.id } });
     const recap = await recapBy(author);
     const holdId = await heldComment(commenter, recap.id);
     await assertApproved(holdId, recap.id, commenter.id);
@@ -249,35 +250,25 @@ describe('the recap became unavailable or its visibility changed', () => {
   });
 });
 
-describe('the commenter’s existing age-access eligibility changed before approval', () => {
-  test('the commenter is now under 16 and the recap author is an adult: refused (the live rule says the same)', async () => {
+describe('the commenter’s existing access changed before approval', () => {
+  test('the commenter is now under 18 and the recap author is an adult: still allowed (recaps are open to every age)', async () => {
     const author = await person('m12ara');
     const commenter = await person('m12aca');
     const recap = await recapBy(author);
     const holdId = await heldComment(commenter, recap.id);
-    await prisma.user.update({ where: { id: commenter.id }, data: { dateOfBirth: dobFor(14) } });
-    await assertRefused(holdId, recap.id, commenter.id, CANNOT_SEE);
-    assert.equal((await api.request('POST', `/recaps/${recap.id}/comments`, { token: commenter.token, body: { body: 'Great day out' } })).status, 404, 'live commenting refuses too');
-  });
-
-  test('the commenter is in the pause after an age-category change: refused; once the pause ends: approved', async () => {
-    const author = await person('m12pra');
-    const commenter = await person('m12pca');
-    const recap = await recapBy(author);
-    const holdId = await heldComment(commenter, recap.id);
-    await prisma.user.update({ where: { id: commenter.id }, data: { ageCategoryChangedAt: new Date() } });
-    await assertRefused(holdId, recap.id, commenter.id, CANNOT_SEE);
-    await prisma.user.update({ where: { id: commenter.id }, data: { ageCategoryChangedAt: null } });
+    await prisma.user.update({ where: { id: commenter.id }, data: { dateOfBirth: dobFor(14), ageCategoryChangedAt: new Date() } });
     await assertApproved(holdId, recap.id, commenter.id);
   });
 
-  test('the recap author is now under 16 and the commenter an adult: refused', async () => {
+  test('the recap author is now under 18 and does not follow the commenter: refused (a private profile); once they do: approved', async () => {
     const author = await person('m12bra');
     const commenter = await person('m12bca');
     const recap = await recapBy(author);
     const holdId = await heldComment(commenter, recap.id);
     await prisma.user.update({ where: { id: author.id }, data: { dateOfBirth: dobFor(14) } });
     await assertRefused(holdId, recap.id, commenter.id, CANNOT_SEE);
+    await prisma.follow.create({ data: { followerId: author.id, followingId: commenter.id } });
+    await assertApproved(holdId, recap.id, commenter.id);
   });
 });
 

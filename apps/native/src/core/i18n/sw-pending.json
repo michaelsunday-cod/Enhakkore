@@ -407,6 +407,12 @@
     "memberVote.deleteTitle",
     "memberVote.notNow",
     "memberVote.more",
-    "memberVote.done"
+    "memberVote.done",
+    "chats.ageRestricted",
+    "member.private",
+    "profile.dobHint",
+    "profile.dobLockedHint",
+    "profile.dobPaused",
+    "profile.dobSheetNote"
   ]
 }

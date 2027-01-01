@@ -6,7 +6,7 @@ import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
-import { appearsToWhere } from '../services/ageSafety';
+import { appearsTo } from '../services/ageSafety';
 import { OWNER_ALIAS, hiddenOwnerIds, listedHostName } from '../services/ownerPresence';
 import { activitiesForPublic } from '../services/deletedAccounts';
 import { activityAccessWhere } from '../services/privateCommunityAccess';
@@ -114,10 +114,8 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
       take: 300,
     }),
     prisma.gathering.findMany({
-      // Age safety: this list is cached for every viewer (signed-out included), so experiences hosted
-      // by an under-16 are left out; under-16s find them in Social & Nightlife, filtered per viewer.
-      where: { status: 'PUBLISHED', visibility: 'PUBLIC', startsAt: { gte: o.from }, ...country, ...city, ...(o.q ? { title: textContains(o.q) } : {}), host: appearsToWhere('UNKNOWN') },
-      include: { city: { select: { name: true } }, country: { select: { name: true, code: true } }, host: { select: { name: true, username: true } }, _count: { select: { rsvps: { where: { status: 'GOING' } } } } },
+      where: { status: 'PUBLISHED', visibility: 'PUBLIC', startsAt: { gte: o.from }, ...country, ...city, ...(o.q ? { title: textContains(o.q) } : {}) },
+      include: { city: { select: { name: true } }, country: { select: { name: true, code: true } }, host: { select: { name: true, username: true, dateOfBirth: true } }, _count: { select: { rsvps: { where: { status: 'GOING' } } } } },
       orderBy: { startsAt: 'asc' },
       take: 200,
     }),
@@ -146,7 +144,8 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         category: cat ?? 'Social & Nightlife', chip: activityChip('NIGHTLIFE', `${cat ?? ''} ${g.title}`, true),
         city: g.city?.name ?? null, country: g.country?.name ?? null, countryCode: g.country?.code ?? null, where: placeOf(g),
         startsAt: g.startsAt.toISOString(), recurring: false, count: g._count.rsvps, countLabel: 'going', capacity: g.capacity,
-        host: hiddenOwners.has(g.hostId) ? OWNER_ALIAS.name : g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0] ?? null, registration: g.capacity != null && g._count.rsvps >= g.capacity ? ('FULL' as const) : ('OPEN' as const), official: false, global: false,
+        // One list for every viewer, visitors included, so a host under 18 is not named in it.
+        host: hiddenOwners.has(g.hostId) ? OWNER_ALIAS.name : !appearsTo('VISITOR', g.host.dateOfBirth) ? null : g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0] ?? null, registration: g.capacity != null && g._count.rsvps >= g.capacity ? ('FULL' as const) : ('OPEN' as const), official: false, global: false,
       };
     }),
   ];

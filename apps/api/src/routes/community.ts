@@ -30,7 +30,7 @@ import { activityAccessWhere, communityInsideWhere, maySeeActivity, type Private
 import { locationShown } from '../services/social';
 import { OWNER_ALIAS, hiddenOwnerIds, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere } from '../services/participantPrivacy';
-import { activityAgeLimit, assertOldEnough, activityIsMixedAge, activitySpaceHost, ageGroup, appearsTo, assertCanConnect, assertMayRegisterForEvent, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits, viewerGroup } from '../services/ageSafety';
+import { activityAgeLimit, activitySpaceHost, appearsTo, assertMayRegisterForEvent, assertOldEnough, assertSpaceAdmits, openProfileWhere, privateProfiles, spaceAdmits, viewerGroup } from '../services/ageSafety';
 import { plainDayEndEat } from '../lib/eatDay';
 
 /**
@@ -623,8 +623,7 @@ communityRouter.post(
       throw ApiError.unprocessable('This activity has already happened.');
     }
     if (activity.organiserUserId === req.auth!.id) throw ApiError.badRequest('You are organising this one.');
-    // Age safety: a member-hosted activity belongs to its organiser's category (single-category member
-    // space); approved mixed-age activities (team-made, staff or verified organisers) stay open to all.
+    // Open to every age. A member-run one whose young host deleted their account waits for the safety team.
     await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'), { type: 'ACTIVITY', id: activity.id });
     await assertOldEnough(await activityAgeLimit(activity), req.auth!.id, 'activity');
     const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
@@ -694,9 +693,8 @@ communityRouter.get(
       include: { participants: { include: { user: { select: { id: true, name: true, avatarUrl: true, city: true, country: true, dateOfBirth: true, profileFields: true } } }, orderBy: { createdAt: 'asc' } } },
       orderBy: { startsAt: 'desc' },
     });
-    // Age safety: in a single-category activity the organiser sees only their own category; in an
-    // approved mixed-age one everyone they are responsible for. The city follows the member's choice.
-    const filters = new Map(await Promise.all(rows.map(async (row) => [row.id, await rosterFilter(req.auth!.id, await activityIsMixedAge(row))] as const)));
+    // The organiser sees everyone taking part. The city follows each member's choice, and is never given for a private profile.
+    const closed = await privateProfiles(req.auth!.id, rows.flatMap((row) => row.participants.map((p) => p.user)));
     const checkedIn = await prisma.pass.groupBy({ by: ['listingId'], where: { listingType: 'ACTIVITY', listingId: { in: rows.map((row) => row.id) }, status: 'CHECKED_IN' }, _count: { _all: true } });
     const attendance = new Map(checkedIn.map((row) => [row.listingId, row._count._all]));
     res.json(
@@ -706,8 +704,7 @@ communityRouter.get(
         // The team's note is shown to the organiser when it asks for changes.
         reviewNotes: row.status === 'CHANGES_REQUESTED' || row.status === 'REJECTED' ? row.reviewNotes : null,
         participants: row.participants
-          .filter((p) => filters.get(row.id)!(p.user))
-          .map((p) => ({ ...p, user: { id: p.user.id, name: p.user.name, avatarUrl: p.user.avatarUrl, city: locationShown(p.user) ? p.user.city : null } })),
+          .map((p) => ({ ...p, user: { id: p.user.id, name: p.user.name, avatarUrl: p.user.avatarUrl, city: !closed.has(p.user.id) && locationShown(p.user) ? p.user.city : null } })),
       })),
     );
   }),
@@ -803,30 +800,30 @@ export function memberCard(user: CardUser, audience: 'MEMBERS' | 'PUBLIC' | 'SEL
   };
 }
 
+/** What others see of a private profile: the name, username and photo. Same shape as memberCard(), with nothing else filled in. */
+export function privateCard(user: Pick<CardUser, 'id' | 'name' | 'username' | 'avatarUrl'>) {
+  return {
+    id: user.id, name: user.name, username: user.username ?? null, avatarUrl: user.avatarUrl, coverImage: null, country: null, city: null, headline: null, bio: null,
+    interests: [] as string[], activityPrefs: [] as string[], memberSince: null, visibility: { communities: false, activities: false }, private: true as const,
+  };
+}
+
 const MEMBER_FIELDS = { id: true, name: true, username: true, coverImage: true, profileFields: true, avatarUrl: true, country: true, city: true, headline: true, bio: true, interests: true, activityPrefs: true, createdAt: true } as const;
 
 /**
- * Age safety for profiles opened directly (by id or username), following the
- * age policy (docs/nearby/AGE_SAFETY_POLICY.md):
- *  - an under-16's profile only to the member themselves or another under-16;
- *  - an under-16 viewer only sees other under-16s' profiles;
- *  - a profile without a valid date of birth is excluded from discovery, so it
- *    is only returned to the member themselves and to the team.
- * Everyone else gets the same 404 as for a profile that does not exist.
+ * Everyone can find everyone (docs/nearby/AGE_SAFETY_POLICY.md). The profile of someone under 18 is
+ * private until they accept the viewer: privateCard() is all that is sent, and a search by anything
+ * that card does not show (place, interest, headline) leaves them out, so the search tells nothing more.
  */
 communityRouter.get(
   '/members',
   requireAuth,
   route(async (req, res) => {
-    // Age safety: a valid date of birth is needed to search for people (403 dob_required otherwise).
-    const group = await discoveryGroupOf(req.auth!.id);
     const hidden = await blockedIds(req.auth!.id);
     const and: Record<string, unknown>[] = [
       { status: 'ACTIVE', isDemo: false, role: { in: ['TRAVELER', 'ORGANIZER', 'STAFF', 'ADMIN'] } },
       { profileVisibility: { not: 'HIDDEN' } },
       { id: { notIn: [req.auth!.id, ...hidden, ...(await ownersHiddenFrom(req.auth))] } },
-      // Age safety: only the viewer's own category, never members without a valid date of birth.
-      discoverableWhere(group),
     ];
     const country = typeof req.query.country === 'string' && req.query.country ? req.query.country : null;
     if (country) and.push({ country: textContains(country) });
@@ -835,20 +832,22 @@ communityRouter.get(
     const interest = typeof req.query.interest === 'string' && req.query.interest ? req.query.interest : null;
     if (interest) and.push({ OR: [{ interests: textContains(interest) }, { activityPrefs: textContains(interest) }] });
     const q = typeof req.query.q === 'string' && req.query.q.trim() ? req.query.q.trim() : null;
-    if (q) and.push({ OR: [{ name: textContains(q) }, { username: textContains(q.replace(/^@/, '').toLowerCase()) }, { headline: textContains(q) }] });
+    if (q) and.push({ OR: [{ name: textContains(q) }, { username: textContains(q.replace(/^@/, '').toLowerCase()) }, { AND: [openProfileWhere(req.auth!.id)], headline: textContains(q) }] });
+    if (country || city || interest) and.push(openProfileWhere(req.auth!.id));
     // A city or country filter never matches members who made their location private (M-9):
     // otherwise the filter itself would reveal where they are.
     const placeFilter = !!(country || city);
-    const found = await prisma.user.findMany({ where: { AND: and }, select: MEMBER_FIELDS, orderBy: { lastLoginAt: 'desc' }, take: placeFilter ? 200 : 60 });
+    const found = await prisma.user.findMany({ where: { AND: and }, select: { ...MEMBER_FIELDS, dateOfBirth: true }, orderBy: { lastLoginAt: 'desc' }, take: placeFilter ? 200 : 60 });
     const rows = placeFilter ? found.filter((row) => (fieldVisibility(row).location ?? 'MEMBERS') !== 'PRIVATE').slice(0, 60) : found;
     const connections = await prisma.connection.findMany({
       where: { OR: [{ requesterId: req.auth!.id }, { addresseeId: req.auth!.id }] },
     });
+    const closed = await privateProfiles(req.auth!.id, rows);
     res.json(
       rows.map((row) => {
         const link = connections.find((item) => item.requesterId === row.id || item.addresseeId === row.id);
         return {
-          ...memberCard(row),
+          ...(closed.has(row.id) ? privateCard(row) : memberCard(row)),
           connection: link ? { id: link.id, status: link.status, incoming: link.addresseeId === req.auth!.id } : null,
         };
       }),
@@ -866,10 +865,13 @@ communityRouter.get(
       where: { id: req.params.id, status: 'ACTIVE', isDemo: false, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: req.auth!.id }] },
       select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
-    if (!user || !(await mayViewProfile(req.auth, user)) || (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That member is not available.');
+    if (!user || (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That member is not available.');
     const link = await prisma.connection.findFirst({
       where: { OR: [{ requesterId: req.auth!.id, addresseeId: user.id }, { requesterId: user.id, addresseeId: req.auth!.id }] },
     });
+    if ((await privateProfiles(req.auth!.id, [user])).size) {
+      return res.json({ ...privateCard(user), connection: link ? { id: link.id, status: link.status, incoming: link.addresseeId === req.auth!.id } : null, activities: [], communities: [], published: [], approvedOrganiser: false });
+    }
     // What someone does inside a private community shows on their profile only to people who are in it too.
     const isSelf = user.id === req.auth!.id;
     // An activity whose organiser turned "Show who is going" off is not named on its participants' profiles,
@@ -903,12 +905,13 @@ communityRouter.get(
   route(async (req, res) => {
     const rows = await prisma.connection.findMany({
       where: { OR: [{ requesterId: req.auth!.id }, { addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } },
-      include: { requester: { select: MEMBER_FIELDS }, addressee: { select: MEMBER_FIELDS } },
+      include: { requester: { select: { ...MEMBER_FIELDS, dateOfBirth: true } }, addressee: { select: { ...MEMBER_FIELDS, dateOfBirth: true } } },
       orderBy: { createdAt: 'desc' },
     });
+    const closed = await privateProfiles(req.auth!.id, rows.flatMap((row) => [row.requester, row.addressee]));
     const view = (row: (typeof rows)[number]) => {
       const other = row.requesterId === req.auth!.id ? row.addressee : row.requester;
-      return { id: row.id, status: row.status, incoming: row.addresseeId === req.auth!.id, member: memberCard(other), createdAt: row.createdAt };
+      return { id: row.id, status: row.status, incoming: row.addresseeId === req.auth!.id, member: closed.has(other.id) ? privateCard(other) : memberCard(other), createdAt: row.createdAt };
     };
     res.json({
       incoming: rows.filter((row) => row.status === 'PENDING' && row.addresseeId === req.auth!.id).map(view),
@@ -932,7 +935,6 @@ communityRouter.post(
     // An invisible website owner cannot be asked to connect; a request they sent can still be answered.
     if (!reverse && (await ownerHiddenFrom(req.auth, userId))) throw ApiError.notFound('That member is not available.');
     if (reverse && reverse.status === 'ACCEPTED') return res.json({ id: reverse.id, status: reverse.status });
-    await assertCanConnect(req.auth!.id, userId);
     if (reverse && reverse.status === 'PENDING') {
       // They already asked us: accepting is the natural reading.
       const accepted = await prisma.connection.update({ where: { id: reverse.id }, data: { status: 'ACCEPTED', respondedAt: new Date() } });
@@ -958,7 +960,6 @@ communityRouter.post(
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound();
-    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId, 'forbidden');
     const updated = await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
     if (accept) await notify({ userId: connection.requesterId, type: 'ANNOUNCEMENT', title: 'Connection accepted', body: `${req.auth!.name} accepted your request.`, link: `/connect/members/${req.auth!.id}` });
     res.json({ id: updated.id, status: updated.status });
@@ -1269,21 +1270,18 @@ communityRouter.post(
     const target = await inviteTarget(input.subjectType, input.subjectId, req.auth);
     if (!target) throw ApiError.notFound('That listing is not available.');
     const usernames = [...new Set(input.usernames.map((u) => u.replace(/^@/, '')))];
-    const users = await prisma.user.findMany({ where: { username: { in: usernames }, status: 'ACTIVE' }, select: { id: true, username: true, dateOfBirth: true } });
+    const users = await prisma.user.findMany({ where: { username: { in: usernames }, status: 'ACTIVE' }, select: { id: true, username: true } });
     const blocks = await prisma.block.findMany({ where: { OR: [{ blockerId: req.auth!.id }, { blockedId: req.auth!.id }] }, select: { blockerId: true, blockedId: true } });
     const avoid = new Set(blocks.flatMap((b) => [b.blockerId, b.blockedId]));
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { username: true, name: true, dateOfBirth: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { username: true, name: true } });
     const from = me.username ? `@${me.username}` : me.name.split(' ')[0];
-    // Age safety: a personal invitation names the sender, so it only reaches the same age category
-    // (skipped silently, like members who switched invitations off).
-    const mine = ageGroup(me.dateOfBirth);
     const hiddenOwners = await ownersHiddenFrom(req.auth);
-    const recipients = users.filter((u) => u.id !== req.auth!.id && !avoid.has(u.id) && !hiddenOwners.includes(u.id) && canPrivatelyInteract(mine, ageGroup(u.dateOfBirth)));
+    const recipients = users.filter((u) => u.id !== req.auth!.id && !avoid.has(u.id) && !hiddenOwners.includes(u.id));
     for (const user of recipients) {
       await notify({ userId: user.id, type: 'INVITATION', title: `${from} invited you`, body: input.subjectType === 'VOTE' ? `${target.title}. Open it to vote.` : `${target.title} — open it to see the details and register if you would like to go.`, link: target.href });
     }
-    // A username the sender may not reach (other age category, a block, or the invisible website owner) is reported exactly like
-    // one that does not exist, so the reply never reveals someone's age category.
+    // A username the sender may not reach (a block, or the invisible website owner) is reported exactly like
+    // one that does not exist, so the reply never reveals a block.
     const found = new Set(recipients.map((u) => u.username));
     if (users.some((u) => u.id === req.auth!.id) && me.username) found.add(me.username);
     res.json({ sent: recipients.length, notFound: usernames.filter((u) => !found.has(u)) });
@@ -1322,11 +1320,9 @@ communityRouter.get(
   route(async (req, res) => {
     const q = String(req.query.q ?? '').trim().replace(/^@/, '').toLowerCase();
     if (q.length < 2) return res.json({ items: [] });
-    // Age safety: the username picker is a people search too — own category only.
-    const group = await discoveryGroupOf(req.auth!.id);
     const hidden = await blockedIds(req.auth!.id);
     const rows = await prisma.user.findMany({
-      where: { AND: [discoverableWhere(group)], username: { startsWith: q }, status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' }, id: { notIn: [req.auth!.id, ...hidden, ...(await ownersHiddenFrom(req.auth))] } },
+      where: { username: { startsWith: q }, status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' }, id: { notIn: [req.auth!.id, ...hidden, ...(await ownersHiddenFrom(req.auth))] } },
       select: { username: true, name: true, avatarUrl: true },
       take: 8,
       orderBy: { username: 'asc' },
@@ -1355,9 +1351,10 @@ profilePublic.get(
       where: { username: req.params.username.toLowerCase(), status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' } },
       select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
-    // Age safety: under-16 profiles are never shown to signed-out visitors or 16+ members (same 404).
-    if (!user || !(await mayViewProfile(req.auth, user)) || (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That profile is not available.');
-    const card = memberCard(user, 'PUBLIC');
+    if (!user || (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That profile is not available.');
+    // Someone under 18: name, username and photo for members, and no photo for a visitor without an account.
+    const closed = (await privateProfiles(req.auth?.id, [user])).size > 0;
+    const card = closed ? { ...privateCard(user), name: memberCard(user, 'PUBLIC').name, avatarUrl: req.auth ? user.avatarUrl : null } : memberCard(user, 'PUBLIC');
     // Signed-in members get the id so they can follow, add or message; visitors do not.
     res.json({ ...card, id: req.auth ? user.id : undefined });
   }),

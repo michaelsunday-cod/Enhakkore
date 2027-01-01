@@ -90,6 +90,8 @@ export function MemberScreen({ username }: { username: string }) {
       await work();
       if (done) setNote(done);
       await qc.invalidateQueries({ queryKey: ['member', 'rel', id] });
+      // A private profile opens (or closes) when the friendship changes.
+      await qc.invalidateQueries({ queryKey: ['member', username] });
     } catch (error) {
       setNote(errorMessage(error));
     } finally {
@@ -226,7 +228,7 @@ export function MemberScreen({ username }: { username: string }) {
                     <IconButton icon="user-plus" label={tr('member.addFriend')} variant="filled" disabled={busy} onPress={() => void run(() => api.members.addFriend(id!), tr('member.friendRequestSent'))} testID="member-friend" />
                   )}
                 </View>
-                {!canOpenChat(r) ? (
+                {!canOpenChat(r) && !c.private ? (
                   <Text variant="caption" tone="muted" center>
                     {tr('member.messageRule')}
                   </Text>
@@ -247,9 +249,16 @@ export function MemberScreen({ username }: { username: string }) {
                 ))}
               </View>
             ) : null}
-            <Text variant="caption" tone="faint" center>
-              {tr('member.since', { date: new Date(c.memberSince).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) })}
-            </Text>
+            {c.private && !isMe ? (
+              <Card testID="member-private">
+                <Text tone="muted" center>{tr('member.private')}</Text>
+              </Card>
+            ) : null}
+            {c.memberSince ? (
+              <Text variant="caption" tone="faint" center>
+                {tr('member.since', { date: new Date(c.memberSince).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) })}
+              </Text>
+            ) : null}
           </View>
           {c.username && !r?.blocked ? (
             <View style={{ paddingTop: t.space[2] }}>

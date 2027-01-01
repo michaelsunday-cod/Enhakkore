@@ -254,45 +254,49 @@ describe('M-8: gaming Nearby and friends’ distance', () => {
     assert.equal(await distanceSeenBy(k1, k2), null);
     // Adult ↔ minor: never.
     const cross = await prisma.connection.create({ data: { requesterId: a.id, addresseeId: k1.id, status: 'ACCEPTED', respondedAt: new Date() } });
-    // r49: an adult–minor friendship is listed only as an unavailable member, never with a distance.
+    // Friends of any age are listed by name; a distance is never given across the two Nearby groups.
     const row = ((await api.request('GET', '/social/friends', { token: a.token })).body.friends as { id: string; member: { id: string }; distance: string | null; unavailable?: boolean }[]).find((f) => f.id === cross.id)!;
-    assert.equal(row.unavailable, true);
-    assert.equal(row.member.id, '');
+    assert.ok(!row.unavailable);
+    assert.equal(row.member.id, k1.id);
     assert.equal(row.distance, null);
   });
 });
 
-describe('L-10 / H-6: under-16 profiles stay inside their category', () => {
-  test('signed-out visitors and 16+ members get 404 for an under-16 profile, by username or id', async () => {
-    const minor = await member('lpm2', 14);
-    const minor2 = await member('lpn2', 15);
+describe('L-10 / H-6: the profile of someone under 18 is private', () => {
+  test('visitors and members who are not accepted get a private card; followed back, friends and the member themselves see all of it', async () => {
+    const minor = await member('lpm2', 14, { headline: `Kidwords${stamp}`, city: `Kidtown${stamp}`, avatarUrl: '/uploads/kid.jpg' });
+    const peer = await member('lpn2', 15);
     const adult = await member('lpa2', 30);
     const unknown = await member('lpu2', null);
-    assert.equal((await api.request('GET', `/public/u/${minor.username}`)).status, 404, 'signed out');
-    assert.equal((await api.request('GET', `/public/u/${minor.username}`, { token: adult.token })).status, 404, '16+');
-    assert.equal((await api.request('GET', `/public/u/${minor.username}`, { token: unknown.token })).status, 404, 'unknown age');
-    assert.equal((await api.request('GET', `/public/u/${minor.username}`, { token: minor2.token })).status, 200, 'under-16 peer');
-    assert.equal((await api.request('GET', `/public/u/${minor.username}`, { token: minor.token })).status, 200, 'themselves');
-    assert.equal((await api.request('GET', `/public/u/${adult.username}`)).status, 200, 'adult profiles stay public');
-    const missing = await api.request('GET', `/public/u/nobody_${stamp}`);
-    const blocked = await api.request('GET', `/public/u/${minor.username}`);
-    assert.deepEqual(blocked.body, missing.body, 'indistinguishable from a missing profile');
-
-    assert.equal((await api.request('GET', `/community/members/${minor.id}`, { token: adult.token })).status, 404);
-    assert.equal((await api.request('GET', `/community/members/${minor.id}`, { token: unknown.token })).status, 404);
-    assert.equal((await api.request('GET', `/community/members/${minor.id}`, { token: minor2.token })).status, 200);
-    assert.equal((await api.request('GET', `/community/members/${minor.id}`, { token: minor.token })).status, 200);
-
-    const rel = await api.request('GET', `/social/relationship/${minor.id}`, { token: adult.token });
-    assert.equal(rel.body.username, null, 'no username for a 16+ viewer');
+    const visitor = await api.request('GET', `/public/u/${minor.username}`);
+    assert.equal(visitor.status, 200);
+    assert.equal(visitor.body.private, true);
+    assert.equal(visitor.body.avatarUrl, null, 'no photo without an account');
+    for (const viewer of [peer, adult, unknown]) {
+      for (const path of [`/public/u/${minor.username}`, `/community/members/${minor.id}`]) {
+        const r = await api.request('GET', path, { token: viewer.token });
+        assert.equal(r.status, 200, path);
+        assert.equal(r.body.private, true, path);
+        assert.equal(r.body.username, minor.username);
+        assert.doesNotMatch(JSON.stringify(r.body), new RegExp(`Kidwords|Kidtown|dateOfBirth|ageGroup|ageCategory|under.?1[68]`, 'i'), path);
+      }
+    }
+    await prisma.follow.create({ data: { followerId: minor.id, followingId: adult.id } });
+    for (const viewer of [adult, minor]) {
+      const r = await api.request('GET', `/community/members/${minor.id}`, { token: viewer.token });
+      assert.ok(!r.body.private);
+      assert.equal(r.body.headline, `Kidwords${stamp}`);
+    }
+    assert.ok(!(await api.request('GET', `/public/u/${adult.username}`)).body.private, 'adult profiles stay public');
   });
 
-  test('username picker skips under-16s for adults and hidden profiles for everyone', async () => {
+  test('username picker finds everyone but hidden profiles', async () => {
     const adult = await member('lun', 30);
     const minor = await member('lum', 14);
     const hiddenAdult = await member('luh', 30, { profileVisibility: 'HIDDEN' });
     const find = async (viewer: M, who: M) => ((await api.request('GET', `/community/usernames?q=${who.username}`, { token: viewer.token })).body.items as { username: string }[]).some((i) => i.username === who.username);
-    assert.equal(await find(adult, minor), false);
+    assert.equal(await find(adult, minor), true);
+    assert.equal(await find(minor, adult), true);
     assert.equal(await find(adult, hiddenAdult), false);
   });
 
@@ -304,14 +308,18 @@ describe('L-10 / H-6: under-16 profiles stay inside their category', () => {
     await nearbyOn(hiddenKid);
   });
 
-  test('an adult cannot open an under-16’s gaming card by id', async () => {
-    const minor = await member('lcm', 14);
+  test('the gaming card of someone under 18 shows only who they are until they accept the viewer', async () => {
+    const minor = await member('lcm', 14, { city: `Kidtown${stamp}` });
     const adult = await member('lca', 30);
     const game = await prisma.category.findFirstOrThrow({ where: { kind: 'GAME' } });
-    const card = await prisma.gamingProfile.create({ data: { userId: minor.id, gameId: game.id, gameUsername: 'kidgamer' } });
-    assert.equal((await api.request('GET', `/gaming/cards/${card.id}`, { token: adult.token })).status, 404);
-    const peer = await member('lcp', 15);
-    assert.equal((await api.request('GET', `/gaming/cards/${card.id}`, { token: peer.token })).status, 200);
+    const card = await prisma.gamingProfile.create({ data: { userId: minor.id, gameId: game.id, gameUsername: 'kidgamer', playerId: 'KID-777' } });
+    const open = () => api.request('GET', `/gaming/cards/${card.id}`, { token: adult.token });
+    const shut = await open();
+    assert.equal(shut.status, 200);
+    assert.equal(shut.body.card.owner.username, minor.username);
+    assert.doesNotMatch(JSON.stringify(shut.body), /kidgamer|KID-777|Kidtown/);
+    await prisma.follow.create({ data: { followerId: minor.id, followingId: adult.id } });
+    assert.equal((await open()).body.card.gameUsername, 'kidgamer');
   });
 });
 

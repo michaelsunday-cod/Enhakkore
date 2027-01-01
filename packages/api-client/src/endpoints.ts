@@ -293,7 +293,9 @@ export interface MemberCard {
   headline: string | null;
   bio: string | null;
   interests: string[];
-  memberSince: string;
+  memberSince: string | null;
+  /** Only the name, username and photo are given until this member accepts the viewer. */
+  private?: boolean;
 }
 
 /** A member as listed by /social/friends and /social/follows. */

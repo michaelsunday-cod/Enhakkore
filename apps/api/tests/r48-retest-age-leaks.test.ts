@@ -5,9 +5,9 @@ import { MOVEMENT, resetLocationGuards, snapToCell } from '../src/services/locat
 import { prisma, startApi, type Api } from './helpers';
 
 /**
- * Independent retest (2026-12-14) of H-5, H-6, H-7, M-8, M-9, L-10 at fc35be5.
- * Every assertion states the SAFE behaviour required by the age policy, so a
- * failing test is a bypass. Comments say what each attack tries.
+ * Independent retest (2026-12-14) of H-5, H-6, H-7, M-8, M-9, L-10 at fc35be5, updated on 1 January 2027
+ * for the member safety rules (docs/nearby/AGE_SAFETY_POLICY.md). Every assertion states the SAFE behaviour
+ * the policy requires, so a failing test is a bypass. Comments say what each attack tries.
  */
 let api: Api;
 const stamp = Date.now().toString(36);
@@ -101,7 +101,7 @@ describe('H-5 retest: date-of-birth changes', () => {
 
 /* ---------------------------------------------- H-6 / L-10: live listings */
 
-describe('H-6 / L-10 retest: adults and signed-out visitors must never see an under-16', () => {
+describe('H-6 / L-10 retest: visitors are never given the name of someone under 18; members are given no more than their card', () => {
   test('public gaming sessions list: signed-out visitor must not see an under-16 organiser (or where they will be)', async () => {
     const kid = await member('r6s', 14, { viaApi: true });
     const made = await api.request('POST', '/gaming/sessions', {
@@ -115,7 +115,7 @@ describe('H-6 / L-10 retest: adults and signed-out visitors must never see an un
     assert.ok(!card || card.organiser !== `@${kid.username}`, 'signed-out visitor sees the under-16 organiser username');
   });
 
-  test('gaming session page: a signed-in adult must not see under-16 players', async () => {
+  test('gaming session page: members see who plays and can join at any age; a visitor is given no name', async () => {
     const kid = await member('r6p', 14, { viaApi: true });
     const adult = await member('r6q', 30, { viaApi: true });
     const made = await api.request('POST', '/gaming/sessions', {
@@ -125,10 +125,12 @@ describe('H-6 / L-10 retest: adults and signed-out visitors must never see an un
     assert.equal(made.status, 201, JSON.stringify(made.body));
     const page = await api.request('GET', `/public/gaming/sessions/${made.body.slug}`, { token: adult.token });
     console.log('  [session page] adult sees players:', JSON.stringify(page.body.players), 'organiser', page.body.session?.organiser);
-    // And the adult can simply join the under-16's session (capacity > 2 = no age check).
+    // A session for more than two is a group: open to every age.
     const join2 = await api.request('POST', `/gaming/sessions/${made.body.slug}/join`, { token: adult.token });
     console.log('  [session page] adult join of under-16 session ->', join2.status, JSON.stringify(join2.body).slice(0, 120));
-    assert.ok(!(page.body.players as string[]).includes(`@${kid.username}`), 'adult sees the under-16 player');
+    assert.ok((page.body.players as string[]).includes(`@${kid.username}`));
+    assert.equal(join2.status, 200);
+    assert.ok(!JSON.stringify((await api.request('GET', `/public/gaming/sessions/${made.body.slug}`)).body).includes(kid.username), 'visitor');
   });
 
   test('nightlife gathering: signed-out visitor must not see an under-16 guest (even at an 18+ event)', async () => {
@@ -148,20 +150,21 @@ describe('H-6 / L-10 retest: adults and signed-out visitors must never see an un
     assert.ok(!guests.includes(kid.username), 'signed-out visitor sees the under-16 guest');
   });
 
-  test('community page: a signed-in adult (not even a member) must not see under-16 members or their private city', async () => {
+  test('community page: someone under 18 is listed by name only, never with a city, and not at all to a visitor', async () => {
     const kid = await member('r6c', 14, { viaApi: true });
     const adult = await member('r6d', 30, { viaApi: true });
-    await api.request('PATCH', '/me', { token: kid.token, body: { profileFields: { location: 'PRIVATE' } } });
     const community = await prisma.community.findFirstOrThrow({ where: { status: 'PUBLISHED', accessType: 'FREE', isDemo: false } });
     await prisma.communityMember.create({ data: { communityId: community.id, userId: kid.id, status: 'ACTIVE' } });
     const page = await api.request('GET', `/public/communities/${community.slug}`, { token: adult.token });
     assert.equal(page.status, 200, JSON.stringify(page.body).slice(0, 200));
     const hit = (page.body.members as { id: string; username: string; city: string | null }[]).find((m) => m.id === kid.id);
     console.log('  [community page] adult non-member sees:', JSON.stringify(hit));
-    assert.equal(hit, undefined, 'adult sees the under-16 member (username, id, city)');
+    assert.ok(hit, 'listed like everyone');
+    assert.equal(hit!.city, null, 'their profile is private: no city, whatever their own setting');
+    assert.ok(!JSON.stringify((await api.request('GET', `/public/communities/${community.slug}`)).body).includes(kid.username), 'visitor');
   });
 
-  test('recaps feed: a signed-in adult must not see an under-16 author', async () => {
+  test('recaps feed: the recaps of someone under 18 are not shown to a member they have not accepted', async () => {
     const kid = await member('r6r', 14, { viaApi: true });
     const adult = await member('r6t', 30, { viaApi: true });
     const activity = await prisma.activity.findFirstOrThrow({ where: { status: 'PUBLISHED' } });
@@ -171,48 +174,47 @@ describe('H-6 / L-10 retest: adults and signed-out visitors must never see an un
     const feed = await api.request('GET', `/recaps?activity=${activity.id}`, { token: adult.token });
     const seen = [...(byUser.body.items ?? []), ...(feed.body.items ?? [])].find((i: { author: { username: string } }) => i.author.username === kid.username);
     console.log('  [recaps] adult sees under-16 author:', JSON.stringify(seen?.author ?? null));
-    assert.equal(seen, undefined, 'adult sees the under-16 recap author');
+    assert.equal(seen, undefined, 'not accepted');
+    await prisma.follow.create({ data: { followerId: kid.id, followingId: adult.id } });
+    const open = await api.request('GET', `/recaps?user=${kid.username}`, { token: adult.token });
+    assert.ok((open.body.items as { author: { username: string } }[]).some((i) => i.author.username === kid.username), 'accepted');
   });
 
-  test('username oracles: an adult must not learn that a username belongs to an under-16', async () => {
+  test('username oracles: a request, a follow and an invitation answer the same for someone under 18 as for an adult', async () => {
     const kid = await member('r6o', 14, { viaApi: true });
     const peer = await member('r6u', 30, { viaApi: true });
     const adult = await member('r6v', 30, { viaApi: true });
-    const friend = (username: string) => api.request('POST', '/social/friends', { token: adult.token, body: { username } });
-    const kidR = await friend(kid.username);
-    const ghostR = await friend(`nobody_${stamp}`);
-    const peerR = await friend(peer.username);
-    console.log('  [oracle] friend request by username: under-16 ->', kidR.status, '| nonexistent ->', ghostR.status, '| adult ->', peerR.status);
-    const rel = await api.request('GET', `/social/relationship/${kid.id}`, { token: adult.token });
-    const relPeer = await api.request('GET', `/social/relationship/${peer.id}`, { token: adult.token });
-    console.log('  [oracle] relationship canConnect: under-16 ->', rel.body.canConnect, '| adult ->', relPeer.body.canConnect);
     const community = await prisma.community.findFirstOrThrow({ where: { status: 'PUBLISHED' } });
-    const inv = await api.request('POST', '/community/invites', { token: adult.token, body: { subjectType: 'COMMUNITY', subjectId: community.id, usernames: [kid.username] } });
-    console.log('  [oracle] invite to under-16 username ->', JSON.stringify(inv.body));
-    assert.equal(kidR.status, ghostR.status, 'friend request to an under-16 is distinguishable from a nonexistent username');
+    const shape = async (p: M) => {
+      const friend = await api.request('POST', '/social/friends', { token: adult.token, body: { username: p.username } });
+      const follow = await api.request('POST', `/social/follows/${p.id}`, { token: adult.token });
+      const invite = await api.request('POST', '/community/invites', { token: adult.token, body: { subjectType: 'COMMUNITY', subjectId: community.id, usernames: [p.username] } });
+      return [friend.status, Object.keys(friend.body).sort(), follow.status, Object.keys(follow.body).sort(), invite.status, invite.body];
+    };
+    assert.deepEqual(await shape(kid), await shape(peer));
   });
 
-  test('profiles: unknown-DOB profile to signed-out visitors; minor viewing an adult by id (policy gaps, logged)', async () => {
+  test('profiles: a member without a date of birth is ordinary; someone under 18 is a private card; an adult is open to everyone', async () => {
     const unknown = await member('r6x', null);
     const adult = await member('r6y', 30, { viaApi: true });
     const kid = await member('r6z', 14, { viaApi: true });
-    const anon = await api.request('GET', `/public/u/${unknown.username}`);
-    const kidSeesAdult = await api.request('GET', `/community/members/${adult.id}`, { token: kid.token });
-    const adultSeesKid = await api.request('GET', `/community/members/${kid.id}`, { token: adult.token });
-    const anonKid = await api.request('GET', `/public/u/${kid.username}`);
-    console.log('  [profiles] signed-out -> unknown-DOB profile', anon.status, '| minor -> adult by id', kidSeesAdult.status, '| adult -> minor by id', adultSeesKid.status, '| signed-out -> minor', anonKid.status);
-    assert.equal(adultSeesKid.status, 404);
-    assert.equal(anonKid.status, 404);
+    assert.ok(!(await api.request('GET', `/public/u/${unknown.username}`)).body.private);
+    assert.ok(!(await api.request('GET', `/community/members/${adult.id}`, { token: kid.token })).body.private);
+    for (const r of [await api.request('GET', `/community/members/${kid.id}`, { token: adult.token }), await api.request('GET', `/public/u/${kid.username}`)]) {
+      assert.equal(r.status, 200);
+      assert.equal(r.body.private, true);
+      assert.equal(r.body.city, null);
+      assert.doesNotMatch(JSON.stringify(r.body), /dateOfBirth|ageGroup|ageCategory/);
+    }
   });
 
-  test('cooldown gap: during the 14-day pause a member can still follow and guild-invite across their new category', async () => {
+  test('the 14-day pause after a corrected date of birth covers Nearby only: following and friend requests go on', async () => {
     const mover = await member('r6m', 14, { viaApi: true });
     const kid = await member('r6n', 14, { viaApi: true });
     await prisma.user.update({ where: { id: mover.id }, data: { ageCategoryChangedAt: new Date() } });
-    const follow = await api.request('POST', `/social/follows/${kid.id}`, { token: mover.token });
-    const friendReq = await api.request('POST', '/social/friends', { token: mover.token, body: { userId: kid.id } });
-    console.log('  [cooldown] follow ->', follow.status, '| friend request ->', friendReq.status);
-    assert.equal(friendReq.status, 403);
+    assert.equal((await api.request('POST', `/social/follows/${kid.id}`, { token: mover.token })).status, 201);
+    assert.equal((await api.request('POST', '/social/friends', { token: mover.token, body: { userId: kid.id } })).status, 201);
+    assert.equal((await api.request('PUT', '/nearby/settings', { token: mover.token, body: { consent: true, status: 'ACTIVE', radiusM: 2000 } })).status, 403);
   });
 });
 

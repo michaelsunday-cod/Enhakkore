@@ -5,9 +5,9 @@ import { ACCOUNTS, openDeparture, prisma, startApi, type Api } from './helpers';
 
 /**
  * Round-2 age-safety fixes (r49): the accepted age range at every date-of-birth entry point, the
- * permanent lock, the pause after a change of category (including from an unknown age), the pause
- * applied to the viewer, the trip page, the private-message oracle, single-category member spaces and
- * the approved mixed-age exception, chat member lists, and what a change of category does to chats.
+ * permanent lock and the pause after a change of Nearby group. Updated on 1 January 2027 for the member
+ * safety rules (docs/nearby/AGE_SAFETY_POLICY.md): what the pause covers, the trip page, the private-message
+ * oracle, spaces and chats open to every age, and that a corrected date changes nobody's chats.
  */
 let api: Api;
 let adminToken: string;
@@ -130,46 +130,39 @@ describe('date of birth: accepted range at every entry point, permanent lock', (
   });
 });
 
-/* --------------------------------------------- 2: the pause covers viewers */
+/* --------------------------------------------- 2: what the pause covers */
 
-describe('the 14-day pause applies to the viewer', () => {
-  test('a paused member finds nobody, sees no profile and cannot RSVP, open a chat, message or share distance', async () => {
+describe('the 14-day pause covers location only', () => {
+  test('a paused member finds people, sees profiles, RSVPs and chats as usual, and cannot share a distance or use Nearby', async () => {
     const paused = await member('pvp', 30);
     const other = await member('pvo', 31);
     const host = await member('pvh', 32);
     await prisma.connection.create({ data: { requesterId: paused.id, addresseeId: other.id, status: 'ACCEPTED', respondedAt: new Date() } });
     await prisma.user.update({ where: { id: paused.id }, data: { ageCategoryChangedAt: new Date() } });
-    assert.equal((await api.request('GET', `/public/u/${other.username}`, { token: paused.token })).status, 404, 'profile by username');
-    assert.equal((await api.request('GET', `/public/u/${other.username}`)).status, 200, 'the profile itself exists');
-    const search = await api.request('GET', `/community/members?q=pvo_`, { token: paused.token });
-    assert.ok(search.status !== 200 || !JSON.stringify(search.body).includes(other.id), 'people search finds nobody');
+    assert.equal((await api.request('GET', `/public/u/${other.username}`, { token: paused.token })).status, 200);
+    assert.ok(JSON.stringify((await api.request('GET', `/community/members?q=${other.username}`, { token: paused.token })).body).includes(other.id));
+    assert.ok(JSON.stringify((await api.request('GET', `/community/members?q=${paused.username}`, { token: other.token })).body).includes(paused.id));
     const categoryId = (await prisma.category.findFirstOrThrow({ where: { name: 'House Parties', experienceSection: 'NIGHTLIFE' } })).id;
     const g = await api.request('POST', '/community/xp/gatherings', {
       token: host.token,
       body: { title: `R49P ${stamp}`, description: 'Good music, good people and the right vibes.', categoryId, startsAt: new Date(Date.now() + 5 * 86400_000).toISOString(), countryCode: 'TZ', city: 'Dar es Salaam', area: 'Masaki', ageRestriction: '', photos: ['/uploads/a.jpg'], coverIndex: 0 },
     });
     assert.equal(g.status, 201, JSON.stringify(g.body));
-    const page = await api.request('GET', `/public/xp/gatherings/${g.body.slug}`, { token: paused.token });
-    assert.ok(page.status === 404 || page.body.gathering.host.username === null, 'the host is not named to a paused viewer');
-    const rsvp = await api.request('POST', `/community/xp/gatherings/${g.body.slug}/rsvp`, { token: paused.token, body: { status: 'GOING' } });
-    assert.equal(rsvp.status, 403);
-    assert.equal(rsvp.body.error.code, 'age_cooldown');
-    const start = await api.request('POST', '/messages/start', { token: paused.token, body: { userId: other.id } });
-    assert.equal(start.status, 403);
-    assert.equal(start.body.error.code, 'age_cooldown');
+    assert.equal((await api.request('POST', `/community/xp/gatherings/${g.body.slug}/rsvp`, { token: paused.token, body: { status: 'GOING' } })).status, 200);
+    assert.ok((await api.request('POST', '/messages/start', { token: paused.token, body: { userId: other.id } })).status < 300);
     assert.equal((await api.request('PUT', '/social/me', { token: paused.token, body: { friendLocation: true } })).status, 403, 'friend distance opt-in');
+    assert.equal((await api.request('PUT', '/nearby/settings', { token: paused.token, body: { consent: true, status: 'ACTIVE', radiusM: 2000 } })).status, 403);
   });
 });
 
 /* ------------------------------------------------------- 3: trip page */
 
 describe('trip page: travellers and reviews', () => {
-  test('under-16 travellers and reviewers follow the viewer’s category; hidden anonymised; private location hides the country', async () => {
+  test('a traveller under 18 is not given to a visitor, and never with a country; hidden profiles are anonymous to everyone', async () => {
     const kid = await member('tpk', 14);
     const kid2 = await member('tpl', 15);
     const adult = await member('tpa', 30);
     const hiddenAdult = await member('tph', 31);
-    await api.request('PATCH', '/me', { token: kid.token, body: { profileFields: { location: 'PRIVATE' } } });
     await api.request('PATCH', '/me', { token: hiddenAdult.token, body: { profileVisibility: 'HIDDEN' } });
     const departure = await openDeparture('mikumi-adventure', 3);
     const book = async (m: M) => {
@@ -189,21 +182,19 @@ describe('trip page: travellers and reviews', () => {
       const review = (page.body.reviews as { body: string; author: T }[]).find((r) => r.body === `R49 kid review ${stamp}`);
       return { travellers: page.body.travellers as T[], review, raw: JSON.stringify(page.body) };
     };
-    for (const token of [undefined, adult.token]) {
-      const v = await view(token);
-      assert.ok(!v.raw.includes(kid.id) && !v.raw.includes(kid.username), 'no under-16 for signed-out visitors and 16+ members');
-      assert.equal(v.review?.author.id, '', 'the under-16 reviewer is anonymous');
+    const visitor = await view();
+    assert.ok(!visitor.raw.includes(kid.id) && !visitor.raw.includes(kid.username), 'visitor');
+    assert.equal(visitor.review?.author.id, '');
+    for (const viewer of [adult, kid2]) {
+      const v = await view(viewer.token);
+      const k = v.travellers.find((t) => t.id === kid.id);
+      assert.ok(k, 'members see who travels');
+      assert.equal(k!.country, null, 'never the country of someone under 18');
+      assert.equal(v.review?.author.id, kid.id);
+      assert.equal(v.review?.author.country, null);
+      assert.ok(!v.raw.includes(hiddenAdult.id), 'a hidden profile is not linked');
+      assert.ok(v.travellers.some((t) => t.id === '' && t.name === 'Traveller'), 'but shown as an anonymous traveller');
     }
-    const byAdult = await view(adult.token);
-    assert.ok(!byAdult.raw.includes(hiddenAdult.id), 'a hidden profile is not linked');
-    assert.ok(byAdult.travellers.some((t) => t.id === '' && t.name === 'Traveller'), 'a hidden profile is shown as an anonymous traveller');
-    const byKid = await view(kid2.token);
-    const k = byKid.travellers.find((t) => t.id === kid.id);
-    assert.ok(k, 'an under-16 sees another under-16 traveller');
-    assert.equal(k!.country, null, 'location: private hides the country');
-    assert.equal(byKid.review?.author.id, kid.id);
-    assert.equal(byKid.review?.author.country, null);
-    assert.ok(!byKid.raw.includes(hiddenAdult.id) && !byKid.raw.includes(adult.id), 'no 16+ traveller is linked for an under-16');
   });
 
   test('place reviews: the country follows the reviewer’s location setting', async () => {
@@ -222,185 +213,104 @@ describe('trip page: travellers and reviews', () => {
 
 /* -------------------------------------------------- 4: message oracle */
 
-describe('POST /messages/start never reveals a category', () => {
-  test('cross-category, paused, blocked, stranger and missing members all get the same answer', async () => {
+describe('POST /messages/start never mentions an age and never shows a block', () => {
+  test('a block and a missing member get one answer; someone under 18 who has not accepted gets the answer of any stranger who does not take messages', async () => {
     const adult = await member('moa', 30);
     const teen = await member('mot', 14);
-    const pausedPeer = await member('mop', 31);
     const blocker = await member('mob', 32);
+    const kidBlocker = await member('mok', 15);
     const stranger = await member('mos', 33);
-    for (const other of [teen, pausedPeer, blocker]) await prisma.connection.create({ data: { requesterId: adult.id, addresseeId: other.id, status: 'ACCEPTED', respondedAt: new Date() } });
-    await prisma.user.update({ where: { id: pausedPeer.id }, data: { ageCategoryChangedAt: new Date() } });
-    await prisma.block.create({ data: { blockerId: blocker.id, blockedId: adult.id } });
-    const answers = new Set<string>();
-    for (const userId of [teen.id, pausedPeer.id, blocker.id, stranger.id, `c${stamp}missing0000`]) {
+    for (const b of [blocker, kidBlocker]) await prisma.block.create({ data: { blockerId: b.id, blockedId: adult.id } });
+    const start = async (userId: string) => {
       const r = await api.request('POST', '/messages/start', { token: adult.token, body: { userId } });
-      answers.add(`${r.status} ${JSON.stringify(r.body)}`);
-    }
-    assert.deepEqual([...answers], ['404 {"error":{"code":"not_found","message":"That member is not available."}}']);
+      return `${r.status} ${JSON.stringify(r.body)}`;
+    };
+    const missing = await start(`c${stamp}missing0000`);
+    assert.equal(missing, '404 {"error":{"code":"not_found","message":"That member is not available."}}');
+    for (const b of [blocker, kidBlocker]) assert.equal(await start(b.id), missing);
+    assert.equal(await start(teen.id), await start(stranger.id), 'so the answer says nothing about age');
   });
 });
 
-/* ------------------------------------- 5: single-category member spaces */
+/* ------------------------------------- 5 and 6: spaces and chats open to every age */
 
-describe('member-created spaces belong to one category', () => {
-  test('member-hosted activity: cross-category join answers like a missing one; legacy rows are not listed', async () => {
-    const host = await member('sah', 30);
+describe('member-made spaces are open to every age', () => {
+  test('activities, groups, study groups and squads: anyone joins, and the person who runs it sees everyone', async () => {
+    const adultHost = await member('sah', 30);
+    const kidHost = await member('sbh', 15);
     const kid = await member('sak', 14);
     const adult = await member('saa', 25);
-    const a = await activity(host);
-    const refused = await joinActivity(kid, a.slug);
-    const missing = await joinActivity(kid, `${a.slug}-nope`);
-    assert.equal(refused.status, 404);
-    assert.deepEqual(refused.body, missing.body);
-    assert.equal((await joinActivity(adult, a.slug)).status, 201);
-    await prisma.activityParticipant.create({ data: { activityId: a.id, userId: kid.id, status: 'APPROVED' } });
-    const hosting = await api.request('GET', '/community/hosting', { token: host.token });
-    const row = (hosting.body as { id: string; participants: { user: { id: string } }[] }[]).find((r) => r.id === a.id)!;
-    assert.ok(row.participants.some((p) => p.user.id === adult.id));
-    assert.ok(!row.participants.some((p) => p.user.id === kid.id), 'the organiser does not see the other category');
-  });
-
-  test('an under-16’s activity refuses adults the same way', async () => {
-    const kidHost = await member('sbh', 15);
-    const adult = await member('sba', 30);
-    const kid = await member('sbk', 14);
-    const a = await activity(kidHost);
-    assert.equal((await joinActivity(adult, a.slug)).status, 404);
-    assert.equal((await joinActivity(kid, a.slug)).status, 201);
-  });
-
-  test('member-created group, study group and guild: other category refused with not-found', async () => {
-    const owner = await member('sgo', 30);
-    const kid = await member('sgk', 14);
-    const adult = await member('sga', 26);
-    const slug = await communityGroup(owner, 'Single Group');
-    const kidJoin = await api.request('POST', `/community/groups/${slug}/join`, { token: kid.token, body: {} });
-    assert.equal(kidJoin.status, 404, JSON.stringify(kidJoin.body));
-    assert.equal((await api.request('POST', `/community/groups/${slug}/join`, { token: adult.token, body: {} })).status, 200);
-
-    const sg = await api.request('POST', '/community/study-groups', { token: owner.token, body: { name: `R49 Study ${stamp}`, subject: 'Mathematics', description: 'A study group for the age-safety tests, all welcome.' } });
+    for (const host of [adultHost, kidHost]) {
+      const a = await activity(host);
+      for (const m of [kid, adult]) assert.equal((await joinActivity(m, a.slug)).status, 201, m.username);
+      const row = ((await api.request('GET', '/community/hosting', { token: host.token })).body as { id: string; participants: { user: { id: string } }[] }[]).find((r) => r.id === a.id)!;
+      for (const m of [kid, adult]) assert.ok(row.participants.some((p) => p.user.id === m.id));
+    }
+    const slug = await communityGroup(adultHost, 'Open Group');
+    const sg = await api.request('POST', '/community/study-groups', { token: adultHost.token, body: { name: `R49 Study ${stamp}`, subject: 'Mathematics', description: 'A study group for the age-safety tests, all welcome.' } });
     assert.ok(sg.status < 300, JSON.stringify(sg.body));
-    assert.equal((await api.request('POST', `/community/xp/communities/${sg.body.slug}/join`, { token: kid.token, body: {} })).status, 404);
-    assert.equal(await prisma.communityMember.count({ where: { userId: kid.id, community: { slug: sg.body.slug } } }), 0);
-
-    const guild = await api.request('POST', '/gaming/groups', { token: owner.token, body: { kind: 'SQUAD', name: `R49 Squad ${stamp}` } });
-    assert.equal(guild.status, 201, JSON.stringify(guild.body));
-    assert.equal((await api.request('POST', `/gaming/groups/${guild.body.slug}/join`, { token: kid.token, body: {} })).status, 404);
-    assert.ok((await api.request('POST', `/gaming/groups/${guild.body.slug}/join`, { token: adult.token, body: {} })).status < 300);
-  });
-
-  test('approved mixed-age: official community admits both; managers see everyone, members only their own category', async () => {
-    const owner = await member('smo', 30);
-    const kid = await member('smk', 14);
-    const adult = await member('sma', 26);
-    const slug = await communityGroup(owner, 'Official Group');
-    await prisma.community.update({ where: { slug }, data: { official: true } });
-    for (const m of [kid, adult]) assert.equal((await api.request('POST', `/community/groups/${slug}/join`, { token: m.token, body: {} })).status, 200);
-    const roster = await api.request('GET', `/community/xp/communities/${slug}/members`, { token: owner.token });
-    assert.equal(roster.status, 200, JSON.stringify(roster.body));
-    const ids = (roster.body.items as { userId: string }[]).map((r) => r.userId);
-    assert.ok(ids.includes(kid.id) && ids.includes(adult.id), 'the manager of a mixed-age community sees every member');
-    const people = await api.request('GET', `/community/xp/communities/${slug}/people`, { token: adult.token });
-    assert.ok(!(people.body.items as { id: string }[]).some((i) => i.id === kid.id), 'an ordinary adult member never sees an under-16');
-    const byKid = await api.request('GET', `/community/xp/communities/${slug}/people`, { token: kid.token });
-    assert.ok(!(byKid.body.items as { id: string }[]).some((i) => i.id === adult.id || i.id === owner.id), 'an under-16 never sees adult members');
+    const squad = await api.request('POST', '/gaming/groups', { token: adultHost.token, body: { kind: 'SQUAD', name: `R49 Squad ${stamp}` } });
+    assert.equal(squad.status, 201, JSON.stringify(squad.body));
+    for (const m of [kid, adult]) for (const path of [`/community/groups/${slug}/join`, `/community/xp/communities/${sg.body.slug}/join`, `/gaming/groups/${squad.body.slug}/join`]) {
+      const r = await api.request('POST', path, { token: m.token, body: {} });
+      assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`);
+    }
+    for (const [viewer, path] of [[adultHost, 'members'], [adult, 'people'], [kid, 'people']] as const) {
+      const body = JSON.stringify((await api.request('GET', `/community/xp/communities/${slug}/${path}`, { token: viewer.token })).body);
+      for (const m of [kid, adult]) assert.ok(body.includes(m.id), `${viewer.username} sees ${m.username}`);
+      assert.doesNotMatch(body, /dateOfBirth|ageGroup|ageCategory/);
+    }
   });
 });
 
-/* -------------------------------------------- 6: chat member lists */
-
-describe('experience chats: members and authors follow the viewer’s category', () => {
-  test('verified organiser’s activity (mixed-age): organiser sees all; members see their category; authors are not linkable', async () => {
+describe('experience chats: members and authors are named to everyone in the chat, except hidden profiles', () => {
+  test('every member sees who is there and who wrote, whatever their age; a hidden member is anonymous to all but the organiser', async () => {
     const organiser = await member('cho', 35);
-    await prisma.organiserApplication.create({ data: { userId: organiser.id, legalName: 'Organiser Person', phone: '+255700000111', email: organiser.email, description: 'Verified organiser for tests.', status: 'APPROVED', identityCheckedAt: new Date() } });
     const kid = await member('chk', 14);
     const adult = await member('cha', 27);
     const hidden = await member('chh', 28);
     const a = await activity(organiser);
     for (const m of [kid, adult, hidden]) assert.equal((await joinActivity(m, a.slug)).status, 201, m.username);
     await api.request('PATCH', '/me', { token: hidden.token, body: { profileVisibility: 'HIDDEN' } });
-    const opened = await api.request('POST', '/experience-chats/open', { token: kid.token, body: { subjectType: 'ACTIVITY', subjectId: a.id } });
-    assert.equal(opened.status, 200, JSON.stringify(opened.body));
-    const chatId = opened.body.id as string;
+    let chatId = '';
+    for (const m of [kid, adult, hidden]) {
+      const opened = await api.request('POST', '/experience-chats/open', { token: m.token, body: { subjectType: 'ACTIVITY', subjectId: a.id } });
+      assert.equal(opened.status, 200, JSON.stringify(opened.body));
+      chatId = opened.body.id;
+    }
     assert.equal((await api.request('POST', `/experience-chats/${chatId}/messages`, { token: kid.token, body: { body: 'Hello from the kid' } })).status, 201);
-    await api.request('POST', '/experience-chats/open', { token: adult.token, body: { subjectType: 'ACTIVITY', subjectId: a.id } });
-    await api.request('POST', '/experience-chats/open', { token: hidden.token, body: { subjectType: 'ACTIVITY', subjectId: a.id } });
-
-    const members = async (m: M) => ((await api.request('GET', `/experience-chats/${chatId}`, { token: m.token })).body.members as { id: string; name: string }[]);
-    const byOrganiser = (await members(organiser)).map((x) => x.id);
-    assert.ok(byOrganiser.includes(kid.id) && byOrganiser.includes(adult.id) && byOrganiser.includes(hidden.id), 'the responsible organiser sees everyone');
-    const byAdult = await members(adult);
-    assert.ok(!byAdult.some((x) => x.id === kid.id), 'an adult member does not see the under-16');
-    assert.ok(!byAdult.some((x) => x.id === hidden.id), 'a hidden member is not linked for ordinary members');
-    assert.ok(byAdult.some((x) => x.id.startsWith('hidden-') && x.name === 'Member'));
-    assert.ok(!(await members(kid)).some((x) => x.id === adult.id), 'the under-16 does not see adult members');
-
-    const messages = await api.request('GET', `/experience-chats/${chatId}/messages`, { token: adult.token });
-    const fromKid = (messages.body.items as { body: string; author: { id: string; name: string } }[]).find((x) => x.body === 'Hello from the kid')!;
-    assert.equal(fromKid.author.id, '');
-    assert.equal(fromKid.author.name, 'Member');
-    const inbox = await api.request('GET', '/experience-chats', { token: adult.token });
-    const row = (inbox.body.items as { id: string; lastAuthor: string | null; lastMessage: { author: { id: string } } | null }[]).find((x) => x.id === chatId);
-    if (row?.lastMessage) {
-      assert.equal(row.lastMessage.author.id, '', 'inbox preview does not link the under-16');
-      assert.equal(row.lastAuthor, 'Member');
-    }
-    const byOrganiserMessages = await api.request('GET', `/experience-chats/${chatId}/messages`, { token: organiser.token });
-    assert.equal((byOrganiserMessages.body.items as { body: string; author: { id: string } }[]).find((x) => x.body === 'Hello from the kid')!.author.id, kid.id);
-  });
-
-  test('single-category activity chat: a legacy member of the other category has no place and is not listed', async () => {
-    const host = await member('csh', 30);
-    const adult = await member('csa', 26);
-    const kid = await member('csk', 14);
-    const a = await activity(host);
-    assert.equal((await joinActivity(adult, a.slug)).status, 201);
-    await prisma.activityParticipant.create({ data: { activityId: a.id, userId: kid.id, status: 'APPROVED' } });
-    const opened = await api.request('POST', '/experience-chats/open', { token: adult.token, body: { subjectType: 'ACTIVITY', subjectId: a.id } });
-    assert.equal(opened.status, 200, JSON.stringify(opened.body));
-    await prisma.conversationMember.create({ data: { conversationId: opened.body.id, userId: kid.id } });
-    assert.notEqual((await api.request('POST', '/experience-chats/open', { token: kid.token, body: { subjectType: 'ACTIVITY', subjectId: a.id } })).status, 200);
-    // At most read-only history of their own category: no posting, no adult in the list.
-    const kidView = await api.request('GET', `/experience-chats/${opened.body.id}`, { token: kid.token });
-    if (kidView.status === 200) {
-      assert.equal(kidView.body.canPost, false);
-      assert.ok(!(kidView.body.members as { id: string }[]).some((x) => x.id === adult.id || x.id === host.id));
-    }
-    assert.notEqual((await api.request('POST', `/experience-chats/${opened.body.id}/messages`, { token: kid.token, body: { body: 'still here?' } })).status, 201);
-    for (const viewer of [host, adult]) {
-      const ids = ((await api.request('GET', `/experience-chats/${opened.body.id}`, { token: viewer.token })).body.members as { id: string }[]).map((x) => x.id);
-      assert.ok(!ids.includes(kid.id), `${viewer.username} does not see the under-16`);
+    for (const viewer of [organiser, adult, kid]) {
+      const view = await api.request('GET', `/experience-chats/${chatId}`, { token: viewer.token });
+      const members = view.body.members as { id: string; name: string }[];
+      for (const m of [kid, adult]) assert.ok(members.some((x) => x.id === m.id), `${viewer.username} sees ${m.username}`);
+      assert.equal(members.some((x) => x.id === hidden.id), viewer === organiser);
+      if (viewer !== organiser) assert.ok(members.some((x) => x.id.startsWith('hidden-') && x.name === 'Member'));
+      const messages = await api.request('GET', `/experience-chats/${chatId}/messages`, { token: viewer.token });
+      assert.equal((messages.body.items as { body: string; author: { id: string } }[]).find((x) => x.body === 'Hello from the kid')!.author.id, kid.id);
+      assert.doesNotMatch(JSON.stringify([view.body, messages.body]), /dateOfBirth|ageGroup|ageCategory/);
     }
   });
 });
 
-/* ------------------------------------ 7: change of category and chats */
+/* ------------------------------------ 7: a corrected date of birth and chats */
 
-describe('a change of category leaves small private chats across categories', () => {
-  test('DMs and a single-category activity chat across the new line are left; same-category ones stay; friends show no card', async () => {
+describe('a corrected date of birth changes nobody’s friendships or chats', () => {
+  test('private chats with friends and group chats stay as they were; the one-to-one rule applies from the new date', async () => {
     const mover = await member('ccm', 14);
     const kidFriend = await member('cck', 15);
     const kidHost = await member('cch', 15);
-    const adultFriend = await member('cca', 30);
     const dm = await prisma.conversation.create({ data: { kind: 'DIRECT', title: 'Private conversation', directKey: [mover.id, kidFriend.id].sort().join(':'), requestStatus: 'ACCEPTED', requestedById: mover.id, members: { create: [{ userId: mover.id }, { userId: kidFriend.id }] } } });
     const a = await activity(kidHost);
     const chat = await prisma.conversation.create({ data: { subjectType: 'ACTIVITY', subjectId: a.id, title: a.title, members: { create: [{ userId: mover.id }, { userId: kidHost.id }] } } });
-    const keep = await prisma.conversation.create({ data: { kind: 'DIRECT', title: 'Private conversation', directKey: [mover.id, adultFriend.id].sort().join(':'), requestStatus: 'ACCEPTED', requestedById: mover.id, members: { create: [{ userId: mover.id }, { userId: adultFriend.id }] } } });
-    await prisma.connection.create({ data: { requesterId: mover.id, addresseeId: kidFriend.id, status: 'ACCEPTED', respondedAt: new Date() } });
-
+    const link = await prisma.connection.create({ data: { requesterId: mover.id, addresseeId: kidFriend.id, status: 'ACCEPTED', respondedAt: new Date() } });
     const r = await ownerSets(mover, day(30));
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal(r.body.ageCategory, 'SIXTEEN_PLUS');
-    const seat = (conversationId: string) => prisma.conversationMember.findFirstOrThrow({ where: { conversationId, userId: mover.id } });
-    assert.ok((await seat(dm.id)).leftAt, 'the DM with an under-16 is left');
-    assert.ok((await seat(chat.id)).leftAt, 'the under-16’s activity chat is left');
-    assert.equal((await seat(keep.id)).leftAt, null, 'a DM with a 16+ member stays');
-    assert.equal(await prisma.conversation.count({ where: { id: { in: [dm.id, chat.id] } } }), 2, 'nothing deleted');
-
-    const friends = await api.request('GET', '/social/friends', { token: kidFriend.token });
-    const row = (friends.body.friends as { member: { id: string; name: string }; unavailable?: boolean }[]).find((f) => f.unavailable);
-    assert.ok(row, 'the friendship is still listed');
-    assert.ok(!JSON.stringify(friends.body).includes(mover.id) && !JSON.stringify(friends.body).includes(mover.username), 'no card details across categories');
+    for (const conversationId of [dm.id, chat.id]) assert.equal((await prisma.conversationMember.findFirstOrThrow({ where: { conversationId, userId: mover.id } })).leftAt, null);
+    const send = () => api.request('POST', `/messages/${dm.id}/messages`, { token: mover.token, body: { body: 'hello' } });
+    assert.equal((await send()).status, 201, 'still friends');
+    const row = (await api.request('GET', '/social/friends', { token: kidFriend.token })).body.friends.find((f: { id: string }) => f.id === link.id);
+    assert.equal(row.member.id, mover.id);
+    await prisma.connection.delete({ where: { id: link.id } });
+    assert.equal((await send()).status, 403, 'an adult who is not accepted cannot write');
   });
 });

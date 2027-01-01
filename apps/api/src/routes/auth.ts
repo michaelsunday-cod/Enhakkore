@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { PASSWORD_COST, hashPassword, needsRehash } from '../lib/passwords';
 import { z } from 'zod';
 import { dobProblem } from '../services/dobCorrection';
-import { ADULT_AGE, DEFAULT_COMMISSION_RATE, LEGAL_VERSION, MINIMUM_AGE, ageFrom } from '@enhakkore/shared';
+import { DEFAULT_COMMISSION_RATE, LEGAL_VERSION, MINIMUM_AGE } from '@enhakkore/shared';
 import { credentialAddressCeiling, credentialLimiter as perAccountCredentialLimiter } from '../middleware/rateLimits';
 import { ApiError, route } from '../lib/http';
 import { uniqueSlug } from '../lib/ids';
@@ -94,9 +94,6 @@ authRouter.post(
         termsVersion: LEGAL_VERSION,
         termsAcceptedAt: new Date(),
         dateOfBirth: new Date(`${input.dateOfBirth}T00:00:00Z`),
-        // Under-18s start with a profile that does not appear in member discovery.
-        // New accounts under 18 start private (under-16s and 16–17s alike). The age category split stays at 16.
-        ...((ageFrom(input.dateOfBirth) ?? 0) < ADULT_AGE ? { profileVisibility: 'HIDDEN' } : {}),
         name: input.name,
         email: input.email,
         passwordHash,

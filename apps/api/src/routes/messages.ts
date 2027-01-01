@@ -10,7 +10,7 @@ import { requireAuth } from '../middleware/auth';
 import { broadcastMessage } from '../realtime/socket';
 import { notify } from '../services/notifications';
 import { areFriends, blockedEither, mutualFollow } from '../services/social';
-import { MESSAGE_REFUSED, ageGroup, assertNoAgeCooldown, canPrivatelyInteract, inAgeCategoryCooldown, mayPrivatelyInteract, memberUnavailable } from '../services/ageSafety';
+import { MESSAGE_REFUSED, mayPrivatelyMessage, memberUnavailable, privateChatStatus } from '../services/ageSafety';
 import { isMinorGroup, shortenText } from '@enhakkore/shared';
 
 /**
@@ -105,30 +105,18 @@ function view(message: MessageRow, viewerId: string, replies: Map<string, Messag
 
 /**
  * Whether a new private conversation (or message request) may start. Every refusal that concerns the
- * other member — missing, inactive, blocked, another age category, inside their pause, or no
+ * other member — missing, inactive, blocked, under 18 and has not accepted the sender, or no
  * friendship or mutual follow — is the same not-found answer (memberUnavailable), so this route never
- * reveals whether an id belongs to a member, or that member's age category. The UI explains the
+ * reveals whether an id belongs to a member, or anything about their age. The UI explains the
  * friends / follow-back rule itself (it shows "Message" only when /social/relationship says canMessage).
- * Only the actor's own pause after a change of category is told to them (403 age_cooldown).
  */
 async function canStart(meId: string, otherId: string) {
-  const [me, other] = await Promise.all([
-    prisma.user.findUnique({ where: { id: meId }, select: { dateOfBirth: true, ageCategoryChangedAt: true } }),
-    prisma.user.findUnique({ where: { id: otherId }, select: { id: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true } }),
-  ]);
-  assertNoAgeCooldown(me?.ageCategoryChangedAt);
+  const other = await prisma.user.findUnique({ where: { id: otherId }, select: { status: true } });
   if (!other || other.status !== 'ACTIVE') throw memberUnavailable();
   if (await blockedEither(meId, otherId)) throw memberUnavailable();
-  const mine = ageGroup(me?.dateOfBirth);
-  const theirs = ageGroup(other.dateOfBirth);
-  // Age safety: never adult–minor, unknown–minor, even between friends; never with a member in their pause.
-  if (!canPrivatelyInteract(mine, theirs) || inAgeCategoryCooldown(other.ageCategoryChangedAt)) throw memberUnavailable();
-  const friends = await areFriends(meId, otherId);
-  if (friends) return { status: 'ACCEPTED' as const };
-  // Under-16s message only their friends.
-  if (isMinorGroup(mine) || isMinorGroup(theirs)) throw memberUnavailable();
-  if (await mutualFollow(meId, otherId)) return { status: 'PENDING' as const };
-  throw memberUnavailable();
+  const status = await privateChatStatus(meId, otherId);
+  if (!status) throw memberUnavailable();
+  return { status };
 }
 
 /* ----------------------------------- Inbox ---------------------------------- */
@@ -229,8 +217,8 @@ messagesRouter.post(
     const existing = await prisma.conversation.findUnique({ where: { directKey } });
     if (existing) {
       if (await blockedEither(req.auth!.id, userId)) throw memberUnavailable();
-      // Age safety: an existing chat the rules no longer allow opens read-only (history kept, nothing re-opened).
-      if (!(await mayPrivatelyInteract(req.auth!.id, userId))) return res.json({ id: existing.id, readOnly: true });
+      // A chat the sender may not write in opens read-only (history kept, nothing re-opened).
+      if (!(await mayPrivatelyMessage(req.auth!.id, userId))) return res.json({ id: existing.id, readOnly: true });
       // A declined request can be re-sent after the rules allow it again.
       if (existing.requestStatus === 'DECLINED') {
         const allowed = await canStart(req.auth!.id, userId);
@@ -314,7 +302,7 @@ messagesRouter.get(
     const replies = new Map((await prisma.message.findMany({ where: { id: { in: replyIds } } })).map((row) => [row.id, row]));
     await prisma.conversationMember.update({ where: { id: me.id }, data: { lastReadAt: new Date() } });
     const blocked = await blockedEither(req.auth!.id, other.userId);
-    const ageRestricted = !(await mayPrivatelyInteract(req.auth!.id, other.userId));
+    const ageRestricted = !(await mayPrivatelyMessage(req.auth!.id, other.userId));
     const settings = await readJsonSetting('messaging', MESSAGING_DEFAULTS);
     // Read receipts are shown only when both people allow them.
     const showReceipts = me.user.readReceipts && other.user.readReceipts;
@@ -334,7 +322,7 @@ messagesRouter.get(
       muted: me.muted,
       archived: !!me.archivedAt,
       blocked,
-      // Age safety: history stays readable; replying is not possible.
+      // History stays readable; writing waits until they accept.
       ageRestricted,
       otherReadAt: showReceipts ? other.lastReadAt : null,
       items: rows.map((row) => view(row, req.auth!.id, replies)),
@@ -370,8 +358,8 @@ messagesRouter.post(
     const { conversation, me, other } = await loadDirect(req.params.id, req.auth!.id);
     if (await blockedEither(req.auth!.id, other.userId)) throw ApiError.forbidden('You cannot message this member.');
     if (other.user.status !== 'ACTIVE') throw ApiError.forbidden('This member is not available.');
-    // Age safety: an existing adult–minor chat stays readable but no new messages can be sent.
-    if (!(await mayPrivatelyInteract(req.auth!.id, other.userId))) throw ApiError.forbidden(MESSAGE_REFUSED);
+    // An adult never writes first to someone under 18 who has not accepted them.
+    if (!(await mayPrivatelyMessage(req.auth!.id, other.userId))) throw ApiError.forbidden(MESSAGE_REFUSED);
     const settings = await readJsonSetting('messaging', MESSAGING_DEFAULTS);
     if (conversation.requestStatus === 'PENDING') {
       if (conversation.requestedById !== req.auth!.id) throw ApiError.forbidden('Accept the message request to reply.');
@@ -440,7 +428,6 @@ messagesRouter.post(
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const { conversation } = await loadDirect(req.params.id, req.auth!.id);
     if (conversation.requestStatus !== 'PENDING' || conversation.requestedById === req.auth!.id) throw ApiError.badRequest('There is no request to answer.');
-    if (accept && conversation.requestedById && !(await mayPrivatelyInteract(req.auth!.id, conversation.requestedById))) throw ApiError.forbidden(MESSAGE_REFUSED);
     await prisma.conversation.update({ where: { id: conversation.id }, data: { requestStatus: accept ? 'ACCEPTED' : 'DECLINED' } });
     if (accept && conversation.requestedById) {
       await notify({ userId: conversation.requestedById, type: 'DIRECT_MESSAGE', title: 'Message request accepted', body: `${req.auth!.name} accepted your message request.`, link: `/account/messages/${conversation.id}`, dedupeKey: `dm-accepted:${conversation.id}` });
@@ -468,7 +455,7 @@ messagesRouter.post(
     if (await blockedEither(req.auth!.id, other.userId)) throw ApiError.forbidden('You cannot message this member.');
     const message = await prisma.message.findFirst({ where: { id: req.params.messageId, conversationId: conversation.id, deletedAt: null } });
     if (!message) throw ApiError.notFound();
-    if (message.userId !== req.auth!.id && !(await mayPrivatelyInteract(req.auth!.id, message.userId))) throw ApiError.forbidden(MESSAGE_REFUSED);
+    if (message.userId !== req.auth!.id && !(await mayPrivatelyMessage(req.auth!.id, message.userId))) throw ApiError.forbidden(MESSAGE_REFUSED);
     const existing = await prisma.messageReaction.findUnique({ where: { messageId_userId_emoji: { messageId: message.id, userId: req.auth!.id, emoji } } });
     if (existing) await prisma.messageReaction.delete({ where: { id: existing.id } });
     else await prisma.messageReaction.create({ data: { messageId: message.id, userId: req.auth!.id, emoji } });

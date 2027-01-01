@@ -2,7 +2,6 @@ import type { Prisma, VotingCampaign } from '@prisma/client';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { retryOnConflict } from '../lib/txConflict';
-import { mayViewProfile } from './ageSafety';
 import { DELETED_PERSON } from './deletedAccounts';
 import { notify, notifyMany } from './notifications';
 import { ownersHiddenFrom } from './ownerPresence';
@@ -78,13 +77,13 @@ export async function linkedMembers(creator: { id: string; permissions?: string[
   const wanted = [...new Set(usernames.map((u) => u.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
   if (!wanted.length) return new Map();
   const [rows, blocked, hidden] = await Promise.all([
-    prisma.user.findMany({ where: { username: { in: wanted }, status: 'ACTIVE', isDemo: false, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: creator.id }] }, select: { id: true, username: true, dateOfBirth: true } }),
+    prisma.user.findMany({ where: { username: { in: wanted }, status: 'ACTIVE', isDemo: false, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: creator.id }] }, select: { id: true, username: true } }),
     blockedSet(creator.id),
     ownersHiddenFrom(creator),
   ]);
   const found = new Map<string, string>();
   for (const u of rows) {
-    if (blocked.has(u.id) || hidden.includes(u.id) || !(await mayViewProfile(creator, u))) continue;
+    if (blocked.has(u.id) || hidden.includes(u.id)) continue;
     found.set(u.username!, u.id);
   }
   const missing = wanted.find((u) => !found.has(u));
@@ -102,12 +101,12 @@ export async function peopleFor(viewer: { id: string; role?: string; permissions
   const out = new Map<string, { username: string; photo: string | null }>();
   if (!viewer || !ids.length) return out;
   const [rows, blocked, hidden] = await Promise.all([
-    prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE', username: { not: null }, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: viewer.id }] }, select: { id: true, username: true, avatarUrl: true, dateOfBirth: true } }),
+    prisma.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE', username: { not: null }, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: viewer.id }] }, select: { id: true, username: true, avatarUrl: true } }),
     blockedSet(viewer.id),
     ownersHiddenFrom(viewer),
   ]);
   for (const u of rows) {
-    if (blocked.has(u.id) || hidden.includes(u.id) || !(await mayViewProfile(viewer, u))) continue;
+    if (blocked.has(u.id) || hidden.includes(u.id)) continue;
     out.set(u.id, { username: u.username!, photo: u.avatarUrl });
   }
   return out;

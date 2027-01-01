@@ -5,7 +5,7 @@ import type { MessageDto } from '@enhakkore/shared';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
 import { resolveUser, type AuthUser } from '../middleware/auth';
-import { TEAM_ROLES, type ViewerGroup, type WithTeamRoles, ageGroup, appearsTo, inAgeCategoryCooldown, isTeamAccount, mayPrivatelyInteract } from '../services/ageSafety';
+import { mayPrivatelyInteract, mayPrivatelyMessage } from '../services/ageSafety';
 import { blockedEither, blockedSet } from '../services/social';
 import { idSchema, logRealtimeError, onEvent, sportsRoomSchema, unwatchSchema } from './guard';
 import { scheduler } from '../services/quietScheduler';
@@ -241,8 +241,8 @@ function onConnection(socket: Socket) {
       }
     };
     if (peer) {
-      // A corrected date of birth or a new block takes effect at once.
-      if (!(await mayPrivatelyInteract(userId, peer))) {
+      // Someone who may not write (rule 3), or may no longer share this chat, sends no typing signal either.
+      if (!(await (checked ? mayPrivatelyInteract(userId, peer) : mayPrivatelyMessage(userId, peer)))) {
         ack?.({ ok: false, error: 'not_allowed' });
         return;
       }
@@ -343,44 +343,16 @@ export async function revalidateUserSockets(userId: string): Promise<void> {
   }
 }
 
-/** Pushes an already-persisted message to everyone in the group. */
 /**
- * Age safety for live group-chat copies: viewers who may not see the author by name (another
- * category, or inside their pause) get `anonymous` as the author instead, with no id or username.
- * The author, the team (STAFF / ADMIN accounts) and `seesAllIds` (the organiser of an approved
- * mixed-age space) get the full copy.
+ * Trip groups: a live copy whose author only some viewers may see by name (a hidden profile, a safety
+ * notice). The author, `seesAllIds` and viewers (as of now, with their current permissions) for whom
+ * `restrictedTo` is true get the full copy; everyone else gets `anonymous` as the author, with no id or username.
  */
 export interface AuthorRedaction {
-  author: { id: string; dateOfBirth?: Date | null };
+  author: { id: string };
   seesAllIds: string[];
   anonymous: Record<string, unknown>;
-  /**
-   * The author of the message being replied to, when there is one: its name in `replyTo.author` is checked
-   * per viewer on its own (a viewer may see the author but not whom they reply to). Without it, the reply
-   * preview is redacted together with the author.
-   */
-  replyAuthor?: { id: string; dateOfBirth?: Date | null } | null;
-  /**
-   * When set, the author is named only to themselves, `seesAllIds` and viewers (as of now, with their
-   * current permissions) for whom this returns true: the age rule alone is not enough. Used for hidden
-   * profiles and safety notices in trip groups.
-   */
-  restrictedTo?: (viewer: AuthUser) => boolean;
-}
-
-/** What redaction needs to know about a viewer. */
-export type RedactionViewer = WithTeamRoles & { id: string; dateOfBirth: Date | null; ageCategoryChangedAt: Date | null };
-
-/**
- * Whether `viewer` may see `subject` by name in a mixed-age chat: themselves, the team (isTeamAccount:
- * not partner accounts), `seesAllIds` (the organiser of an approved mixed-age space), or the same category by
- * appearsTo(); a viewer inside the pause after a change of category sees nobody else. Used for live copies
- * and for the per-recipient text of chat notifications, so both follow one rule.
- */
-export function namedToViewer(viewer: RedactionViewer | undefined, viewerId: string, subject: { id: string; dateOfBirth?: Date | null }, seesAllIds: string[]): boolean {
-  if (viewerId === subject.id || seesAllIds.includes(viewerId) || (viewer && isTeamAccount(viewer))) return true;
-  const group: ViewerGroup = !viewer ? 'UNKNOWN' : inAgeCategoryCooldown(viewer.ageCategoryChangedAt) ? 'PAUSED' : ageGroup(viewer.dateOfBirth);
-  return appearsTo(group, subject.dateOfBirth ?? null);
+  restrictedTo: (viewer: AuthUser) => boolean;
 }
 
 /** S-2: the members who blocked this author. They do not receive the author's new messages live. */
@@ -390,13 +362,16 @@ async function blockersOf(authorId: string | null): Promise<string[]> {
   return rows.map((r) => r.blockerId);
 }
 
+/** Pushes an already-persisted message to everyone in the group. */
 export function broadcastMessage(conversationId: string, message: MessageDto, redact?: AuthorRedaction) {
   // Group messages carry author.id; private messages carry authorId.
   const authorId = message.author?.id ?? (message as { authorId?: string }).authorId ?? null;
   void (async () => {
     const skip = await blockersOf(authorId);
-    if (redact) await redactedBroadcast(conversationId, message, redact, skip);
-    else if (skip.length) io?.to(room(conversationId)).except(skip.map(userRoom)).emit('message:new', { conversationId, message });
+    if (redact) return redactedBroadcast(conversationId, message, redact, skip);
+    // Match and invitation chats: anyone who has lost their place is taken off the channel before the copy goes out.
+    await roomSocketsWithAccess(conversationId);
+    if (skip.length) io?.to(room(conversationId)).except(skip.map(userRoom)).emit('message:new', { conversationId, message });
     else io?.to(room(conversationId)).emit('message:new', { conversationId, message });
   })().catch((error) => console.error('[realtime] broadcast failed', error));
   void notifyInboxes(conversationId, authorId);
@@ -415,20 +390,14 @@ async function liveViewerPasses(socketId: string, check: (viewer: AuthUser) => b
 async function redactedBroadcast(conversationId: string, message: MessageDto, redact: AuthorRedaction, skip: string[] = []) {
   if (!io) return;
   const sockets = (await roomSocketsWithAccess(conversationId)).filter((socket) => !skip.includes(socket.data.userId as string));
-  const ids = [...new Set(sockets.map((socket) => socket.data.userId as string).filter(Boolean))];
-  const viewers = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, ...TEAM_ROLES, dateOfBirth: true, ageCategoryChangedAt: true } })).map((u) => [u.id, u]));
   const reply = (message as unknown as { replyTo?: Record<string, unknown> | null }).replyTo;
   const anonymousName = (redact.anonymous as { name?: string }).name ?? 'Member';
   for (const socket of sockets) {
     const uid = socket.data.userId as string;
-    const viewer = viewers.get(uid);
-    const fullAuthor = redact.restrictedTo
-      ? uid === redact.author.id || redact.seesAllIds.includes(uid) || (await liveViewerPasses(socket.id, redact.restrictedTo))
-      : namedToViewer(viewer, uid, redact.author, redact.seesAllIds);
-    const fullReply = !reply ? true : redact.replyAuthor !== undefined ? !redact.replyAuthor || namedToViewer(viewer, uid, redact.replyAuthor, redact.seesAllIds) : fullAuthor;
-    const copy = fullAuthor && fullReply
+    const full = uid === redact.author.id || redact.seesAllIds.includes(uid) || (await liveViewerPasses(socket.id, redact.restrictedTo));
+    const copy = full
       ? message
-      : ({ ...message, ...(fullAuthor ? {} : { author: redact.anonymous }), ...(reply && !fullReply ? { replyTo: { ...reply, author: anonymousName } } : {}) } as unknown as MessageDto);
+      : ({ ...message, author: redact.anonymous, ...(reply ? { replyTo: { ...reply, author: anonymousName } } : {}) } as unknown as MessageDto);
     socket.emit('message:new', { conversationId, message: copy });
   }
 }
@@ -453,9 +422,9 @@ function userRoom(userId: string): string {
 }
 
 /**
- * Small private chats whose access can end with nothing to react to: a Match Finder chat when a player's
- * 16th birthday arrives, a guild match chat when someone stops running the guild's competitions, a
- * gaming invitation chat when a guest crosses categories, any of them when the match is closed or a staff
+ * Small private chats whose access can end with nothing to react to: a Match Finder chat when a young player
+ * stops following the other, a guild match chat when someone stops running the guild's competitions, a
+ * gaming invitation chat in the same way, any of them when the match is closed or a staff
  * member's permission is taken away. Their recipients are re-checked on every live copy.
  */
 const LIVE_CHECKED_SUBJECTS = new Set(['GAME_MATCH', 'GAME_INVITE']);

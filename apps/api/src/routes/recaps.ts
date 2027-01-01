@@ -10,7 +10,7 @@ import { tellAuthorRecapHidden } from '../services/recapNotices';
 import { sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { activityAccessWhere, maySeeActivity } from '../services/privateCommunityAccess';
-import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
+import { appearsToWhere, openProfileWhere, privateProfiles, viewerGroup } from '../services/ageSafety';
 import { ownerHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere, recapHref } from '../services/participantPrivacy';
 import { blockedSet } from '../services/social';
@@ -34,9 +34,8 @@ const isStaffModerator = (req: Request) => can(req, 'activities.edit') || can(re
 
 /**
  * Profile visibility: HIDDEN shows only to the author (and moderators), MEMBERS to signed-in members, PUBLIC to all.
- * Age safety: an author also has to be someone who may appear to the viewer by age — an under-16's
- * recap only to under-16s, and an under-16 viewer only sees under-16 authors (signed-out visitors
- * count as not under 16).
+ * Private profiles: a recap by someone under 18 is for the people they have accepted, for those who take
+ * part in the same activity, and for the members of its community when it was shared there.
  * Private communities: a recap of one of their activities is for the people who may see that activity.
  */
 async function visibleAuthors(req: Request): Promise<Prisma.ActivityRecapWhereInput> {
@@ -51,12 +50,17 @@ async function recapsVisibleTo(viewer: RecapViewer): Promise<Prisma.ActivityReca
   if (viewer.moderator) return {};
   const me = viewer.id;
   const allowed = me ? ['PUBLIC', 'MEMBERS'] : ['PUBLIC'];
-  const age = appearsToWhere(await viewerGroup(me));
   // S-2: a member never sees the recaps of someone they blocked or who blocked them (both directions).
   const blocked = me ? [...(await blockedSet(me))] : [];
   const notBlocked: Prisma.ActivityRecapWhereInput = blocked.length ? { userId: { notIn: blocked } } : {};
   const activity = activityAccessWhere(me ? { id: me, permissions: [], scope: 'ALL' } : null);
-  return { AND: [notBlocked, { OR: [{ author: { AND: [age], profileVisibility: { in: allowed }, status: 'ACTIVE' }, activity }, ...(me ? [{ userId: me }] : [])] }] };
+  const together: Prisma.ActivityRecapWhereInput[] = me
+    ? [
+        { activity: { OR: [{ organiserUserId: me }, { participants: { some: { userId: me, status: 'APPROVED' } } }] } },
+        { shareToCommunity: true, activity: { community: { members: { some: { userId: me, status: 'ACTIVE' } } } } },
+      ]
+    : [];
+  return { AND: [notBlocked, { OR: [{ author: { profileVisibility: { in: allowed }, status: 'ACTIVE' }, activity, OR: [{ author: openProfileWhere(me) }, ...together] }, ...(me ? [{ userId: me }] : [])] }] };
 }
 
 /**
@@ -80,7 +84,7 @@ async function openable(req: Request, linkGiven?: string): Promise<Prisma.Activi
 }
 
 /**
- * Comment authors a viewer may see: the same age rule (moderators see every comment), and not someone
+ * Comment authors a viewer may see: visitors are not given the names of people under 18 (moderators see every comment), and not someone
  * the viewer blocked or who blocked them (S-2). The recap's own author still sees every comment on it,
  * so they can remove an unwanted one.
  */
@@ -186,8 +190,9 @@ recapsRouter.get(
     }
     if (q.user) {
       const user = await prisma.user.findFirst({ where: { username: q.user.toLowerCase() }, select: { id: true, dateOfBirth: true } });
-      // A member who may not appear to the viewer by age answers like one that does not exist.
-      if (!user || (user.id !== req.auth?.id && !isStaffModerator(req) && !appearsTo(await viewerGroup(req.auth?.id), user.dateOfBirth))) throw ApiError.notFound('That profile is not available.');
+      if (!user) throw ApiError.notFound('That profile is not available.');
+      // A private profile lists no recaps, not even ones the viewer could open from the activity itself.
+      if (!isStaffModerator(req) && (await privateProfiles(req.auth?.id, [user])).size) return res.json({ items: [], hasMore: false, next: null });
       // Nor can an invisible website owner be looked up (their recaps keep their author where they are shown).
       if (!isStaffModerator(req) && (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That profile is not available.');
       where.userId = user.id;

@@ -25,7 +25,7 @@ import { requireConfirmedEmail } from '../services/emailGate';
 import { can, requireAuth, type AuthUser } from '../middleware/auth';
 import { defaultHostName, ownersHiddenFrom } from '../services/ownerPresence';
 import { recordActivity } from '../services/activity';
-import { ageGroup, canPrivatelyInteract } from '../services/ageSafety';
+import { mayPrivatelyInteract } from '../services/ageSafety';
 import { allBuilderOptions } from '../services/builderSettings';
 import { hostContext } from '../services/hostRules';
 import { notifyStaff } from '../services/notifications';
@@ -311,12 +311,12 @@ async function coHosts(usernames: string[], host: AuthUser): Promise<string[]> {
   const hostId = host.id;
   if (!usernames.length) return [];
   const clean = [...new Set(usernames.map((u) => u.replace(/^@/, '').toLowerCase()))];
-  const rows = await prisma.user.findMany({ where: { username: { in: clean }, status: 'ACTIVE', id: { not: hostId, notIn: await ownersHiddenFrom(host) } }, select: { id: true, username: true, dateOfBirth: true } });
+  const rows = await prisma.user.findMany({ where: { username: { in: clean }, status: 'ACTIVE', id: { not: hostId, notIn: await ownersHiddenFrom(host) } }, select: { id: true, username: true } });
   const missing = clean.filter((u) => !rows.some((r) => r.username?.toLowerCase() === u));
   if (missing.length) throw ApiError.unprocessable(`We could not find ${missing.map((m) => `@${m}`).join(', ')}. Check the usernames of your co-hosts.`);
-  // Age safety: co-hosting is a private working relationship, so only within the same age category.
-  const me = await prisma.user.findUnique({ where: { id: hostId }, select: { dateOfBirth: true } });
-  const refused = rows.filter((r) => !canPrivatelyInteract(ageGroup(me?.dateOfBirth ?? null), ageGroup(r.dateOfBirth)));
+  // Co-hosting is a private working relationship, so it follows the one-to-one rule (services/ageSafety.ts).
+  const allowed = await Promise.all(rows.map((r) => mayPrivatelyInteract(hostId, r.id)));
+  const refused = rows.filter((_, i) => !allowed[i]);
   if (refused.length) throw ApiError.unprocessable(`We could not add ${refused.map((r) => `@${r.username}`).join(', ')} as a co-host.`);
   return rows.map((r) => r.id);
 }

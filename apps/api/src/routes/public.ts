@@ -376,8 +376,7 @@ publicRouter.get(
       row.communityId ? prisma.community.findUnique({ where: { id: row.communityId }, select: { name: true, slug: true, coverImage: true, parent: { select: { name: true, slug: true } } } }) : null,
       row.organiserUserId ? prisma.user.findUnique({ where: { id: row.organiserUserId }, select: { id: true, name: true, username: true, avatarUrl: true, profileVisibility: true, dateOfBirth: true, status: true } }) : null,
     ]);
-    // Age safety: an organiser is named only to viewers they may appear to by age (an under-16
-    // organiser never to adults or signed-out visitors).
+    // An organiser under 18 is named to members only, never to a signed-out visitor.
     // An invisible website owner is not named here, like an organiser with a hidden profile.
     const organiserGone = organiser?.status === 'DELETED';
     const organiserHidden = !!organiser && (organiserGone || organiser.profileVisibility === 'HIDDEN' || (await ownerHiddenFrom(req.auth, organiser.id)));
@@ -453,8 +452,8 @@ publicRouter.get(
     const row = await prisma.place.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' }, include: GEO });
     if (!row) throw ApiError.notFound('That place is not listed.');
     const today = new Date();
-    // Reviewers: first name and picture; never an under-16 by name to a signed-out visitor or 16+
-    // member, hidden profiles anonymised, and the country only when their location setting allows it.
+    // Reviewers: first name and picture; never someone under 18 by name to a signed-out visitor,
+    // hidden profiles anonymised, and the country only when their location setting allows it (never under 18).
     const reviewViewer = { id: req.auth?.id ?? null, group: await viewerGroup(req.auth?.id) };
     const placeAuthor = (user: TravellerUser) => {
       const badge = travellerBadgeFor(user, reviewViewer) ?? ANONYMOUS_TRAVELLER;

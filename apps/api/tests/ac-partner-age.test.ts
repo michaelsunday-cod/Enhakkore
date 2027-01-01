@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { ACCOUNTS, prisma } from './helpers';
 import { eventually, harness, settle, type Harness, type Member } from './p1-child-helpers';
-import { activityIsMixedAge, communityIsMixedAge } from '../src/services/ageSafety';
+import { activityIsTeamRun, communityIsTeamRun } from '../src/services/ageSafety';
 import { roleNamed, uniq } from './acDesk';
 
 /**
@@ -40,41 +40,35 @@ after(async () => h.close());
 
 const names = (value: unknown) => JSON.stringify(value).includes(kid.username) || JSON.stringify(value).includes(kid.name);
 
-test('live chat, history and members: a partner sees an under-16 as "Member", like any adult; the team sees the name', async () => {
+test('live chat, history and members: everyone in a community chat sees an under-16 by name, partner accounts included', async () => {
   const open = await Promise.all([adult, partner, mixed, staff].map(async (who) => ({ who, ...(await h.open(who.token)) })));
   for (const { s } of open) assert.equal((await h.join(s, chat)).ok, true);
   const sent = await h.api.request('POST', `/experience-chats/${chat}/messages`, { token: kid.token, body: { body: 'hello from class' } });
   assert.equal(sent.status, 201, JSON.stringify(sent.body));
   const live = await eventually(() => (open.every(({ events }) => events.some((event) => event.name === 'message:new')) ? open : null));
   assert.ok(live, 'everyone received it');
-  const seen = Object.fromEntries(live.map(({ who, events }) => [who.id, names(events)]));
-  assert.deepEqual(seen, { [adult.id]: false, [partner.id]: false, [mixed.id]: true, [staff.id]: true });
-  for (const [who, expected] of [[adult, false], [partner, false]] as const) {
+  for (const { who, events } of live) assert.equal(names(events), true, who.username);
+  for (const who of [adult, partner]) {
     const history = await h.api.request('GET', `/experience-chats/${chat}/messages`, { token: who.token });
-    assert.ok(JSON.stringify(history.body).includes('hello from class'), 'the message itself is there');
     const view = await h.api.request('GET', `/experience-chats/${chat}`, { token: who.token });
-    assert.equal(view.status, 200);
-    assert.equal(names([history.body, view.body]), expected);
+    assert.ok(names(history.body) && names(view.body), who.username);
+    assert.doesNotMatch(JSON.stringify([history.body, view.body]), /dateOfBirth|ageGroup|ageCategory|isMinor|under18/i, 'no age is sent');
   }
-  assert.equal((await h.api.request('GET', `/community/u/${kid.username}`, { token: partner.token })).status, (await h.api.request('GET', `/community/u/${kid.username}`, { token: adult.token })).status, 'the profile answers alike');
 });
 
-test('the new-message notice names the under-16 to the team only', async () => {
-  await prisma.notification.deleteMany({ where: { userId: { in: [adult.id, partner.id, staff.id] } } });
-  await h.api.request('POST', `/experience-chats/${chat}/messages`, { token: kid.token, body: { body: 'second message' } });
-  const rows = (id: string) => prisma.notification.findMany({ where: { userId: id, type: 'CHAT_MESSAGE' } });
-  assert.ok(await eventually(async () => (await Promise.all([adult.id, partner.id, staff.id].map(rows))).every((list) => list.length > 0) || null));
-  assert.equal(names(await rows(adult.id)), false);
-  assert.equal(names(await rows(partner.id)), false);
-  assert.equal(names(await rows(staff.id)), true);
+test('the profile of someone under 18 is private to a partner account as to any member: name, username and photo only', async () => {
+  const card = async (who: Member) => (await h.api.request('GET', `/public/u/${kid.username}`, { token: who.token })).body;
+  assert.equal((await card(partner)).private, true);
+  assert.deepEqual(await card(partner), await card(adult), 'the profile answers alike');
 });
 
-test('trip chat: a partner who travels sees an under-16 as "Member", and is seen as an adult member', async () => {
+test('trip chat: a partner who travels sees travellers by name whatever their age; a hidden profile stays unnamed to them', async () => {
   const michaelId = (await prisma.user.findUniqueOrThrow({ where: { email: ACCOUNTS.michael } })).id;
   const conversation = await prisma.conversation.findFirstOrThrow({ where: { members: { some: { userId: michaelId } }, departure: { bookings: { some: { userId: michaelId, status: 'CONFIRMED' } } } }, include: { departure: true } });
   await prisma.conversation.update({ where: { id: conversation.id }, data: { archivedAt: null } });
   await prisma.tripDate.update({ where: { id: conversation.tripDateId! }, data: { endDate: new Date(Date.now() + 10 * 86_400_000) } });
-  for (const who of [kid, partner, mixed]) {
+  await prisma.user.update({ where: { id: adult.id }, data: { profileVisibility: 'HIDDEN' } });
+  for (const who of [kid, partner, mixed, adult]) {
     await prisma.conversationMember.create({ data: { conversationId: conversation.id, userId: who.id, role: 'TRAVELER' } });
     await prisma.booking.create({ data: { reference: `ACT-${who.id.slice(-8)}`.toUpperCase(), tripId: conversation.departure!.tripId, tripDateId: conversation.tripDateId!, userId: who.id, status: 'CONFIRMED', paymentStatus: 'APPROVED', tripAmount: 1000, totalAmount: 1000 } });
   }
@@ -82,33 +76,34 @@ test('trip chat: a partner who travels sees an under-16 as "Member", and is seen
   assert.equal((await h.join(watch.s, conversation.id)).ok, true);
   const send = (who: Member, body: string) => h.api.request('POST', `/conversations/${conversation.id}/messages`, { token: who.token, body: { body } });
   assert.equal((await send(kid, 'are we there yet')).status, 201);
+  assert.equal((await send(adult, 'quiet traveller here')).status, 201);
   assert.equal((await send(partner, 'partner on the bus')).status, 201);
-  assert.ok(await eventually(() => watch.events.some((event) => JSON.stringify(event).includes('are we there yet'))));
+  assert.ok(await eventually(() => ['are we there yet', 'quiet traveller here'].every((text) => watch.events.some((event) => JSON.stringify(event).includes(text))) || null));
   await settle(100);
-  assert.equal(names(watch.events), false);
+  assert.equal(names(watch.events), true);
+  const hides = (value: unknown) => !JSON.stringify(value).includes(adult.username) && !JSON.stringify(value).includes(adult.name);
+  assert.ok(hides(watch.events), 'live copies do not name the hidden profile');
   for (const path of ['', '/messages']) {
     const view = await h.api.request('GET', `/conversations/${conversation.id}${path}`, { token: partner.token });
     assert.equal(view.status, 200);
-    assert.equal(names(view.body), false, `partner reads ${path || 'the chat'}`);
-    const theirs = JSON.stringify((await h.api.request('GET', `/conversations/${conversation.id}${path}`, { token: kid.token })).body);
-    assert.ok(!theirs.includes(partner.name), 'an under-16 does not see the partner by name, as with any adult member');
+    assert.equal(names(view.body), true, `partner reads ${path || 'the chat'}`);
+    assert.ok(hides(view.body), 'nor does the history');
+    assert.ok(JSON.stringify((await h.api.request('GET', `/conversations/${conversation.id}${path}`, { token: kid.token })).body).includes(partner.name), 'an under-16 sees the partner by name too');
   }
+  await prisma.user.update({ where: { id: adult.id }, data: { profileVisibility: 'MEMBERS' } });
 });
 
-test('a space opened by a partner is not an approved mixed-age space; one opened by the team is', async () => {
+test('a space opened by a partner is a member-made space, not one of the official ones', async () => {
   for (const [who, expected] of [[partner, false], [adult, false], [mixed, true], [staff, true]] as const) {
-    assert.equal(await communityIsMixedAge({ official: false, createdById: who.id }), expected);
-    assert.equal(await activityIsMixedAge({ source: 'MEMBER', organiserUserId: who.id }), expected);
+    assert.equal(await communityIsTeamRun({ official: false, createdById: who.id }), expected);
+    assert.equal(await activityIsTeamRun({ source: 'MEMBER', organiserUserId: who.id }), expected);
   }
   // A partner whose identity the team checked runs mixed-age activities like any approved organiser.
   await prisma.organiserApplication.create({ data: { userId: partner.id, legalName: 'Sample Business', phone: '+255700000001', email: 'b@sample.test', description: 'x', status: 'APPROVED', identityCheckedAt: new Date() } });
-  assert.equal(await activityIsMixedAge({ source: 'MEMBER', organiserUserId: partner.id }), true);
+  assert.equal(await activityIsTeamRun({ source: 'MEMBER', organiserUserId: partner.id }), true);
 });
 
-test('an under-16 cannot join a community a partner opened', async () => {
+test('an under-16 can join a community a partner opened, like any member', async () => {
   const own = await prisma.community.create({ data: { slug: `acp-${uniq()}`.toLowerCase(), name: 'Partner community', summary: 'A sample', kind: 'COMMUNITY', status: 'PUBLISHED', chatEnabled: true, createdById: partner.id } });
-  const join = async (who: Member) => (await h.api.request('POST', `/community/communities/${own.slug}/join`, { token: who.token, body: {} })).status;
-  assert.ok((await join(kid)) >= 400);
-  assert.equal(await prisma.communityMember.count({ where: { communityId: own.id, userId: kid.id } }), 0);
-  assert.equal(await join(adult), 200);
+  for (const who of [kid, adult]) assert.equal((await h.api.request('POST', `/community/communities/${own.slug}/join`, { token: who.token, body: {} })).status, 200);
 });

@@ -150,9 +150,8 @@ nearbyAdminRouter.post('/nearby/accounts/:userId/restore', route(async (req, res
  * Correct a member's date of birth directly (owner only, e.g. after checking a
  * document; everyday corrections go through /cc/age-reviews). The age category
  * follows from it on the server. A change of category applies the same
- * consequences as an approved request (services/dobCorrection.ts): Nearby off
- * and consent withdrawn, cross-category pending requests cancelled, under-16
- * profiles hidden and a 14-day discovery pause. Audited, with the reason and
+ * consequences as an approved request (services/dobCorrection.ts): Nearby off,
+ * consent withdrawn and a 14-day pause of location features. Audited, with the reason and
  * the category before and after (never the dates themselves).
  */
 nearbyAdminRouter.put('/members/:userId/date-of-birth', route(async (req, res) => {

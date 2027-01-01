@@ -37,7 +37,7 @@ import { DEMO_MESSAGE } from './community';
 import { addToChat } from './groups';
 import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
-import { activityAgeLimit, activitySpaceHost, appearsTo, assertOldEnough, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
+import { activityAgeLimit, activitySpaceHost, appearsTo, assertOldEnough, assertSpaceAdmits, privateProfiles, viewerGroup } from '../services/ageSafety';
 import { activityAccessWhere, communityListedWhere, maySeeActivity, maySeeInside, type PrivateViewer } from '../services/privateCommunityAccess';
 import { locationShown } from '../services/social';
 import { defaultHostName, hiddenOwnerIds } from '../services/ownerPresence';
@@ -423,20 +423,18 @@ experiencesPublic.get(
       }),
       prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] }, userId: { notIn: hiddenOwners }, user: named }, include: { user: { select: { name: true, username: true, dateOfBirth: true } } }, take: 10 }),
     ]);
-    // Age safety: the viewer's category decides who is named. Organisers only if they may appear to
-    // the viewer (signed-out visitors count as not under 16).
+    // A visitor without an account is not given the name of an organiser under 18.
     const viewer = await viewerGroup(req.auth?.id);
     // Members are listed to signed-in members only, and only those whose profile is not hidden. No contact details.
-    // The member list is a people directory (like /community/xp/communities/:slug/people): own age
-    // category only and a valid date of birth only; a viewer without one sees no members.
     const members = req.auth
       ? await prisma.communityMember.findMany({
-          where: { communityId: row.id, status: 'ACTIVE', userId: { notIn: hiddenOwners }, user: { AND: [discoverableWhere(viewer), named], profileVisibility: { not: 'HIDDEN' }, status: 'ACTIVE' } },
-          include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } },
+          where: { communityId: row.id, status: 'ACTIVE', userId: { notIn: hiddenOwners }, user: { AND: [named], profileVisibility: { not: 'HIDDEN' }, status: 'ACTIVE' } },
+          include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true, dateOfBirth: true } } },
           orderBy: { joinedAt: 'asc' },
           take: 100,
         })
       : [];
+    const closed = await privateProfiles(req.auth?.id, members.map((item) => item.user));
     res.json({
       community: { ...toCommunity(row, true), hasPassword: !!row.passwordHash, restricted: row.status === 'RESTRICTED' },
       locked: false,
@@ -445,8 +443,8 @@ experiencesPublic.get(
       // Every upcoming dated session of the community's published activities.
       sessions: sessions.map((session) => ({ id: session.id, startsAt: session.startsAt, endsAt: session.endsAt, meetingPoint: session.meetingPoint ?? session.activity.meetingPoint, route: session.route, status: session.status, notice: session.notice, capacity: session.capacity, activity: { title: session.activity.title, slug: session.activity.slug } })),
       organisers: organisers.filter((item) => appearsTo(viewer, item.user.dateOfBirth)).map((item) => ({ name: item.user.username ? `@${item.user.username}` : item.user.name.split(' ')[0], role: item.role })),
-      // "Location: private" is respected (M-9): no city for members who made it private.
-      members: members.map((item) => ({ id: item.user.id, name: item.user.name, username: item.user.username, avatarUrl: item.user.avatarUrl, city: item.user.id === req.auth?.id || locationShown(item.user) ? item.user.city : null, role: item.role })),
+      // "Location: private" is respected (M-9): no city for members who made it private, or whose profile is private.
+      members: members.map((item) => ({ id: item.user.id, name: item.user.name, username: item.user.username, avatarUrl: item.user.avatarUrl, city: item.user.id === req.auth?.id || (!closed.has(item.user.id) && locationShown(item.user)) ? item.user.city : null, role: item.role })),
       viewer: req.auth ? { isMember: membership?.status === 'ACTIVE', status: membership?.status ?? null, role: membership?.role ?? null } : null,
     });
   }),
@@ -795,7 +793,7 @@ experiencesMember.post(
     if (session.activity.isDemo) throw ApiError.conflict(DEMO_MESSAGE);
     if (session.activity.status === 'PAUSED') throw ApiError.conflict('The organiser has paused this activity for now.');
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');
-    // Age safety: a member-hosted activity is a single-category space (services/ageSafety.ts).
+    // Open to every age; one whose young host deleted their account waits for the safety team.
     await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'), { type: 'ACTIVITY', id: session.activity.id });
     await assertOldEnough(await activityAgeLimit(session.activity), req.auth!.id, 'activity');
     const capacity = session.capacity ?? session.activity.capacity;

@@ -17,11 +17,13 @@ export interface Member {
   bio: string | null;
   interests: string[];
   activityPrefs: string[];
-  memberSince: string;
+  memberSince: string | null;
   activities?: { title: string; slug: string }[];
   communities?: { name: string; slug: string }[];
   published?: { title: string; slug: string }[];
   approvedOrganiser?: boolean;
+  /** Only the name, username and photo are shared until this member accepts you. */
+  private?: boolean;
 }
 
 export function SignInPrompt({ next }: { next: string }) {
@@ -59,6 +61,9 @@ export function MemberProfile({ id }: { id: string }) {
         </div>
         {member.approvedOrganiser && <span className="ml-auto rounded-full bg-safari-50 px-3 py-1.5 text-xs font-bold text-safari-700">Approved organiser</span>}
       </div>
+      {member.private && (
+        <p className="mt-5 rounded-2xl bg-[color:var(--color-cream)] px-4 py-3 text-ink-soft" data-testid="private-profile">This profile is private. You can see more once they follow you or accept your friend request.</p>
+      )}
       {member.headline && <p className="mt-5 font-display text-xl text-acacia-700">{member.headline}</p>}
       {member.bio && <p className="mt-2 whitespace-pre-line text-ink-soft">{member.bio}</p>}
       {[...member.interests, ...member.activityPrefs].length > 0 && (

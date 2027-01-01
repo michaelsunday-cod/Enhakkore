@@ -1,4 +1,4 @@
-import { ageGroup, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, knownGroup, mayPrivatelyInteract } from '../services/ageSafety';
+import { ageGroup, dobWhere, inAgeCategoryCooldown, mayPrivatelyInteract, openProfileWhere, privateProfiles } from '../services/ageSafety';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -130,7 +130,7 @@ function guildCard(g: { id: string; slug: string; name: string; logoUrl: string 
 }
 
 /** A member's gaming card for one game, with their current guild read fresh. */
-async function cardOut(profile: { id: string; userId: string; gameId: string; gameUsername: string; playerId: string | null; screenshotUrl: string | null; photoUrl: string | null; stats: string; updatedAt: Date }, opts: { viewerId?: string | null } = {}) {
+async function cardOut(profile: { id: string; userId: string; gameId: string; gameUsername: string; playerId: string | null; screenshotUrl: string | null; photoUrl: string | null; stats: string; updatedAt: Date }, opts: { viewerId?: string | null; closed?: boolean } = {}) {
   const [user, game] = await Promise.all([
     prisma.user.findUnique({ where: { id: profile.userId }, select: { id: true, name: true, username: true, avatarUrl: true, city: true, country: true, profileFields: true } }),
     prisma.category.findUnique({ where: { id: profile.gameId }, include: { gameConfig: true } }),
@@ -139,6 +139,17 @@ async function cardOut(profile: { id: string; userId: string; gameId: string; ga
   const stats = (() => {
     try { return JSON.parse(profile.stats) as Record<string, string>; } catch { return {}; }
   })();
+  // A private profile: name, username and photo only, so nothing the member wrote on the card and no record.
+  if (opts.closed) {
+    return {
+      id: profile.id,
+      game: { id: profile.gameId, name: game?.name ?? 'Game', slug: game?.slug ?? '', coverImage: config.coverImage, supportsGuilds: config.supportsGuilds },
+      owner: user ? { id: user.id, name: playerName(user), username: user.username, city: null, country: null } : null,
+      isMine: false, gameUsername: user ? playerName(user) : 'Player', playerId: null, playerIdLabel: config.playerIdLabel,
+      photoUrl: user?.avatarUrl ?? null, usesAccountPhoto: true, screenshotUrl: null, stats: [], guild: null,
+      record: { played: 0, wins: 0, draws: 0, losses: 0 }, updatedAt: profile.updatedAt,
+    };
+  }
   const record = (await standings({ kind: 'PLAYER', gameId: profile.gameId })).find((r) => r.id === profile.userId) ?? null;
   return {
     id: profile.id,
@@ -380,15 +391,11 @@ hubMember.delete(
 hubMember.get(
   '/cards/:id',
   route(async (req, res) => {
-    const row = await prisma.gamingProfile.findUnique({ where: { id: req.params.id }, include: { user: { select: { profileVisibility: true, dateOfBirth: true } } } });
+    const row = await prisma.gamingProfile.findUnique({ where: { id: req.params.id }, include: { user: { select: { id: true, profileVisibility: true, dateOfBirth: true } } } });
     if (!row || (row.user.profileVisibility === 'HIDDEN' && row.userId !== req.auth!.id)) throw ApiError.notFound('That card is not available.');
-    // Age safety: an under-16's card is only shown to other under-16s (same 404 as a missing card).
-    if (row.userId !== req.auth!.id && ageGroup(row.user.dateOfBirth) === 'UNDER16') {
-      const viewer = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
-      if (ageGroup(viewer?.dateOfBirth) !== 'UNDER16') throw ApiError.notFound('That card is not available.');
-    }
     if ((await blockedSet(req.auth!.id)).has(row.userId) || (await ownerHiddenFrom(req.auth, row.userId))) throw ApiError.notFound('That card is not available.');
-    res.json({ card: await cardOut(row, { viewerId: req.auth!.id }) });
+    const closed = (await privateProfiles(req.auth!.id, [row.user])).size > 0;
+    res.json({ card: await cardOut(row, { viewerId: req.auth!.id, closed }) });
   }),
 );
 
@@ -400,24 +407,25 @@ hubMember.get(
     const str = (k: string) => (typeof req.query[k] === 'string' ? (req.query[k] as string).trim().slice(0, 60) : '');
     if (!str('game')) throw ApiError.badRequest('Choose a game.');
     const game = await gameBySlug(str('game'));
-    // Age safety: a valid date of birth is needed; the query itself keeps to the viewer's category.
-    const group = await discoveryGroupOf(req.auth!.id);
+    // A private profile is found by name or username, never by its place or what its card says.
+    const open = openProfileWhere(req.auth!.id);
     const blocked = await blockedSet(req.auth!.id);
     const rows = await prisma.gamingProfile.findMany({
       where: {
         gameId: game.id,
         userId: { not: req.auth!.id, notIn: [...blocked, ...(await ownersHiddenFrom(req.auth))] },
-        user: { AND: [discoverableWhere(group)], status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' }, ...(str('country') ? { country: textContains(str('country')) } : {}), ...(str('city') ? { city: textContains(str('city')) } : {}) },
-        ...(str('q') ? { OR: [{ gameUsername: textContains(str('q')) }, { playerId: textContains(str('q')) }, { user: { username: textContains(str('q').replace(/^@/, '')) } }] } : {}),
+        user: { ...(str('country') || str('city') ? { AND: [open] } : {}), status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' }, ...(str('country') ? { country: textContains(str('country')) } : {}), ...(str('city') ? { city: textContains(str('city')) } : {}) },
+        ...(str('q') ? { OR: [{ user: open, gameUsername: textContains(str('q')) }, { user: open, playerId: textContains(str('q')) }, { user: { username: textContains(str('q').replace(/^@/, '')) } }] } : {}),
       },
-      include: { user: { select: { dateOfBirth: true, profileFields: true } } },
+      include: { user: { select: { id: true, dateOfBirth: true, profileFields: true } } },
       orderBy: { updatedAt: 'desc' },
       take: 60,
     });
     // A city or country filter never matches members who made their location private (M-9).
     const placeFilter = !!(str('country') || str('city'));
-    const visible = rows.filter((r) => ageGroup(r.user.dateOfBirth) === group && (!placeFilter || locationShown(r.user)));
-    res.json({ game: { name: game.name, slug: game.slug, modes: configOut(game.gameConfig).modes }, items: await Promise.all(visible.map((r) => cardOut(r, { viewerId: req.auth!.id }))) });
+    const visible = rows.filter((r) => !placeFilter || locationShown(r.user));
+    const closed = await privateProfiles(req.auth!.id, visible.map((r) => r.user));
+    res.json({ game: { name: game.name, slug: game.slug, modes: configOut(game.gameConfig).modes }, items: await Promise.all(visible.map((r) => cardOut(r, { viewerId: req.auth!.id, closed: closed.has(r.userId) }))) });
   }),
 );
 
@@ -611,15 +619,15 @@ hubMember.post(
     if (input.kind === 'PLAYER') {
       const game = await gameById(input.gameId);
       gameName = game.name;
-      const [mine, theirs, me] = await Promise.all([
+      const [mine, theirs] = await Promise.all([
         prisma.gamingProfile.findUnique({ where: { userId_gameId: { userId: req.auth!.id, gameId: game.id } } }),
-        prisma.gamingProfile.findFirst({ where: { id: input.opponentCardId, gameId: game.id }, include: { user: { select: { id: true, dateOfBirth: true, status: true, profileVisibility: true } } } }),
-        prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }),
+        prisma.gamingProfile.findFirst({ where: { id: input.opponentCardId, gameId: game.id }, include: { user: { select: { id: true, status: true, profileVisibility: true } } } }),
       ]);
       if (!mine) throw new ApiError(409, `Create your ${game.name} gaming card first.`, 'card_needed');
       if (!theirs || theirs.userId === req.auth!.id || theirs.user.status !== 'ACTIVE' || theirs.user.profileVisibility === 'HIDDEN') throw ApiError.notFound('That player is not available.');
       if ((await blockedSet(req.auth!.id)).has(theirs.userId) || (await ownerHiddenFrom(req.auth, theirs.userId))) throw ApiError.notFound('That player is not available.');
-      if (ageGroup(theirs.user.dateOfBirth) !== knownGroup(me.dateOfBirth)) throw ApiError.notFound('That player is not available.');
+      // A match opens a one-to-one chat, so it follows the one-to-one rule.
+      if (!(await mayPrivatelyInteract(req.auth!.id, theirs.userId))) throw ApiError.notFound('That player is not available.');
       const open = await prisma.gameMatch.findFirst({ where: { kind: 'PLAYER', gameId: game.id, status: { in: ['PENDING', 'ACCEPTED'] }, OR: [{ homeUserId: req.auth!.id, awayUserId: theirs.userId }, { homeUserId: theirs.userId, awayUserId: req.auth!.id }] } });
       if (open) throw new ApiError(409, 'You already have an open challenge with this player.', 'match_open', { id: open.id });
       const modes = configOut(game.gameConfig).modes;
@@ -719,8 +727,7 @@ hubMember.post(
     const { match, side } = await loadMatch(req.params.id, req.auth!.id);
     if (side !== 'AWAY') throw ApiError.forbidden('The other side answers this challenge.');
     if (match.status !== 'PENDING') throw ApiError.conflict('This challenge has already been answered.');
-    // Age safety: a Match Finder match opens a private 1:1 chat, so accepting re-checks the private-interaction
-    // rule now (a birthday or an approved correction since the challenge was sent). Declining is always allowed.
+    // A Match Finder match opens a private 1:1 chat, so accepting re-checks the one-to-one rule now. Declining is always allowed.
     // The refusal is the neutral "not available", never the other player's age.
     if (accept && match.kind === 'PLAYER' && !(match.homeUserId && match.awayUserId && (await mayPrivatelyInteract(match.homeUserId, match.awayUserId)))) {
       throw ApiError.notFound('That player is not available.');

@@ -1,26 +1,19 @@
-import { type AgeGroup, ageGroup, canPrivatelyInteract } from '@enhakkore/shared';
+import { ageGroup } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
 
 /**
- * Single-category spaces whose host deleted their account (Repair 4 Part B, B2).
+ * Member-run spaces whose young host deleted their account (Repair 4 Part B, B2).
  *
- * A member-run space belongs to its host's age category (services/ageSafety.ts). Deletion erases the
- * host's date of birth, so without this the space would lose its category: an under-16 group would open
- * to adults. Instead:
+ * Spaces are open to every age, so nobody loses a place and nothing is hidden. But a space a child under 16
+ * was running, with nobody looking after it now, takes no new members until the safety team has looked at it
+ * (Admin → Date-of-birth reviews → Spaces without a host):
  *
- *  - At deletion the host's category is recorded (PlatformSetting `ageSafety.deletedHost:<id>`, no date).
- *    An under-16 host's spaces keep the under-16 category for good; they never become adult spaces.
- *  - Each such space gets a record (`ageSafety.space:<TYPE>:<id>`): when the host left, and which
- *    members posted there from the other category after that (only possible before this repair).
- *  - Members of the other category lose their place at once; a member who turned 16 keeps what was said
- *    before their 16th birthday, an adult who got in through the gap sees nothing (historyEndFor).
- *  - New joining pauses until the safety team reviews the space (Admin → Date-of-birth reviews →
- *    Spaces without a host). Messages from the other category stay hidden from the children until then,
- *    and afterwards unless the team chooses to show them. Nothing is deleted.
+ *  - At deletion only whether the host was under 16 is recorded (PlatformSetting
+ *    `ageSafety.deletedHost:<id>`), never the date of birth, which is erased.
+ *  - Each such space gets a record (`ageSafety.space:<TYPE>:<id>`) and the team gets one notice per space.
  *
- * Spaces whose host was deleted before this repair have no record of the host's category. For them the
- * space counts as under-16 when any active member is under 16 (a host who was a team or partner account,
- * role STAFF, is left as it was: those spaces were all-ages before and go to the review list instead).
+ * A record made before 1 January 2027 may also name people whose messages were hidden while the space waited
+ * for its review; those stay hidden until the team shows them (gapHiddenWhere). New records never do.
  */
 
 export type SpaceType = 'COMMUNITY' | 'ACTIVITY' | 'GATHERING' | 'GAMING_GROUP' | 'GAMING_SESSION' | 'GAME_INVITE';
@@ -32,7 +25,7 @@ export interface SpaceRecord {
   category: 'UNDER16';
   hostId: string;
   hostGoneAt: string;
-  /** Members of the other category who posted after the host left (before this repair). */
+  /** Older records only: people whose messages since the host left wait for the team's decision. */
   gapAuthorIds: string[];
   reviewedAt?: string | null;
   reviewedById?: string | null;
@@ -69,18 +62,6 @@ export async function recordDeletedHost(hostId: string, dateOfBirth: Date | null
   await writeSetting(hostKey(hostId), ageGroup(dateOfBirth));
 }
 
-/** When a member of the other category stops reading an under-16 space: their 16th birthday, or from the start. */
-export function historyEndFor(dateOfBirth: Date | null | undefined, spaceGroup: AgeGroup): Date | null {
-  if (spaceGroup !== 'UNDER16') return null;
-  const group = ageGroup(dateOfBirth ?? null);
-  if (group === 'UNDER16') return null;
-  if (group === 'SIXTEEN_PLUS' && dateOfBirth) {
-    const dob = new Date(dateOfBirth);
-    return new Date(Date.UTC(dob.getUTCFullYear() + 16, dob.getUTCMonth(), dob.getUTCDate()));
-  }
-  return new Date(0);
-}
-
 /** The people who currently take part in a space: its membership rows, and its chat seats. */
 export async function activeMemberIds(space: SpaceRef): Promise<string[]> {
   const ids = new Set<string>();
@@ -98,80 +79,37 @@ export async function activeMemberIds(space: SpaceRef): Promise<string[]> {
   return [...ids];
 }
 
-/** The team (owner and staff, never a partner or a deleted account), for the age rules. */
-async function teamIds(ids: string[]): Promise<Set<string>> {
-  if (!ids.length) return new Set();
-  const { isTeamAccount, TEAM_ROLES } = await import('./ageSafety');
-  const rows = await prisma.user.findMany({ where: { id: { in: ids }, role: { in: ['ADMIN', 'STAFF'] }, status: { not: 'DELETED' } }, select: { id: true, role: true, ...TEAM_ROLES } });
-  return new Set(rows.filter((row) => isTeamAccount(row)).map((row) => row.id));
-}
-
 export interface SpaceCategory {
-  group: AgeGroup;
-  /** The host's account is deleted (or missing). */
-  hostGone: boolean;
   /** No such account at all. */
   hostMissing: boolean;
-  /** The host is inside the pause after a change of category (live hosts only). */
-  hostCooldown: Date | null;
   /** Joining waits for the safety team's review. */
   paused: boolean;
   record: SpaceRecord | null;
 }
 
-/**
- * The category a single-category space belongs to, with `hostId` its host. A live host's own category;
- * for a deleted host the recorded one (see above). Settles an under-16 space without a host the first
- * time it is seen (records it, ends other-category places, alerts the team).
- */
+/** Whether a member-run space still has its host, and whether joining waits for the safety team. */
 export async function spaceCategory(hostId: string, space?: SpaceRef): Promise<SpaceCategory> {
-  const host = await prisma.user.findUnique({ where: { id: hostId }, select: { id: true, status: true, role: true, dateOfBirth: true, ageCategoryChangedAt: true, updatedAt: true } });
-  if (!host) return { group: 'UNKNOWN', hostGone: true, hostMissing: true, hostCooldown: null, paused: false, record: null };
-  if (host.status !== 'DELETED') return { group: ageGroup(host.dateOfBirth), hostGone: false, hostMissing: false, hostCooldown: host.ageCategoryChangedAt, paused: false, record: null };
-  const recorded = await readSetting(hostKey(host.id));
-  let group: AgeGroup = 'UNKNOWN';
-  if (recorded) group = recorded === 'UNDER16' ? 'UNDER16' : recorded === 'SIXTEEN_PLUS' ? 'SIXTEEN_PLUS' : 'UNKNOWN';
-  else if (space && host.role !== 'STAFF' && host.role !== 'ADMIN') {
-    // Deleted before this repair: an under-16 space if a child is still in it.
-    const members = await activeMemberIds(space);
-    const minors = members.length ? await prisma.user.findMany({ where: { id: { in: members }, status: 'ACTIVE' }, select: { dateOfBirth: true } }) : [];
-    if (minors.some((m) => ageGroup(m.dateOfBirth) === 'UNDER16')) group = 'UNDER16';
-  }
-  if (group !== 'UNDER16' || !space) return { group, hostGone: true, hostMissing: false, hostCooldown: null, paused: false, record: null };
+  const host = await prisma.user.findUnique({ where: { id: hostId }, select: { id: true, status: true, updatedAt: true } });
+  if (!host) return { hostMissing: true, paused: false, record: null };
+  if (host.status !== 'DELETED' || !space || (await readSetting(hostKey(host.id))) !== 'UNDER16') return { hostMissing: false, paused: false, record: null };
   const record = (await spaceRecord(space)) ?? (await settleSpace(space, host.id, host.updatedAt));
-  return { group, hostGone: true, hostMissing: false, hostCooldown: null, paused: !record.reviewedAt, record };
+  return { hostMissing: false, paused: !record.reviewedAt, record };
 }
 
-/**
- * Records an under-16 space whose host has gone, ends the places of members of the other category,
- * and alerts the safety team. Idempotent: an existing record is returned as it is.
- */
+/** Records a space whose young host has gone and tells the safety team. Idempotent: an existing record is returned as it is. */
 export async function settleSpace(space: SpaceRef, hostId: string, hostGoneAt: Date): Promise<SpaceRecord> {
   const existing = await spaceRecord(space);
   if (existing) return existing;
-  const conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: space.type, subjectId: space.id } }, select: { id: true } });
-  // Messages from the other category after the host left (possible only before this repair).
-  const later = conversation
-    ? await prisma.message.findMany({ where: { conversationId: conversation.id, createdAt: { gt: hostGoneAt }, kind: { not: 'SYSTEM' }, userId: { not: hostId } }, select: { userId: true, createdAt: true, author: { select: { dateOfBirth: true } } } })
-    : [];
-  const team = await teamIds([...new Set(later.map((m) => m.userId))]);
-  const gapAuthorIds = [...new Set(later.filter((m) => !team.has(m.userId) && ageGroup(m.author.dateOfBirth, m.createdAt) !== 'UNDER16').map((m) => m.userId))];
-  const record: SpaceRecord = { category: 'UNDER16', hostId, hostGoneAt: hostGoneAt.toISOString(), gapAuthorIds, reviewedAt: null };
+  const record: SpaceRecord = { category: 'UNDER16', hostId, hostGoneAt: hostGoneAt.toISOString(), gapAuthorIds: [], reviewedAt: null };
   await saveSpaceRecord(space, record);
-  const ended = await endOtherCategoryPlaces(space, 'UNDER16', [hostId]);
   const remaining = (await activeMemberIds(space)).filter((id) => id !== hostId).length;
-  const hiddenCount = gapAuthorIds.length ? later.filter((m) => gapAuthorIds.includes(m.userId)).length : 0;
   const name = await spaceName(space);
   const { notifyStaff } = await import('./notifications');
-  // One notice per space: its name and counts only, never a child's name.
+  // One notice per space: its name and a count only, never a child's name.
   await notifyStaff('ages.view', {
     type: 'SYSTEM_ALERT',
-    title: 'An under-16 space has no host',
-    body: [
-      `The host of the under-16 ${spaceLabel(space.type)} "${name}" deleted their account. Joining is paused until the safety team reviews it.`,
-      `Under 16 still in it: ${remaining}. Aged 16 or over, or unknown, who lost their place: ${ended}.`,
-      hiddenCount ? `Messages from people aged 16 or over hidden from the children until review: ${hiddenCount}.` : '',
-    ].filter(Boolean).join(' '),
+    title: 'A space run by a young member has no host',
+    body: `The host of the ${spaceLabel(space.type)} "${name}" was under 16 and deleted their account. Joining is paused until the safety team reviews it. People still in it: ${remaining}.`,
     link: '/admin/age-reviews?tab=spaces',
   }).catch((error) => console.error('[space age] team alert failed', error instanceof Error ? error.message : error));
   return record;
@@ -197,45 +135,15 @@ export function spaceLabel(type: SpaceType) {
 }
 
 /**
- * Ends the place of every member of a single-category space who is not in its category (the team
- * excepted): their membership (community, gaming group) and their chat seat, whose history then stops
- * at historyEndFor(). Returns how many people lost their place.
- */
-export async function endOtherCategoryPlaces(space: SpaceRef, group: AgeGroup, keep: string[] = [], only?: string[]): Promise<number> {
-  const ids = (only ?? (await activeMemberIds(space))).filter((id) => !keep.includes(id));
-  if (!ids.length) return 0;
-  const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, dateOfBirth: true } });
-  const team = await teamIds(ids);
-  const out = users.filter((user) => !team.has(user.id) && !canPrivatelyInteract(group, ageGroup(user.dateOfBirth)));
-  if (!out.length) return 0;
-  const outIds = out.map((user) => user.id);
-  const now = new Date();
-  if (space.type === 'COMMUNITY') await prisma.communityMember.updateMany({ where: { communityId: space.id, userId: { in: outIds }, status: 'ACTIVE', role: { not: 'OWNER' } }, data: { status: 'LEFT', role: 'MEMBER' } });
-  if (space.type === 'GAMING_GROUP') await prisma.gamingGroupMember.updateMany({ where: { groupId: space.id, userId: { in: outIds }, status: 'ACTIVE', role: { not: 'OWNER' } }, data: { status: 'LEFT', leftAt: now, activeGameKey: null } });
-  const conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: space.type, subjectId: space.id } }, select: { id: true } });
-  if (conversation) {
-    const seats = await prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { in: outIds } }, select: { id: true, userId: true, leftAt: true } });
-    const { removeFromConversation } = await import('../realtime/socket');
-    for (const seat of seats) {
-      const end = historyEndFor(out.find((user) => user.id === seat.userId)?.dateOfBirth, group) ?? now;
-      const leftAt = seat.leftAt && seat.leftAt < end ? seat.leftAt : end < now ? end : now;
-      await prisma.conversationMember.update({ where: { id: seat.id }, data: { leftAt } });
-      await removeFromConversation(conversation.id, seat.userId).catch(() => undefined);
-    }
-  }
-  return out.length;
-}
-
-/**
- * Prisma `where` (to AND into a message query) hiding, from someone outside the team, messages that
- * members of the other category posted after an under-16 space lost its host, until the team shows them.
+ * Prisma `where` (to AND into a message query) for a record made before 1 January 2027: hides, from someone
+ * outside the team, the messages that record holds back until the team shows them.
  */
 export function gapHiddenWhere(record: SpaceRecord | null, viewerIsTeam: boolean) {
   if (!record || viewerIsTeam || record.gapVisible || !record.gapAuthorIds.length) return null;
   return { NOT: { AND: [{ userId: { in: record.gapAuthorIds } }, { createdAt: { gt: new Date(record.hostGoneAt) } }] } };
 }
 
-/** Every space a deleted under-16 host ran that is single-category: settled at deletion. */
+/** Every member-run space a deleted under-16 host ran: settled at deletion. */
 export async function settleSpacesOfDeletedHost(hostId: string, hostGoneAt = new Date()) {
   if ((await readSetting(hostKey(hostId))) !== 'UNDER16') return 0;
   const spaces = await spacesHostedBy([hostId]);
@@ -243,7 +151,7 @@ export async function settleSpacesOfDeletedHost(hostId: string, hostGoneAt = new
   return spaces.length;
 }
 
-/** Single-category spaces whose host is one of `hostIds` (official and team-made ones are all-ages and left out). */
+/** Member-run spaces whose host is one of `hostIds` (official and team-made ones are left out). */
 export async function spacesHostedBy(hostIds: string[]): Promise<(SpaceRef & { hostId: string })[]> {
   if (!hostIds.length) return [];
   const [communities, activities, gatherings, groups, sessions] = await Promise.all([
@@ -262,15 +170,3 @@ export async function spacesHostedBy(hostIds: string[]): Promise<(SpaceRef & { h
   ];
 }
 
-/**
- * For a member-run community, group or study group: when `userId` is of the other category from an
- * under-16 one (they turned 16, or got in while it had no host), their place ends now, before the
- * page decides what they may see. `hostId` is communitySpaceHost() (null when it is all-ages).
- */
-export async function settleCommunityViewer(communityId: string, hostId: string | null, userId: string | null | undefined) {
-  if (!hostId || !userId || hostId === userId) return;
-  const space: SpaceRef = { type: 'COMMUNITY', id: communityId };
-  const category = await spaceCategory(hostId, space);
-  if (category.group !== 'UNDER16') return;
-  await endOtherCategoryPlaces(space, 'UNDER16', [hostId], [userId]);
-}

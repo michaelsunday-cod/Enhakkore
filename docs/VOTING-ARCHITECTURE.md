@@ -24,7 +24,7 @@ Facts about today's system were read from the code on `review/consolidated-2026-
 - One database rule (`campaignId` + `slotKey`) stops double counting.
 - Voting already needs sign-in, a confirmed email, an active account and any age or country rule on the campaign.
 - Counts come from one function, `publicResults`, which returns none while results are hidden.
-- `POST /community/invites` already sends in-app invitations. It skips blocked people, people who switched invitations off, and people in the other age group (under 16, and 16 and over).
+- `POST /community/invites` already sends in-app invitations. It skips blocked people, and people who switched invitations off.
 - The report system already stores a reason, avoids duplicates and alerts staff.
 
 **Gaps found while reading**
@@ -175,7 +175,7 @@ A creator cannot delete a published vote, alter someone's vote, or reopen a clos
 | Send | `POST /community/invites` with the new type `VOTE`. Each person gets one in-app notice that opens the vote |
 | Copy link, Share | The plain vote address. It holds no secret code |
 
-Result: "Sent", plus usernames that could not be found. People who cannot be invited are shown as not found, so a block or age group is never revealed.
+Result: "Sent", plus usernames that could not be found. People who cannot be invited are shown as not found, so a block is never revealed.
 
 **Simpler than my first plan.** Votes are public and open to everyone, so a link gives no special access. There is nothing to steal, replay or expire, and no invitations table is needed. A forwarded link simply opens the vote.
 
@@ -316,7 +316,7 @@ Each uses the existing notification settings. None contains counts. Swahili stay
 4. People who are named cannot remove themselves. They, or anyone with an account, can report the name with a reason, and the team decides. A report never removes a name by itself.
 5. The database change is approved for the review branch and test data.
 
-**Product-wide age groups.** The owner also approved replacing the two age groups (under 16, and 16 and over) with seven rules. That is a separate change after voting. Until it is made, invitation search and profile visibility still follow the old groups.
+**Product-wide safety rules.** Seven rules replaced the two age groups (under 16, and 16 and over) everywhere except location features. They are in `docs/nearby/AGE_SAFETY_POLICY.md`. So invitations to a vote reach everyone, and the profile behind a name follows those rules.
 
 **Safety and legal points, kept apart from the choices above.** None of these is legal advice, and none is settled here:
 
@@ -341,7 +341,7 @@ Each uses the existing notification settings. None contains counts. Swahili stay
 | Permission | Every `mine` address as guest, other member and creator |
 | Staff | A cancelled vote cannot return; withdrawn names cannot be chosen; the seven existing tests pass |
 | Guest journey | Open link, choose, join, confirm email, return, press Vote, counted once. Repeated with closing during sign-up, a removed choice and a used account |
-| Invitations | Blocked, switched off, other age group and unknown all look the same to the sender |
+| Invitations | Blocked, switched off and unknown all look the same to the sender |
 | Reports | Reason required; duplicates; reaches staff; the vote is unchanged |
 | Screens | Every control in section 4, including loading, empty, error and offline |
 | Devices | Website in Chromium, Firefox and Safari's engine, and on the iPhone simulators; app on the Android emulator and iPhone simulators |

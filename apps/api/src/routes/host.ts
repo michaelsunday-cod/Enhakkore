@@ -13,7 +13,6 @@ import { notifyMany, notifyStaff } from '../services/notifications';
 import { syncPassesForListing } from '../services/passes';
 import { organiserSections } from './hosting';
 import { paidPriceShape, publishCheck, requirePaidPrice, growsLarge } from '../services/hostRules';
-import { activityIsMixedAge, rosterFilter } from '../services/ageSafety';
 import { defaultHostName } from '../services/ownerPresence';
 
 /**
@@ -444,17 +443,14 @@ hostRouter.get(
       prisma.pass.findMany({ where: { listingType: 'ACTIVITY', listingId: activity.id }, select: { userId: true, subjectType: true, subjectId: true, status: true, checkedInAt: true } }),
     ]);
     const checked = new Map(scans.filter((p) => p.status === 'CHECKED_IN').map((p) => [`${p.subjectType}:${p.subjectId}`, p.checkedInAt]));
-    // Age safety: a member-hosted activity is single-category, so its organiser sees only their own
-    // category; in an approved mixed-age activity they see everyone they are responsible for.
-    const sees = await rosterFilter(req.auth!.id, await activityIsMixedAge(activity));
     const person = (u: { id: string; name: string; username: string | null; avatarUrl: string | null }) => ({ id: u.id, name: u.name, username: u.username, avatarUrl: u.avatarUrl });
     res.json({
       activity: { ...activity, repeatDays: parseList(activity.repeatDays), organiserPhone: undefined },
       sessions: sessions.map((s) => ({
         id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, meetingPoint: s.meetingPoint, status: s.status, notice: s.notice, capacity: s.capacity ?? activity.capacity,
-        registered: s.registrations.filter((r) => sees(r.user)).map((r) => ({ id: r.id, attended: r.attended || checked.has(`SESSION_REGISTRATION:${r.id}`), user: person(r.user) })),
+        registered: s.registrations.map((r) => ({ id: r.id, attended: r.attended || checked.has(`SESSION_REGISTRATION:${r.id}`), user: person(r.user) })),
       })),
-      participants: participants.filter((p) => sees(p.user)).map((p) => ({ id: p.id, status: p.status, message: p.message, createdAt: p.createdAt, checkedInAt: checked.get(`ACTIVITY_PARTICIPANT:${p.id}`) ?? null, attendedAt: p.attendedAt, user: person(p.user) })),
+      participants: participants.map((p) => ({ id: p.id, status: p.status, message: p.message, createdAt: p.createdAt, checkedInAt: checked.get(`ACTIVITY_PARTICIPANT:${p.id}`) ?? null, attendedAt: p.attendedAt, user: person(p.user) })),
     });
   }),
 );
@@ -523,15 +519,14 @@ hostRouter.get(
   route(async (req, res) => {
     const activity = await ownActivity(req.params.id, req.auth!.id);
     const [participants, registrations] = await Promise.all([
-      prisma.activityParticipant.findMany({ where: { activityId: activity.id }, include: { user: { select: { id: true, name: true, username: true, dateOfBirth: true } } } }),
-      prisma.sessionRegistration.findMany({ where: { session: { activityId: activity.id } }, include: { user: { select: { id: true, name: true, username: true, dateOfBirth: true } }, session: { select: { startsAt: true, status: true } } } }),
+      prisma.activityParticipant.findMany({ where: { activityId: activity.id }, include: { user: { select: { id: true, name: true, username: true } } } }),
+      prisma.sessionRegistration.findMany({ where: { session: { activityId: activity.id } }, include: { user: { select: { id: true, name: true, username: true } }, session: { select: { startsAt: true, status: true } } } }),
     ]);
-    const sees = await rosterFilter(req.auth!.id, await activityIsMixedAge(activity));
     const esc = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const rows = [
       ['Type', 'Name', 'Username', 'Session', 'Status', 'Attended', 'Joined'],
-      ...participants.filter((p) => sees(p.user)).map((p) => ['Participant', p.user.name, p.user.username ? `@${p.user.username}` : '', '', p.status, '', p.createdAt.toISOString().slice(0, 10)]),
-      ...registrations.filter((r) => sees(r.user)).map((r) => ['Session', r.user.name, r.user.username ? `@${r.user.username}` : '', r.session.startsAt.toLocaleString('en-GB', { timeZone: activity.timezone || 'Africa/Dar_es_Salaam', dateStyle: 'medium', timeStyle: 'short' }), r.session.status === 'CANCELLED' ? 'SESSION CANCELLED' : r.status, r.attended ? 'Yes' : '', r.createdAt.toISOString().slice(0, 10)]),
+      ...participants.map((p) => ['Participant', p.user.name, p.user.username ? `@${p.user.username}` : '', '', p.status, '', p.createdAt.toISOString().slice(0, 10)]),
+      ...registrations.map((r) => ['Session', r.user.name, r.user.username ? `@${r.user.username}` : '', r.session.startsAt.toLocaleString('en-GB', { timeZone: activity.timezone || 'Africa/Dar_es_Salaam', dateStyle: 'medium', timeStyle: 'short' }), r.session.status === 'CANCELLED' ? 'SESSION CANCELLED' : r.status, r.attended ? 'Yes' : '', r.createdAt.toISOString().slice(0, 10)]),
     ];
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${activity.slug}-participants.csv"`);

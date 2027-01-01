@@ -143,7 +143,7 @@ export default function NearbyAdminPage() {
                   </label>
                 ))}
               </div>
-              <p className="rounded-xl bg-[#f7f4ee] px-3 py-2 text-xs text-[#555]">Age safety is always on and cannot be switched off here: members under 16 only ever see members under 16, and members aged 16 and over only see members aged 16 and over. The category comes from the date of birth on the server. To stop one person using Nearby, use “Nearby access by account” below.</p>
+              <p className="rounded-xl bg-[#f7f4ee] px-3 py-2 text-xs text-[#555]">Age safety in Nearby is always on and cannot be switched off here: members under 16 only ever see members under 16, and members aged 16 and over only see members aged 16 and over. The category comes from the date of birth on the server. To stop one person using Nearby, use “Nearby access by account” below.</p>
             </fieldset>
           </Panel>
         )}

@@ -204,7 +204,7 @@ describe('S-2: blocks are respected on recaps', () => {
       }
       const msg = (id: string) => ({ id, body: 'hi', createdAt: new Date().toISOString(), author: { id: author.id, name: 'Author' } }) as never;
       broadcastMessage(chat.id, msg('plain-1'));
-      broadcastMessage(chat.id, msg('redacted-1'), { author: { id: author.id }, seesAllIds: [], anonymous: { name: 'Member' } });
+      broadcastMessage(chat.id, msg('redacted-1'), { author: { id: author.id }, seesAllIds: [], restrictedTo: () => false, anonymous: { name: 'Member' } });
       for (let i = 0; i < 60 && got.get(friend.id)!.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
       await new Promise((r) => setTimeout(r, 200));
       assert.deepEqual(got.get(friend.id)!.sort(), ['plain-1', 'redacted-1'], 'others still receive it');

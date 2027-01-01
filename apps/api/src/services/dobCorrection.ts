@@ -1,11 +1,10 @@
 import type { Request } from 'express';
-import { AGE_SAFETY_SPLIT, DOB_CORRECTION_MAX_PER_YEAR, MAX_VALID_AGE, MINIMUM_AGE, ageFrom, ageGroup, canPrivatelyInteract, type AgeGroup } from '@enhakkore/shared';
+import { DOB_CORRECTION_MAX_PER_YEAR, MAX_VALID_AGE, MINIMUM_AGE, ageFrom, ageGroup } from '@enhakkore/shared';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { audit } from './audit';
 import { withdraw } from './nearby';
-import { subjectHostId, subjectMixedAge } from './ageSafety';
-import { removeFromConversation } from '../realtime/socket';
+import { mayPrivatelyMessage } from './ageSafety';
 
 /**
  * Date-of-birth changes (docs/nearby/AGE_SAFETY_POLICY.md, "Date of birth").
@@ -14,11 +13,10 @@ import { removeFromConversation } from '../realtime/socket';
  *  - After that a member cannot change it. They send a correction request
  *    (POST /me/date-of-birth/correction) which the safety team reviews
  *    (/cc/age-reviews, permission `ages.edit`). One pending request at a time.
- *  - Applying a change that moves the member between categories always runs
- *    applyCategoryChange(): Nearby off and consent withdrawn, positions deleted,
- *    pending friend and message requests across the new boundary cancelled,
- *    under-16 profiles hidden, and a 14-day discovery cooldown
- *    (User.ageCategoryChangedAt, enforced in services/ageSafety.ts).
+ *  - Applying a change that crosses 16 always runs applyCategoryChange(): Nearby off and consent
+ *    withdrawn, positions deleted, and a 14-day pause for the location features
+ *    (User.ageCategoryChangedAt). Everything that depends on being under 18 (a private profile, the
+ *    first-message rule) is worked out from the saved date each time, so it follows at once.
  *
  * Audit summaries carry categories, never the dates themselves.
  */
@@ -78,82 +76,30 @@ function dobLockedOrSame(current: Date | null, dob: Date) {
 export const DOB_LOCKED_MESSAGE = 'Your date of birth is already saved. To correct it, send a correction request from your profile; the safety team reviews it.';
 
 /**
- * Consequences of moving between age categories. Nothing is deleted except
- * live Nearby positions and pending (unanswered) friend requests across the
- * new boundary; friendships, conversations and messages are kept. Existing
- * cross-category direct messages become read-only through the live checks in
- * services/ageSafety.ts (assertCanDirectMessage).
+ * Crossing 16 changes what the location features allow: Nearby goes off and its consent is withdrawn (the
+ * member must read and accept it again after the pause), and friends no longer see their distance. Friends,
+ * memberships, conversations and messages are kept.
  */
-export async function applyCategoryChange(userId: string, after: AgeGroup, at = new Date()) {
-  // Nearby off, and consent withdrawn: the member must read and accept it again (after the cooldown).
+export async function applyCategoryChange(userId: string) {
   await prisma.nearbyPreference.updateMany({ where: { userId }, data: { status: 'OFF', consentVersion: null, consentAt: null } });
   await withdraw(userId);
-
-  // Pending friend requests either way, where the other member is now across the boundary.
-  const pending = await prisma.connection.findMany({
-    where: { status: 'PENDING', OR: [{ requesterId: userId }, { addresseeId: userId }] },
-    select: { id: true, requesterId: true, addresseeId: true },
-  });
-  const otherIds = [...new Set(pending.map((c) => (c.requesterId === userId ? c.addresseeId : c.requesterId)))];
-  const pendingDirect = await prisma.conversation.findMany({
-    where: { kind: 'DIRECT', requestStatus: 'PENDING', members: { some: { userId } } },
-    select: { id: true, members: { select: { userId: true } } },
-  });
-  for (const c of pendingDirect) for (const m of c.members) if (m.userId !== userId) otherIds.push(m.userId);
-  const others = otherIds.length
-    ? await prisma.user.findMany({ where: { id: { in: [...new Set(otherIds)] } }, select: { id: true, dateOfBirth: true } })
-    : [];
-  const groupOf = new Map(others.map((o) => [o.id, ageGroup(o.dateOfBirth, at)]));
-  const across = (otherId: string) => !canPrivatelyInteract(after, groupOf.get(otherId) ?? 'UNKNOWN');
-
-  const cancelConnections = pending.filter((c) => across(c.requesterId === userId ? c.addresseeId : c.requesterId)).map((c) => c.id);
-  if (cancelConnections.length) await prisma.connection.deleteMany({ where: { id: { in: cancelConnections } } });
-
-  const cancelDirect = pendingDirect.filter((c) => c.members.some((m) => m.userId !== userId && across(m.userId))).map((c) => c.id);
-  if (cancelDirect.length) await prisma.conversation.updateMany({ where: { id: { in: cancelDirect } }, data: { requestStatus: 'DECLINED' } });
-
-  // Friends' distance off as well (it is re-enabled by the member after the pause).
   await prisma.user.updateMany({ where: { id: userId }, data: { friendLocation: false } });
-
-  const chatsLeft = await leaveCrossCategoryChats(userId, after, at);
-  return { friendRequestsCancelled: cancelConnections.length, messageRequestsCancelled: cancelDirect.length, chatsLeft };
 }
 
 /**
- * After a change of category the member leaves every small private chat shared with the other
- * category: direct conversations with a member across the boundary, gaming invitation and match
- * chats with anyone across it, and the chats of single-category spaces (gatherings, guilds and teams,
- * gaming sessions, member-hosted activities, member-created groups) whose host is across it. Seats
- * are marked left (history up to now stays readable to them) and they are taken off the live channel
- * at once. Approved mixed-age spaces are not touched.
+ * Message requests still waiting for an answer that the first-message rule no longer allows (an adult's
+ * request to someone who turns out to be under 18 and does not follow them) are closed. Existing chats need
+ * nothing: every message is checked when it is sent.
  */
-export async function leaveCrossCategoryChats(userId: string, after: AgeGroup, at = new Date()) {
-  const seats = await prisma.conversationMember.findMany({
-    where: { userId, leftAt: null },
-    select: { id: true, conversationId: true, conversation: { select: { kind: true, subjectType: true, subjectId: true, members: { where: { leftAt: null, userId: { not: userId } }, select: { userId: true } } } } },
-  });
-  const groups = new Map<string, AgeGroup>();
-  const groupOf = async (id: string) => {
-    if (!groups.has(id)) groups.set(id, ageGroup((await prisma.user.findUnique({ where: { id }, select: { dateOfBirth: true } }))?.dateOfBirth ?? null, at));
-    return groups.get(id)!;
-  };
-  const across = async (id: string) => !canPrivatelyInteract(after, await groupOf(id));
-  let left = 0;
-  for (const seat of seats) {
-    const c = seat.conversation;
-    let leave = false;
-    if (c.kind === 'DIRECT' || c.subjectType === 'GAME_INVITE' || c.subjectType === 'GAME_MATCH') {
-      for (const m of c.members) if (await across(m.userId)) { leave = true; break; }
-    } else if (c.subjectType && c.subjectId && !(await subjectMixedAge(c.subjectType, c.subjectId))) {
-      const host = await subjectHostId(c.subjectType, c.subjectId);
-      leave = !!host && host !== userId && (await across(host));
-    }
-    if (!leave) continue;
-    await prisma.conversationMember.update({ where: { id: seat.id }, data: { leftAt: at } });
-    await removeFromConversation(seat.conversationId, userId).catch(() => undefined);
-    left += 1;
+async function closeRefusedMessageRequests(userId: string) {
+  const waiting = await prisma.conversation.findMany({ where: { kind: 'DIRECT', requestStatus: 'PENDING', members: { some: { userId } } }, select: { id: true, requestedById: true, members: { select: { userId: true } } } });
+  const refused: string[] = [];
+  for (const c of waiting) {
+    const to = c.members.find((m) => m.userId !== c.requestedById)?.userId;
+    if (c.requestedById && to && !(await mayPrivatelyMessage(c.requestedById, to))) refused.push(c.id);
   }
-  return left;
+  if (refused.length) await prisma.conversation.updateMany({ where: { id: { in: refused } }, data: { requestStatus: 'DECLINED' } });
+  return refused.length;
 }
 
 /**
@@ -178,27 +124,26 @@ export async function writeDateOfBirth(req: Request | null, userId: string, dob:
   // (nothing readable stored) is not.
   const changed = hasStoredDob(user.dateOfBirth) && before !== after;
   const now = new Date();
-  const becomesUnder16 = (ageFrom(dob) ?? 0) < AGE_SAFETY_SPLIT && before !== 'UNDER16';
   // Only if the date on file is still the one just read: two concurrent writes cannot both apply.
   const written = await prisma.user.updateMany({
     where: { id: userId, dateOfBirth: user.dateOfBirth },
     data: {
       dateOfBirth: dob,
       ...(changed ? { ageCategoryChangedAt: now, nearbyGaming: false, approxLat: null, approxLng: null, approxLocatedAt: null } : {}),
-      ...(becomesUnder16 ? { profileVisibility: 'HIDDEN', nearbyGaming: false } : {}),
+      ...(after === 'UNDER16' ? { nearbyGaming: false } : {}),
     },
   });
   if (written.count !== 1) {
     if (memberFirstSet) throw dobLockedOrSame((await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } }))?.dateOfBirth ?? null, dob);
     throw ApiError.conflict('The date of birth was changed at the same time. Reload and try again.', 'dob_conflict');
   }
-  let effects = { friendRequestsCancelled: 0, messageRequestsCancelled: 0, chatsLeft: 0 };
-  if (changed) effects = await applyCategoryChange(userId, after, now);
+  if (changed) await applyCategoryChange(userId);
+  const effects = { messageRequestsCancelled: await closeRefusedMessageRequests(userId) };
   await audit(req, {
     action: 'update',
     entityType: 'user',
     entityId: userId,
-    summary: `${summary} (category ${before === 'UNKNOWN' ? after : before === after ? `${after}, unchanged` : `${before} → ${after}`}${changed ? `; Nearby off and consent withdrawn; ${effects.friendRequestsCancelled} friend and ${effects.messageRequestsCancelled} message requests cancelled; ${effects.chatsLeft} cross-category chats left; 14-day discovery pause` : ''})`,
+    summary: `${summary} (category ${before === 'UNKNOWN' ? after : before === after ? `${after}, unchanged` : `${before} → ${after}`}${changed ? `; Nearby off and consent withdrawn; 14-day Nearby pause` : ''}${effects.messageRequestsCancelled ? `; ${effects.messageRequestsCancelled} message request(s) closed` : ''})`,
     sensitive: true,
   });
   return { before, after, categoryChanged: changed, ...effects };

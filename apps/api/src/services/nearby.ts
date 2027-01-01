@@ -129,7 +129,7 @@ export function eligibility(user: EligibilityUser, config: NearbyConfig): { ok: 
   // An invisible website owner is not shown to anyone here either (routes/nearby.ts loads the setting).
   if (isHiddenOwner(user.id)) return { ok: false, code: 'hidden', reason: 'You are invisible to members at the moment. Turn on “Visible in communities” in the Control Centre to use Nearby.' };
   // A 16+ member who hid their profile is not shown to anyone, Nearby included.
-  // Under-16s start hidden by policy and Nearby only ever shows them to other under-16s, so they stay eligible.
+  // Accounts of under-16s made before 2027 started hidden, and Nearby only ever shows them to other under-16s, so they stay eligible.
   if (group === 'SIXTEEN_PLUS' && user.profileVisibility === 'HIDDEN') return { ok: false, code: 'hidden', reason: 'Your profile is hidden. Make it visible to members in Privacy settings to use Nearby.' };
   return { ok: true, group };
 }

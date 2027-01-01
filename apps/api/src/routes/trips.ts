@@ -166,9 +166,8 @@ tripsRouter.get(
 
     // "Who's coming" is for signed-in members: a signed-out visitor gets an empty list (each departure
     // already says how many places are left). It shows only travellers with a confirmed booking, and only
-    // their name, avatar and country — and only those who may appear to this viewer by age
-    // (never an under-16 to a signed-out visitor or a 16+ member), hidden profiles anonymised, and
-    // the country only when the traveller's location setting allows it (services/travellerPrivacy.ts).
+    // their name, avatar and country — with hidden profiles anonymised and
+    // the country only when the traveller's location setting allows it, never under 18 (services/travellerPrivacy.ts).
     // Suspended accounts, anyone blocked either way and an invisible website owner are left out. The trip's organizer and admins see all.
     const seesAll = isOwner || isAdmin;
     const travellerRows = viewer

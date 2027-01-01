@@ -5,11 +5,10 @@ import { pushTestOutbox } from '../src/services/push';
 import { eventually, harness, settle, type Harness, type Member } from './p1-child-helpers';
 
 /**
- * P1 / A2-1 (and A2-10): trip group chats (routes/conversations.ts) follow the same child-safety rules
- * as other mixed-age chats.
- *  - Names: the organiser and Enhakkore's team see everyone; a traveller sees by name only their own age
- *    category plus the organiser; anyone else is "Member" with no id, username, avatar or country.
- *    Members list, messages, pinned, documents, the inbox row and live socket copies.
+ * P1 / A2-1 (and A2-10): trip group chats (routes/conversations.ts) are open to every age together.
+ *  - Names: travellers see each other by name, whatever their age. A member who hid their profile is
+ *    "Member" to other travellers, with no id, username, avatar or country; the organiser and Enhakkore's
+ *    team see everyone. Members list, messages, pinned, documents, the inbox row and live socket copies.
  *  - Country respects the member's location-privacy setting.
  *  - Notifications carry no author name (row and push).
  *  - Posting: own-storage attachments only (no javascript:, no outside hosts), the sexual-content filter
@@ -29,6 +28,7 @@ let departureId = '';
 let kid: Member;
 let kid2: Member;
 let adult: Member;
+let quietOne: Member;
 let ownHost = '';
 
 async function seat(m: Member, extra: { leftAt?: Date; bannedAt?: Date } = {}) {
@@ -58,16 +58,18 @@ before(async () => {
   kid = await h.member('tripkid', 14, { country: 'Kenya' });
   kid2 = await h.member('tripkidb', 13);
   adult = await h.member('tripadult', 30);
-  for (const m of [kid, kid2, adult]) await seat(m);
+  quietOne = await h.member('triphidden', 29, { country: 'Kenya' });
+  await prisma.user.update({ where: { id: quietOne.id }, data: { profileVisibility: 'HIDDEN' } });
+  for (const m of [kid, kid2, adult, quietOne]) await seat(m);
   ownHost = new URL(h.api.base).host;
 });
 after(async () => h.close());
 
-describe('A2-1 names follow the age rule', () => {
-  test('REGRESSION (sec-final VULN trip group): an adult traveller sees an under-16 only as "Member" in the members list, messages, pinned items, documents and the inbox row', async () => {
-    const hello = await post(kid.token, { body: 'hello from the back seat' });
+describe('A2-1 who is named', () => {
+  test('another traveller sees a hidden profile only as "Member" in the members list, messages, pinned items, documents and the inbox row', async () => {
+    const hello = await post(quietOne.token, { body: 'hello from the back seat' });
     assert.equal(hello.status, 201, JSON.stringify(hello.body));
-    const doc = await post(kid.token, { kind: 'DOCUMENT', body: 'packing list', attachments: [`http://${ownHost}/api/uploads/p1-packing.pdf`] });
+    const doc = await post(quietOne.token, { kind: 'DOCUMENT', body: 'packing list', attachments: [`http://${ownHost}/api/uploads/p1-packing.pdf`] });
     assert.equal(doc.status, 201, JSON.stringify(doc.body));
     assert.equal((await h.api.request('POST', `/conversations/${conversationId}/messages/${hello.body.id}/pin`, { token: organiser })).status, 200);
 
@@ -75,9 +77,9 @@ describe('A2-1 names follow the age rule', () => {
       const view = await h.api.request('GET', `/conversations/${conversationId}`, { token: viewer });
       assert.equal(view.status, 200, JSON.stringify(view.body));
       const text = JSON.stringify(view.body);
-      for (const secret of [kid.id, kid.name, kid.username, 'Kenya', `${kid.username}.jpg`]) assert.ok(!text.includes(secret), `GET /:id leaks ${secret}`);
+      for (const secret of [quietOne.id, quietOne.name, quietOne.username, 'Kenya', `${quietOne.username}.jpg`]) assert.ok(!text.includes(secret), `GET /:id leaks ${secret}`);
       const anonymous = view.body.members.filter((m: { anonymous?: boolean }) => m.anonymous);
-      assert.ok(anonymous.length >= 2, 'the under-16s are listed as anonymous members');
+      assert.ok(anonymous.length >= 1, 'listed as an anonymous member');
       for (const m of anonymous) {
         assert.equal(m.name, 'Member');
         assert.equal(m.avatarUrl, null);
@@ -93,41 +95,44 @@ describe('A2-1 names follow the age rule', () => {
       const list = await h.api.request('GET', `/conversations/${conversationId}/messages`, { token: viewer });
       const seen = list.body.items.find((m: { id: string }) => m.id === hello.body.id);
       assert.deepEqual({ id: seen.author.id, name: seen.author.name, avatarUrl: seen.author.avatarUrl }, { id: '', name: 'Member', avatarUrl: null });
-      assert.ok(!JSON.stringify(list.body).includes(kid.id));
+      assert.ok(!JSON.stringify(list.body).includes(quietOne.id));
     }
     const inbox = await h.api.request('GET', '/conversations', { token: adult.token });
     const row = inbox.body.items.find((c: { id: string }) => c.id === conversationId);
     assert.ok(row.lastMessage, 'inbox row has a last message');
-    assert.ok(!JSON.stringify(row).includes(kid.id) && !JSON.stringify(row).includes(kid.name), 'inbox row does not name the under-16');
+    assert.ok(!JSON.stringify(row).includes(quietOne.id) && !JSON.stringify(row).includes(quietOne.name), 'inbox row does not name them');
   });
 
   test('the organiser and Enhakkore\'s team still see every traveller by name and id', async () => {
     for (const viewer of [organiser, admin]) {
       const view = await h.api.request('GET', `/conversations/${conversationId}`, { token: viewer });
       assert.equal(view.status, 200, JSON.stringify(view.body));
-      const listed = view.body.members.find((m: { id: string }) => m.id === kid.id);
-      assert.ok(listed, 'the under-16 is listed by id');
-      assert.equal(listed.name, kid.name);
+      const listed = view.body.members.find((m: { id: string }) => m.id === quietOne.id);
+      assert.ok(listed, 'the hidden profile is listed by id');
+      assert.equal(listed.name, quietOne.name);
       const list = await h.api.request('GET', `/conversations/${conversationId}/messages`, { token: viewer });
-      assert.ok(list.body.items.some((m: { author: { id: string; name: string } }) => m.author.id === kid.id && m.author.name === kid.name));
+      assert.ok(list.body.items.some((m: { author: { id: string; name: string } }) => m.author.id === quietOne.id && m.author.name === quietOne.name));
     }
   });
 
-  test('an under-16 sees the other under-16s and the organiser by name, and adults as "Member"', async () => {
-    const posted = await post(adult.token, { body: 'adult traveller here' });
-    assert.equal(posted.status, 201, JSON.stringify(posted.body));
+  test('travellers of every age see each other and the organiser by name, with no age anywhere', async () => {
+    const byKid = await post(kid.token, { body: 'kid traveller here' });
+    const byAdult = await post(adult.token, { body: 'adult traveller here' });
+    assert.equal(byKid.status, 201, JSON.stringify(byKid.body));
+    assert.equal(byAdult.status, 201, JSON.stringify(byAdult.body));
     const fromOrganiser = await post(organiser, { kind: 'ANNOUNCEMENT', body: 'Bus leaves at 7.' });
     assert.equal(fromOrganiser.status, 201, JSON.stringify(fromOrganiser.body));
-    const view = await h.api.request('GET', `/conversations/${conversationId}`, { token: kid2.token });
-    assert.equal(view.status, 200);
-    assert.equal(view.body.members.find((m: { id: string }) => m.id === kid.id)?.name, kid.name, 'same category by name');
-    assert.ok(view.body.members.some((m: { id: string }) => m.id === organiserId), 'organiser by name');
-    assert.ok(!JSON.stringify(view.body).includes(adult.id), 'the adult traveller is not named to an under-16');
-    const list = await h.api.request('GET', `/conversations/${conversationId}/messages`, { token: kid2.token });
-    assert.equal(list.body.items.find((m: { id: string }) => m.id === posted.body.id).author.id, '');
-    const announcement = list.body.items.find((m: { id: string }) => m.id === fromOrganiser.body.id);
-    assert.equal(announcement.author.id, organiserId);
-    assert.equal(announcement.author.isOrganizer, true);
+    for (const viewer of [kid2.token, michael]) {
+      const view = await h.api.request('GET', `/conversations/${conversationId}`, { token: viewer });
+      assert.equal(view.status, 200);
+      for (const p of [kid, adult]) assert.equal(view.body.members.find((m: { id: string }) => m.id === p.id)?.name, p.name);
+      assert.ok(view.body.members.some((m: { id: string }) => m.id === organiserId), 'organiser by name');
+      const list = await h.api.request('GET', `/conversations/${conversationId}/messages`, { token: viewer });
+      const author = (id: string) => list.body.items.find((m: { id: string }) => m.id === id).author;
+      assert.deepEqual([author(byKid.body.id).id, author(byAdult.body.id).id, author(fromOrganiser.body.id).id], [kid.id, adult.id, organiserId]);
+      assert.equal(author(fromOrganiser.body.id).isOrganizer, true);
+      assert.doesNotMatch(JSON.stringify([view.body, list.body]), /dateOfBirth|ageGroup|ageCategory|isMinor|under-?1[68]/i);
+    }
   });
 
   test('country follows the member\'s location-privacy setting, for travellers and the organiser alike', async () => {
@@ -148,21 +153,24 @@ describe('A2-1 names follow the age rule', () => {
 });
 
 describe('A2-1 live copies', () => {
-  test('socket copies: the adult gets "Member" for an under-16 author, the organiser and the other under-16 get the name; an organiser post is named to everyone', async () => {
+  test('socket copies: another traveller gets "Member" for a hidden profile, the organiser gets the name; everyone else is named to everyone', async () => {
     const adultSocket = await h.open(michael);
     const organiserSocket = await h.open(organiser);
     const kidSocket = await h.open(kid2.token);
     for (const s of [adultSocket, organiserSocket, kidSocket]) assert.deepEqual(await h.join(s.s, conversationId), { ok: true });
-    const posted = await post(kid.token, { body: 'live hello' });
+    const posted = await post(quietOne.token, { body: 'live hello' });
     assert.equal(posted.status, 201);
     const copy = (s: typeof adultSocket, id: string) => eventually(() => s.events.find((e) => e.name === 'message:new' && e.payload.message.id === id));
     assert.equal((await copy(adultSocket, posted.body.id))!.payload.message.author.id, '');
     assert.equal((await copy(adultSocket, posted.body.id))!.payload.message.author.name, 'Member');
-    assert.equal((await copy(organiserSocket, posted.body.id))!.payload.message.author.id, kid.id);
-    assert.equal((await copy(kidSocket, posted.body.id))!.payload.message.author.id, kid.id);
+    assert.equal((await copy(organiserSocket, posted.body.id))!.payload.message.author.id, quietOne.id);
+    assert.equal((await copy(kidSocket, posted.body.id))!.payload.message.author.id, '');
+
+    const byKid = await post(kid.token, { body: 'kid live' });
+    assert.equal((await copy(adultSocket, byKid.body.id))!.payload.message.author.id, kid.id);
 
     const byAdult = await post(adult.token, { body: 'adult live' });
-    assert.equal((await copy(kidSocket, byAdult.body.id))!.payload.message.author.id, '', 'an adult author is not named to an under-16 live');
+    assert.equal((await copy(kidSocket, byAdult.body.id))!.payload.message.author.id, adult.id);
     const byOrganiser = await post(organiser, { body: 'organiser live' });
     assert.equal((await copy(kidSocket, byOrganiser.body.id))!.payload.message.author.id, organiserId, 'the organiser is named to everyone');
     assert.equal((await copy(adultSocket, byOrganiser.body.id))!.payload.message.author.id, organiserId);

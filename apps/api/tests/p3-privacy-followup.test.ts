@@ -336,7 +336,7 @@ describe('private activities on other members’ profiles', () => {
 
 /* ------------------------------------------------ 3: community media authors */
 
-describe('community media authors and age groups', () => {
+describe('community media authors', () => {
   let kid: Person; let kid2: Person; let grown: Person; let grown2: Person; let unknown: Person; let paused: Person; let lead: Person; let mod: Person; let team: Person; let outsider: Person;
   let slug: string; let chat: string;
 
@@ -358,29 +358,14 @@ describe('community media authors and age groups', () => {
   type Item = { url: string; author: { id: string; name: string; username: string | null; avatarUrl: string | null } };
   const media = async (p: Person) => { const r = await get(`/community/xp/communities/${slug}/media`, p.token); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.items as Item[]; };
   const by = (items: Item[], key: 'a' | 'b' | 'c') => items.find((i) => i.url.endsWith(`photo-${key}.jpg`))!.author;
-  const nobody = { id: '', name: 'Member', username: null, avatarUrl: null };
 
-  test('a 16+ member sees the photos of under-16s without who posted them', async () => {
-    const items = await media(grown2);
-    assert.equal(items.length, 3, 'the photos stay');
-    assert.deepEqual(by(items, 'a'), nobody);
-    absent(items, kid, '16+ viewer');
-    assert.deepEqual(by(items, 'b'), { id: grown.id, name: grown.name, username: grown.username, avatarUrl: grown.avatar });
-  });
-
-  test('an under-16 member sees who posted only for other under-16s', async () => {
-    const items = await media(kid2);
-    assert.equal(items.length, 3);
-    assert.equal(by(items, 'a').id, kid.id);
-    assert.deepEqual(by(items, 'b'), nobody);
-    assert.deepEqual(by(items, 'c'), nobody);
-    for (const p of [grown, unknown]) absent(items, p, 'under-16 viewer');
-  });
-
-  test('without a date of birth, or in the pause after a change of age group, no under-16 is named', async () => {
-    absent(await media(unknown), kid, 'viewer of unknown age');
-    const items = await media(paused);
-    for (const p of [kid, grown, unknown]) absent(items, p, 'paused viewer');
+  test('every member sees who posted each photo, whatever anyone’s age', async () => {
+    for (const viewer of [grown2, kid2, unknown, paused]) {
+      const items = await media(viewer);
+      assert.equal(items.length, 3, viewer.username);
+      for (const [key, p] of [['a', kid], ['b', grown], ['c', unknown]] as const) assert.deepEqual(by(items, key), { id: p.id, name: p.name, username: p.username, avatarUrl: p.avatar }, viewer.username);
+      assert.doesNotMatch(JSON.stringify(items), /dateOfBirth|ageGroup|ageCategory|isMinor/i, 'no age');
+    }
   });
 
   test('everyone sees their own posts as theirs', async () => {
@@ -404,13 +389,13 @@ describe('community media authors and age groups', () => {
     }
   });
 
-  test('in a member-made community the person who runs it sees only their own age group', async () => {
+  test('in a member-made community the person who runs it sees everyone too', async () => {
     const c = await prisma.community.create({ data: { slug: `p3-own-${stamp}`, name: `P3 own ${stamp}`, summary: 'Walks.', description: 'Walks.', status: 'PUBLISHED', official: false, createdById: grown.id, chatEnabled: true } });
     for (const p of [grown, kid]) await prisma.communityMember.create({ data: { communityId: c.id, userId: p.id, role: p === grown ? 'OWNER' : 'MEMBER', status: 'ACTIVE' } });
     const opened = await post('/experience-chats/open', grown.token, { subjectType: 'COMMUNITY', subjectId: c.id });
     await prisma.message.create({ data: { conversationId: opened.body.id, userId: kid.id, kind: 'IMAGE', body: 'Photo', attachments: JSON.stringify(['https://img.test/photo-a.jpg']) } });
     const r = await get(`/community/xp/communities/${c.slug}/media`, grown.token);
-    assert.deepEqual(r.body.items[0].author, nobody);
+    assert.equal(r.body.items[0].author.id, kid.id);
   });
 
   test('signed-out visitors and people outside the community still get nothing', async () => {

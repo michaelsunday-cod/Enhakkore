@@ -82,8 +82,8 @@ describe('the account id in an uploaded photo’s address', () => {
     ['POST', '/community/blocks', { userId: id }], ['GET', '/community/blocks'],
   ];
 
-  test('does not lead to the name of someone of the other age category, or of the invisible owner', async () => {
-    for (const hidden of [teen, owner]) {
+  test('does not lead to the name of the invisible owner, nor to more than the card of someone under 18', async () => {
+    for (const hidden of [owner]) {
       const id = idInPhoto(hidden);
       assert.equal(id, hidden.id, 'the address holds the account id');
       for (const [method, path, body] of lookups(id)) {
@@ -91,6 +91,13 @@ describe('the account id in an uploaded photo’s address', () => {
         absent(r.body, namesOf(hidden), `${method} ${path.replace(id, '<id>')}`);
       }
       await api.request('DELETE', `/community/blocks/${id}`, { token: viewer.token });
+    }
+    // Someone under 18 can be found like anyone; their profile is private: name, username and photo only.
+    await prisma.user.update({ where: { id: teen.id }, data: { headline: `Teenwords${stamp}`, city: `Teencity${stamp}` } });
+    for (const path of [`/community/members/${idInPhoto(teen)}`, `/public/u/${teen.username}`]) {
+      const r = await get(path, viewer.token);
+      assert.equal(r.status, 200, path); assert.equal(r.body.private, true, path); assert.ok([teen.name, `@${teen.username}`].includes(r.body.name), path);
+      absent(r.body, [`Teenwords${stamp}`, `Teencity${stamp}`], path);
     }
   });
 
@@ -103,11 +110,11 @@ describe('the account id in an uploaded photo’s address', () => {
     }
   });
 
-  test('the blocked list names people the viewer may see, and everyone to the team; unblocking works for all', async () => {
+  test('the blocked list names everyone in it; unblocking works for all', async () => {
     for (const p of [teen, plain]) assert.equal((await post('/community/blocks', viewer.token, { userId: p.id })).status, 201);
     const list = (await get('/community/blocks', viewer.token)).body as { userId: string; name: string }[];
     assert.equal(list.find((r) => r.userId === plain.id)?.name, plain.name);
-    assert.equal(list.find((r) => r.userId === teen.id)?.name, 'Member');
+    assert.equal(list.find((r) => r.userId === teen.id)?.name, teen.name);
     await post('/community/blocks', helper.token, { userId: teen.id });
     assert.equal((await get('/community/blocks', helper.token)).body[0].name, teen.name);
     await api.request('DELETE', `/community/blocks/${teen.id}`, { token: viewer.token });
@@ -212,7 +219,7 @@ describe('a recap of a private activity', () => {
     for (const path of lists()) absent((await get(path, outsider.token)).body, [secret, priv.slug, hiddenRecap], path);
   });
 
-  test('the link does not get round the author’s own privacy or age rules', async () => {
+  test('the link does not get round the author’s own privacy or a private profile', async () => {
     const teen = await member('younger', yearsAgo(14));
     const theirs = await prisma.activityRecap.create({ data: { activityId: priv.id, userId: teen.id, caption: 'x', media: '[]', status: 'PUBLISHED', shareToCommunity: true } });
     for (const token of [null, outsider.token]) {
