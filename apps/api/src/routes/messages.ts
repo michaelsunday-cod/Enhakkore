@@ -416,10 +416,11 @@ messagesRouter.post(
         userId: other.userId,
         type: pending ? 'MESSAGE_REQUEST' : 'DIRECT_MESSAGE',
         title: pending ? 'New message request' : `Message from ${req.auth!.name}`,
-        body: pending ? `${req.auth!.name} would like to message you.` : input.kind === 'TEXT' ? shortenText(input.body, 120) : `Sent ${input.kind.toLowerCase()}`,
+        // Private messages are encrypted at rest, so their words are never saved here: only the phone alert shows them.
+        body: pending ? `${req.auth!.name} would like to message you.` : input.kind === 'TEXT' ? 'Sent a message' : `Sent ${input.kind.toLowerCase()}`,
         link: pending ? '/account/messages?box=requests' : `/account/messages/${conversation.id}`,
         dedupeKey: `dm:${conversation.id}:${other.lastReadAt?.getTime() ?? 0}`,
-        push: { title: sender?.username ? `${req.auth!.name} (@${sender.username})` : req.auth!.name, icon: sender?.avatarUrl ?? null },
+        push: { title: sender?.username ? `${req.auth!.name} (@${sender.username})` : req.auth!.name, body: !pending && input.kind === 'TEXT' ? shortenText(input.body, 120) : undefined, icon: sender?.avatarUrl ?? null },
       });
     })().catch((error) => console.error('[messages] notify failed', error));
   }),

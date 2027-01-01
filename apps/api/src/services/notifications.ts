@@ -12,8 +12,11 @@ interface NotifyInput {
   link?: string | null;
   /** The same key for the same person never creates a second notification. */
   dedupeKey?: string | null;
-  /** How the phone shows it, like a messaging app: the sender's name and profile picture. */
-  push?: { title?: string; icon?: string | null };
+  /**
+   * How the phone shows it, like a messaging app: the sender's name and profile picture. `body` is for words
+   * that may appear on the alert but must never be saved (a private message): only `body` above is stored.
+   */
+  push?: { title?: string; body?: string; icon?: string | null };
   /** The thing this is about (chat, activity, request…), sent to the phone app for routing (A4). */
   entityId?: string | null;
   /** Told how many devices accepted the push (0 when none, or when push is off or held back). */
@@ -73,7 +76,7 @@ async function fanOut(recipient: { id: string; prefs: Prefs }, input: Omit<Notif
   if (pushOn && (essential || !inQuietHours(recipient.prefs))) {
     const sent = await sendPush(recipient.id, {
       title: input.push?.title ?? input.title,
-      body: input.body,
+      body: wellFormedText(input.push?.body ?? input.body),
       link: input.link,
       tag: notificationId,
       icon: input.push?.icon ?? null,
