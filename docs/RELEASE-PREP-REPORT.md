@@ -1,5 +1,14 @@
 # Enhakkore: remaining work and final release preparation (report)
 
+> **Historical report, 25 December 2026. Do not release from it.** It describes an older version, and its results and test counts do not apply to the version now under review. Changed since then:
+>
+> - **Encryption keys:** the key ring is built. The API will not start in production without `MESSAGE_KEYS`, and the legacy keys when old values exist.
+> - **Database:** four migrations are waiting, not one.
+> - **Email:** paying, hosting and voting need a confirmed email address, so email must work before a release.
+> - **Website:** it has light and dark themes.
+>
+> Follow [Releasing a new version](DEPLOYMENT.md#releasing-a-new-version) and [the encryption key plan](MESSAGE-ENCRYPTION-KEY-PLAN.md). A new report is needed for the final version.
+
 Branch `ccr-3ff5dbe8-0r4381`. Everything below is on the development branch only. Nothing was merged into `main`, deployed or run against production. No production data, settings, secrets, DNS or migrations were touched. The word filter stays OFF. The starter word list is not loaded, and automatic moderation is not on.
 
 **Verdict: not ready to launch yet.** The development work is finished and the automated tests pass. Launch still needs the owner decisions, production steps and real-device checks listed below. Passing automated tests alone does not make the platform ready to launch.
@@ -105,6 +114,8 @@ From `f85207e` (app):
 `e1c98b6` adds no new wording.
 
 ## 6. Production steps (each one needs the owner's approval first)
+
+**Replaced.** These were the steps on 25 December. They are incomplete for the current version: use [Releasing a new version](DEPLOYMENT.md#releasing-a-new-version).
 
 1. Back up the production database.
 2. Apply migration `20261225205018_email_verification`. It adds one column, one table, one index and one foreign key; it is additive only.

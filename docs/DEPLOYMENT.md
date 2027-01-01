@@ -11,11 +11,18 @@ apps/web    (Next.js)           → Vercel   free
 The web app cannot work on its own. Every trip, project and number it shows
 comes from the API, and the API gets them from the database.
 
-You never run a database command. The Render build creates every table itself
-and, on a brand-new empty database only, loads the demonstration content.
+The Render build creates and updates every table itself. With
+`SEED_DEMO_DATA=false`, as in `render.yaml`, it never loads demonstration content.
+
+**Parts A to H are for setting the services up the first time.** The site is
+already live. To release a new version, go to
+[Releasing a new version](#releasing-a-new-version): it has steps that must be
+done **before** merging.
 
 Work through the parts **in order**. Each one gives you something the next one
-needs. Checked against each site's documentation in September 2026.
+needs. The click-by-click steps were checked against each site's documentation
+in September 2026. The settings and release steps were checked against the code
+on 1 January 2027.
 
 ---
 
@@ -80,7 +87,8 @@ no trips on it yet. That is expected: the API does not exist yet.
       click **Install** (or **Save**).
    4. You are sent back to Render, and the repository now appears.
 4. Click **Enhakkore**, then **Connect**.
-5. Fill in the form exactly:
+5. Fill in the form with these values. The live service may already differ (its
+   plan, for example): do not change a live service to match this table.
 
    | Field | Value |
    |---|---|
@@ -95,19 +103,36 @@ no trips on it yet. That is expected: the API does not exist yet.
    | Instance Type | **Free** |
 
 6. Under **Environment Variables**, click **Add from .env**. Paste the **entire**
-   contents of `.env.render` (Notepad: Ctrl+A, then Ctrl+C) and confirm. You
-   should see 7 variables. If there is no **Add from .env** button, click
-   **+ Add Environment Variable** once per line: the part before `=` is the
-   **Key**, the part after is the **Value**.
+   contents of `.env.render` (Notepad: Ctrl+A, then Ctrl+C) and confirm. If
+   there is no **Add from .env** button, click **+ Add Environment Variable**
+   once per line: the part before `=` is the **Key**, the part after is the
+   **Value**. Then check that every name below is there:
+
+   | Setting | Needed |
+   |---|---|
+   | `NODE_ENV` | Always: `production` |
+   | `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` | Always |
+   | `SEED_DEMO_DATA` | Always: `false` |
+   | `PAYMENT_PROVIDER` | `mock`. No real payments are connected |
+   | `MESSAGE_KEYS` | **Always. Without it the API refuses to start** |
+   | `MESSAGE_KEY_LEGACY_V1` | When the database holds private messages or message-report evidence saved before the key ring |
+   | `TOTP_KEY_LEGACY` | When the database holds two-step sign-in secrets saved before the key ring |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | Before real members use the site (Part F) |
+
+   A brand-new, empty database needs no legacy key. How to make and keep these
+   keys: [the encryption key plan](MESSAGE-ENCRYPTION-KEY-PLAN.md). Never paste a
+   key into a chat, an email or this repository. `render.yaml` does not list
+   `MESSAGE_KEYS` or the two legacy keys yet, so they must be added by hand.
 7. Open **Advanced**. Set **Health Check Path** to `/api/health`.
 8. Click the button at the bottom (**Deploy Web Service**).
 9. Watch the log. The first build takes 5–8 minutes. You want to see:
 
    ```
-   › empty database — loading demonstration content
+   [migrate] Empty database — every migration will be applied from the start.
    ```
 
-   and then **Your service is live**.
+   and then **Your service is live**. If you see `[api] Refusing to start`, the
+   rest of that line names the setting that is missing or wrong.
 
 10. Copy the address at the top of the page, e.g.
     `https://enhakkore-api.onrender.com`.
@@ -156,16 +181,21 @@ something beginning `{"status":"ok"`.
 1. Open your Vercel address. Trips, impact projects and numbers should appear.
    If the page is slow the first time, wait a minute: Render's free tier sleeps
    after 15 minutes without visitors and takes about a minute to wake up.
-2. Click **Sign in**. Use `michael@traveller.demo` and `Enhakkore2026!`.
-3. Open **My trips**. If bookings show, the database, API, website and sign-in
-   are all connected. You are deployed.
+2. Click **Sign in** and use your own account. Demonstration accounts are
+   refused on the live site.
+3. Open **My trips**. If it opens without an error, the database, API, website
+   and sign-in are all connected. You are deployed.
 
 ---
 
 ## Part F · Email (password reset and notices)
 
-The platform sends two emails today: the **reset link** when someone clicks
-"Forgot password?", and a **"your password was changed"** notice afterwards.
+The platform sends the **reset link** when someone clicks "Forgot password?",
+a **"your password was changed"** notice afterwards, the **6-digit code** that
+confirms an email address, and the **invitation and password links** for staff.
+
+**Email must work before a release.** Without it, members cannot confirm their
+address, and staff cannot receive invitations or password links.
 
 **Until you do anything, no email is sent.** Password reset still works end to
 end in development, where the link is printed to the API log. On Render the log
@@ -199,10 +229,12 @@ flow on your own account.
 Every new account is emailed a 6-digit code (subject "123456 is your Enhakkore
 email code"). The member types it on My Account (website) or the Me screen (app).
 Codes last 30 minutes; one email a minute and five an hour per account; five wrong
-codes retire a code and the member asks for a new one. Nothing is restricted for
-an unverified account yet, so sign-up keeps working while email is off, and the
-card simply waits. Accounts made before this change start unverified and see the
-same card.
+codes retire a code and the member asks for a new one.
+
+**Paying, hosting and voting need a confirmed email address.** Sign-up, browsing
+and ordinary chat do not. While email is off, no code is delivered, so an
+unconfirmed member cannot do those three things. Accounts made before this change
+start unconfirmed and are asked the first time they try one of them.
 
 Before release, check in Resend that the domain used in `EMAIL_FROM` shows as
 **Verified** (its DKIM, SPF and return-path records all green), then sign up a
@@ -222,10 +254,10 @@ Operators upload cover photos and gallery photos for their trips, travellers
 upload a profile photo, and operators attach their business documents when they
 apply for verification.
 
-**Until you do anything, uploaded files are written to the API's own disk.**
-That works while developing on your computer. On Render it does **not**: the
-disk is replaced on every deploy, so anything uploaded disappears with the next
-release. The API log says so plainly at startup when no image service is set.
+**Until you do anything, uploaded files are written to the API's own disk, with
+a copy in the database.** Render replaces the disk on every deploy; the database
+copy keeps those files available. Connecting Cloudinary keeps new files out of
+the database, which has limited space.
 
 ### Creating the account (5 minutes)
 
@@ -276,30 +308,115 @@ the line — it contacts you about upgrading.
 
 ---
 
-## Part H · The question box (optional)
+## Part H · AI features (optional)
 
-Every public page has an **Ask Enhakkore** button, bottom right. It answers from
-what is published on this site — prices, dates, what a package covers, how
-booking and payment work, the outreach — and when it does not know something it
-says so and gives your phone numbers.
+The old "Ask Enhakkore" question box is no longer on the site. An Anthropic key
+is now used by the **API** for Nia's conversation features, the staff writing
+assistant and automatic photo checking. Without it, Nia only searches and lists
+results, and photos rely on member reports.
 
-**It already works, with nothing to set up.** The answers are read from the
-content files, so they can never drift from the pages or invent a price.
+To connect it: Render → your API service → **Environment** → add
+`ANTHROPIC_API_KEY` → **Save and deploy**. Do not add it to Vercel. Use is charged
+by Anthropic. The privacy policy should describe what is sent before this is
+switched on for members.
 
-To let it handle questions phrased in ways a keyword list cannot:
+---
 
-1. Create an API key at <https://console.anthropic.com> → **API keys**.
-2. Vercel → your project → **Settings → Environment Variables**.
-3. Add `ANTHROPIC_API_KEY` with the key. Leave it as a normal variable — **not**
-   a public one, so it never reaches the browser.
-4. **Redeploy.**
+## Releasing a new version
 
-The same facts are then handed to Claude as the only source it may use. If the
-key is wrong, the account runs out, or the service is down, the box quietly goes
-back to answering from the facts — visitors never see a broken assistant.
+**Merging into `main` is the release.** It starts the API deploy, the database
+changes and the website publication. It needs the owner's explicit approval for
+that exact version.
 
-Costs are per question and small, but they are real: remove the variable and
-redeploy to switch back off.
+### Settle these first
+
+The answers are not in the repository. **Do not release while one is open.**
+
+| Blocker | Who |
+|---|---|
+| Is an old `MESSAGE_ENCRYPTION_KEY` set on the live API, and in what format? If not, which `JWT_SECRET` were the old values saved with? | Owner |
+| **Partly settled:** the owner alone holds both offline backup copies. Still open: who creates the keys, how and where the copies are kept (not to be written here), when this is done, and who can see the live setting | Owner |
+| Does live data include private messages, report evidence or two-step secrets in the old format? Until known, treat both legacy keys as needed | Owner, with technical help |
+| How long are database backups kept, and has a restore been tested? | Owner, with technical help |
+| Does Render wait for the GitHub tests before deploying? `render.yaml` sets `autoDeploy: true` and no wait; the live setting may differ | Technical |
+| Does email reach ordinary addresses from the live API? | Owner, with technical help |
+| Can the previous API run safely on the changed database? Not tested | Technical |
+| Who decides whether to restore a backup, and how much lost data is acceptable? | Owner |
+| Where will the re-encryption job run? | Technical, then owner |
+
+### Before merging
+
+1. Confirm that every test has passed on the exact commit to be released.
+2. List the migrations that are waiting, and read each one.
+3. Prepare the encryption keys. The owner makes sure both offline copies are safe
+   **before** the keys go live ([plan](MESSAGE-ENCRYPTION-KEY-PLAN.md), sections 3
+   and 4). If both copies and the live setting are lost, encrypted messages and
+   two-step sign-in secrets cannot be read again by anyone.
+4. Back up the live database. Write down the time, and which keys the backup needs.
+5. Restore that backup to a **separate** database, never over the live one.
+6. On that copy, run the migrations, then the key check (plan, section 4, step 5).
+   **Stop if any value cannot be read.**
+7. Set the new keys on the live API. Keep the old `JWT_SECRET` and, if it is set,
+   `MESSAGE_ENCRYPTION_KEY` unchanged: the version still running needs them.
+   Saving settings in Render can restart or redeploy the service, so this step
+   needs the owner's approval too.
+8. Ask the owner for the final approval.
+
+### What happens after the merge
+
+Two things start separately, and neither waits for the other in the repository's
+own settings:
+
+- **API (Render).** Builds the code → applies migrations → loads missing starting
+  content → starts the new API.
+- **Website (GitHub, then Vercel).** Runs the tests → publishes the website if
+  they pass. It does **not** check that the new API started.
+
+So the database and API can change before the tests finish, or even if they fail.
+For a while the old website may use the new API, or the new website the old API.
+
+### Check straight away
+
+1. `GET /api/health` shows the new commit as `version`, and keeps answering for a
+   few minutes. The check for missing legacy keys runs just after start-up, so the
+   API can answer briefly and then stop.
+2. The Render log has no line starting `[api] Refusing to start` and no
+   `Could not check for values that need a legacy encryption key`.
+3. An old private message can be read, and a new one can be sent and read.
+4. Someone with two-step sign-in can sign in with a code.
+5. A confirmation email arrives at an ordinary address.
+
+### If a step fails
+
+| What failed | What has already changed | What to do |
+|---|---|---|
+| Code build | Nothing in the database | Fix it and release again |
+| A migration | Earlier migrations stay. The failed one is recorded, and later deploys can stop at it. Automatic recovery covers only the first migration, `0_init` | Stop. Have the failed migration examined before any new deploy. Never mark it as applied by guessing |
+| Starting content (seed or bootstrap) | All migrations stay, and so do the content steps that finished | Fix it and release again |
+| API start | All database changes stay | Read the log. A missing key is corrected in the settings |
+| Tests | The website is not published. The API and database may already have changed | Decide at once whether to correct the code or the API |
+| Website publication | The API and database have changed | Publish again from GitHub Actions |
+
+When a build or start fails, Render should keep the previous API running. Check
+`/api/health` rather than assuming it. Running the previous API on the changed
+database has **not been tested**.
+
+### Going back, and its limits
+
+- **Website.** Vercel's **Instant Rollback** puts the previous website back. It
+  changes neither the API nor the database, so check that the two still match.
+- **API, if the new version never accepted visitors.** The previous version can
+  stay, within the untested limit above.
+- **API, once the new version has been used: do not go back to a version without
+  the key ring.** The old version shows stored code in place of new messages, and
+  cannot check the authenticator codes of anyone whose secret was saved by the new
+  version. Keep the key-ring version and release a correction.
+- **Database.** There are no undo migrations. The only full way back is a backup,
+  and restoring one **loses everything saved after it was made**: accounts,
+  messages, bookings and payment records. Only the owner can decide that.
+
+There is no rollback that safely undoes everything. The backup and the rehearsal
+on a copy are the real protection.
 
 ---
 
@@ -313,6 +430,9 @@ redeploy to switch back off.
 | Render log: `P1001 Can't reach database server` | Wrong or placeholder connection string | Part A again, then Render → **Environment** → edit `DATABASE_URL` → **Save, rebuild, and deploy** |
 | Render log mentions `channel_binding` | Connection option not supported | Delete `&channel_binding=require` from `DATABASE_URL` and save |
 | Render: `JWT_SECRET is still the development placeholder` | Variables not added | Part C step 6 |
+| Render: `[api] Refusing to start. Encryption keys are not set up correctly` | `MESSAGE_KEYS` is missing or badly formed, or a legacy key is not a 32-byte key in standard base64 | Correct the named setting: [encryption key plan](MESSAGE-ENCRYPTION-KEY-PLAN.md) |
+| Render: `[api] Refusing to start: … but MESSAGE_KEY_LEGACY_V1 is not set` (or `TOTP_KEY_LEGACY`) | The database holds values saved with the old key | Set that legacy key. Never make up a new one for it |
+| Old messages show `[This message could not be decrypted]` | The key they were saved with is missing or wrong | Put the right key back. Do not run the re-encryption job |
 | Website loads but shows no trips, or sign-in says "We could not reach Enhakkore" | `API_URL` missing, misspelled, pointing at the wrong address, or not redeployed | Part D, including the redeploy. Check the address matches your Render page exactly |
 | Vercel refuses a `NEXT_PUBLIC_…` name | That name cannot be a **Secret**, or a variable with that name already exists | Name it `API_URL` instead (Part D) |
 | `API_URL` is set correctly but the site still calls a wrong address | An older build is still live | `API_URL` takes priority over any leftover `NEXT_PUBLIC_API_URL`, but only in builds made after it was added: redeploy. Delete leftover `NEXT_PUBLIC_…` variables so they cannot confuse anyone later |
@@ -343,11 +463,14 @@ When you change `apps/api/prisma/schema.prisma`:
      would lose that column's data. Edit the SQL to `ALTER TABLE ... RENAME
      COLUMN ... TO ...` instead.
    - **Made a column required?** Existing rows need a value first.
-3. Commit the schema change and the migration together, then push. Render
-   applies it during the next deploy.
+3. Commit the schema change and the migration together, on a working branch.
+   Render applies it when that branch is merged into `main`, so the merge needs
+   the owner's approval.
 
-If a migration fails on the live site, the deploy stops, and Render keeps the
-previous version running. Nothing half-applies silently.
+If a migration fails on the live site, the build stops, and Render should keep
+the previous version running. **Migrations that finished before the failure stay
+in the database.** There are no undo migrations. See
+[If a step fails](#if-a-step-fails).
 
 `GET /api/health` reports `version`, the commit actually serving. After a
 push, if it still shows the old commit, the deploy failed: open Render's
@@ -368,14 +491,20 @@ push, if it still shows the old commit, the deploy failed: open Render's
 4. Runs the seed with `--if-empty`. It loads demonstration content only when
    the database has no users, so a redeploy never wipes data. With
    `SEED_DEMO_DATA=false` it never seeds.
+5. Runs the bootstrap (`apps/api/prisma/bootstrap.ts`), which adds the real
+   starting content that is missing and makes one-time corrections. **It writes
+   to the database on every deploy.** If it fails, the deploy stops, and what it
+   finished stays.
+
+Only then does Render start the new API.
 
 ### Before taking real bookings
 
 - Set `SEED_DEMO_DATA=false` on Render and start from an empty database.
 - Connect a real payment provider: implement `PaymentGateway` in
   `apps/api/src/services/payments`. `PAYMENT_PROVIDER=mock` moves no money.
-- Publish reviewed terms and a privacy policy. `/legal/*` currently says they
-  are outstanding.
+- Publish reviewed terms and a privacy policy. `/legal/*` shows plain-language
+  drafts marked as awaiting legal review.
 - Replace the placeholder photography listed in `apps/api/prisma/images.ts`.
 - Keep every pre-launch disclosure in the interface until these are done.
 
@@ -384,7 +513,11 @@ push, if it still shows the old commit, the deploy failed: open Render's
 `npm run remote:push`, `remote:seed` and `remote:studio` run database commands
 from your own machine against the connection string in
 `apps/api/.env.production`. The deployment above does not need them.
-`remote:studio` is useful for looking at the live data in a browser table.
+
+> **Never use `remote:push`, `remote:seed` or the script's `reset` command on the
+> live database.** `push` changes tables without recording a migration, `seed`
+> loads demonstration content, and `reset` wipes everything. `remote:studio` can
+> also change live data, so open it only with the owner's approval.
 
 ### Costs
 
