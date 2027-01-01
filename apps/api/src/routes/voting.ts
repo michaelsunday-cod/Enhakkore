@@ -92,8 +92,8 @@ async function latest(campaignId: string, action: string) {
   const row = await prisma.votingAudit.findFirst({ where: { campaignId, action }, orderBy: { createdAt: 'desc' } });
   return row ? (JSON.parse(row.detail) as Snapshot & { by?: string }) : null;
 }
-export async function logVoting(campaignId: string, actorId: string | null, action: string, detail: unknown = {}) {
-  await prisma.votingAudit.create({ data: { campaignId, actorId, action, detail: JSON.stringify(detail) } });
+export async function logVoting(campaignId: string, actorId: string | null, action: string, detail: unknown = {}, db: Pick<typeof prisma, 'votingAudit'> = prisma) {
+  await db.votingAudit.create({ data: { campaignId, actorId, action, detail: JSON.stringify(detail) } });
 }
 
 const log = logVoting;

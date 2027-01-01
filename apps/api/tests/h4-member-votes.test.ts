@@ -119,6 +119,26 @@ describe('H4 votes made by members', () => {
     assert.equal((await call(late, 'PUT', `/voting/${w.slug}/ballot`, { choices: [w.of('Asha')] })).body.error.code, 'closed');
   });
 
+  test('closing and cancelling are saved with their history entry, so a busy moment afterwards never reports them as failed', async () => {
+    const maker = await member(); const voter = await member();
+    const busy = () => Promise.reject(Object.assign(new Error('Socket timeout (simulated)'), { code: 'P1008' }));
+    for (const [step, action, status] of [['close', 'STATUS_CLOSED', 'CLOSED'], ['cancel', 'STATUS_CANCELLED', 'CANCELLED']] as const) {
+      const v = await vote(maker);
+      await call(voter, 'PUT', `/voting/${v.slug}/ballot`, { choices: [v.of('Asha')] });
+      const audit = prisma.votingAudit.create; const note = prisma.notification.create; const many = prisma.notification.createMany;
+      (prisma.votingAudit as any).create = busy; (prisma.notification as any).create = busy; (prisma.notification as any).createMany = busy;
+      let r;
+      try { r = await call(maker, 'POST', `/voting/mine/${v.id}/${step}`); } finally {
+        (prisma.votingAudit as any).create = audit; (prisma.notification as any).create = note; (prisma.notification as any).createMany = many;
+      }
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.equal((await prisma.votingCampaign.findUniqueOrThrow({ where: { id: v.id } })).status, status);
+      assert.equal(await prisma.votingAudit.count({ where: { campaignId: v.id, action } }), 1, 'one history entry');
+      assert.equal((await call(maker, 'POST', `/voting/mine/${v.id}/${step}`)).status, 200, 'asking again changes nothing');
+      assert.equal(await prisma.votingAudit.count({ where: { campaignId: v.id, action } }), 1, 'still one');
+    }
+  });
+
   test('hidden totals: only the creator sees a number before closing, and only at their private address', async () => {
     const maker = await member(); const named = await member(); const voter = await member(); const otherMaker = await member();
     await vote(otherMaker);
@@ -141,6 +161,28 @@ describe('H4 votes made by members', () => {
     const live = await vote(maker, { results: 'LIVE' });
     await call(voter, 'PUT', `/voting/${live.slug}/ballot`, { choices: [live.of('Asha')] });
     assert.equal((await call(null, 'GET', `/voting/${live.slug}`)).body.results.total, 1, 'a creator can choose live results');
+  });
+
+  test('hidden totals: staff who may see voting read them in the control centre only; other staff and partners cannot', async () => {
+    const maker = await member(); const voter = await member(); const v = await vote(maker);
+    await call(voter, 'PUT', `/voting/${v.slug}/ballot`, { choices: [v.of('Asha')] });
+    const staff = async (permissions: string[]) => {
+      const m = await member();
+      const role = await prisma.adminRole.create({ data: { name: `mv-${stamp}-${++n}`, permissions: JSON.stringify(permissions) } });
+      await prisma.user.update({ where: { id: m.id }, data: { role: 'STAFF', adminRoleId: role.id } });
+      return m;
+    };
+    const viewer = await staff(['voting.view']); const other = await staff(['events.view']);
+    const seen = await call(viewer, 'GET', `/cc/voting/${v.id}`);
+    assert.equal(seen.status, 200, JSON.stringify(seen.body));
+    assert.equal(seen.body.totals.counted, 1, 'permitted staff see the hidden total');
+    for (const m of [other, voter, maker, null]) {
+      for (const path of ['/cc/voting', `/cc/voting/${v.id}`, `/cc/voting/${v.id}/suspicious`]) assert.ok([401, 403, 404].includes((await call(m, 'GET', path)).status), path);
+    }
+    for (const m of [viewer, other]) {
+      assert.equal((await call(m, 'GET', `/voting/${v.slug}`)).body.results.counts, undefined, 'the public page hides them from staff too');
+      assert.ok([403, 404].includes((await call(m, 'GET', `/voting/mine/${v.id}/results`)).status), 'the private address is the creator\'s');
+    }
   });
 
   test('after the first vote only the picture and the description change', async () => {

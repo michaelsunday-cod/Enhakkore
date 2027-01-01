@@ -181,16 +181,20 @@ memberVoting.post('/mine/:id/publish', requireAuth, requireConfirmedEmail, write
   res.json(summary(c ?? (await mineOr404(req))));
 }));
 
+/** Notices follow a change that is already saved, so a failed notice never reports the change itself as failed. */
+const afterSaved = (notices: Promise<unknown>) => notices.catch((error) => console.error('[voting] notices:', error instanceof Error ? error.message : error));
+
 memberVoting.post('/mine/:id/close', requireAuth, writeLimiter, route(async (req, res) => {
   const mine = await mineOr404(req);
   const c = await withCampaign(mine.id, async (tx, now) => {
     if (phaseOf(now) === 'CLOSED' && ['PUBLISHED', 'PAUSED', 'CLOSED'].includes(now.status)) return now;
     if (!isLive(now)) throw ended();
     if (phaseOf(now) === 'UPCOMING') throw ApiError.conflict('Voting has not opened yet. Cancel the vote instead.', 'not_open');
+    // Saved together with its history entry: once closed, a busy database must not answer "try again".
+    await logVoting(now.id, req.auth!.id, 'STATUS_CLOSED', { by: 'member', originalClosesAt: now.closesAt.toISOString() }, tx);
     return tx.votingCampaign.update({ where: { id: now.id }, data: { status: 'CLOSED', closesAt: new Date() } });
   });
-  if (c.status === 'CLOSED' && mine.status !== 'CLOSED') await logVoting(c.id, req.auth!.id, 'STATUS_CLOSED', { by: 'member', originalClosesAt: mine.closesAt.toISOString() });
-  await sendVoteClosedNotices();
+  await afterSaved(sendVoteClosedNotices());
   res.json(summary(c));
 }));
 
@@ -199,11 +203,11 @@ memberVoting.post('/mine/:id/cancel', requireAuth, writeLimiter, route(async (re
   const c = await withCampaign(mine.id, async (tx, now) => {
     if (now.status === 'CANCELLED') return now;
     if (!isLive(now)) throw ended();
+    await logVoting(now.id, req.auth!.id, 'STATUS_CANCELLED', { by: 'member' }, tx);
     return tx.votingCampaign.update({ where: { id: now.id }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
   });
   if (mine.status !== 'CANCELLED') {
-    await logVoting(c.id, req.auth!.id, 'STATUS_CANCELLED', { by: 'member' });
-    await tellCancelled(c);
+    await afterSaved(tellCancelled(c));
   }
   res.json(summary(c));
 }));
