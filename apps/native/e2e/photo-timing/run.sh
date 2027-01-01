@@ -13,7 +13,15 @@ xcrun simctl spawn "$PHONE" defaults write com.apple.launchservices.schemeapprov
 xcrun simctl install "$PHONE" "$APP"
 xcrun simctl spawn "$PHONE" log stream --level default --style compact --predicate 'process == "Enhakkore"' > "$OUT/phone.log" 2>&1 &
 LOG=$!
-flow "$HERE/ios/sign-in.yaml" || { kill "$LOG"; exit 1; }
+if ! flow "$HERE/ios/sign-in.yaml"; then
+  # Say why: what the server answered (no addresses or passwords are in these lines), and what the phone shows.
+  echo "===== sign-in failed ====="
+  grep -aoE "(GET|POST|PATCH) /[^ ?\"]*[^a-z]+[0-9]{3}" "${API_LOG:-/tmp/android-check-api.log}" | tail -15
+  tail -8 "${API_LOG:-/tmp/android-check-api.log}" | cut -c1-200
+  perl -e 'alarm shift; exec @ARGV' 120 maestro --device "$PHONE" hierarchy 2> /dev/null | grep -oE '"(text|accessibilityText|resource-id)" : "[^"]+"' | sort -u | head -40
+  echo "===== end sign-in failed ====="
+  kill "$LOG"; exit 1
+fi
 sed -n '1,/takeScreenshot: 35-photo-sent/p' "$HERE/ios/journey.yaml" | sed 's/timeout: 180000/timeout: 900000/' > "$OUT/send-photo.yaml"
 grep -q "timeout: 900000" "$OUT/send-photo.yaml" && grep -q "35-photo-sent" "$OUT/send-photo.yaml" || { echo "journey.yaml has changed"; exit 1; }
 (while sleep 10; do echo "$(date '+%T') $(uptime | sed 's/.*load/load/')"; done) > "$OUT/load.txt" & LOAD=$!

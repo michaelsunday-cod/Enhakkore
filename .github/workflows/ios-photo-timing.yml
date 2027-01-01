@@ -29,11 +29,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, alone: 'yes', try: 1 }
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, alone: 'yes', try: 2 }
-          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, alone: 'yes', try: 3 }
-          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: original, alone: '', try: 1 }
-          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: original, alone: '', try: 2 }
+          # Both builds in one run, mixed, so neither gets quieter machines than the other.
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, alone: 'yes', try: 1 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, alone: 'yes', try: 4 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, alone: 'yes', try: 2 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: original, alone: 'yes', try: 5 }
+          - { mac: macos-15, phone: iPhone SE (3rd generation), ios: '18.6', priority: prompt, alone: 'yes', try: 3 }
+          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: original, alone: '', try: 3 }
+          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: prompt, alone: '', try: 1 }
+          - { mac: macos-26, phone: iPhone 17, ios: '26.5', priority: prompt, alone: '', try: 2 }
     env:
       LEAVE_ALONE: ${{ matrix.alone }}
       # The administrator of the throwaway API. It exists only inside this job.
@@ -66,7 +70,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          # The same app as the first measurement: built from 4f4f6ce in this run.
+          # The same two apps as the first measurement: built from 4f4f6ce in this run.
           name: ios-app-${{ matrix.priority }}
           run-id: 53103967456
           github-token: ${{ github.token }}
