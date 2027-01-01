@@ -1,3 +1,4 @@
+# Run again on 7159505 (old tab, activity times and private message fixes).
 # Opens the website in Safari on iPhone simulators: public pages, signing in, a chat with the
 # keyboard open, and the phone turned sideways. Measures zoom, sideways scrolling, boxes hidden
 # by the keyboard and page errors, and takes pictures. A simulator is not a real iPhone.
