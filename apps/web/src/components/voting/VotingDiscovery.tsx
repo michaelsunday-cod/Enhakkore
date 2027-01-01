@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, getToken } from '@/lib/api';
 import type { VoteKind } from '@enhakkore/shared';
 import { readCache, writeCache } from '@/lib/cache';
+import { voteShort } from '@/lib/placeTime';
 import { useSession } from '@/lib/session';
 import { VoteArt, type MyVote } from './parts';
 
@@ -45,7 +46,7 @@ export const PHASE_STYLE: Record<CampaignCard['phase'], string> = {
   UPCOMING: 'bg-[#fbf6ec] text-[#8a6630]',
   CLOSED: 'bg-[#f7f4ee] text-[#5d6474]',
 };
-export const shortDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const shortDate = voteShort;
 
 /**
  * Explore → Events → Voting. Shows the saved copy at once and refreshes in the

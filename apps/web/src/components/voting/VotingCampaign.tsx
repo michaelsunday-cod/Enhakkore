@@ -6,6 +6,7 @@ import type { VoteKind } from '@enhakkore/shared';
 import { api, ApiError } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 import { useSession } from '@/lib/session';
+import { voteLong } from '@/lib/placeTime';
 import { PHASE_LABEL, PHASE_STYLE, shortDate } from './VotingDiscovery';
 
 interface Candidate { id: string; username?: string | null; number: string; name: string; photo: string | null; bio: string | null; category: string | null; details: Record<string, string> }
@@ -25,7 +26,7 @@ export interface CampaignData {
   viewer: Viewer | null;
 }
 
-const longDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const longDate = voteLong;
 
 /** Campaign page: rules first, fast candidate search, profile, confirm, and a vote only counts after the server says so. */
 export function VotingCampaign({ slug, initial }: { slug: string; initial: CampaignData }) {

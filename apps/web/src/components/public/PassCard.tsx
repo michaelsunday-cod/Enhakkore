@@ -1,5 +1,6 @@
 'use client';
 
+import { passTime } from '@/lib/placeTime';
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { PASS_STATUS_LABELS } from '@enhakkore/shared';
@@ -27,7 +28,7 @@ const TONE: Record<string, string> = {
 };
 
 export const passDate = (value: string | null) =>
-  value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Date to be confirmed';
+  value ? passTime(value) : 'Date to be confirmed';
 
 /**
  * An Enhakkore Pass. The QR code holds only a random token — no name, phone,

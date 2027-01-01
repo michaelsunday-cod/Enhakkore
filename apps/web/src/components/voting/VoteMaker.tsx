@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { VOTE_LIMITS, voteDatesProblem, voteGroupsProblem, type VoteKind } from '@enhakkore/shared';
 import { askConfirm, askText } from '@/components/ui/AskSheet';
-import { CoverProgress, DayStrip, Field, Sheet, input, pill, shrink, textarea, ymd, pad } from '@/components/ui/canvas';
+import { CoverProgress, DayStrip, Field, Sheet, input, pill, shrink, textarea } from '@/components/ui/canvas';
+import { placeDay, placeInstant as local, splitPlace as split, weekOn } from '@/lib/placeTime';
 import { Finish } from '@/components/ui/Finish';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -23,9 +24,6 @@ const KINDS: Record<VoteKind, { title: string; line: string; eg: string; name: s
 };
 const STEP = ['Kind', 'Name and dates', 'People', 'Rules', 'Check'];
 const TIMES = ['08:00', '12:00', '18:00', '20:00'];
-const local = (d: string, t: string) => new Date(`${d}T${t}`);
-const split = (iso: string) => { const d = new Date(iso); return { d: ymd(d), t: `${pad(d.getHours())}:${pad(d.getMinutes())}` }; };
-const weekOn = () => { const d = new Date(); d.setDate(d.getDate() + 7); return { d: ymd(d), t: '20:00' }; };
 
 /** New vote, and changing one before anybody votes. Each step is saved as a draft when it is finished, and nothing is public before Publish. */
 export function VoteMaker() {
@@ -238,7 +236,7 @@ function WhenSheet({ title, now, value, onPick, onClose }: { title: string; now:
     <Sheet title={title} onClose={onClose}>
       <div className="grid gap-5">
         {now && <button type="button" onClick={() => onPick(null)} aria-pressed={!value} className={`${pill(!value)} justify-self-start`}>Now, when I publish</button>}
-        <div className="grid gap-2"><p className="text-[0.85rem] font-semibold">Day</p><DayStrip value={v.d} label="Choose a day" onPick={(d) => onPick({ d, t: v.t })} /><label className="flex items-center gap-2 text-[0.85rem] text-[#5d6474]">Another day <input type="date" value={v.d} min={ymd(new Date())} onChange={(e) => e.target.value && onPick({ d: e.target.value, t: v.t })} className="h-11 rounded-xl border border-[#e9e4da] bg-white px-3 text-[0.95rem] text-[#0b0e16]" /></label></div>
+        <div className="grid gap-2"><p className="text-[0.85rem] font-semibold">Day</p><DayStrip value={v.d} today={placeDay(new Date())} label="Choose a day" onPick={(d) => onPick({ d, t: v.t })} /><label className="flex items-center gap-2 text-[0.85rem] text-[#5d6474]">Another day <input type="date" value={v.d} min={placeDay(new Date())} onChange={(e) => e.target.value && onPick({ d: e.target.value, t: v.t })} className="h-11 rounded-xl border border-[#e9e4da] bg-white px-3 text-[0.95rem] text-[#0b0e16]" /></label></div>
         <div className="grid gap-2"><p className="text-[0.85rem] font-semibold">Time</p><div className="flex flex-wrap gap-1.5">{TIMES.map((t) => <button key={t} type="button" disabled={!v.d} aria-pressed={v.t === t} onClick={() => onPick({ d: v.d, t })} className={pill(!!v.d && v.t === t)}>{t}</button>)}<input type="time" value={v.t} disabled={!v.d} onChange={(e) => e.target.value && onPick({ d: v.d, t: e.target.value })} aria-label="Exact time" className={`h-10 rounded-full border px-3 text-[0.9rem] ${other && v.d ? 'border-[#0b0e16]' : 'border-[#e9e4da]'} bg-white text-[#0b0e16]`} /></div></div>
       </div>
     </Sheet>

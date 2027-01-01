@@ -6,6 +6,7 @@ import { VOTE_ART, VOTE_REPORT_OTHER, VOTE_REPORT_REASONS, voteLeaders, votePerc
 import { WeaveLoader } from '@/components/brand/WeaveLoader';
 import { Sheet, input, textarea } from '@/components/ui/canvas';
 import { ApiError, api } from '@/lib/api';
+import { voteTime } from '@/lib/placeTime';
 
 /** Small shared parts of the voting pages. */
 
@@ -13,7 +14,7 @@ export type Phase = 'UPCOMING' | 'OPEN' | 'PAUSED' | 'CLOSED';
 export interface VoteOption { id: string; name: string; photo: string | null; bio: string | null; category: string | null; username?: string | null }
 export interface MyVote { id: string; slug: string; title: string; kind: VoteKind; status: string; phase: Phase | null; coverImage: string | null; opensAt: string; closesAt: string; results: 'HIDDEN_UNTIL_CLOSE' | 'LIVE' }
 
-export const voteTime = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+export { voteTime };
 export const failure = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 /** The names in the order their creator gave them, by role or category. A question has one group without a name. */

@@ -147,11 +147,13 @@ export function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (
   );
 }
 
-export function DayStrip({ value, onPick, from, label }: { value: string; onPick: (d: string) => void; from?: string; label: string }) {
+/** The next days, from `from` when given. `today`: which day it is where the times are told, when that is not the device's own day. */
+export function DayStrip({ value, onPick, from, today, label }: { value: string; onPick: (d: string) => void; from?: string; today?: string; label: string }) {
   const days = useMemo(() => {
-    const start = from ? new Date(`${from}T12:00:00`) : new Date();
+    const first = from ?? today;
+    const start = first ? new Date(`${first}T12:00:00`) : new Date();
     return Array.from({ length: 45 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
-  }, [from]);
+  }, [from, today]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { centreInRow(ref.current, ref.current?.querySelector<HTMLElement>('[aria-pressed="true"]')); }, []);
   return (
