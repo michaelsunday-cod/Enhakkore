@@ -2,21 +2,23 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import type { VoteKind } from '@enhakkore/shared';
 import { api, ApiError } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 import { useSession } from '@/lib/session';
 import { PHASE_LABEL, PHASE_STYLE, shortDate } from './VotingDiscovery';
 
-interface Candidate { id: string; number: string; name: string; photo: string | null; bio: string | null; category: string | null; details: Record<string, string> }
+interface Candidate { id: string; username?: string | null; number: string; name: string; photo: string | null; bio: string | null; category: string | null; details: Record<string, string> }
 type Results =
   | { state: 'HIDDEN'; reason: string }
   | { state: 'PROVISIONAL' | 'FINAL'; counts: Record<string, number>; total: number; publishedAt?: string };
-interface Viewer { eligible: boolean; problem: string | null; votedFor: string[]; votesCast: number; remaining: number | null }
+interface Viewer { eligible: boolean; problem: string | null; votedFor: string[]; votesCast: number; remaining: number | null; isCreator?: boolean; cancelled?: string[] }
 export interface CampaignData {
   campaign: {
     id: string; slug: string; title: string; summary: string | null; description: string; rules: string; coverImage: string | null; organiserName: string; category: string;
     country: { code: string; name: string } | null; opensAt: string; closesAt: string; phase: 'UPCOMING' | 'OPEN' | 'PAUSED' | 'CLOSED';
     voteRule: string; allowance: number; allowanceDaily: boolean; ruleText: string; eligibility: string[]; resultsVisibility: string; disclaimer: string;
+    byMember?: boolean; kind?: VoteKind | null; cancelled?: boolean; privacyNote?: string | null;
   };
   candidates: Candidate[];
   results: Results;

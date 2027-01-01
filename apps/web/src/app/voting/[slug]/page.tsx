@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { VotingCampaign, type CampaignData } from '@/components/voting/VotingCampaign';
+import { MemberVote } from '@/components/voting/MemberVote';
 import { apiGet } from '@/lib/api';
 
 export const revalidate = 30;
@@ -12,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const data = await load((await params).slug);
   if (!data) return { title: 'Voting' };
   const c = data.campaign;
-  const description = c.summary || `${c.organiserName} · ${data.candidates.length} candidates · Vote on Enhakkore`;
+  const description = c.byMember ? `By ${c.organiserName}. ${c.cancelled ? 'This vote was cancelled.' : 'Vote on Enhakkore.'}` : c.summary || `${c.organiserName} · ${data.candidates.length} candidates · Vote on Enhakkore`;
   return {
     title: c.title,
     description,
@@ -28,7 +29,7 @@ export default async function VotingPage({ params }: { params: Promise<{ slug: s
   return (
     <PublicShell app footer={false}>
       <AppBar title="" back transparent />
-      <VotingCampaign slug={slug} initial={data} />
+      {data.campaign.byMember ? <MemberVote slug={slug} initial={data} /> : <VotingCampaign slug={slug} initial={data} />}
     </PublicShell>
   );
 }

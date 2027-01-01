@@ -3,7 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import type { VoteKind } from '@enhakkore/shared';
 import { readCache, writeCache } from '@/lib/cache';
+import { useSession } from '@/lib/session';
+import { VoteArt, type MyVote } from './parts';
 
 export interface CampaignCard {
   id: string;
@@ -19,6 +22,8 @@ export interface CampaignCard {
   closesAt: string;
   phase: 'UPCOMING' | 'OPEN' | 'PAUSED' | 'CLOSED';
   candidates: number;
+  byMember?: boolean;
+  kind?: VoteKind | null;
 }
 interface Discovery {
   featured: CampaignCard[];
@@ -53,6 +58,12 @@ export function VotingDiscovery({ q, country }: { q: string; country: string }) 
   const [data, setData] = useState<Discovery | null>(null);
   const [error, setError] = useState(false);
   const live = useRef(0);
+  const { status } = useSession();
+  const [mine, setMine] = useState(0);
+  useEffect(() => {
+    if (status !== 'authenticated') return setMine(0);
+    void api.get<{ items: MyVote[] }>('/voting/mine').then((r) => setMine(r.items.length)).catch(() => undefined);
+  }, [status]);
 
   useEffect(() => {
     const id = ++live.current;
@@ -70,6 +81,12 @@ export function VotingDiscovery({ q, country }: { q: string; country: string }) 
 
   return (
     <div className="mt-3" data-testid="voting-discovery">
+      <div className="mb-3 flex gap-2">
+        <Link href={status === 'anonymous' ? '/signin?next=/voting/new' : '/voting/new'} data-testid="voting-new" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#111521] px-5 text-[0.92rem] font-bold text-white sm:flex-none">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>New vote
+        </Link>
+        {mine > 0 && <Link href="/voting/mine" data-testid="voting-mine" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full border border-[#d8d0c2] bg-white px-5 text-[0.92rem] font-semibold text-[#0b0e16] sm:flex-none">Your votes</Link>}
+      </div>
       <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Voting status">
         {FILTERS.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={filter === k} data-testid={`voting-filter-${k}`} onClick={() => setFilter(k)} className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[0.8rem] font-bold ${filter === k ? 'border-[#111521] bg-[#111521] text-white' : 'border-[#e9e4da] bg-white text-[#232838]'}`}>{label}</button>
@@ -90,7 +107,7 @@ export function VotingDiscovery({ q, country }: { q: string; country: string }) 
           : shown.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#e9e4da] bg-white p-6 text-center" data-testid="voting-empty">
               <p className="font-bold text-[#111521]">{q ? `No campaigns or candidates match “${q}”.` : 'No voting campaigns here yet.'}</p>
-              <p className="mt-1 text-[0.85rem] text-[#5d6474]">Campaigns are run by Enhakkore and approved organisations. Check back soon.</p>
+              <p className="mt-1 text-[0.85rem] text-[#5d6474]">Anyone can start one. Choose leaders, give an award or ask a question.</p>
             </div>
           ) : shown.map(([title, list]) => (
             <section key={title} className="mb-6">
@@ -109,7 +126,7 @@ function CampaignTile({ c }: { c: CampaignCard }) {
     <Link href={`/voting/${c.slug}`} data-testid="voting-card" className="group block overflow-hidden rounded-2xl border border-[#f7f4ee] bg-white transition active:scale-[0.99]">
       <div className="relative aspect-[16/9] bg-gradient-to-br from-[#111521] to-[#6b4f24]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {c.coverImage ? <img src={c.coverImage} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-5xl">🗳</span>}
+        {c.byMember ? <VoteArt kind={c.kind ?? null} cover={c.coverImage} /> : c.coverImage ? <img src={c.coverImage} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-5xl">🗳</span>}
         <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold ${PHASE_STYLE[c.phase]}`}>{PHASE_LABEL[c.phase]}</span>
         {c.featured && <span className="absolute right-2.5 top-2.5 rounded-full bg-[#d4b07a] px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">Featured</span>}
       </div>
@@ -118,7 +135,7 @@ function CampaignTile({ c }: { c: CampaignCard }) {
         <h3 className="mt-0.5 line-clamp-2 text-[0.98rem] font-extrabold leading-snug text-[#111521]">{c.title}</h3>
         <p className="mt-0.5 truncate text-[0.8rem] text-[#5d6474]">by {c.organiserName}</p>
         <div className="mt-2.5 flex items-center gap-2 text-[0.76rem] text-[#232838]">
-          <span>👥 {c.candidates} candidate{c.candidates === 1 ? '' : 's'}</span>
+          <span>{c.candidates} {c.kind === 'QUESTION' ? 'answer' : c.kind === 'AWARD' ? 'nominee' : 'candidate'}{c.candidates === 1 ? '' : 's'}</span>
           <span className="text-[#d8d0c2]">·</span>
           <span className="min-w-0 truncate">{c.phase === 'UPCOMING' ? `Opens ${shortDate(c.opensAt)}` : c.phase === 'CLOSED' ? `Closed ${shortDate(c.closesAt)}` : `Closes ${shortDate(c.closesAt)}`}</span>
           <span className={`ml-auto shrink-0 rounded-full px-3 py-1 text-[0.76rem] font-bold ${action === 'Vote' ? 'bg-[#d4b07a] text-[#0b0d14]' : 'bg-[#f4efe6] text-[#111521]'}`}>{action}</span>

@@ -1,5 +1,6 @@
 'use client';
 
+import { forgetChoices } from './voteChoices';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AuthResponse, OrganizerSummary, PublicUser, Role } from '@enhakkore/shared';
 import { ApiError, api, getToken, setToken } from './api';
@@ -158,6 +159,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(() => {
     const clear = () => {
+      forgetChoices();
       setToken(null);
       setUser(null);
       setOrganizer(null);

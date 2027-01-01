@@ -12,10 +12,10 @@ import { uploadFile } from '@/lib/upload';
 
 /* ------------------------------------------------------------------ types */
 
-interface Row_ { id: string; slug: string; title: string; organiserName: string; category: string; status: string; phase: string; opensAt: string; closesAt: string; country: { name: string } | null; candidates: number; votes: number; verifiedAt: string | null; resultsPublishedAt: string | null; featured: boolean; coverImage?: string | null }
+interface Row_ { id: string; slug: string; title: string; organiserName: string; category: string; status: string; phase: string; opensAt: string; closesAt: string; country: { name: string } | null; candidates: number; votes: number; verifiedAt: string | null; resultsPublishedAt: string | null; featured: boolean; coverImage?: string | null; byMember?: boolean; kind?: string | null }
 interface Candidate { id: string; number: string; name: string; photo: string | null; bio: string | null; category: string | null; details: Record<string, string>; status: string; sortOrder: number; votes: number }
 interface Snapshot { counts: Record<string, number>; total: number; digest: string; at: string }
-interface Campaign { id: string; slug: string; title: string; summary: string | null; description: string; rules: string; coverImage: string | null; organiserName: string; countryId: string | null; category: string; status: string; phase: string; opensAt: string; closesAt: string; voteRule: string; allowance: number; allowanceDaily: boolean; eligibleCountryId: string | null; minAge: number | null; resultsVisibility: string; verifiedAt: string | null; resultsPublishedAt: string | null; featured: boolean }
+interface Campaign { origin?: string; byMember?: boolean; kind?: string | null; id: string; slug: string; title: string; summary: string | null; description: string; rules: string; coverImage: string | null; organiserName: string; countryId: string | null; category: string; status: string; phase: string; opensAt: string; closesAt: string; voteRule: string; allowance: number; allowanceDaily: boolean; eligibleCountryId: string | null; minAge: number | null; resultsVisibility: string; verifiedAt: string | null; resultsPublishedAt: string | null; featured: boolean }
 interface Detail { campaign: Campaign; candidates: Candidate[]; totals: { counted: number; voided: number; voters: number }; verified: Snapshot | null; published: Snapshot | null; changedSinceVerified: boolean; audit: { id: string; action: string; at: string; by: string; detail: any }[] }
 interface Suspicious { groups: { kind: string; fingerprint: string; votes: number; accounts: number; voteIds: string[]; first: string; last: string }[]; newAccountVoters: number; note: string }
 interface Country { id: string; code: string; name: string }
@@ -66,7 +66,7 @@ function useCountries() {
 }
 
 const STATUS_STYLE: Record<string, string> = { DRAFT: 'bg-[#f4efe6] text-[#232838]', PUBLISHED: 'bg-[#eaf5ef] text-[#1a6340]', PAUSED: 'bg-[#fbf6ec] text-[#6b4f24]', CLOSED: 'bg-[#fbf6ec] text-[#8a6630]', ARCHIVED: 'bg-[#f7f4ee] text-[#5d6474]' };
-const STATUS_LABEL: Record<string, string> = { DRAFT: 'Draft', PUBLISHED: 'Live', PAUSED: 'Paused', CLOSED: 'Closed', ARCHIVED: 'Archived' };
+const STATUS_LABEL: Record<string, string> = { DRAFT: 'Draft', PUBLISHED: 'Live', PAUSED: 'Paused', CLOSED: 'Closed', ARCHIVED: 'Archived', CANCELLED: 'Cancelled' };
 const Chip = ({ status }: { status: string }) => <span className={`shrink-0 rounded-full px-2.5 py-1 text-[0.7rem] font-bold ${STATUS_STYLE[status] ?? STATUS_STYLE.DRAFT}`}>{STATUS_LABEL[status] ?? status}</span>;
 
 /* ------------------------------------------------------------------ page */
@@ -76,6 +76,8 @@ type View = { kind: 'list' } | { kind: 'edit'; draft: Draft } | { kind: 'manage'
 /** Voting Management: a gallery of campaigns, a creation canvas, and a manage screen that walks through each step. */
 export default function VotingAdminPage() {
   const [view, setView] = useState<View>({ kind: 'list' });
+  // A report opens the vote it is about: /admin/voting?id=…
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get('id'); if (id) setView({ kind: 'manage', id }); }, []);
   const toast = useToast('voting-admin-toast');
   return (
     <AdminShell title="Voting campaigns" permission="voting.view">
@@ -93,11 +95,15 @@ export default function VotingAdminPage() {
 function Gallery({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) => void }) {
   const { data, error } = useCached<{ items: Row_[] }>('/cc/voting');
   const [filter, setFilter] = useState<'all' | 'live' | 'draft' | 'closed'>('all');
-  const items = (data?.items ?? []).filter((r) => filter === 'all' || (filter === 'live' ? ['PUBLISHED', 'PAUSED'].includes(r.status) : filter === 'draft' ? r.status === 'DRAFT' : ['CLOSED', 'ARCHIVED'].includes(r.status)));
+  const [who, setWho] = useState<'everyone' | 'staff' | 'member'>('everyone');
+  const items = (data?.items ?? []).filter((r) => who === 'everyone' || !!r.byMember === (who === 'member')).filter((r) => filter === 'all' || (filter === 'live' ? ['PUBLISHED', 'PAUSED'].includes(r.status) : filter === 'draft' ? r.status === 'DRAFT' : ['CLOSED', 'ARCHIVED', 'CANCELLED'].includes(r.status)));
   return (
     <div data-testid="voting-admin-gallery">
       <div className="flex flex-wrap items-center gap-2">
         {([['all', 'All'], ['live', 'Live'], ['draft', 'Drafts'], ['closed', 'Closed']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFilter(k)} className={pill(filter === k)}>{l}</button>)}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Made by">
+        {([['everyone', 'Everyone'], ['staff', 'Our team'], ['member', 'Members']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={who === k} data-testid={`voting-admin-by-${k}`} onClick={() => setWho(k)} className={pill(who === k)}>{l}</button>)}
       </div>
       <p className="mt-3 text-[0.82rem] text-[#5d6474]">Votes are counted by the server and can never be edited or deleted — only voided with a reason. Every step is recorded.</p>
       {error && !data && <p className="mt-4 rounded-2xl bg-[#fdf0ee] p-4 text-sm text-[#b42318]">{error}</p>}
@@ -114,6 +120,7 @@ function Gallery({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {r.coverImage ? <img src={r.coverImage} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-5xl" aria-hidden>🗳</span>}
               <span className="absolute left-3 top-3"><Chip status={r.status} /></span>
+              {r.byMember && <span className="absolute right-3 top-3 rounded-full bg-white px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">Made by a member</span>}
               {r.featured && <span className="absolute right-3 top-3 rounded-full bg-[#d4b07a] px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">★ Featured</span>}
             </div>
             <div className="p-4">
@@ -129,7 +136,7 @@ function Gallery({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
           </button>
         ))}
       </div>
-      {data && !items.length && filter !== 'all' && <p className="mt-6 text-center text-sm text-[#5d6474]">Nothing here yet.</p>}
+      {data && !items.length && (filter !== 'all' || who !== 'everyone') && <p className="mt-6 text-center text-sm text-[#5d6474]">Nothing here yet.</p>}
     </div>
   );
 }
@@ -343,12 +350,12 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
   };
   if (!data) return error ? <p className="rounded-2xl bg-[#fdf0ee] p-4 text-sm text-[#b42318]">{error}</p> : <div className="h-72 animate-pulse rounded-[22px] bg-[#f4efe6]" />;
 
-  const c = data.campaign;
+  const c = { ...data.campaign, byMember: data.campaign.origin === 'MEMBER' };
   const step = c.resultsPublishedAt ? 4 : c.verifiedAt ? 3 : c.phase === 'CLOSED' || c.status === 'CLOSED' ? 2 : c.status === 'DRAFT' ? 0 : 1;
   const status = async (action: string, q: string, ok: string) => { if (await askConfirm(q)) await run(() => api.post(`/cc/voting/${id}/status`, { action }), ok); };
   const active = data.candidates.filter((x) => x.status === 'ACTIVE').length;
   const next: { label: string; hint: string; go: () => void; disabled?: boolean; testId: string } | null =
-    c.status === 'ARCHIVED' ? null
+    c.byMember || c.status === 'ARCHIVED' ? null
     : step === 0 ? { label: 'Publish campaign', hint: active < 2 ? `Add ${2 - active} more candidate${2 - active === 1 ? '' : 's'} first.` : 'It appears in Explore → Voting; members can vote from the opening time.', disabled: active < 2, testId: 'voting-admin-publish', go: () => status('publish', `Publish “${c.title}”? It appears in Explore → Voting and members can vote from the opening time.`, 'Campaign is live.') }
     : step === 1 ? { label: 'Close voting now', hint: `Voting closes on its own ${when(c.closesAt)}.`, testId: 'voting-admin-close', go: () => status('close', 'Close voting now? This cannot be undone — no further votes are accepted.', 'Voting closed.') }
     : step === 2 || data.changedSinceVerified ? { label: data.changedSinceVerified ? 'Verify again' : 'Verify the count', hint: data.changedSinceVerified ? 'Votes changed since the last verification.' : 'Review suspicious activity first, then take a sealed snapshot of every counted vote.', testId: 'voting-admin-verify', go: async () => { if (await askConfirm('Verify the count? This takes a sealed snapshot of every counted vote.')) await run(() => api.post(`/cc/voting/${id}/verify`), 'Count verified.'); } }
@@ -378,11 +385,12 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
             <span className="ml-auto flex gap-1.5">
               {c.status !== 'DRAFT' && <Link href={`/voting/${c.slug}`} target="_blank" className="inline-flex h-10 items-center rounded-full bg-white/15 px-3.5 text-[0.8rem] font-semibold backdrop-blur">View ↗</Link>}
               {c.status !== 'DRAFT' && <button type="button" onClick={share} className="inline-flex h-10 items-center rounded-full bg-white/15 px-3.5 text-[0.8rem] font-semibold backdrop-blur">Copy link</button>}
-              {c.status !== 'ARCHIVED' && !c.resultsPublishedAt && <button type="button" onClick={() => onEdit(c)} data-testid="voting-admin-edit" className="inline-flex h-10 items-center rounded-full bg-white px-3.5 text-[0.8rem] font-bold text-[#111521]">Edit</button>}
+              {!c.byMember && c.status !== 'ARCHIVED' && !c.resultsPublishedAt && <button type="button" onClick={() => onEdit(c)} data-testid="voting-admin-edit" className="inline-flex h-10 items-center rounded-full bg-white px-3.5 text-[0.8rem] font-bold text-[#111521]">Edit</button>}
             </span>
           </div>
           <p className="mt-8 text-[0.72rem] font-bold uppercase tracking-wide text-[#8a6630]">{c.category} · {c.organiserName}</p>
           <h2 className="mt-1 text-[1.6rem] font-extrabold leading-tight">{c.title}</h2>
+          {c.byMember && <p className="mt-1 text-[0.82rem] font-semibold" data-testid="voting-admin-member">Made by a member. Their words cannot be edited here.</p>}
           <p className="mt-1 text-[0.82rem] text-white/70">{when(c.opensAt)} → {when(c.closesAt)}</p>
           <div className="mt-4 grid grid-cols-3 gap-2">
             {[[total, 'counted'], [data.totals.voters, 'voters'], [data.totals.voided, 'voided']].map(([n, l]) => <div key={l} className="rounded-2xl bg-white/10 px-2 py-2.5 text-center backdrop-blur"><p className="text-[1.35rem] font-extrabold leading-none">{n}</p><p className="mt-1 text-[0.7rem] text-white/70">{String(l) === 'counted' ? 'counted votes' : l}</p></div>)}
@@ -391,14 +399,14 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
       </div>
 
       <div className="px-4 md:px-0">
-        <ol className="no-scrollbar mt-4 flex gap-1 overflow-x-auto" aria-label="Progress">
+        {!c.byMember && <ol className="no-scrollbar mt-4 flex gap-1 overflow-x-auto" aria-label="Progress">
           {STEPS.map(([k, l], i) => (
             <li key={k} className="flex min-w-[4.5rem] flex-1 flex-col items-center gap-1.5">
               <span className={`h-1.5 w-full rounded-full ${i <= step ? 'bg-gradient-to-r from-[#e3c891] to-[#b42318]' : 'bg-[#e9e4da]'}`} />
               <span className={`text-[0.7rem] font-semibold ${i === step ? 'text-[#8a6630]' : i < step ? INK : 'text-[#8d93a1]'}`}>{l}</span>
             </li>
           ))}
-        </ol>
+        </ol>}
 
         {next && (
           <div className="mt-4 rounded-[22px] bg-white p-4 ring-1 ring-black/5" style={{ animation: 'vaRise .3s ease-out' }}>
@@ -423,7 +431,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
 
         {tab === 'candidates' && (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {c.phase !== 'CLOSED' && !c.resultsPublishedAt && (
+            {!c.byMember && c.phase !== 'CLOSED' && !c.resultsPublishedAt && (
               <button type="button" onClick={() => setCand('new')} data-testid="voting-admin-add-candidate" className="flex min-h-[11rem] flex-col items-center justify-center rounded-[20px] border-2 border-dashed border-[#d8d0c2] p-4 text-center transition hover:border-[#d4b07a] active:scale-[0.98]">
                 <span className="grid h-12 w-12 place-items-center rounded-full bg-[#fbf6ec] text-2xl text-[#8a6630]">+</span>
                 <span className={`mt-2 text-[0.88rem] font-bold ${INK}`}>Add candidate</span>
@@ -477,7 +485,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
         )}
       </div>
 
-      {cand && <CandidateSheet campaignId={id} candidate={cand === 'new' ? null : cand} nextNumber={String(Math.max(0, ...data.candidates.map((x) => Number(x.number) || 0)) + 1)} categories={[...new Set(data.candidates.map((x) => x.category).filter(Boolean) as string[])]} locked={!!c.resultsPublishedAt} toast={toast} onClose={() => setCand(null)} onSaved={async () => { setCand(null); await reload(); }} />}
+      {cand && <CandidateSheet member={c.byMember} campaignId={id} candidate={cand === 'new' ? null : cand} nextNumber={String(Math.max(0, ...data.candidates.map((x) => Number(x.number) || 0)) + 1)} categories={[...new Set(data.candidates.map((x) => x.category).filter(Boolean) as string[])]} locked={!!c.resultsPublishedAt} toast={toast} onClose={() => setCand(null)} onSaved={async () => { setCand(null); await reload(); }} />}
 
       {sus && (
         <Sheet title="Suspicious activity" onClose={() => setSus(null)}>
@@ -497,7 +505,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
   );
 }
 
-function CandidateSheet({ campaignId, candidate, nextNumber, categories, locked, toast, onClose, onSaved }: { campaignId: string; candidate: Candidate | null; nextNumber: string; categories: string[]; locked: boolean; toast: (t: string, tone?: 'ok' | 'bad') => void; onClose: () => void; onSaved: () => Promise<void> }) {
+function CandidateSheet({ member, campaignId, candidate, nextNumber, categories, locked, toast, onClose, onSaved }: { member?: boolean; campaignId: string; candidate: Candidate | null; nextNumber: string; categories: string[]; locked: boolean; toast: (t: string, tone?: 'ok' | 'bad') => void; onClose: () => void; onSaved: () => Promise<void> }) {
   const [f, setF] = useState(() => ({ number: candidate?.number ?? nextNumber, name: candidate?.name ?? '', photo: candidate?.photo ?? '', bio: candidate?.bio ?? '', category: candidate?.category ?? '', sortOrder: candidate?.sortOrder ?? 100, info: Object.entries(candidate?.details ?? {}).map(([k, v]) => ({ k, v })) }));
   const [up, setUp] = useState<{ progress: number; error: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -533,8 +541,8 @@ function CandidateSheet({ campaignId, candidate, nextNumber, categories, locked,
         {candidate && !locked && (candidate.status === 'ACTIVE'
           ? <button type="button" onClick={() => act('withdraw')} disabled={busy} className="h-12 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] hover:bg-[#fdf0ee]">Withdraw</button>
           : <button type="button" onClick={() => act('restore')} disabled={busy} className="h-12 rounded-full px-4 text-[0.85rem] font-semibold text-[#1a6340] hover:bg-[#eaf5ef]">Restore</button>)}
-        {candidate && !locked && candidate.votes === 0 && <button type="button" onClick={() => act('remove')} disabled={busy} className="h-12 rounded-full px-3 text-[0.85rem] font-semibold text-[#5d6474] hover:bg-[#f4efe6]">Remove</button>}
-        {!locked && <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save-candidate" className="h-12 flex-1 rounded-full bg-[#111521] text-[0.95rem] font-bold text-white disabled:opacity-60">{busy ? 'Saving…' : candidate ? 'Save' : 'Add candidate'}</button>}
+        {candidate && !locked && !member && candidate.votes === 0 && <button type="button" onClick={() => act('remove')} disabled={busy} className="h-12 rounded-full px-3 text-[0.85rem] font-semibold text-[#5d6474] hover:bg-[#f4efe6]">Remove</button>}
+        {!locked && !member && <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save-candidate" className="h-12 flex-1 rounded-full bg-[#111521] text-[0.95rem] font-bold text-white disabled:opacity-60">{busy ? 'Saving…' : candidate ? 'Save' : 'Add candidate'}</button>}
       </div>
     }>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); e.target.value = ''; }} />
