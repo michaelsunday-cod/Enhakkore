@@ -72,7 +72,8 @@ export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { 
 
   const current = viewer?.requestStatus;
   const live = current && ['REQUESTED', 'APPROVED', 'WAITLIST'].includes(current);
-  const instant = instantFor(activity?.joinMode ?? joinMode);
+  // After a "no" the organiser decides, even where everyone else joins at once.
+  const instant = instantFor(activity?.joinMode ?? joinMode) && current !== 'DECLINED';
   const chatHref = activity?.chatEnabled && activity.id ? `/account/chats/open?type=ACTIVITY&id=${activity.id}` : null;
 
   return (

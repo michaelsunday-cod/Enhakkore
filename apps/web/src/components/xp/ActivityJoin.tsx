@@ -69,7 +69,7 @@ export function ActivityJoin({ slug, open, joinMode, initialCount, capacity, cha
           <span className="inline-flex min-h-12 items-center rounded-full bg-sand px-5 text-sm font-bold text-ink-soft">On waiting list</span>
         ) : (
           <button type="button" disabled={busy} onClick={() => void join()} className="inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 text-[0.95rem] font-bold text-[#0b0d14]">
-            {busy ? 'Joining…' : full ? 'Join waiting list' : joinMode === 'APPROVAL' ? 'Request to join' : 'Join Activity'}
+            {busy ? 'Joining…' : full ? 'Join waiting list' : joinMode === 'APPROVAL' || s === 'DECLINED' ? 'Request to join' : 'Join Activity'}
           </button>
         )}
       </div>

@@ -1055,6 +1055,9 @@ operationsRouter.get(
   }),
 );
 
+/** Who may be let in by their own tap: never someone the organiser declined, took out or moved to the waitlist. */
+export const LET_THEMSELVES_IN = { OR: [{ status: 'CANCELLED' }, { status: { in: ['REQUESTED', 'WAITLIST'] }, decidedAt: null }] };
+
 /**
  * Changes one participant's status and keeps the activity's place count equal
  * to the people approved (repair 5, D-4).
@@ -1063,9 +1066,10 @@ operationsRouter.get(
  * "only if currently approved"), and a place is taken or given back only when
  * that change really happened. So repeated taps, or several staff approving the
  * same request at the same moment, count the person once. `changed` says
- * whether this call moved the status, so callers notify only once.
+ * whether this call moved the status, so callers notify only once. `bySelf` is the
+ * member's own tap on Join, which never undoes the organiser's "no".
  */
-export async function decideParticipant(participantId: string, status: 'APPROVED' | 'DECLINED' | 'WAITLIST' | 'CANCELLED') {
+export async function decideParticipant(participantId: string, status: 'APPROVED' | 'DECLINED' | 'WAITLIST' | 'CANCELLED', options: { bySelf?: boolean } = {}) {
   if (status === 'APPROVED') {
     // Also for a request sent before the age limit was checked. The approver is told what is missing, never the member's age.
     const asked = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { userId: true, status: true, activity: { select: { eligibility: true, categoryId: true } } } });
@@ -1083,7 +1087,7 @@ export async function decideParticipant(participantId: string, status: 'APPROVED
     const decidedAt = new Date();
     let changed = false;
     if (status === 'APPROVED') {
-      const moved = await tx.activityParticipant.updateMany({ where: { id: participantId, status: { not: 'APPROVED' } }, data: { status, decidedAt } });
+      const moved = await tx.activityParticipant.updateMany({ where: { id: participantId, ...(options.bySelf ? LET_THEMSELVES_IN : { status: { not: 'APPROVED' } }) }, data: { status, decidedAt } });
       if (moved.count === 1) {
         changed = true;
         const activity = participant.activity;

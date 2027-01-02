@@ -24,7 +24,7 @@ import { forTraveller, moneyBackFor, outstandingOf, oweEverythingHeld, owedSente
 import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
-import { decideParticipant } from './cc/operations';
+import { LET_THEMSELVES_IN, decideParticipant } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
 import { blockedEither, locationShown } from '../services/social';
@@ -610,6 +610,12 @@ communityRouter.post(
 
 /* --------------------------- Activities: joining --------------------------- */
 
+/**
+ * The organiser (or the team) declined this person, took them out, or moved them to the waitlist. Their date stays
+ * on the row until they are approved. Leaving by themselves (CANCELLED) is not a decision about them.
+ */
+const organiserDecided = (row: { status: string; decidedAt: Date | null } | null) => !!row && (row.status === 'DECLINED' || (!!row.decidedAt && ['REQUESTED', 'WAITLIST'].includes(row.status)));
+
 communityRouter.post(
   '/activities/:slug/join',
   requireAuth,
@@ -635,19 +641,26 @@ communityRouter.post(
     if (before?.status === 'APPROVED') return res.json({ status: 'APPROVED', joined: true, chatId: await chatFor() });
 
     // The organiser chose: everyone who taps Join is in at once (default), or each request is accepted first.
-    if (activity.joinMode !== 'APPROVAL' && activity.status === 'PUBLISHED') {
+    // Someone they declined or took out asks again instead, and the organiser decides.
+    let mustAsk = organiserDecided(before);
+    if (!mustAsk && activity.joinMode !== 'APPROVAL' && activity.status === 'PUBLISHED') {
       // An existing row keeps its status here: decideParticipant moves it to approved
       // only if it is not approved already, so repeated taps count once (repair 5, D-4).
       const row = await prisma.activityParticipant.upsert({ where: key, create: { activityId: activity.id, userId: req.auth!.id, message: message ?? null, status: 'REQUESTED' }, update: { message: message ?? null } });
       let joined = true;
       let changed = false;
       try {
-        changed = (await decideParticipant(row.id, 'APPROVED')).changed;
+        changed = (await decideParticipant(row.id, 'APPROVED', { bySelf: true })).changed;
       } catch (error) {
         // The last space went a moment ago: put them on the waitlist instead (never over an approval).
         if ((error as { code?: string }).code !== 'activity_full') throw error;
-        await prisma.activityParticipant.updateMany({ where: { id: row.id, status: { not: 'APPROVED' } }, data: { status: 'WAITLIST' } });
-        joined = (await prisma.activityParticipant.findUniqueOrThrow({ where: { id: row.id } })).status === 'APPROVED';
+        await prisma.activityParticipant.updateMany({ where: { id: row.id, ...LET_THEMSELVES_IN }, data: { status: 'WAITLIST', decidedAt: null } });
+      }
+      if (!changed) {
+        const now = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: row.id } });
+        joined = now.status === 'APPROVED';
+        // Declined or taken out since the checks above: they ask, like anyone the organiser said no to.
+        mustAsk = organiserDecided(now);
       }
       if (joined && !changed) return res.json({ status: 'APPROVED', joined: true, chatId: await chatFor() });
       if (joined) {
@@ -655,13 +668,15 @@ communityRouter.post(
         await recordActivity({ userId: req.auth!.id, action: 'ACTIVITY_REGISTERED', title: `Joined ${activity.title}`, link: `/activities/${activity.slug}`, subjectType: 'ACTIVITY', subjectId: activity.id });
         return res.status(201).json({ status: 'APPROVED', joined: true, chatId: await chatFor() });
       }
-      return res.status(201).json({ status: 'WAITLIST', joined: false, message: 'It just filled up, so you are on the waitlist.' });
+      if (!mustAsk) return res.status(201).json({ status: 'WAITLIST', joined: false, message: 'It just filled up, so you are on the waitlist.' });
     }
 
     const asked = activity.status === 'FULL' ? 'WAITLIST' : 'REQUESTED';
     const row = await prisma.activityParticipant.upsert({ where: key, create: { activityId: activity.id, userId: req.auth!.id, message: message ?? null, status: asked }, update: { message: message ?? null } });
     // Never turn an approval (made a moment ago by the organiser) back into a request.
-    await prisma.activityParticipant.updateMany({ where: { id: row.id, status: { not: 'APPROVED' } }, data: { status: asked } });
+    // The date of the organiser's "no" stays on a second request, so withdrawing it never opens the door (see leave).
+    await prisma.activityParticipant.updateMany({ where: { id: row.id, ...LET_THEMSELVES_IN }, data: { status: asked, decidedAt: null } });
+    await prisma.activityParticipant.updateMany({ where: { id: row.id, status: { notIn: ['APPROVED', asked] } }, data: { status: asked } });
     const participant = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: row.id } });
     if (activity.organiserUserId) {
       await notify({ userId: activity.organiserUserId, type: 'TRIP_UPDATE', title: `New request · ${activity.title}`, body: `${req.auth!.name} would like to join.`, link: '/account/hosting' });
@@ -679,7 +694,9 @@ communityRouter.post(
     if (!activity) throw ApiError.notFound();
     const participant = await prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId: activity.id, userId: req.auth!.id } } });
     if (!participant) throw ApiError.notFound();
-    await decideParticipant(participant.id, 'CANCELLED');
+    // After a "no", leaving or withdrawing keeps the "no": otherwise Join would let them straight back in.
+    const refused = participant.status === 'DECLINED' || (organiserDecided(participant) && (participant.status === 'REQUESTED' || activity.joinMode !== 'APPROVAL'));
+    await decideParticipant(participant.id, refused ? 'DECLINED' : 'CANCELLED');
     // Out of the group chat at once; what was said while they were in stays readable to them.
     await leaveSubjectChat('ACTIVITY', activity.id, req.auth!.id);
     res.json({ ok: true });

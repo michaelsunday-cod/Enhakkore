@@ -26,6 +26,9 @@ describe('activities and events in the app', () => {
     expect(joinState(activity(), NOW)).toBe('join');
     expect(joinState(activity({ joinMode: 'APPROVAL' }), NOW)).toBe('request');
     expect(joinState(activity({}, { approvedCount: 10 }), NOW)).toBe('waitlistJoin');
+    // After the organiser said no they ask again, even where others join at once; leaving by themselves changes nothing.
+    expect(joinState(activity({}, { viewer: { requestStatus: 'DECLINED', isOrganiser: false, onlineDetails: null } }), NOW)).toBe('request');
+    expect(joinState(activity({}, { viewer: { requestStatus: 'CANCELLED', isOrganiser: false, onlineDetails: null } }), NOW)).toBe('join');
     expect(joinState(activity({}, { viewer: { requestStatus: 'APPROVED', isOrganiser: false, onlineDetails: null } }), NOW)).toBe('going');
     expect(joinState(activity({}, { viewer: { requestStatus: null, isOrganiser: true, onlineDetails: null } }), NOW)).toBe('organiser');
     expect(joinState(activity({ startsAt: '2026-12-01T04:00:00Z' }), NOW)).toBe('closed');

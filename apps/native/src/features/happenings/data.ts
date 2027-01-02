@@ -66,7 +66,8 @@ export function joinState(d: ActivityDetail, now = Date.now()): JoinState {
   if (s === 'WAITLIST') return 'waitlist';
   const full = !!a.capacity && d.approvedCount >= a.capacity;
   if (full) return 'waitlistJoin';
-  return a.joinMode === 'APPROVAL' ? 'request' : 'join';
+  // After a "no" the organiser decides, even where everyone else joins at once.
+  return a.joinMode === 'APPROVAL' || s === 'DECLINED' ? 'request' : 'join';
 }
 
 export function eventEnded(e: EventDetail, now = Date.now()): boolean {

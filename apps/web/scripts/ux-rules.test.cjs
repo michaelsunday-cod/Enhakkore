@@ -90,6 +90,8 @@ test('small repairs from the release review stay in place', () => {
   assert.match(outbox, /if \(live\) again\(\)/, 'waiting messages go again when the live connection is back');
   assert.match(outbox, /setTimeout\(\(\) => \{ tries\.current \+= 1; again\(\); \}/, 'and by themselves, less often each time');
   for (const page of ['chats', 'messages', 'groups']) assert.match(read(`app/account/${page}/[id]/page.tsx`), /useOutbox<[\s\S]*?\n    live,\n  \);/, `${page} tells the outbox when it is live`);
+  assert.match(read('components/public/JoinPanel.tsx'), /instantFor\(activity\?\.joinMode \?\? joinMode\) && current !== 'DECLINED'/, 'after a no, Join asks the organiser');
+  assert.match(read('components/xp/ActivityJoin.tsx'), /joinMode === 'APPROVAL' \|\| s === 'DECLINED' \? 'Request to join'/, 'and so does the bar at the bottom');
   const vote = read('components/voting/MemberVote.tsx');
   assert.match(vote, /lost && chosen\.length && chosen\.every/, 'a vote that was saved is never reported as not sent');
   assert.match(vote, /\{open && changing && <button/, 'nothing to keep once voting has closed');
