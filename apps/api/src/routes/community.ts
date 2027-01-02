@@ -27,7 +27,7 @@ import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { LET_THEMSELVES_IN, decideParticipant, organiserDecided } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
-import { blockedEither, locationShown } from '../services/social';
+import { blockedBy, blockedEither, endConnection, endConnectionsBetween, locationShown } from '../services/social';
 import { OWNER_ALIAS, hiddenOwnerIds, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere } from '../services/participantPrivacy';
 import { activityAgeLimit, activitySpaceHost, appearsTo, assertMayRegisterForEvent, assertOldEnough, assertSpaceAdmits, openProfileWhere, privateProfiles, spaceAdmits, viewerGroup } from '../services/ageSafety';
@@ -982,9 +982,7 @@ communityRouter.delete(
   '/connections/:id',
   requireAuth,
   route(async (req, res) => {
-    const connection = await prisma.connection.findUnique({ where: { id: req.params.id } });
-    if (!connection || (connection.requesterId !== req.auth!.id && connection.addresseeId !== req.auth!.id)) throw ApiError.notFound();
-    await prisma.connection.delete({ where: { id: connection.id } });
+    if (!(await endConnection(req.params.id, req.auth!.id))) throw ApiError.notFound();
     res.json({ ok: true });
   }),
 );
@@ -1013,7 +1011,7 @@ communityRouter.post(
     if (userId === req.auth!.id) throw ApiError.badRequest('That is you.');
     await prisma.block.upsert({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: userId } }, create: { blockerId: req.auth!.id, blockedId: userId }, update: {} });
     // A block ends any connection between the two.
-    await prisma.connection.deleteMany({ where: { OR: [{ requesterId: req.auth!.id, addresseeId: userId }, { requesterId: userId, addresseeId: req.auth!.id }] } });
+    await endConnectionsBetween(req.auth!.id, userId);
     res.status(201).json({ ok: true });
   }),
 );
@@ -1363,6 +1361,9 @@ profilePublic.get(
       select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
     if (!user || (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That profile is not available.');
+    // Someone this member blocked gets the same answer as for a profile that does not exist. The member who
+    // blocked can still open it: that is where they unblock.
+    if (req.auth && (await blockedBy(user.id, req.auth.id))) throw ApiError.notFound('That profile is not available.');
     // Someone under 18: name, username and photo for members, and no photo for a visitor without an account.
     const closed = (await privateProfiles(req.auth?.id, [user])).size > 0;
     const card = closed ? { ...privateCard(user), name: memberCard(user, 'PUBLIC').name, avatarUrl: req.auth ? user.avatarUrl : null } : memberCard(user, 'PUBLIC');

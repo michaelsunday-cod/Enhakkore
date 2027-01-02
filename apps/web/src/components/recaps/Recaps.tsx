@@ -258,7 +258,7 @@ const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? 
 
 /**
  * "Share a recap" on an activity page. Shown only to people the server says
- * may post (approved participants, checked-in pass holders, the organiser).
+ * may post (people recorded as there, and the organiser, once it has started).
  */
 export function RecapComposer({ activityId, onPosted }: { activityId: string; onPosted?: (r: Recap) => void }) {
   const { status } = useSession();

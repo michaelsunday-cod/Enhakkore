@@ -13,6 +13,7 @@ import {
   approxBand,
   blockedEither,
   blockedSet,
+  endConnection,
   isAdult,
   locationShown,
   toGrid,
@@ -219,9 +220,7 @@ socialRouter.post(
 socialRouter.delete(
   '/friends/:id',
   route(async (req, res) => {
-    const connection = await prisma.connection.findUnique({ where: { id: req.params.id } });
-    if (!connection || (connection.requesterId !== req.auth!.id && connection.addresseeId !== req.auth!.id)) throw ApiError.notFound();
-    await prisma.connection.delete({ where: { id: connection.id } });
+    if (!(await endConnection(req.params.id, req.auth!.id))) throw ApiError.notFound();
     res.json({ ok: true });
   }),
 );

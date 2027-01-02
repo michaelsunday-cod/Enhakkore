@@ -19,9 +19,10 @@ export default async function PublicCard({ params }: { params: Promise<{ usernam
   return (
     <PublicShell>
       <section className="shell max-w-2xl py-8">
-        <PublicMemberCard username={username} initial={card} />
-        {/* Their recaps, as far as their profile visibility allows this viewer. */}
-        <div className="mt-6"><RecapFeed user={username} onlyWhenAny title="Recaps" /></div>
+        <PublicMemberCard username={username} initial={card}>
+          {/* Their recaps, as far as their profile visibility allows this viewer. */}
+          <div className="mt-6"><RecapFeed user={username} onlyWhenAny title="Recaps" /></div>
+        </PublicMemberCard>
       </section>
     </PublicShell>
   );

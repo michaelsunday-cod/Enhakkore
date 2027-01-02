@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma';
 import { alertNewReport, fileReport, ALREADY_REPORTED } from '../services/reports';
 import { requireAuth } from '../middleware/auth';
 import { warmOwnerPresence } from '../services/ownerPresence';
+import { endConnectionsBetween } from '../services/social';
 import {
   NEARBY_CONSENT_VERSION,
   SUSPENDED_REASON,
@@ -218,7 +219,7 @@ nearbyRouter.post(
     if (!duplicate) void alertNewReport(report, { subjectUserId: otherId });
     if (input.block) {
       await prisma.block.upsert({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: otherId } }, create: { blockerId: req.auth!.id, blockedId: otherId }, update: {} });
-      await prisma.connection.deleteMany({ where: { OR: [{ requesterId: req.auth!.id, addresseeId: otherId }, { requesterId: otherId, addresseeId: req.auth!.id }] } });
+      await endConnectionsBetween(req.auth!.id, otherId);
     }
     await dismiss(req.auth!.id, req.params.id!);
     if (duplicate) return void res.json({ ok: true, alreadyReported: true, message: ALREADY_REPORTED });

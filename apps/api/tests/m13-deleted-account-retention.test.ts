@@ -51,7 +51,7 @@ let activityId = '';
 let cleanRecapId = '';
 
 async function joinActivity(p: Person) {
-  await prisma.activityParticipant.create({ data: { activityId, userId: p.id, status: 'APPROVED' } });
+  await prisma.activityParticipant.create({ data: { activityId, userId: p.id, status: 'APPROVED', attendedAt: new Date() } });
 }
 const commentText = (label: string) => `${label} ${stamp}: you ran like a ${WORD}`;
 async function heldComment(p: Person, label: string): Promise<string> {

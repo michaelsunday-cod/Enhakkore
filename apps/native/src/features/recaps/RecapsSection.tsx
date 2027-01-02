@@ -43,8 +43,8 @@ export function RecapsSection({ filter, title, showActivity = true, empty, actio
 }
 
 /**
- * Recaps on an activity's page. People the server says may post (approved
- * participants, checked-in pass holders, the organiser) get "Share a recap",
+ * Recaps on an activity's page. People the server says may post (those recorded
+ * as there, and the organiser, once it has started) get "Share a recap",
  * which opens the composer in the app.
  */
 export function ActivityRecaps({ activityId, title, empty }: { activityId: string; title?: string; empty?: string }) {
