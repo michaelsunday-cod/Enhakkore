@@ -29,7 +29,7 @@ import type { Prisma } from '@prisma/client';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
 import { credentialLimiter } from '../middleware/rateLimits';
-import { sexualImages, uploadedFile } from '../services/safety';
+import { uploadedFile } from '../services/safety';
 
 export const meRouter = Router();
 
@@ -56,20 +56,18 @@ const profileSchema = z.object({
 });
 
 /**
- * A new profile picture or cover must have been uploaded through Enhakkore, and passes the same photo
- * check as recaps. Anything else could show its owner who looks at the profile, or be swapped later.
+ * A new profile picture or cover must have been uploaded through Enhakkore. Anything else could show
+ * its owner who looks at the profile, or be swapped later.
  * The picture already saved may be sent back unchanged: the profile form sends every field each time.
  */
 async function assertOwnPictures(req: Request, input: { avatarUrl?: string; coverImage?: string }) {
   if (!input.avatarUrl && !input.coverImage) return;
   const saved = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { avatarUrl: true, coverImage: true } });
-  const host = req.get('host');
-  const fresh = (['avatarUrl', 'coverImage'] as const).flatMap((field) => (input[field] && input[field] !== saved[field] ? [{ field, url: input[field]! }] : []));
-  const refuse = (field: string, message: string) => new ApiError(422, message, 'validation_error', { [field]: message });
-  for (const { field, url } of fresh) if (!uploadedFile(url, host)) throw refuse(field, 'Upload a photo from your device.');
-  const checked = await Promise.all(fresh.map(({ url }) => sexualImages([url], host)));
-  const refused = fresh[checked.indexOf(true)];
-  if (refused) throw refuse(refused.field, 'This photo is not allowed.');
+  const message = 'Upload a photo from your device.';
+  for (const field of ['avatarUrl', 'coverImage'] as const) {
+    const url = input[field];
+    if (url && url !== saved[field] && !uploadedFile(url, req.get('host'))) throw new ApiError(422, message, 'validation_error', { [field]: message });
+  }
 }
 
 /** Is this username free? */

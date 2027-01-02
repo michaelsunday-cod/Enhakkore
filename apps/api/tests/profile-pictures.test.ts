@@ -5,7 +5,7 @@ import { setImageClassifier } from '../src/services/safety';
 import { prisma, startApi, type Api } from './helpers';
 import { localUploadHeaders } from './uploadSample';
 
-/** A profile picture or cover comes from Enhakkore's own storage and passes the same photo check as recaps. */
+/** A profile picture or cover comes from Enhakkore's own storage. No photo is sent to an outside checking service. */
 let api: Api;
 type Who = { token: string; id: string };
 
@@ -49,28 +49,17 @@ describe('profile pictures', () => {
     assert.deepEqual([now.avatarUrl, now.coverImage, now.bio === 'changed'], [null, null, false]);
   });
 
-  test('uploaded pictures are saved, checked once, and can be removed', async () => {
+  test('uploaded pictures are saved without an outside check, and can be removed', async () => {
     const who = await api.register('tdown');
     let looked = 0;
     setImageClassifier(async () => { looked += 1; return false; });
     const [avatarUrl, coverImage] = [await upload(who, 10), await upload(who, 20)];
     assert.equal((await save(who, { avatarUrl, coverImage })).status, 200);
-    assert.deepEqual([(await saved(who)).avatarUrl, (await saved(who)).coverImage, looked], [avatarUrl, coverImage, 2]);
+    assert.deepEqual([(await saved(who)).avatarUrl, (await saved(who)).coverImage, looked], [avatarUrl, coverImage, 0]);
     // The profile form sends the same pictures again with every change.
     assert.equal((await save(who, { avatarUrl, coverImage, bio: 'Hello' })).status, 200);
-    assert.equal(looked, 2);
     assert.equal((await save(who, { avatarUrl: '', coverImage: '' })).status, 200);
     assert.deepEqual([(await saved(who)).avatarUrl, (await saved(who)).coverImage], [null, null]);
-  });
-
-  test('a photo the check refuses is not saved; a check that cannot answer stops nobody', async () => {
-    const who = await api.register('tdbad');
-    const url = await upload(who, 30);
-    setImageClassifier(async () => true);
-    for (const field of ['avatarUrl', 'coverImage']) assert.equal((await save(who, { [field]: url })).status, 422);
-    assert.equal((await saved(who)).avatarUrl, null);
-    setImageClassifier(async () => null);
-    assert.equal((await save(who, { avatarUrl: url })).status, 200);
   });
 
   test('a member with an older picture from elsewhere can still save the rest of their profile', async () => {
