@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { ProfileActions } from '@/components/public/ProfileActions';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
 export interface PublicCardData {
@@ -20,16 +20,22 @@ export interface PublicCardData {
   private?: boolean;
 }
 
-/** The card on /u/:username. The page arrives as a visitor sees it; a signed-in member gets their own view of a private profile. */
-export function PublicMemberCard({ username, initial }: { username: string; initial: PublicCardData }) {
+/**
+ * The card on /u/:username, with what belongs under it. The page arrives as a visitor sees it; a signed-in
+ * member gets their own view: more of a private profile, or nothing when it is not available to them.
+ */
+export function PublicMemberCard({ username, initial, children }: { username: string; initial: PublicCardData; children?: ReactNode }) {
   const { status } = useSession();
   const [card, setCard] = useState(initial);
+  const [gone, setGone] = useState(false);
   useEffect(() => {
-    if (status !== 'authenticated' || !initial.private) return;
-    api.get<PublicCardData>(`/public/u/${encodeURIComponent(username)}`).then(setCard).catch(() => undefined);
-  }, [status, username, initial.private]);
+    if (status !== 'authenticated') return;
+    api.get<PublicCardData>(`/public/u/${encodeURIComponent(username)}`).then(setCard).catch((error) => { if (error instanceof ApiError && error.status === 404) setGone(true); });
+  }, [status, username]);
   const place = [card.city, card.country].filter(Boolean).join(', ');
+  if (gone) return <p className="py-16 text-center text-ink-muted" data-testid="profile-unavailable">That profile is not available.</p>;
   return (
+    <>
     <article className="overflow-hidden rounded-2xl border border-line bg-white">
       <div className="aspect-[3/1] bg-gradient-to-br from-[#111521] to-[#07090f]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -54,5 +60,7 @@ export function PublicMemberCard({ username, initial }: { username: string; init
         <ProfileActions username={username} />
       </div>
     </article>
+    {children}
+    </>
   );
 }
