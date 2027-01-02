@@ -311,9 +311,9 @@ the line — it contacts you about upgrading.
 ## Part H · AI features (optional)
 
 The old "Ask Enhakkore" question box is no longer on the site. An Anthropic key
-is now used by the **API** for Nia's conversation features, the staff writing
-assistant and automatic photo checking. Without it, Nia only searches and lists
-results, and photos rely on member reports.
+is now used by the **API** for Nia's conversation features and the staff writing
+assistant. Without it, Nia only searches and lists results. Photos are never
+checked automatically; they rely on member reports.
 
 To connect it: Render → your API service → **Environment** → add
 `ANTHROPIC_API_KEY` → **Save and deploy**. Do not add it to Vercel. Use is charged

@@ -17,7 +17,7 @@ import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
 import { blockedSet } from '../services/social';
 import { participantFilter, participantWhere } from '../services/participantPrivacy';
-import { outsideLink, recordFilterCatch, sexualImages, sexualText, uploadedFile } from '../services/safety';
+import { outsideLink, recordFilterCatch, sexualText, uploadedFile } from '../services/safety';
 import { isTeamAccount, mayPrivatelyInteract, subjectIsTeamRun, TEAM_ROLES } from '../services/ageSafety';
 import { gapHiddenWhere, isSpaceType, spaceRecord } from '../services/spaceAge';
 import { maySeeActivity } from '../services/privateCommunityAccess';
@@ -979,7 +979,7 @@ groupChatsRouter.post(
     // (services/contentScreening.ts, surface CHAT_MESSAGE) and reaches the chat only if approved. Nobody
     // is removed from a chat or community automatically, and the chat sees no notice. The catch is kept
     // in the moderation history (services/safety.ts recordFilterCatch).
-    const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments, req.get('host'))) === true ? 'SEXUAL_IMAGE' : null) : null);
+    const caught = sexualText(input.body);
     if (caught) {
       const hold = await holdPost({
         surface: 'CHAT_MESSAGE',

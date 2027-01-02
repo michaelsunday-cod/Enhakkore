@@ -13,7 +13,7 @@ import { audit } from '../services/audit';
 import { parseList, parseObjects } from '../lib/json';
 import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
-import { outsideLink, ownAttachment, recordFilterCatch, sexualImages, sexualText } from '../services/safety';
+import { outsideLink, ownAttachment, recordFilterCatch, sexualText } from '../services/safety';
 import { isUnder18 } from '../services/ageSafety';
 import { locationShown } from '../services/social';
 import { env } from '../env';
@@ -397,7 +397,7 @@ conversationsRouter.post(
     // (services/contentScreening.ts, surface CHAT_MESSAGE) and reaches the group only if approved. Nobody
     // is removed from the group automatically, and the group sees no notice. The catch is kept in the
     // moderation history (services/safety.ts recordFilterCatch).
-    const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments)) === true ? 'SEXUAL_IMAGE' : null) : null);
+    const caught = sexualText(input.body);
     if (caught) {
       const hold = await holdPost({
         surface: 'CHAT_MESSAGE',
