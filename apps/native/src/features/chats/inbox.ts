@@ -1,7 +1,7 @@
 import type { DirectSummary, GroupSummary, TripGroupSummary } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/core/api';
 import { watchInbox } from '@/core/realtime';
 
@@ -103,9 +103,12 @@ export const INBOX_BACKUP_MS = 20_000;
 export function useInbox() {
   const qc = useQueryClient();
   const [focused, setFocused] = useState(true);
+  const onScreen = useRef(true);
   // Live updates come over the socket; this backup check (only while the
   // inbox is on screen and the app is open) covers a silently dropped one.
-  const live = { staleTime: 5_000, refetchInterval: focused ? INBOX_BACKUP_MS : (false as const), refetchIntervalInBackground: false };
+  // While another screen is in front the lists are not listened to: a change
+  // only marks them old, and they reload once when the member comes back.
+  const live = { subscribed: focused, staleTime: 5_000, refetchInterval: focused ? INBOX_BACKUP_MS : (false as const), refetchIntervalInBackground: false };
   const direct = useQuery({ queryKey: ['chats', 'direct'], queryFn: () => api.chats.direct('all'), ...live });
   const requests = useQuery({ queryKey: ['chats', 'requests'], queryFn: () => api.chats.direct('requests'), ...live });
   const groups = useQuery({ queryKey: ['chats', 'groups'], queryFn: () => api.chats.groups(), ...live });
@@ -115,19 +118,22 @@ export function useInbox() {
   // Coming back to the Chats tab shows what arrived meanwhile.
   useFocusEffect(
     useCallback(() => {
+      onScreen.current = true;
       setFocused(true);
       void qc.invalidateQueries({ queryKey: ['chats'], refetchType: 'active' });
-      return () => setFocused(false);
+      return () => {
+        onScreen.current = false;
+        setFocused(false);
+      };
     }, [qc]),
   );
 
   useEffect(
     () =>
       watchInbox(() => {
-        void qc.invalidateQueries({ queryKey: ['chats', 'direct'] });
-        void qc.invalidateQueries({ queryKey: ['chats', 'requests'] });
-        void qc.invalidateQueries({ queryKey: ['chats', 'groups'] });
-        void qc.invalidateQueries({ queryKey: ['chats', 'trips'] });
+        // Other screens read these lists too, so a change is never forgotten, only loaded later.
+        const refetchType = onScreen.current ? 'active' : 'none';
+        for (const list of ['direct', 'requests', 'groups', 'trips']) void qc.invalidateQueries({ queryKey: ['chats', list], refetchType });
       }),
     [qc],
   );

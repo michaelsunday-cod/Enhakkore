@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ExploreCard, ExploreTab } from '@enhakkore/api-client';
-import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -260,6 +260,13 @@ function Communities({ country, onCountry, onAll }: PageProps) {
   const main = useExplore({ tab: 'communities', ...(country ? { country } : {}) });
   // The same list as Chats, so a community joined there is here too.
   const chats = useQuery({ queryKey: ['chats', 'groups'], queryFn: () => api.chats.groups(), staleTime: 5_000, enabled: status === 'signedIn' });
+  // A change that came while another screen was in front is loaded on coming back.
+  const qc = useQueryClient();
+  useFocusEffect(
+    useCallback(() => {
+      void qc.refetchQueries({ queryKey: ['chats', 'groups'], type: 'active', predicate: (q) => q.state.isInvalidated }, { cancelRefetch: false });
+    }, [qc]),
+  );
   const { take, shown } = useCards();
   const mine = yourCommunities(chats.data?.items);
   mine.forEach((g) => shown.add(`COMMUNITY:${g.subjectId}`));

@@ -1,6 +1,6 @@
 import type { ExploreCard, ExplorePage } from '@enhakkore/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initI18n } from '@/core/i18n';
 import { ExploreScreen } from '@/features/explore/ExploreScreen';
@@ -13,6 +13,8 @@ let mockStatus = 'signedIn';
 let mockCity: string | null = null;
 let mockVotes: unknown[] = [];
 let mockGroups: unknown[] = [];
+/** What each screen does when it comes back in front. */
+const mockOnFocus = new Set<() => void>();
 const mockStore = new Map<string, string>();
 
 jest.mock('@/core/api', () => ({
@@ -29,7 +31,7 @@ jest.mock('@/core/storage/store', () => ({
   getStore: () => ({ getString: (k: string) => mockStore.get(k), set: (k: string, v: string) => mockStore.set(k, v), remove: (k: string) => mockStore.delete(k), keys: () => [...mockStore.keys()] }),
 }));
 jest.mock('@/core/links', () => ({ ...jest.requireActual('@/core/links'), openLink: (...a: unknown[]) => mockOpenLink(...a) }));
-jest.mock('expo-router', () => { const { useEffect } = jest.requireActual('react'); const router = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => false }; return { router, useRouter: () => router, useFocusEffect: (run: () => void) => useEffect(run, [run]) }; });
+jest.mock('expo-router', () => { const { useEffect } = jest.requireActual('react'); const router = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => false }; return { router, useRouter: () => router, useFocusEffect: (run: () => void) => useEffect(() => { mockOnFocus.add(run); const leave = run() as unknown as (() => void) | undefined; return () => { mockOnFocus.delete(run); leave?.(); }; }, [run]) }; });
 
 function card(id: string, extra: Partial<ExploreCard> = {}): ExploreCard {
   return {
@@ -120,6 +122,20 @@ describe('Explore', () => {
     expect(within(await screen.findByTestId('row-yours')).getByText('Hikers')).toBeTruthy();
     // Already joined: not offered again below.
     expect(within(await screen.findByTestId('row-popular')).getAllByTestId('explore-rail-card')).toHaveLength(1);
+  });
+
+  test('a community joined while another screen was in front shows on coming back to Explore', async () => {
+    const group = (id: string, title: string) => ({ id, subjectType: 'COMMUNITY', subjectId: id, title, image: null, href: `/communities/${id}`, archived: false });
+    mockGroups = [group('c1', 'Hikers')];
+    plain([card('a1')]);
+    await show();
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Communities' }));
+    await within(await screen.findByTestId('row-yours')).findByText('Hikers');
+    mockGroups = [...mockGroups, group('c2', 'Runners')];
+    await act(async () => { await client!.invalidateQueries({ queryKey: ['chats', 'groups'], refetchType: 'none' }); });
+    expect(screen.queryByText('Runners')).toBeNull();
+    await act(async () => mockOnFocus.forEach((run) => run()));
+    expect(await within(screen.getByTestId('row-yours')).findByText('Runners')).toBeTruthy();
   });
 
   test('"View all" opens the whole list with its count, and Back returns to the rows', async () => {
