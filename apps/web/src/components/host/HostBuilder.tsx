@@ -24,6 +24,7 @@ import { Finish, FINISH_MAIN, FINISH_OTHER } from '@/components/ui/Finish';
 import { ApiError, api, getToken } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 import { LISTING_KEY, PLACES_KEY } from '@/lib/leftBehind';
+import { placeDay } from '@/lib/placeTime';
 import { sameMember } from '@/lib/sameMember';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
@@ -942,7 +943,7 @@ function WhenSheet({ f, set, patch, isEvent, zone, sessions, errors, onClose }: 
         {!(f.scheduleType === 'RECURRING' && f.repeatEvery === 'CUSTOM') && (
           <div className="grid gap-2">
             <p className={`text-[0.85rem] font-semibold ${INK}`}>{f.scheduleType === 'MULTI_DAY' ? 'First day' : f.scheduleType === 'ONE_TIME' ? 'Day' : 'Starts on'}</p>
-            <DayStrip value={f.startDate} label="Choose a day" onPick={(d) => patch({ startDate: d, ...(f.endDate && f.endDate < d ? { endDate: '' } : {}) })} />
+            <DayStrip value={f.startDate} today={placeDay(new Date())} label="Choose a day" onPick={(d) => patch({ startDate: d, ...(f.endDate && f.endDate < d ? { endDate: '' } : {}) })} />
             <label className="flex items-center gap-2 text-[0.8rem] text-[#5d6474]">Other date <input type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} className="h-10 rounded-lg border border-[#e9e4da] px-2 text-[0.85rem] text-[#0b0e16]" aria-label="Pick another date" /></label>
           </div>
         )}

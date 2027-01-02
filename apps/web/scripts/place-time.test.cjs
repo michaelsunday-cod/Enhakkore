@@ -47,3 +47,10 @@ test('the vote pages and passes use it, and write no time on the device’s own 
   assert.match(maker, /today=\{placeDay\(new Date\(\)\)\}/);
   assert.match(maker, /min=\{placeDay\(new Date\(\)\)\}/);
 });
+
+test('the host form’s days start today in Tanzania', () => {
+  const form = src('components/host/HostBuilder.tsx');
+  const strips = form.match(/<DayStrip [^>]*/g);
+  assert.ok(strips.length >= 2);
+  for (const strip of strips) assert.match(strip, /today=\{placeDay\(new Date\(\)\)\}|from=\{f\.startDate\}/);
+});
