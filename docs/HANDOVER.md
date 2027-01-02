@@ -778,11 +778,11 @@ name ("WhatsApp", "prices", "expenses").
 - **Roles**: `Explore Editor` (places.*, media.view/create) via `roles.v21`; MEDIA_IMAGE uploads allowed with places permissions.
 - **World clubs**: `services/worldClubs.ts` (TheSportsDB, `THESPORTSDB_KEY`, `WORLD_CLUBS=off` to disable; logos stored via `storeLogo`), run from the import timer; admin `GET/PUT /cc/xp/world-clubs`, `POST …/run`. Public club lists include imported clubs; the Communities club filter searches the server.
 - **Members**: `POST /community/xp/communities/:slug/add`; roles: OWNER manages all, community ADMIN appoints moderators/removes; REMOVE also ends chat membership. `CommunityView` Members tab rewritten (WhatsApp-style sheet + Add members).
-- **Safety**: `services/safety.ts` (`sexualText`, `sexualImages` via Claude `SAFETY_MODEL` default claude-haiku-5-5, `strike`); wired into `groupChats` POST; SYSTEM ⚠️ notices rendered in the chat screen; admin `GET /cc/xp/safety`.
+- **Safety**: `services/safety.ts` (`sexualText`; the paid photo check was removed, photos rely on member reports); wired into `groupChats` POST; SYSTEM ⚠️ notices rendered in the chat screen; admin `GET /cc/xp/safety`.
 - **Gaming**: `GET /public/gaming/competitions`, `GET /gaming/nearby`; pages `/experiences/gaming/{games,competitions,nearby,matches}`, aliases `tournaments/[slug]`, `guilds/[slug]`, `/account/gaming/chats`, `/account/gaming/guilds/[id]/members`; account tabs Sessions and “Chats, alerts & history”; Chats gaming sub-filters (`?section=GAMING&kind=…`).
 - **Web**: `PageTransition` (slide-in sketch + progress line, reduced-motion aware); redirects `/signup`, `/register` → `/join`, `/login` → `/signin`; dates in gaming cards fixed to East Africa time (hydration).
 - **Tests**: `tests/r21.test.ts` (8); suite 249/249 on SQLite and PostgreSQL.
-- **Needs from the owner**: `ANTHROPIC_API_KEY` on Render for photo checks; optional `THESPORTSDB_KEY` for every club; Cloudinary still recommended for a CDN.
+- **Needs from the owner**: optional `THESPORTSDB_KEY` for every club; Cloudinary still recommended for a CDN.
 
 ## R20 — App screens, Sports & Fitness, Communities & Activities directories, live Teams & Clubs
 

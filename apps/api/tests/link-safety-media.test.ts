@@ -4,17 +4,16 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import sharp from 'sharp';
 import webpush from 'web-push';
 import { env } from '../src/env';
-import { SsrfBlockedError } from '../src/lib/urlGuard';
+import { SsrfBlockedError, safeFetch } from '../src/lib/urlGuard';
 import { assertPushEndpoint, pushAgent } from '../src/services/push';
-import { setImageClassifier, sexualImages } from '../src/services/safety';
+import { readPublicUpload } from '../src/services/storage/publicFile';
 import { startApi, type Api } from './helpers';
 
 /**
- * Chat photos and browser push notifications reach out to addresses a member
- * supplied, so both go through the shared link safety check (lib/urlGuard).
+ * Browser push notifications reach out to addresses a member supplied, so they
+ * go through the shared link safety check (lib/urlGuard).
  * A plain TCP listener on this machine stands in for an internal service: if
  * any test connects to it, the server could have been pointed inward.
  */
@@ -32,65 +31,27 @@ before(async () => {
 });
 
 after(async () => {
-  setImageClassifier(null);
   await new Promise<void>((resolve) => internal.close(() => resolve()));
 });
 
-describe('chat photo safety check never reaches internal addresses', () => {
-  const rel = `link-safety-test/${crypto.randomUUID()}.png`;
-  const onDisk = path.join(env.storage.localDir, 'public', rel);
-  let checked = 0;
-
-  before(async () => {
-    fs.mkdirSync(path.dirname(onDisk), { recursive: true });
-    fs.writeFileSync(onDisk, await sharp({ create: { width: 24, height: 24, channels: 3, background: '#c33' } }).png().toBuffer());
-    setImageClassifier(async () => {
-      checked += 1;
-      return true;
-    });
-  });
-  after(() => {
-    fs.rmSync(path.dirname(onDisk), { recursive: true, force: true });
-  });
-
-  test('a literal loopback or cloud-metadata address is refused before any connection', async () => {
-    hits = 0;
-    checked = 0;
-    assert.equal(await sexualImages([`http://127.0.0.1:${internalPort}/a.png`]), null, 'unusual port refused: could not be checked');
-    assert.equal(await sexualImages(['http://127.0.0.1/a.png']), null);
-    assert.equal(await sexualImages(['http://169.254.169.254/latest/meta-data/a.png']), null);
-    assert.equal(await sexualImages(['http://[::1]/a.png']), null);
-    assert.equal(hits, 0, 'nothing connected to the internal service');
-    assert.equal(checked, 0, 'nothing was passed to the classifier');
-  });
-
+describe('addresses and files the server reads itself', () => {
   test('a name that resolves to loopback is refused at connect time', async () => {
     hits = 0;
-    await assert.rejects(
-      // Same lookup the photo check uses, on the normal port so only the address decides.
-      import('../src/lib/urlGuard').then(({ safeFetch }) => safeFetch('http://localhost/a.png', { timeoutMs: 3000 })),
-      (e: unknown) => e instanceof SsrfBlockedError,
-    );
-    assert.equal(await sexualImages(['http://localhost/a.png']), null);
+    await assert.rejects(safeFetch('http://localhost/a.png', { timeoutMs: 3000 }), (e: unknown) => e instanceof SsrfBlockedError);
     assert.equal(hits, 0);
   });
 
-  test('our own uploads are read from storage, even when the Host header is forged', async () => {
-    hits = 0;
-    checked = 0;
-    // `.invalid` never resolves: had the check fetched over the network, it could not have read the photo.
-    assert.equal(await sexualImages([`http://internal.invalid/uploads/${rel}`], 'internal.invalid'), true, 'read from storage and checked');
-    assert.equal(checked, 1);
-    // The sender points the "own host" at a private address: still read from storage, no connection made.
-    assert.equal(await sexualImages([`http://127.0.0.1:${internalPort}/uploads/${rel}`], `127.0.0.1:${internalPort}`), true);
-    assert.equal(hits, 0, 'nothing connected to the internal service');
-  });
-
   test('path tricks stay inside public storage', async () => {
-    checked = 0;
-    assert.equal(await sexualImages([`http://internal.invalid/uploads/../private/${rel}`], 'internal.invalid'), null, 'no such public file');
-    assert.equal(await sexualImages([`http://internal.invalid/uploads/link-safety-test/missing.png`], 'internal.invalid'), null, 'a missing upload is "could not check", never "clean"');
-    assert.equal(checked, 0);
+    const rel = `link-safety-test/${crypto.randomUUID()}.png`;
+    const onDisk = path.join(env.storage.localDir, 'public', rel);
+    fs.mkdirSync(path.dirname(onDisk), { recursive: true });
+    fs.writeFileSync(onDisk, 'picture');
+    try {
+      assert.equal((await readPublicUpload(rel))?.bytes.toString(), 'picture');
+      for (const trick of [`../private/${rel}`, `../public/${rel}`, 'link-safety-test/missing.png']) assert.equal(await readPublicUpload(trick).catch(() => null), null, trick);
+    } finally {
+      fs.rmSync(path.dirname(onDisk), { recursive: true, force: true });
+    }
   });
 });
 

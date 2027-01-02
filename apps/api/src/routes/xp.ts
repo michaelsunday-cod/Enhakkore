@@ -23,7 +23,6 @@ import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } 
 import { announcementsFor, blockedSet, locationShown } from '../services/social';
 import { TEAM_SPORTS, paidSportsDbKey, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
 import { ownerAccount } from '../services/owner';
-import { imageCheckAvailable } from '../services/safety';
 import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../services/defaultCommunities';
 import { runGlobalCommunitiesOnce } from '../services/globalCommunities';
 import { writeJsonSetting } from '../lib/json';
@@ -1369,7 +1368,7 @@ xpAdmin.get(
     needStaff(req.auth!);
     const rows = await prisma.moderationStrike.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: { user: { select: { name: true, username: true } } } });
     const convs = await prisma.conversation.findMany({ where: { id: { in: rows.map((r) => r.conversationId).filter((x): x is string => !!x) } }, select: { id: true, title: true } });
-    res.json({ imageCheck: imageCheckAvailable(), items: rows.map((r) => ({ id: r.id, at: r.createdAt, reason: r.reason, member: r.user.username ? `@${r.user.username}` : r.user.name, chat: convs.find((c) => c.id === r.conversationId)?.title ?? null })) });
+    res.json({ items: rows.map((r) => ({ id: r.id, at: r.createdAt, reason: r.reason, member: r.user.username ? `@${r.user.username}` : r.user.name, chat: convs.find((c) => c.id === r.conversationId)?.title ?? null })) });
   }),
 );
 

@@ -9,7 +9,7 @@ import { retryOnConflict } from '../lib/txConflict';
 import { can, fullPermissionsOf, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { tellAuthorRecapHidden } from '../services/recapNotices';
-import { sexualImages, sexualText, uploadedFile } from '../services/safety';
+import { sexualText, uploadedFile } from '../services/safety';
 import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { activityAccessWhere, maySeeActivity } from '../services/privateCommunityAccess';
 import { appearsToWhere, openProfileWhere, privateProfiles, viewerGroup } from '../services/ageSafety';
@@ -261,8 +261,6 @@ recapsRouter.post(
     if (input.media.filter((m) => m.kind === 'VIDEO').length > 3) throw new ApiError(422, 'Up to 3 videos per recap.', 'validation_error', { media: 'Up to 3 videos per recap.' });
     if (input.media.some((m) => !uploadedFile(m.url, req.get('host')))) throw ApiError.badRequest('Upload photos and videos from your device.');
     if (sexualText(input.caption)) throw new ApiError(422, 'This caption is not allowed.', 'validation_error', { caption: 'This caption is not allowed.' });
-    const images = input.media.filter((m) => m.kind === 'IMAGE').map((m) => m.url);
-    if (images.length && (await sexualImages(images, req.get('host'))) === true) throw new ApiError(422, 'One of these photos is not allowed.', 'validation_error', { media: 'One of these photos is not allowed.' });
     // Abusive-word moderation: a caption with a listed word waits for a moderator.
     const matches = await screenPost({ caption: input.caption });
     if (matches) {
