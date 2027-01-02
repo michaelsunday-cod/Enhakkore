@@ -159,6 +159,7 @@ async function serialize(req: Request, rows: Row[]) {
  * Who may post a recap, once the activity has started: its organiser, and the people recorded as there
  * (a checked-in pass or the organiser's mark). Checked for the button and again when a recap is published.
  * An activity with no date has no start to wait for.
+ * A cancelled activity takes no new recaps, from anyone; those already shared stay.
  */
 async function eligibility(activityId: string, userId: string) {
   const [activity, participant, pass, date, marked] = await Promise.all([
@@ -173,6 +174,7 @@ async function eligibility(activityId: string, userId: string) {
   if (!activity || activity.isDemo || !ACTIVITY_PUBLIC_STATUSES.includes(activity.status as (typeof ACTIVITY_PUBLIC_STATUSES)[number])) return { ...no('This activity is not listed.'), attended: false };
   const organiser = activity.organiserUserId === userId || activity.createdById === userId;
   if (!organiser && participant?.status !== 'APPROVED' && !pass && !date) return no('Recaps are shared by people who joined this activity.');
+  if (activity.status === 'CANCELLED') return no('This was cancelled.');
   if (activity.startsAt && activity.startsAt > new Date()) return no('You can share a recap after it starts.');
   if (!organiser && !attended) return no('The host has not marked who was there yet. You can share a recap once they do.');
   return { activity, canPost: true, attended, reason: null as string | null };
