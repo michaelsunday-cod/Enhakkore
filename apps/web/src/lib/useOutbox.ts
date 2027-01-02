@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError } from './api';
+import { ApiError, getToken } from './api';
+import { outboxKey } from './leftBehind';
+import { sameMember } from './sameMember';
+import { useSession } from './session';
 
 /**
  * Messages on their way out of this device.
@@ -11,8 +14,10 @@ import { ApiError } from './api';
  * this device chose (`clientId`). The server stores each id once, so sending
  * the same message again after a dropped connection never makes a copy.
  *
- * The queue is kept in this browser's storage per conversation: leaving the
- * chat while something is sending and coming back carries on where it was.
+ * The queue is kept in this browser's storage per member and conversation: leaving the
+ * chat while something is sending and coming back carries on where it was. It belongs to
+ * the member who wrote it: nobody else on this browser sees it or sends it, and it goes
+ * when their sign-in ends (lib/leftBehind.ts).
  */
 
 export type OutStatus = 'sending' | 'failed';
@@ -41,10 +46,9 @@ export function newClientId() {
   return `c${Date.now().toString(36)}${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`.slice(0, 40);
 }
 
-const storageKey = (key: string) => `enh.outbox.${key}`;
 function read(key: string): Outgoing[] {
   try {
-    const raw = window.localStorage.getItem(storageKey(key));
+    const raw = window.localStorage.getItem(key);
     const list = raw ? (JSON.parse(raw) as Outgoing[]) : [];
     return Array.isArray(list) ? list.filter((o) => o && typeof o.clientId === 'string') : [];
   } catch {
@@ -53,8 +57,8 @@ function read(key: string): Outgoing[] {
 }
 function write(key: string, list: Outgoing[]) {
   try {
-    if (list.length) window.localStorage.setItem(storageKey(key), JSON.stringify(list));
-    else window.localStorage.removeItem(storageKey(key));
+    if (list.length) window.localStorage.setItem(key, JSON.stringify(list));
+    else window.localStorage.removeItem(key);
   } catch {
     /* storage full or blocked: the queue still works for this visit */
   }
@@ -65,10 +69,15 @@ function isNetwork(error: unknown) {
   return !(error instanceof ApiError) || error.status === 0 || error.status >= 500 || error.status === 429;
 }
 
+const NOT_SENT = 'Not sent. Check your connection and tap to retry.';
+
 /** How long to wait before sending again by itself after the connection dropped. */
 const RETRY_MS = [10_000, 30_000, 60_000];
 
-export function useOutbox<T extends Sent>(key: string | null, post: (item: Outgoing) => Promise<T>, onSent: (result: T, item: Outgoing) => void, live = false) {
+export function useOutbox<T extends Sent>(conversation: string | null, post: (item: Outgoing) => Promise<T>, onSent: (result: T, item: Outgoing) => void, live = false) {
+  const memberId = useSession().user?.id ?? null;
+  const key = conversation && memberId ? outboxKey(memberId, conversation) : null;
+  const openedWith = useRef<string | null>(null);
   const [items, setItems] = useState<Outgoing[]>([]);
   const list = useRef<Outgoing[]>([]);
   const running = useRef(false);
@@ -77,11 +86,15 @@ export function useOutbox<T extends Sent>(key: string | null, post: (item: Outgo
   postRef.current = post;
   sentRef.current = onSent;
 
+  /** Still signed in as the member who wrote these? They may have signed out here or in another tab. */
+  const theirs = useCallback(() => sameMember(memberId, openedWith.current, getToken()), [memberId]);
+
   const commit = useCallback((next: Outgoing[]) => {
     list.current = next;
     setItems(next);
-    if (key) write(key, next);
-  }, [key]);
+    // Never put back what was cleared when their sign-in ended.
+    if (key && theirs()) write(key, next);
+  }, [key, theirs]);
 
   /** Posts waiting messages in order. One request at a time keeps the order people typed. */
   const pump = useCallback(async () => {
@@ -91,12 +104,17 @@ export function useOutbox<T extends Sent>(key: string | null, post: (item: Outgo
       for (;;) {
         const next = list.current.find((o) => o.status === 'sending');
         if (!next) break;
+        if (!theirs()) {
+          // Someone else is signed in now (or nobody): never sent under their name.
+          commit(list.current.map((o) => (o.status === 'sending' ? { ...o, status: 'failed', error: NOT_SENT, retryable: true } : o)));
+          break;
+        }
         try {
           const result = await postRef.current(next);
           commit(list.current.filter((o) => o.clientId !== next.clientId));
           sentRef.current(result, next);
         } catch (error) {
-          const message = error instanceof ApiError && !isNetwork(error) ? error.message : 'Not sent. Check your connection and tap to retry.';
+          const message = error instanceof ApiError && !isNetwork(error) ? error.message : NOT_SENT;
           const retryable = isNetwork(error);
           commit(list.current.map((o) => (o.clientId === next.clientId ? { ...o, status: 'failed', error: message, retryable } : o)));
           // A dropped connection fails everything behind it too; keep them in order for one retry.
@@ -109,11 +127,16 @@ export function useOutbox<T extends Sent>(key: string | null, post: (item: Outgo
     } finally {
       running.current = false;
     }
-  }, [commit, key]);
+  }, [commit, key, theirs]);
 
   // Load what was waiting for this conversation (for example after leaving mid-send) and carry on.
   useEffect(() => {
-    if (!key) return;
+    openedWith.current = getToken();
+    if (!key) {
+      list.current = [];
+      setItems([]);
+      return;
+    }
     // Sends cut off by the connection (or by leaving the page mid-send) go again; the server keeps one copy per id.
     const saved = read(key).map((o) => (o.status === 'sending' || (o.status === 'failed' && o.retryable) ? { ...o, status: 'sending' as const, error: null } : o));
     list.current = saved;

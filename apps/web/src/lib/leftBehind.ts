@@ -6,11 +6,13 @@ export const LISTING_KEY = 'enh.host.local.v1';
 export const PLACES_KEY = 'enh.host.places';
 /** Changes each time a sign-in ends, so an address searched from before then is told apart (lib/pastSearch.ts). */
 export const SIGN_IN_ROUND_KEY = 'enh.sign-in-round';
+/** Messages waiting to be sent from a chat, kept for the member who wrote them (lib/useOutbox.ts). */
+export const outboxKey = (memberId: string, conversation: string) => `enh.outbox.${memberId}.${conversation}`;
 /** Tells an open page to drop what it still shows from the list below. */
 export const LEFT_BEHIND_CLEARED = 'enh:left-behind-cleared';
 
-/** Saved copies of the admin pages, of a member's drafts list, and of any page they searched (the words are in the name). */
-const LEFT_COPIES = /^enh:c:(adm:|host-drafts:|(xp-explore|xp-places|voting):(.*&)?q=)/;
+/** Messages not sent yet, and saved copies of the admin pages, of a member's drafts list, and of any page they searched (the words are in the name). */
+const LEFT_COPIES = /^(enh\.outbox\.|enh:c:(adm:|host-drafts:|(xp-explore|xp-places|voting):(.*&)?q=))/;
 
 /**
  * What a member was writing and searching for stays on the device for them only. When their sign-in ends (they
