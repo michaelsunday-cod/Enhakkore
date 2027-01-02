@@ -26,7 +26,7 @@ after(async () => {
 describe('reservations', () => {
   test('a venue enquiry needs the event type, is saved with a reference, notifies the team, and the customer can cancel it', async () => {
     const { token } = await api.register('venue');
-    const body = { type: 'VENUE', subjectType: 'PLACE', subjectTitle: 'Test Garden Venue', name: 'Neema Test', phone: '+255 700 000 777', email: 'neema@test.local', startDate: '2027-03-20', people: 120, message: 'Wedding reception, garden setting.', details: { location: 'Dar es Salaam', budget: 'TZS 8,000,000' } };
+    const body = { type: 'VENUE', subjectType: 'PLACE', subjectTitle: 'Test Garden Venue', name: 'Neema Test', phone: '+255 700 000 777', email: 'neema@test.local', startDate: '2038-03-20', people: 120, message: 'Wedding reception, garden setting.', details: { location: 'Dar es Salaam', budget: 'TZS 8,000,000' } };
     const missing = await api.request('POST', '/community/enquiries', { token, body });
     assert.equal(missing.status, 422);
     const sent = await api.request('POST', '/community/enquiries', { token, body: { ...body, details: { ...body.details, eventType: 'Wedding' } } });

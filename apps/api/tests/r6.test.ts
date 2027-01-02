@@ -342,7 +342,7 @@ describe('community access types', () => {
 describe('reservation requests', () => {
   test('sending the same request twice returns the first reference instead of a duplicate', async () => {
     const m = await member('dup');
-    const body = { type: 'TABLE', subjectType: 'PLACE', subjectTitle: 'Test Restaurant', name: 'Dup Tester', phone: '+255 700 000 999', startDate: '2027-02-14', people: 2, message: 'Table for two at 8pm please.', details: { time: '20:00' } };
+    const body = { type: 'TABLE', subjectType: 'PLACE', subjectTitle: 'Test Restaurant', name: 'Dup Tester', phone: '+255 700 000 999', startDate: '2038-02-14', people: 2, message: 'Table for two at 8pm please.', details: { time: '20:00' } };
     const first = await api.request('POST', '/community/enquiries', { token: m.token, body });
     assert.equal(first.status, 201, JSON.stringify(first.body));
     const second = await api.request('POST', '/community/enquiries', { token: m.token, body });

@@ -37,8 +37,8 @@ describe('hotel enquiries and restaurant reservations', () => {
     subjectTitle: 'Test Hotel',
     name: 'Asha Mwinyi',
     phone: '+255 700 000 001',
-    startDate: '2027-01-10',
-    endDate: '2027-01-12',
+    startDate: '2038-01-10',
+    endDate: '2038-01-12',
     people: 2,
     message: 'Two adults, one room, sea view if possible.',
     details: { adults: '2', children: '0', rooms: '1', roomType: 'Double' },
@@ -54,7 +54,7 @@ describe('hotel enquiries and restaurant reservations', () => {
     const { token } = await api.register('hotel-a');
     const missing = await api.request('POST', '/community/enquiries', { token, body: { ...hotel, startDate: '', phone: '', email: 'a@b.co' } });
     assert.equal(missing.status, 422);
-    const backwards = await api.request('POST', '/community/enquiries', { token, body: { ...hotel, endDate: '2027-01-09' } });
+    const backwards = await api.request('POST', '/community/enquiries', { token, body: { ...hotel, endDate: '2038-01-09' } });
     assert.equal(backwards.status, 422);
   });
 
@@ -77,7 +77,7 @@ describe('hotel enquiries and restaurant reservations', () => {
     const { token } = await api.register('table');
     const result = await api.request('POST', '/community/enquiries', {
       token,
-      body: { type: 'TABLE', subjectTitle: 'Test Restaurant', name: 'Juma', phone: '+255 700 000 002', startDate: '2027-02-01', people: 4, message: 'Table for four, please.', details: { time: '19:30' } },
+      body: { type: 'TABLE', subjectTitle: 'Test Restaurant', name: 'Juma', phone: '+255 700 000 002', startDate: '2038-02-01', people: 4, message: 'Table for four, please.', details: { time: '19:30' } },
     });
     assert.equal(result.status, 201, JSON.stringify(result.body));
     assert.equal(result.body.notice, 'SENT');
@@ -90,7 +90,7 @@ describe('hotel enquiries and restaurant reservations', () => {
   });
 
   test('a reservation needs a time and a number of guests', async () => {
-    const result = await api.request('POST', '/community/enquiries', { body: { type: 'TABLE', name: 'Juma', phone: '+255 700 000 002', startDate: '2027-02-01', message: 'Table please.' } });
+    const result = await api.request('POST', '/community/enquiries', { body: { type: 'TABLE', name: 'Juma', phone: '+255 700 000 002', startDate: '2038-02-01', message: 'Table please.' } });
     assert.equal(result.status, 422);
   });
 
@@ -143,7 +143,7 @@ describe('gaming', () => {
     const game = await prisma.category.findUniqueOrThrow({ where: { kind_slug: { kind: 'GAME', slug: 'free-fire' } } });
     const created = await api.request('POST', '/cc/r/tournaments', {
       token: owner,
-      body: { values: { title: `Free Fire ${format} Cup ${Date.now()}`, gameId: game.id, kind: 'ONLINE', format, teamSize, slots, server: 'Africa', startsAt: '2027-03-01T18:00', timezone: 'Africa/Dar_es_Salaam', status: 'REGISTRATION_OPEN' } },
+      body: { values: { title: `Free Fire ${format} Cup ${Date.now()}`, gameId: game.id, kind: 'ONLINE', format, teamSize, slots, server: 'Africa', startsAt: '2038-03-01T18:00', timezone: 'Africa/Dar_es_Salaam', status: 'REGISTRATION_OPEN' } },
     });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     return prisma.tournament.findUniqueOrThrow({ where: { id: created.body.id } });
@@ -192,10 +192,10 @@ describe('recurring activities and member submissions', () => {
     const activity = await prisma.activity.create({
       data: { slug: `weekly-jog-${Date.now()}`, title: 'Weekly jog', description: 'Every Saturday.', categoryId: running.id, countryId: country.id, cityId: city.id, organiserName: 'Enhakkore', status: 'PUBLISHED', recurrence: 'Every Saturday, 06:30' },
     });
-    const added = await api.request('POST', `/cc/activities/${activity.id}/sessions`, { token: owner, body: { startsAt: '2027-01-02T06:30', capacity: 1, repeatWeeks: 3 } });
+    const added = await api.request('POST', `/cc/activities/${activity.id}/sessions`, { token: owner, body: { startsAt: '2038-01-02T06:30', capacity: 1, repeatWeeks: 3 } });
     assert.equal(added.status, 201, JSON.stringify(added.body));
     assert.equal(added.body.items.length, 3);
-    assert.equal(new Date(added.body.items[0].startsAt).toISOString(), '2027-01-02T03:30:00.000Z', '06:30 in Dar es Salaam');
+    assert.equal(new Date(added.body.items[0].startsAt).toISOString(), '2038-01-02T03:30:00.000Z', '06:30 in Dar es Salaam');
     const sessionId = added.body.items[0].id;
     const a = await api.register('jogA');
     const b = await api.register('jogB');
@@ -221,7 +221,7 @@ describe('recurring activities and member submissions', () => {
       countryId: country.id,
       cityId: city.id,
       meetingPoint: 'Public court',
-      startsAt: '2027-01-03T07:00:00.000Z',
+      startsAt: '2038-01-03T07:00:00.000Z',
       organiserPhone: '+255 700 000 009',
       acceptedRules: true,
     };

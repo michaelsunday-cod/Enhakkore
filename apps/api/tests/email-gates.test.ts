@@ -66,7 +66,7 @@ describe('email confirmation gates (owner decision 2B)', () => {
       { name: 'receipt upload', method: 'POST', path: '/community/applications/NO-SUCH-REF/receipts', body: { amount: 1000, currency: 'TZS', transactionRef: 'ABC123' } },
       { name: 'mobile-money payment', method: 'POST', path: '/community/applications/NO-SUCH-REF/mobile-money', body: { provider: 'M-Pesa', phone: '+255700111333', amount: 1000 } },
       { name: 'paid event ticket', method: 'POST', path: `/community/events/${event.slug}/register`, body: { ticketId: event.paid, quantity: 1, name: 'Gate Buyer', phone: '+255700222444' } },
-      { name: 'room reservation', method: 'POST', path: '/community/enquiries', body: { type: 'ROOM', name: 'Gate Guest', phone: '+255700123456', message: 'Two nights please', subjectType: 'PLACE', subjectId: place, startDate: '2027-02-01', endDate: '2027-02-03', people: 2 } },
+      { name: 'room reservation', method: 'POST', path: '/community/enquiries', body: { type: 'ROOM', name: 'Gate Guest', phone: '+255700123456', message: 'Two nights please', subjectType: 'PLACE', subjectId: place, startDate: '2038-02-01', endDate: '2038-02-03', people: 2 } },
       { name: 'organiser application', method: 'POST', path: '/community/organiser-application', body: {} },
       { name: 'publish from the hosting builder', method: 'POST', path: '/host/builder/publish', body: {} },
       { name: 'tournament creation', method: 'POST', path: '/gaming/tournaments', body: {} },

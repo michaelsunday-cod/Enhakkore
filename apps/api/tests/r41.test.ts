@@ -145,7 +145,7 @@ describe('R41 event categories', () => {
   const cat = (slug: string) => prisma.category.findUniqueOrThrow({ where: { kind_slug: { kind: 'EVENT', slug } } });
   const eventBody = async (extra: Record<string, unknown>) => {
     const tz = await prisma.country.findUniqueOrThrow({ where: { code: 'TZ' } });
-    return { values: { title: `Category test ${stamp} ${++counter}`, description: 'A real description.', countryId: tz.id, startsAt: '2027-03-06T19:00', status: 'DRAFT', ...extra } };
+    return { values: { title: `Category test ${stamp} ${++counter}`, description: 'A real description.', countryId: tz.id, startsAt: '2038-03-06T19:00', status: 'DRAFT', ...extra } };
   };
 
   test('the ten main categories and their subcategories exist once, and seeding again adds nothing', async () => {

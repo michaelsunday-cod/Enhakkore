@@ -81,7 +81,7 @@ describe('activities in more than one country', () => {
           countryId: tz.id,
           cityId: dar.id,
           meetingPoint: 'Public court',
-          startsAt: '2027-01-09T07:30',
+          startsAt: '2038-01-09T07:30',
           capacity: 2,
           status: 'PUBLISHED',
         },
@@ -99,7 +99,7 @@ describe('activities in more than one country', () => {
           organiserName: 'Enhakkore',
           countryId: ng.id,
           cityId: lagos.body.id,
-          startsAt: '2027-01-10T06:30',
+          startsAt: '2038-01-10T06:30',
           status: 'PUBLISHED',
         },
       },
@@ -109,10 +109,10 @@ describe('activities in more than one country', () => {
     // Times are entered in local time and stored as the right instant.
     const stored = await prisma.activity.findUniqueOrThrow({ where: { id: darGame.body.id } });
     assert.equal(stored.timezone, 'Africa/Dar_es_Salaam');
-    assert.equal(stored.startsAt!.toISOString(), '2027-01-09T04:30:00.000Z');
+    assert.equal(stored.startsAt!.toISOString(), '2038-01-09T04:30:00.000Z');
     const lagosStored = await prisma.activity.findUniqueOrThrow({ where: { id: lagosRun.body.id } });
     assert.equal(lagosStored.timezone, 'Africa/Lagos');
-    assert.equal(lagosStored.startsAt!.toISOString(), '2027-01-10T05:30:00.000Z');
+    assert.equal(lagosStored.startsAt!.toISOString(), '2038-01-10T05:30:00.000Z');
 
     const inNigeria = await api.request('GET', '/public/activities?country=NG');
     assert.deepEqual(inNigeria.body.items.map((item: { title: string }) => item.title), ['Lagos morning run']);
@@ -292,7 +292,7 @@ describe('events and tickets', () => {
           categoryId: (await category('EVENT', 'silent-parties')).id,
           description: 'Three channels, one beach.',
           countryId: tz.id,
-          startsAt: '2027-02-06T19:00',
+          startsAt: '2038-02-06T19:00',
           status: 'PUBLISHED',
           tickets: [{ name: 'Regular', currency: 'TZS', price: 20000, capacity: 3, active: true }],
         },

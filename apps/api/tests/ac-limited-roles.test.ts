@@ -208,7 +208,7 @@ test('staff with the full right see and handle every enquiry as before', async (
 test('a new enquiry alerts the team and the partner of that place, and no other partner', async () => {
   const staff = await d.withRole('alerted', ['enquiries.view']);
   const guest = await d.api.register('ac-guest');
-  const sent = await d.call('POST', '/community/enquiries', guest, { type: 'ROOM', name: 'Sample Guest', phone: '+255700123456', message: 'Two nights please', subjectType: 'PLACE', subjectId: theirs.place.id, startDate: '2027-02-01', endDate: '2027-02-03', people: 2 });
+  const sent = await d.call('POST', '/community/enquiries', guest, { type: 'ROOM', name: 'Sample Guest', phone: '+255700123456', message: 'Two nights please', subjectType: 'PLACE', subjectId: theirs.place.id, startDate: '2038-02-01', endDate: '2038-02-03', people: 2 });
   assert.equal(sent.status, 201, text(sent.body));
   const reached = async (userId: string) => (await prisma.notification.findMany({ where: { userId } })).filter((n) => text(n).includes(sent.body.reference)).length;
   for (let i = 0; i < 40 && (await reached(staff.id)) === 0; i += 1) await new Promise((r) => setTimeout(r, 50));

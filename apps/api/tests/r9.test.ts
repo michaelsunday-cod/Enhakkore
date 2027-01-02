@@ -42,7 +42,7 @@ describe('Account Centre: booking requests → reservations', () => {
     const other = await member('nosy');
     const sent = await api.request('POST', '/community/enquiries', {
       token: asha.token,
-      body: { type: 'TABLE', subjectTitle: 'Test Restaurant', name: 'Asha', phone: '+255 700 000 010', startDate: '2027-02-10', people: 4, message: 'Table for four by the window.', details: { time: '19:00' } },
+      body: { type: 'TABLE', subjectTitle: 'Test Restaurant', name: 'Asha', phone: '+255 700 000 010', startDate: '2038-02-10', people: 4, message: 'Table for four by the window.', details: { time: '19:00' } },
     });
     assert.equal(sent.status, 201, JSON.stringify(sent.body));
     const enquiry = await prisma.enquiry.findFirstOrThrow({ where: { userId: asha.id } });
@@ -123,12 +123,12 @@ describe('Account Centre: trip request → My Trips → My Trip Payments', () =>
 
 describe('Host & Organise', () => {
   test('recurring schedules: weekly on chosen days, fortnightly, monthly and custom dates', () => {
-    const start = '2027-03-06T03:30:00.000Z'; // a Saturday, 06:30 in Dar es Salaam
-    const weekly = sessionDates({ startsAt: start, repeatEvery: 'WEEKLY', repeatDays: [6], repeatUntil: '2027-03-31T00:00:00.000Z' });
-    assert.deepEqual(weekly.map((d) => d.toISOString().slice(0, 10)), ['2027-03-06', '2027-03-13', '2027-03-20', '2027-03-27']);
-    const fortnight = sessionDates({ startsAt: start, repeatEvery: 'FORTNIGHTLY', repeatDays: [6], repeatUntil: '2027-04-10T00:00:00.000Z' });
-    assert.deepEqual(fortnight.map((d) => d.toISOString().slice(0, 10)), ['2027-03-06', '2027-03-20', '2027-04-03']);
-    const monthly = sessionDates({ startsAt: start, repeatEvery: 'MONTHLY', repeatUntil: '2027-06-30T00:00:00.000Z' });
+    const start = '2038-03-06T03:30:00.000Z'; // a Saturday, 06:30 in Dar es Salaam
+    const weekly = sessionDates({ startsAt: start, repeatEvery: 'WEEKLY', repeatDays: [6], repeatUntil: '2038-03-31T00:00:00.000Z' });
+    assert.deepEqual(weekly.map((d) => d.toISOString().slice(0, 10)), ['2038-03-06', '2038-03-13', '2038-03-20', '2038-03-27']);
+    const fortnight = sessionDates({ startsAt: start, repeatEvery: 'FORTNIGHTLY', repeatDays: [6], repeatUntil: '2038-04-10T00:00:00.000Z' });
+    assert.deepEqual(fortnight.map((d) => d.toISOString().slice(0, 10)), ['2038-03-06', '2038-03-20', '2038-04-03']);
+    const monthly = sessionDates({ startsAt: start, repeatEvery: 'MONTHLY', repeatUntil: '2038-06-30T00:00:00.000Z' });
     assert.equal(monthly.length, 4);
     assert.ok(weekly.every((d) => d.getUTCHours() === 3 && d.getUTCMinutes() === 30), 'same local time each week');
   });
