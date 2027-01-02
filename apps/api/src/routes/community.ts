@@ -24,7 +24,7 @@ import { forTraveller, moneyBackFor, outstandingOf, oweEverythingHeld, owedSente
 import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
-import { LET_THEMSELVES_IN, decideParticipant } from './cc/operations';
+import { LET_THEMSELVES_IN, decideParticipant, organiserDecided } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { activityAccessWhere, communityInsideWhere, maySeeActivity, type PrivateViewer } from '../services/privateCommunityAccess';
 import { blockedEither, locationShown } from '../services/social';
@@ -610,12 +610,6 @@ communityRouter.post(
 
 /* --------------------------- Activities: joining --------------------------- */
 
-/**
- * The organiser (or the team) declined this person, took them out, or moved them to the waitlist. Their date stays
- * on the row until they are approved. Leaving by themselves (CANCELLED) is not a decision about them.
- */
-const organiserDecided = (row: { status: string; decidedAt: Date | null } | null) => !!row && (row.status === 'DECLINED' || (!!row.decidedAt && ['REQUESTED', 'WAITLIST'].includes(row.status)));
-
 communityRouter.post(
   '/activities/:slug/join',
   requireAuth,
@@ -694,9 +688,7 @@ communityRouter.post(
     if (!activity) throw ApiError.notFound();
     const participant = await prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId: activity.id, userId: req.auth!.id } } });
     if (!participant) throw ApiError.notFound();
-    // After a "no", leaving or withdrawing keeps the "no": otherwise Join would let them straight back in.
-    const refused = participant.status === 'DECLINED' || (organiserDecided(participant) && (participant.status === 'REQUESTED' || activity.joinMode !== 'APPROVAL'));
-    await decideParticipant(participant.id, refused ? 'DECLINED' : 'CANCELLED');
+    await decideParticipant(participant.id, 'CANCELLED', { bySelf: true });
     // Out of the group chat at once; what was said while they were in stays readable to them.
     await leaveSubjectChat('ACTIVITY', activity.id, req.auth!.id);
     res.json({ ok: true });

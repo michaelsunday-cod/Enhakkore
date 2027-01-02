@@ -87,3 +87,27 @@ test('a page still open in another tab never sends under the next member’s nam
   assert.ok(!b.sent.some((line) => line.includes('two')), ben.id);
   assert.deepEqual(b.waiting(), []);
 }));
+
+test('a chat opened in an old tab after someone else signed in elsewhere never sends under their name', () => browser(async (b) => {
+  b.signIn('ben'); b.member = { id: 'ana' }; // this tab still shows Ana
+  const ana = b.open('chat:1'); ana();
+  ana().enqueue(say('from Ana')); await settle();
+  assert.deepEqual([b.sent, b.waiting()], [[], []]);
+}));
+
+test('typed while the sign-in is still being confirmed: kept, and sent once the member is known', () => browser(async (b) => {
+  b.signIn('ana'); const ana = b.member; b.member = null;
+  const open = b.open('chat:1'); open();
+  open().enqueue(say('early')); await settle();
+  assert.equal(b.sent.length, 0);
+  b.member = ana; open(); await settle();
+  assert.deepEqual([b.sent, b.waiting()], [['token-ana: early'], []]);
+}));
+
+test('typed before anyone was known, then a different sign-in: dropped', () => browser(async (b) => {
+  b.signIn('ana'); b.member = null;
+  const open = b.open('chat:1'); open();
+  open().enqueue(say('early')); await settle();
+  b.signIn('ben'); open(); await settle();
+  assert.deepEqual([b.sent, open().items], [[], []]);
+}));

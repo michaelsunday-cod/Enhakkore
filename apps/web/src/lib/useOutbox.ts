@@ -78,6 +78,9 @@ export function useOutbox<T extends Sent>(conversation: string | null, post: (it
   const memberId = useSession().user?.id ?? null;
   const key = conversation && memberId ? outboxKey(memberId, conversation) : null;
   const openedWith = useRef<string | null>(null);
+  /** Where something may be typed before this page knows who is signed in, and whether it has known anyone yet. */
+  const unnamed = useRef<string | null>(null);
+  const named = useRef(false);
   const [items, setItems] = useState<Outgoing[]>([]);
   const list = useRef<Outgoing[]>([]);
   const running = useRef(false);
@@ -131,18 +134,24 @@ export function useOutbox<T extends Sent>(conversation: string | null, post: (it
 
   // Load what was waiting for this conversation (for example after leaving mid-send) and carry on.
   useEffect(() => {
-    openedWith.current = getToken();
+    const token = getToken();
+    // Typed here while the same sign-in was still being confirmed: theirs, so it goes now.
+    const early = !named.current && unnamed.current === conversation && openedWith.current === token ? list.current : [];
+    openedWith.current = token;
+    unnamed.current = conversation;
     if (!key) {
-      list.current = [];
-      setItems([]);
+      list.current = early;
+      setItems(early);
       return;
     }
+    named.current = true;
     // Sends cut off by the connection (or by leaving the page mid-send) go again; the server keeps one copy per id.
-    const saved = read(key).map((o) => (o.status === 'sending' || (o.status === 'failed' && o.retryable) ? { ...o, status: 'sending' as const, error: null } : o));
+    const saved = [...read(key), ...early].map((o) => (o.status === 'sending' || (o.status === 'failed' && o.retryable) ? { ...o, status: 'sending' as const, error: null } : o));
     list.current = saved;
     setItems(saved);
+    if (early.length) write(key, saved);
     if (saved.some((o) => o.status === 'sending')) void pump();
-  }, [key, pump]);
+  }, [conversation, key, pump]);
 
   // Try the failed network sends again (same ids, so never twice).
   const again = useCallback(() => {

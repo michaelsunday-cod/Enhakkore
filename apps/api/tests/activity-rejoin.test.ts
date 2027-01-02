@@ -74,6 +74,34 @@ describe('joining again after the host said no', () => {
   });
 });
 
+describe('leaving at the same moment', () => {
+  test('a "no" that lands while they leave is kept', async () => {
+    let both = 0;
+    for (let round = 0; round < 12; round += 1) {
+      const a = await activity();
+      await a.join();
+      const id = (await a.place()).id;
+      const [no] = await Promise.all([
+        api.request('POST', `/community/hosting/participants/${id}`, { token: a.host.token, body: { status: 'DECLINED' } }),
+        api.request('POST', `/community/activities/${a.row.slug}/leave`, { token: a.ana.token, body: {} }),
+      ]);
+      if (no.status !== 200) continue; // SQLite was busy: the host is told to try again
+      both += 1;
+      assert.equal((await a.join()).joined, false, `round ${round}`);
+      assert.equal(await a.taken(), 0);
+    }
+    assert.ok(both > 0);
+  });
+
+  test('a "no" already there when the leaving is saved', async () => {
+    const a = await activity();
+    await a.join();
+    await a.decide('DECLINED');
+    const r = await decideParticipant((await a.place()).id, 'CANCELLED', { bySelf: true });
+    assert.deepEqual([r.changed, r.participant.status], [false, 'DECLINED']);
+  });
+});
+
 describe('everyone else joins as before', () => {
   test('left by themselves: one tap and they are back', async () => {
     const a = await activity();

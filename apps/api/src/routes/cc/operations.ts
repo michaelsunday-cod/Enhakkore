@@ -1059,6 +1059,12 @@ operationsRouter.get(
 export const LET_THEMSELVES_IN = { OR: [{ status: 'CANCELLED' }, { status: { in: ['REQUESTED', 'WAITLIST'] }, decidedAt: null }] };
 
 /**
+ * The organiser (or the team) declined this person, took them out, or moved them to the waitlist. Their date stays
+ * on the row until they are approved. Leaving by themselves (CANCELLED) is not a decision about them.
+ */
+export const organiserDecided = (row: { status: string; decidedAt: Date | null } | null) => !!row && (row.status === 'DECLINED' || (!!row.decidedAt && ['REQUESTED', 'WAITLIST'].includes(row.status)));
+
+/**
  * Changes one participant's status and keeps the activity's place count equal
  * to the people approved (repair 5, D-4).
  *
@@ -1067,9 +1073,10 @@ export const LET_THEMSELVES_IN = { OR: [{ status: 'CANCELLED' }, { status: { in:
  * that change really happened. So repeated taps, or several staff approving the
  * same request at the same moment, count the person once. `changed` says
  * whether this call moved the status, so callers notify only once. `bySelf` is the
- * member's own tap on Join, which never undoes the organiser's "no".
+ * member's own tap on Join or Leave, which never undoes the organiser's "no".
  */
-export async function decideParticipant(participantId: string, status: 'APPROVED' | 'DECLINED' | 'WAITLIST' | 'CANCELLED', options: { bySelf?: boolean } = {}) {
+export async function decideParticipant(participantId: string, wanted: 'APPROVED' | 'DECLINED' | 'WAITLIST' | 'CANCELLED', options: { bySelf?: boolean } = {}) {
+  let status = wanted;
   if (status === 'APPROVED') {
     // Also for a request sent before the age limit was checked. The approver is told what is missing, never the member's age.
     const asked = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { userId: true, status: true, activity: { select: { eligibility: true, categoryId: true } } } });
@@ -1086,6 +1093,9 @@ export async function decideParticipant(participantId: string, status: 'APPROVED
     const participant = await tx.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, include: { activity: true } });
     const decidedAt = new Date();
     let changed = false;
+    // After a "no", leaving or withdrawing keeps the "no": otherwise Join would let them straight back in. Read after
+    // the lock above, so a "no" that lands while they leave counts too.
+    if (options.bySelf && status === 'CANCELLED' && organiserDecided(participant) && (participant.status !== 'WAITLIST' || participant.activity.joinMode !== 'APPROVAL')) status = 'DECLINED';
     if (status === 'APPROVED') {
       const moved = await tx.activityParticipant.updateMany({ where: { id: participantId, ...(options.bySelf ? LET_THEMSELVES_IN : { status: { not: 'APPROVED' } }) }, data: { status, decidedAt } });
       if (moved.count === 1) {

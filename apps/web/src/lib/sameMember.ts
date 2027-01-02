@@ -14,11 +14,13 @@ export const tokenKey = (token: string | null) => {
  */
 export function sameMember(memberId: string | null | undefined, openedWith: string | null, token: string | null): boolean {
   if (!memberId || !token) return false;
-  if (token === openedWith) return true;
+  let kept: { user?: { id?: string }; key?: string } | null = null;
   try {
-    const kept = JSON.parse(window.localStorage.getItem(USER_CACHE_KEY) ?? 'null') as { user?: { id?: string }; key?: string } | null;
-    return kept?.user?.id === memberId && kept.key === tokenKey(token);
+    kept = JSON.parse(window.localStorage.getItem(USER_CACHE_KEY) ?? 'null');
   } catch {
-    return false;
+    /* storage unavailable: only the sign-in itself can tell */
   }
+  // Someone else signed in from another tab before this page was opened: the sign-in is the same one, but not theirs.
+  if (kept?.user?.id && kept.user.id !== memberId) return false;
+  return token === openedWith || (kept?.user?.id === memberId && kept.key === tokenKey(token));
 }
