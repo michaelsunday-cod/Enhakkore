@@ -11,7 +11,7 @@ import { io as connect } from 'socket.io-client';
 import { createApp } from '../src/app';
 import { env } from '../src/env';
 import { attachRealtime } from '../src/realtime/socket';
-import { prisma, startApi, type Api } from './helpers';
+import { openDeparture, prisma, startApi, type Api } from './helpers';
 
 const MEMBERS = 120;
 const SENDERS = 6;
@@ -63,6 +63,29 @@ describe('a burst of messages in a big group', () => {
     assert.equal((await api.request('POST', `/experience-chats/${chat.id}/messages`, { token: senders[0]!.token, body: { body: 'Later' } })).status, 201);
     await settled(() => prisma.notification.count({ where: { link, type: 'CHAT_MESSAGE', read: false } }));
     assert.equal(await prisma.notification.count({ where: { link, type: 'CHAT_MESSAGE', read: false, userId: { in: quiet } } }), quiet.length, 'the next message after reading is announced');
+  });
+
+  test('a trip group: messages sent together are kept once, and each traveller gets one unread notice', async () => {
+    const departure = await openDeparture('mikumi-adventure', 4);
+    const people = [await api.register('burst-t1'), await api.register('burst-t2')];
+    let id = '';
+    for (const p of people) {
+      const r = await api.request('POST', '/bookings', { token: p.token, body: { tripDateId: departure.id, travellers: 1, travellerDetails: [{ fullName: 'Test Traveller' }], paymentMethod: 'MOBILE_MONEY' } });
+      assert.equal(r.status, 201, JSON.stringify(r.body));
+      id = r.body.booking.conversationId;
+    }
+    await prisma.user.createMany({ data: Array.from({ length: MEMBERS }, (_, i) => ({ email: `tripburst-${i}@example.test`, name: `Traveller ${i}`, passwordHash: 'x' })) });
+    const quiet = (await prisma.user.findMany({ where: { email: { startsWith: 'tripburst-' } }, select: { id: true } })).map((u) => u.id);
+    await prisma.conversationMember.createMany({ data: quiet.map((userId) => ({ conversationId: id, userId })) });
+    const posts = people.flatMap((sender, s) => Array.from({ length: 6 }, (_, i) => ({ sender, clientId: `trip_${s}_${i}_abcdefg`, body: `Trip ${s}-${i}` })));
+    const sent = await Promise.all([...posts, ...posts.slice(0, 3)].map((p) => api.request('POST', `/conversations/${id}/messages`, { token: p.sender.token, body: { body: p.body, clientId: p.clientId } })));
+    for (const r of sent) assert.ok(r.status === 201 || r.status === 200, `sent: ${r.status} ${JSON.stringify(r.body)}`);
+    assert.equal(await prisma.message.count({ where: { conversationId: id, clientId: { startsWith: 'trip_' } } }), posts.length);
+    const where = { link: `/account/groups/${id}`, type: 'CHAT_MESSAGE', userId: { in: quiet } };
+    await settled(() => prisma.notification.count({ where }));
+    const notices = await prisma.notification.groupBy({ by: ['userId'], where, _count: { _all: true } });
+    assert.equal(notices.length, quiet.length, 'everyone is told');
+    assert.equal(Math.max(...notices.map((n) => n._count._all)), 1, 'once each');
   });
 
   test('a notice to many people looks up their devices a few at a time', async () => {
