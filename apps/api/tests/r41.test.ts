@@ -272,7 +272,7 @@ describe('R41 activity recaps', () => {
     return prisma.activity.create({ data: { slug: `recap-act-${stamp}-${counter}`, title: `Recap activity ${counter}`, description: 'A real activity.', organiserName: 'Org', organiserUserId, status: 'COMPLETED', startsAt: new Date(Date.now() - 86400000), ...extra } });
   }
 
-  test('participants post recaps linked to the activity; others cannot; a retried publish makes one recap', async () => {
+  test('people who were there post recaps linked to the activity; others cannot; a retried publish makes one recap', async () => {
     const org = await member('rco');
     const joined = await member('rcj');
     const stranger = await member('rcs');
@@ -282,6 +282,11 @@ describe('R41 activity recaps', () => {
 
     const no = await api.request('POST', '/recaps', { token: stranger.token, body: { activityId: act.id, media: [{ url: img(1), kind: 'IMAGE' }] } });
     assert.equal(no.status, 403);
+    // Signed up is not attended: the organiser confirms who was there first.
+    const early = await api.request('POST', '/recaps', { token: joined.token, body: { activityId: act.id, media: [{ url: img(1), kind: 'IMAGE' }] } });
+    assert.equal(early.status, 403);
+    assert.equal((await api.request('POST', `/recaps/attendance/${act.id}`, { token: stranger.token, body: { userId: joined.id, attended: true } })).status, 403);
+    assert.equal((await api.request('POST', `/recaps/attendance/${act.id}`, { token: org.token, body: { userId: joined.id, attended: true } })).status, 200);
     const outside = await api.request('POST', '/recaps', { token: joined.token, body: { activityId: act.id, media: [{ url: 'https://example.com/x.jpg', kind: 'IMAGE' }] } });
     assert.equal(outside.status, 400);
 
@@ -289,15 +294,12 @@ describe('R41 activity recaps', () => {
     const first = await api.request('POST', '/recaps', { token: joined.token, body });
     assert.equal(first.status, 201, JSON.stringify(first.body));
     assert.equal(first.body.activity.id, act.id);
-    assert.equal(first.body.attended, false); // signed up is not attended
+    assert.equal(first.body.attended, true);
     const again = await api.request('POST', '/recaps', { token: joined.token, body });
     assert.equal(again.body.id, first.body.id);
     assert.equal(await prisma.activityRecap.count({ where: { activityId: act.id } }), 1);
     assert.equal(await prisma.activity.count(), before); // no duplicate activity
 
-    // Organiser confirms attendance → Attended.
-    assert.equal((await api.request('POST', `/recaps/attendance/${act.id}`, { token: stranger.token, body: { userId: joined.id, attended: true } })).status, 403);
-    assert.equal((await api.request('POST', `/recaps/attendance/${act.id}`, { token: org.token, body: { userId: joined.id, attended: true } })).status, 200);
     const list = await api.request('GET', `/recaps?activity=${act.slug}`, { token: stranger.token });
     assert.equal(list.body.items[0].attended, true);
   });
@@ -342,7 +344,7 @@ describe('R41 activity recaps', () => {
     const outsider = await member('rmx');
     const community = await prisma.community.create({ data: { name: `Private ${stamp}`, slug: `private-${stamp}`, accessType: 'PRIVATE', status: 'PUBLISHED' } as never });
     const act = await activity(org.id, { communityId: community.id });
-    await prisma.activityParticipant.create({ data: { activityId: act.id, userId: p.id, status: 'APPROVED' } });
+    await prisma.activityParticipant.create({ data: { activityId: act.id, userId: p.id, status: 'APPROVED', attendedAt: new Date() } });
     await api.request('POST', '/recaps', { token: p.token, body: { activityId: act.id, media: [{ url: img(4), kind: 'IMAGE' }] } });
     await api.request('POST', '/recaps', { token: p.token, body: { activityId: act.id, shareToCommunity: false, media: [{ url: img(5), kind: 'IMAGE' }] } });
     assert.equal((await api.request('GET', `/recaps?community=${community.slug}`, { token: outsider.token })).status, 403);

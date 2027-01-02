@@ -126,3 +126,72 @@ describe('a declined friend request', () => {
     assert.equal((await call('POST', `/social/friends/${sent.body.id}/respond`, other.ben, { accept: true })).body.status, 'ACCEPTED');
   });
 });
+
+describe('who can share a recap', () => {
+  const HOUR = 3_600_000;
+  const NOT_STARTED = /after it starts/;
+  const NOT_MARKED = /has not marked who was there/;
+  const media = () => [{ url: `https://res.cloudinary.com/demo/image/upload/v1/enhakkore/recaps/p3${stamp}${n}.jpg`, kind: 'IMAGE' }];
+  async function setup(startsAt: Date | null) {
+    const [org, ana] = [await person('o'), await person('a')];
+    const act = await prisma.activity.create({ data: { slug: `p3r-${stamp}-${n}`, title: `Walk ${stamp} ${n}`, description: 'A walk.', organiserName: 'Org', organiserUserId: org.id, status: 'PUBLISHED', startsAt } });
+    const joined = await prisma.activityParticipant.create({ data: { activityId: act.id, userId: ana.id, status: 'APPROVED' } });
+    return { org, ana, act, joined };
+  }
+  /** The button's question and a direct publish must always agree. */
+  async function may(who: Who, activityId: string, reason?: RegExp) {
+    const asked = (await call('GET', `/recaps/eligibility/${activityId}`, who)).body;
+    const sent = await call('POST', '/recaps', who, { activityId, caption: 'A good walk', media: media() });
+    assert.equal(sent.status, asked.canPost ? 201 : 403, JSON.stringify([asked, sent.body]));
+    if (reason) { assert.match(asked.reason, reason); assert.match(JSON.stringify(sent.body), reason); }
+    return asked.canPost as boolean;
+  }
+  const mark = (org: Who, activityId: string, userId: string, attended: boolean) => call('POST', `/recaps/attendance/${activityId}`, org, { userId, attended });
+
+  test('nobody before it starts, not even the host or someone already marked', async () => {
+    const { org, ana, act } = await setup(new Date(Date.now() + 72 * HOUR));
+    assert.equal(await may(ana, act.id, NOT_STARTED), false);
+    assert.equal((await mark(org, act.id, ana.id, true)).status, 200);
+    assert.equal(await may(ana, act.id, NOT_STARTED), false);
+    assert.equal(await may(org, act.id, NOT_STARTED), false);
+  });
+
+  test('after it starts: the host, and people the host marked as there, until the mark is removed', async () => {
+    const { org, ana, act } = await setup(new Date(Date.now() - HOUR));
+    assert.equal(await may(org, act.id), true);
+    assert.equal(await may(ana, act.id, NOT_MARKED), false);
+    await mark(org, act.id, ana.id, true);
+    assert.equal(await may(ana, act.id), true);
+    await mark(org, act.id, ana.id, false);
+    assert.equal(await may(ana, act.id, NOT_MARKED), false);
+    assert.equal(await prisma.activityRecap.count({ where: { activityId: act.id, userId: ana.id, status: 'PUBLISHED' } }), 1, 'the recap already shared stays');
+    assert.equal(await may(await person('z'), act.id, /people who joined/), false);
+  });
+
+  test('a scanned pass counts, an unscanned one does not', async () => {
+    const { ana, act, joined } = await setup(new Date(Date.now() - HOUR));
+    const pass = await prisma.pass.create({ data: { reference: `P3${stamp}${n}`, token: `p3${stamp}${n}xyz`, userId: ana.id, subjectType: 'ACTIVITY_PARTICIPANT', subjectId: joined.id, listingType: 'ACTIVITY', listingId: act.id, title: act.title, holderName: 'Ana', status: 'VALID' } as never });
+    assert.equal(await may(ana, act.id, NOT_MARKED), false);
+    await prisma.pass.update({ where: { id: pass.id }, data: { status: 'CHECKED_IN', checkedInAt: new Date() } });
+    assert.equal(await may(ana, act.id), true);
+  });
+
+  test('marked as there on one date of a repeating activity counts, and the recap says Attended', async () => {
+    const { act } = await setup(new Date(Date.now() - 48 * HOUR));
+    const ben = await person('r');
+    const session = await prisma.activitySession.create({ data: { activityId: act.id, startsAt: new Date(Date.now() - 24 * HOUR) } });
+    const place = await prisma.sessionRegistration.create({ data: { sessionId: session.id, userId: ben.id } });
+    assert.equal(await may(ben, act.id, NOT_MARKED), false);
+    await prisma.sessionRegistration.update({ where: { id: place.id }, data: { attended: true } });
+    assert.equal(await may(ben, act.id), true);
+    const shown = (await call('GET', `/recaps?activity=${act.slug}`, ben)).body.items;
+    assert.deepEqual(shown.map((r: { attended: boolean }) => r.attended), [true]);
+  });
+
+  test('an activity without a date is not held back by the start rule; being there is still needed', async () => {
+    const { org, ana, act } = await setup(null);
+    assert.equal(await may(ana, act.id, NOT_MARKED), false);
+    await mark(org, act.id, ana.id, true);
+    assert.equal(await may(ana, act.id), true);
+  });
+});

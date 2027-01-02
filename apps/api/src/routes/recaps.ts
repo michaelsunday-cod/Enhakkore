@@ -108,16 +108,17 @@ const INCLUDE = {
 } satisfies Prisma.ActivityRecapInclude;
 type Row = Prisma.ActivityRecapGetPayload<{ include: typeof INCLUDE }>;
 
-/** Verified attendance for these (activity, member) pairs: a checked-in pass or organiser confirmation. */
+/** Verified attendance for these (activity, member) pairs: a checked-in pass, or the organiser's mark (for the activity or one of its dates). */
 async function attendedSet(pairs: { activityId: string; userId: string }[]): Promise<Set<string>> {
   if (!pairs.length) return new Set();
   const activityIds = [...new Set(pairs.map((p) => p.activityId))];
   const userIds = [...new Set(pairs.map((p) => p.userId))];
-  const [confirmed, passes] = await Promise.all([
+  const [confirmed, passes, dates] = await Promise.all([
     prisma.activityParticipant.findMany({ where: { activityId: { in: activityIds }, userId: { in: userIds }, attendedAt: { not: null } }, select: { activityId: true, userId: true } }),
     prisma.pass.findMany({ where: { listingType: 'ACTIVITY', listingId: { in: activityIds }, userId: { in: userIds }, checkedInAt: { not: null } }, select: { listingId: true, userId: true } }),
+    prisma.sessionRegistration.findMany({ where: { userId: { in: userIds }, attended: true, status: 'REGISTERED', session: { activityId: { in: activityIds } } }, select: { userId: true, session: { select: { activityId: true } } } }),
   ]);
-  return new Set([...confirmed.map((r) => `${r.activityId}|${r.userId}`), ...passes.map((r) => `${r.listingId}|${r.userId}`)]);
+  return new Set([...confirmed.map((r) => `${r.activityId}|${r.userId}`), ...passes.map((r) => `${r.listingId}|${r.userId}`), ...dates.map((r) => `${r.session.activityId}|${r.userId}`)]);
 }
 
 function parseMedia(raw: string): { url: string; kind: 'IMAGE' | 'VIDEO' }[] {
@@ -154,18 +155,26 @@ async function serialize(req: Request, rows: Row[]) {
   });
 }
 
-/** Who may post a recap: an approved participant, someone whose pass was checked in, or the organiser. */
+/**
+ * Who may post a recap, once the activity has started: its organiser, and the people recorded as there
+ * (a checked-in pass or the organiser's mark). Checked for the button and again when a recap is published.
+ * An activity with no date has no start to wait for.
+ */
 async function eligibility(activityId: string, userId: string) {
-  const [activity, participant, pass] = await Promise.all([
+  const [activity, participant, pass, date, marked] = await Promise.all([
     prisma.activity.findUnique({ where: { id: activityId }, select: { id: true, status: true, isDemo: true, organiserUserId: true, createdById: true, startsAt: true } }),
-    prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId, userId } }, select: { status: true, attendedAt: true } }),
-    prisma.pass.findFirst({ where: { listingType: 'ACTIVITY', listingId: activityId, userId, status: { notIn: ['CANCELLED', 'EXPIRED'] } }, select: { checkedInAt: true } }),
+    prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId, userId } }, select: { status: true } }),
+    prisma.pass.findFirst({ where: { listingType: 'ACTIVITY', listingId: activityId, userId, status: { notIn: ['CANCELLED', 'EXPIRED'] } }, select: { id: true } }),
+    prisma.sessionRegistration.findFirst({ where: { userId, status: 'REGISTERED', session: { activityId } }, select: { id: true } }),
+    attendedSet([{ activityId, userId }]),
   ]);
-  if (!activity || activity.isDemo || !ACTIVITY_PUBLIC_STATUSES.includes(activity.status as (typeof ACTIVITY_PUBLIC_STATUSES)[number])) return { activity, canPost: false, attended: false, reason: 'This activity is not listed.' };
+  const attended = marked.has(`${activityId}|${userId}`);
+  const no = (reason: string) => ({ activity, canPost: false, attended, reason });
+  if (!activity || activity.isDemo || !ACTIVITY_PUBLIC_STATUSES.includes(activity.status as (typeof ACTIVITY_PUBLIC_STATUSES)[number])) return { ...no('This activity is not listed.'), attended: false };
   const organiser = activity.organiserUserId === userId || activity.createdById === userId;
-  const took = participant?.status === 'APPROVED' || !!pass;
-  const attended = !!participant?.attendedAt || !!pass?.checkedInAt;
-  if (!organiser && !took) return { activity, canPost: false, attended, reason: 'Recaps are shared by people who joined this activity.' };
+  if (!organiser && participant?.status !== 'APPROVED' && !pass && !date) return no('Recaps are shared by people who joined this activity.');
+  if (activity.startsAt && activity.startsAt > new Date()) return no('You can share a recap after it starts.');
+  if (!organiser && !attended) return no('The host has not marked who was there yet. You can share a recap once they do.');
   return { activity, canPost: true, attended, reason: null as string | null };
 }
 

@@ -366,7 +366,7 @@ describe('notifications', () => {
     const org = await person('m6no');
     const joined = await person('m6nj');
     const act = await prisma.activity.create({ data: { slug: `m6-act-${stamp}`, title: `M6 activity ${stamp}`, description: 'A real activity.', organiserName: 'Org', organiserUserId: org.id, status: 'COMPLETED', startsAt: new Date(Date.now() - 86400000) } });
-    await prisma.activityParticipant.create({ data: { activityId: act.id, userId: joined.id, status: 'APPROVED' } });
+    await prisma.activityParticipant.create({ data: { activityId: act.id, userId: joined.id, status: 'APPROVED', attendedAt: new Date() } });
     const body = { activityId: act.id, caption: `What a ${WORD} pace`, media: [{ url: `https://res.cloudinary.com/demo/image/upload/v1/enhakkore/recaps/m6${stamp}.jpg`, kind: 'IMAGE' }], clientKey: `m6key${stamp}x` };
     hoursSeen.add(new Date().toISOString().slice(0, 13));
     const first = await api.request('POST', '/recaps', { token: joined.token, body });

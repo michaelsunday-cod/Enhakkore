@@ -307,7 +307,7 @@ describe('activity recaps and recap comments', () => {
     joinedA = await person('m5ra');
     joinedB = await person('m5rb');
     act = await prisma.activity.create({ data: { slug: `m5-act-${stamp}`, title: `M5 activity ${stamp}`, description: 'A real activity.', organiserName: 'Org', organiserUserId: org.id, status: 'COMPLETED', startsAt: new Date(Date.now() - 86400000) } });
-    for (const p of [joinedA, joinedB]) await prisma.activityParticipant.create({ data: { activityId: act.id, userId: p.id, status: 'APPROVED' } });
+    for (const p of [joinedA, joinedB]) await prisma.activityParticipant.create({ data: { activityId: act.id, userId: p.id, status: 'APPROVED', attendedAt: new Date() } });
   });
 
   test('clean recap publishes at once (as before)', async () => {
