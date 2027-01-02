@@ -190,6 +190,8 @@ conversationsRouter.get(
   '/',
   route(async (req, res) => {
     const viewer = req.auth!;
+    // The row follows the chat itself: nothing written by someone the viewer has blocked, in the last message or the count.
+    const shown = { userId: { notIn: await blockedIds(viewer.id) } };
 
     const memberships = await prisma.conversationMember.findMany({
       // Seats that were left or removed are not memberships (the group is no longer theirs to open).
@@ -200,6 +202,7 @@ conversationsRouter.get(
             departure: { include: { trip: { include: { destination: true, organizer: true } } } },
             _count: { select: { members: true } },
             messages: {
+              where: shown,
               orderBy: { createdAt: 'desc' },
               take: 1,
               include: { author: true },
@@ -227,6 +230,7 @@ conversationsRouter.get(
             conversationId: conversation.id,
             createdAt: membership.lastReadAt ? { gt: membership.lastReadAt } : undefined,
             userId: { not: viewer.id },
+            AND: [shown],
           },
         });
 

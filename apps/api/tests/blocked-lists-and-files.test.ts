@@ -107,3 +107,57 @@ describe('announcements', () => {
     assert.equal(await updates(cy), 1);
   });
 });
+
+describe('the last message and unread count in the chat lists', () => {
+  type Row = { last: string | null; unread: number };
+  const lists: [string, () => Promise<{ ana: Who; ben: Who; cy: Who; chatId: string; row: (who: Who) => Promise<Row> }>][] = [
+    ['trips', async () => {
+      const t = await trip();
+      // Only what this test writes counts as new.
+      await prisma.conversationMember.updateMany({ where: { conversationId: t.id }, data: { lastReadAt: new Date(Date.now() + HOUR / 2) } });
+      return { ...t, chatId: t.id, row: async (who) => { const r = (await get('/conversations', who)).items.find((x: { id: string }) => x.id === t.id); return { last: r.lastMessage?.body ?? null, unread: r.unreadCount }; } };
+    }],
+    ['communities and activities', async () => {
+      const g = await community('COMMUNITY');
+      return { ...g, chatId: g.chat.id, row: async (who) => { const r = (await get('/experience-chats', who)).items.find((x: { id: string }) => x.id === g.chat.id); return { last: r.lastMessage?.body ?? null, unread: r.unreadCount }; } };
+    }],
+    ['a chat already opened', async () => {
+      const g = await community('COMMUNITY');
+      for (const who of [g.ana, g.ben, g.cy]) await prisma.conversationMember.create({ data: { conversationId: g.chat.id, userId: who.id, lastReadAt: new Date() } });
+      return { ...g, chatId: g.chat.id, row: async (who) => { const r = (await get('/experience-chats', who)).items.find((x: { id: string }) => x.id === g.chat.id); return { last: r.lastMessage?.body ?? null, unread: r.unreadCount }; } };
+    }],
+    ['study groups', async () => {
+      const g = await community('STUDY_GROUP');
+      return { ...g, chatId: g.chat.id, row: async (who) => { const r = (await get('/community/groups/inbox?kind=STUDY_GROUP', who)).items.find((x: { id: string }) => x.id === g.row.id); return { last: r.lastMessage?.preview ?? null, unread: r.unread }; } };
+    }],
+  ];
+  for (const [name, make] of lists) {
+    test(`${name}: the newest message the viewer may read, and only those counted`, async () => {
+      const { ana, ben, cy, chatId, row } = await make();
+      await twoMessages(chatId, ben, cy);
+      assert.deepEqual(await row(ana), { last: `from ben ${stamp}`, unread: 2 });
+      await block(ana, ben);
+      assert.deepEqual(await row(ana), { last: `from cy ${stamp}`, unread: 1 });
+      assert.deepEqual(await row(cy), { last: `from ben ${stamp}`, unread: 1 }, 'one person’s block changes nothing for others');
+      await block(ana, cy);
+      const both = await row(ana);
+      assert.equal(both.unread, 0);
+      assert.ok(!both.last?.includes('from '), 'the chat stays in the list without their words');
+      await unblock(ana);
+      assert.deepEqual(await row(ana), { last: `from ben ${stamp}`, unread: 2 });
+    });
+  }
+
+  test('a chat the viewer left: the last message before leaving, not from someone they blocked', async () => {
+    const [ana, ben, cy] = await people('l');
+    const activity = await prisma.activity.create({ data: { slug: `blf-l-${stamp}-${n}`, title: 'Left', description: 'A chat.', organiserName: 'Host', organiserUserId: cy.id, status: 'PUBLISHED', chatEnabled: true, startsAt: new Date(Date.now() + 72 * HOUR) } });
+    const chat = await prisma.conversation.create({ data: { subjectType: 'ACTIVITY', subjectId: activity.id, title: 'Left', kind: 'GROUP' } });
+    await prisma.conversationMember.create({ data: { conversationId: chat.id, userId: ana.id, leftAt: new Date() } });
+    await prisma.message.create({ data: { conversationId: chat.id, userId: cy.id, body: 'early', createdAt: new Date(Date.now() - 2 * HOUR) } });
+    await prisma.message.create({ data: { conversationId: chat.id, userId: ben.id, body: 'late', createdAt: new Date(Date.now() - HOUR) } });
+    const last = async () => (await get('/experience-chats', ana)).items.find((x: { id: string }) => x.id === chat.id).lastMessage?.body;
+    assert.equal(await last(), 'late');
+    await block(ana, ben);
+    assert.equal(await last(), 'early');
+  });
+});

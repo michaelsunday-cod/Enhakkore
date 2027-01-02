@@ -415,16 +415,18 @@ groupChatsRouter.get(
       if (created) bySubject.set(key(subject), created);
     }
     const ids = [...bySubject.values()].map((c) => c.id);
+    // The row follows the chat itself: nothing written by someone the viewer has blocked, in the last message or the count.
+    const shown = { userId: { notIn: await blockedIds(userId) } };
     const [memberships, latest] = ids.length
       ? await Promise.all([
           prisma.conversationMember.findMany({ where: { userId, conversationId: { in: ids } }, select: { conversationId: true, lastReadAt: true } }),
-          prisma.message.groupBy({ by: ['conversationId'], where: { conversationId: { in: ids } }, _max: { createdAt: true } }),
+          prisma.message.groupBy({ by: ['conversationId'], where: { conversationId: { in: ids }, ...shown }, _max: { createdAt: true } }),
         ])
       : [[], []];
     const lastReadOf = new Map(memberships.map((m) => [m.conversationId, m.lastReadAt]));
     const withMessages = latest.filter((l) => l._max.createdAt);
     const lastRows = withMessages.length
-      ? await prisma.message.findMany({ where: { OR: withMessages.map((l) => ({ conversationId: l.conversationId, createdAt: l._max.createdAt! })) }, include: { author: true }, orderBy: { id: 'desc' } })
+      ? await prisma.message.findMany({ where: { ...shown, OR: withMessages.map((l) => ({ conversationId: l.conversationId, createdAt: l._max.createdAt! })) }, include: { author: true }, orderBy: { id: 'desc' } })
       : [];
     const lastOf = new Map<string, (typeof lastRows)[number]>();
     for (const m of lastRows) if (!lastOf.has(m.conversationId)) lastOf.set(m.conversationId, m);
@@ -432,12 +434,12 @@ groupChatsRouter.get(
     const unread = new Map<string, number>();
     const neverRead = withMessages.filter((l) => !lastReadOf.get(l.conversationId)).map((l) => l.conversationId);
     if (neverRead.length) {
-      const counts = await prisma.message.groupBy({ by: ['conversationId'], where: { conversationId: { in: neverRead }, userId: { not: userId } }, _count: { _all: true } });
+      const counts = await prisma.message.groupBy({ by: ['conversationId'], where: { conversationId: { in: neverRead }, userId: { not: userId }, AND: [shown] }, _count: { _all: true } });
       for (const c of counts) unread.set(c.conversationId, c._count._all);
     }
     const sinceRead = withMessages.filter((l) => { const read = lastReadOf.get(l.conversationId); return !!read && l._max.createdAt! > read; });
     await inBatches(sinceRead, async (l) => {
-      unread.set(l.conversationId, await prisma.message.count({ where: { conversationId: l.conversationId, userId: { not: userId }, createdAt: { gt: lastReadOf.get(l.conversationId)! } } }));
+      unread.set(l.conversationId, await prisma.message.count({ where: { conversationId: l.conversationId, userId: { not: userId }, AND: [shown], createdAt: { gt: lastReadOf.get(l.conversationId)! } } }));
     }, 2);
 
     // The latest message's author, the way the chat itself names them (the invisible website owner is "Enhakkore").
@@ -460,7 +462,7 @@ groupChatsRouter.get(
       if (!info || (info.isMember && info.enabled && !row.bannedAt)) return null;
       if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) return null;
       const until = row.leftAt ?? row.bannedAt!;
-      const last = await prisma.message.findFirst({ where: { conversationId: row.conversationId, createdAt: { lte: until } }, orderBy: { createdAt: 'desc' }, include: { author: true } });
+      const last = await prisma.message.findFirst({ where: { conversationId: row.conversationId, createdAt: { lte: until }, ...shown }, orderBy: { createdAt: 'desc' }, include: { author: true } });
       return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: true, id: row.conversationId, title: info.title, href: info.href, unreadCount: 0, ...(await lastFields(info, last)), ...rowExtras(info) };
     }, 2);
     const items = [...current, ...former].filter((item): item is NonNullable<typeof item> => item !== null);

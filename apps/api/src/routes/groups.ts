@@ -1,5 +1,5 @@
 import { hashPassword } from '../lib/passwords';
-import { locationShown } from '../services/social';
+import { blockedIds, locationShown } from '../services/social';
 import { Router } from 'express';
 import { communitySpaceHost, privateProfiles, spaceAdmits } from '../services/ageSafety';
 import { actionLimiter } from '../middleware/rateLimits';
@@ -475,6 +475,8 @@ groupsMember.get(
     });
     // The invisible website owner's messages are from "Enhakkore", as in the chat itself.
     const hiddenOwners = await hiddenOwnerIds();
+    // The row follows the chat itself: nothing written by someone the viewer has blocked, in the last message or the count.
+    const shown = { userId: { notIn: await blockedIds(req.auth!.id) } };
     const items = [];
     for (const membership of memberships) {
       const group = membership.community;
@@ -494,9 +496,9 @@ groupsMember.get(
           create: { conversationId: conversation.id, userId: req.auth!.id, lastReadAt: membership.joinedAt },
           update: {},
         });
-        const last = await prisma.message.findFirst({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'desc' }, include: { author: { select: { id: true, name: true, username: true } } } });
+        const last = await prisma.message.findFirst({ where: { conversationId: conversation.id, ...shown }, orderBy: { createdAt: 'desc' }, include: { author: { select: { id: true, name: true, username: true } } } });
         if (last) lastMessage = { preview: last.deletedAt ? 'Message removed' : last.kind === 'TEXT' || last.kind === 'ANNOUNCEMENT' ? last.body.slice(0, 100) : `[${last.kind.toLowerCase()}]`, author: hiddenOwners.has(last.author.id) ? OWNER_ALIAS.name : last.author.username ? `@${last.author.username}` : last.author.name.split(' ')[0], createdAt: last.createdAt };
-        unread = await prisma.message.count({ where: { conversationId: conversation.id, userId: { not: req.auth!.id }, createdAt: { gt: seat.lastReadAt ?? membership.joinedAt } } });
+        unread = await prisma.message.count({ where: { conversationId: conversation.id, userId: { not: req.auth!.id }, AND: [shown], createdAt: { gt: seat.lastReadAt ?? membership.joinedAt } } });
       }
       items.push({
         id: group.id,
