@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { audit } from '../services/audit';
 import { z } from 'zod';
 import { recordDeletedHost, settleSpacesOfDeletedHost } from '../services/spaceAge';
@@ -29,6 +29,7 @@ import type { Prisma } from '@prisma/client';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
 import { credentialLimiter } from '../middleware/rateLimits';
+import { sexualImages, uploadedFile } from '../services/safety';
 
 export const meRouter = Router();
 
@@ -53,6 +54,23 @@ const profileSchema = z.object({
   /** Preferred language (A3). Must be one Enhakkore offers; English is the default. */
   locale: z.string().trim().refine(isSupportedLanguage, 'That language is not available yet.').optional(),
 });
+
+/**
+ * A new profile picture or cover must have been uploaded through Enhakkore, and passes the same photo
+ * check as recaps. Anything else could show its owner who looks at the profile, or be swapped later.
+ * The picture already saved may be sent back unchanged: the profile form sends every field each time.
+ */
+async function assertOwnPictures(req: Request, input: { avatarUrl?: string; coverImage?: string }) {
+  if (!input.avatarUrl && !input.coverImage) return;
+  const saved = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { avatarUrl: true, coverImage: true } });
+  const host = req.get('host');
+  const fresh = (['avatarUrl', 'coverImage'] as const).flatMap((field) => (input[field] && input[field] !== saved[field] ? [{ field, url: input[field]! }] : []));
+  const refuse = (field: string, message: string) => new ApiError(422, message, 'validation_error', { [field]: message });
+  for (const { field, url } of fresh) if (!uploadedFile(url, host)) throw refuse(field, 'Upload a photo from your device.');
+  const checked = await Promise.all(fresh.map(({ url }) => sexualImages([url], host)));
+  const refused = fresh[checked.indexOf(true)];
+  if (refused) throw refuse(refused.field, 'This photo is not allowed.');
+}
 
 /** Is this username free? */
 meRouter.get(
@@ -133,6 +151,7 @@ meRouter.patch(
       const problem = await usernameProblem(input.username, req.auth!.id);
       if (problem) throw ApiError.conflict(problem, 'username_unavailable');
     }
+    await assertOwnPictures(req, input);
     // Date of birth (docs/nearby/AGE_SAFETY_POLICY.md): a member adds it once, while no valid
     // date is on file. After that it is locked: sending the same date is ignored, a different one
     // is refused (409 dob_locked) and the member sends a correction request for staff review
