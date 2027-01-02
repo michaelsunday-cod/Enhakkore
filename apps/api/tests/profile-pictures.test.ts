@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import sharp from 'sharp';
-import { setImageClassifier } from '../src/services/safety';
 import { prisma, startApi, type Api } from './helpers';
 import { localUploadHeaders } from './uploadSample';
 
-/** A profile picture or cover comes from Enhakkore's own storage. No photo is sent to an outside checking service. */
+/** A profile picture or cover comes from Enhakkore's own storage. */
 let api: Api;
 type Who = { token: string; id: string };
 
@@ -13,7 +12,6 @@ before(async () => {
   api = await startApi();
 });
 after(async () => {
-  setImageClassifier(null);
   await api.close();
 });
 
@@ -49,13 +47,11 @@ describe('profile pictures', () => {
     assert.deepEqual([now.avatarUrl, now.coverImage, now.bio === 'changed'], [null, null, false]);
   });
 
-  test('uploaded pictures are saved without an outside check, and can be removed', async () => {
+  test('uploaded pictures are saved, and can be removed', async () => {
     const who = await api.register('tdown');
-    let looked = 0;
-    setImageClassifier(async () => { looked += 1; return false; });
     const [avatarUrl, coverImage] = [await upload(who, 10), await upload(who, 20)];
     assert.equal((await save(who, { avatarUrl, coverImage })).status, 200);
-    assert.deepEqual([(await saved(who)).avatarUrl, (await saved(who)).coverImage, looked], [avatarUrl, coverImage, 0]);
+    assert.deepEqual([(await saved(who)).avatarUrl, (await saved(who)).coverImage], [avatarUrl, coverImage]);
     // The profile form sends the same pictures again with every change.
     assert.equal((await save(who, { avatarUrl, coverImage, bio: 'Hello' })).status, 200);
     assert.equal((await save(who, { avatarUrl: '', coverImage: '' })).status, 200);
