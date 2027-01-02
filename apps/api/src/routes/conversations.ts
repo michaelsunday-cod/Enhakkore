@@ -15,7 +15,7 @@ import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
 import { outsideLink, ownAttachment, recordFilterCatch, sexualImages, sexualText } from '../services/safety';
 import { isUnder18 } from '../services/ageSafety';
-import { locationShown } from '../services/social';
+import { blockedIds, locationShown } from '../services/social';
 import { env } from '../env';
 import { ANONYMOUS_AUTHOR } from './groupChats';
 
@@ -266,8 +266,8 @@ conversationsRouter.get(
 
     const trip = conversation.departure.trip;
     const vis = await tripVisibility(viewer.id, { isOrganizer, isAdmin, canModerate, organizerUserId });
-    // As in the messages below: no pinned message written by someone the viewer has blocked.
-    const blocked = (await prisma.block.findMany({ where: { blockerId: viewer.id }, select: { blockedId: true } })).map((row) => row.blockedId);
+    // As in the messages below: nothing pinned or shared by someone the viewer has blocked.
+    const blocked = await blockedIds(viewer.id);
     const [pinned, documents] = await Promise.all([
       prisma.message.findMany({
         where: { conversationId: conversation.id, pinned: true, ...(blocked.length ? { userId: { notIn: blocked } } : {}) },
@@ -275,7 +275,7 @@ conversationsRouter.get(
         orderBy: { createdAt: 'desc' },
       }),
       prisma.message.findMany({
-        where: { conversationId: conversation.id, kind: { in: ['DOCUMENT', 'IMAGE'] } },
+        where: { conversationId: conversation.id, kind: { in: ['DOCUMENT', 'IMAGE'] }, userId: { notIn: blocked } },
         include: { author: true },
         orderBy: { createdAt: 'desc' },
         take: 100,

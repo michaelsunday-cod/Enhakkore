@@ -13,6 +13,11 @@ export async function blockedBy(blockerId: string, userId: string) {
   return !!(await prisma.block.findUnique({ where: { blockerId_blockedId: { blockerId, blockedId: userId } }, select: { id: true } }));
 }
 
+/** The people this member blocked: what they write in shared chats is not shown to them. */
+export async function blockedIds(viewerId: string): Promise<string[]> {
+  return (await prisma.block.findMany({ where: { blockerId: viewerId }, select: { blockedId: true } })).map((row) => row.blockedId);
+}
+
 /** Everyone the member blocked or who blocked them. */
 export async function blockedSet(userId: string) {
   const rows = await prisma.block.findMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] }, select: { blockerId: true, blockedId: true } });
