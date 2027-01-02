@@ -72,7 +72,7 @@ const exists = (f: Uploaded) => fs.existsSync(path.join(env.storage.localDir, 'p
 
 let activityId = '';
 async function heldRecap(p: Person, label: string, urls: string[]): Promise<string> {
-  await prisma.activityParticipant.create({ data: { activityId, userId: p.id, status: 'APPROVED' } });
+  await prisma.activityParticipant.create({ data: { activityId, userId: p.id, status: 'APPROVED', attendedAt: new Date() } });
   const media = urls.map((url) => ({ url, kind: 'IMAGE' as const }));
   const r = await api.request('POST', '/recaps', { token: p.token, body: { activityId, caption: `${label} ${stamp} what a ${WORD}`, media, clientKey: `m17${stamp}${label}` } });
   assert.equal(r.status, 202, JSON.stringify(r.body));
@@ -179,7 +179,7 @@ describe('new uses are refused', () => {
     const { author, photo } = await deletedWithHeldPhoto('reheld');
     await deleteAccount(author);
     const other = await person('m17reheld');
-    await prisma.activityParticipant.create({ data: { activityId, userId: other.id, status: 'APPROVED' } });
+    await prisma.activityParticipant.create({ data: { activityId, userId: other.id, status: 'APPROVED', attendedAt: new Date() } });
     const r = await api.request('POST', '/recaps', { token: other.token, body: { activityId, caption: `again ${WORD}`, media: [{ url: photo.url, kind: 'IMAGE' }], clientKey: `m17${stamp}reheld2` } });
     assert.equal(r.status, 422, JSON.stringify(r.body));
     assert.equal(r.body.error.code, FILE_UNAVAILABLE_CODE);

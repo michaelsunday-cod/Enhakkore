@@ -54,7 +54,7 @@ let activityId = '';
 let recapId = '';
 
 async function heldComment(p: Person, text: string): Promise<string> {
-  await prisma.activityParticipant.create({ data: { activityId, userId: p.id, status: 'APPROVED' } });
+  await prisma.activityParticipant.create({ data: { activityId, userId: p.id, status: 'APPROVED', attendedAt: new Date() } });
   const r = await api.request('POST', `/recaps/${recapId}/comments`, { token: p.token, body: { body: text } });
   assert.equal(r.status, 202, JSON.stringify(r.body));
   return r.body.holdId;
@@ -80,7 +80,7 @@ before(async () => {
   const act = await prisma.activity.create({ data: { slug: `m18-act-${stamp}`, title: `M18 activity ${stamp}`, description: 'A real activity.', organiserName: 'Org', organiserUserId: org.id, status: 'COMPLETED', startsAt: new Date(Date.now() - DAY) } });
   activityId = act.id;
   const poster = await person('m18post');
-  await prisma.activityParticipant.create({ data: { activityId, userId: poster.id, status: 'APPROVED' } });
+  await prisma.activityParticipant.create({ data: { activityId, userId: poster.id, status: 'APPROVED', attendedAt: new Date() } });
   const clean = await api.request('POST', '/recaps', { token: poster.token, body: { activityId, caption: 'Lovely walk today!', media: [{ url: `https://res.cloudinary.com/demo/image/upload/v1/enhakkore/recaps/m18${stamp}.jpg`, kind: 'IMAGE' }] } });
   assert.equal(clean.status, 201, JSON.stringify(clean.body));
   recapId = clean.body.id;

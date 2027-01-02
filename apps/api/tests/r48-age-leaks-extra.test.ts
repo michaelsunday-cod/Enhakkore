@@ -176,7 +176,7 @@ describe('activity participants (/experience-chats/subject/people)', () => {
     const kid2 = await member('x6l', 15);
     counter += 1;
     const a = await prisma.activity.create({ data: { slug: `x48-act-${stamp}-${counter}`, title: `Walk ${stamp}`, description: 'A walk.', organiserName: 'Host', organiserUserId: host.id, status: 'PUBLISHED', chatEnabled: true, startsAt: new Date(Date.now() + 3 * 86_400_000) } });
-    for (const m of [adult, kid, kid2]) await prisma.activityParticipant.create({ data: { activityId: a.id, userId: m.id, status: 'APPROVED' } });
+    for (const m of [adult, kid, kid2]) await prisma.activityParticipant.create({ data: { activityId: a.id, userId: m.id, status: 'APPROVED', attendedAt: new Date() } });
     const ids = async (m: M) => {
       const r = await api.request('GET', `/experience-chats/subject/people?type=ACTIVITY&id=${a.id}`, { token: m.token });
       assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -319,7 +319,7 @@ describe('date of birth: concurrent first writes', () => {
 });
 
 describe('a block closes a private profile again', () => {
-  test('someone under 18 follows an adult, then either of them blocks the other: only the private card is left', async () => {
+  test('someone under 18 follows an adult, then either of them blocks the other: the profile closes', async () => {
     const kid = await member('x9k', 15);
     const adult = await member('x9a', 30);
     await prisma.user.update({ where: { id: kid.id }, data: { headline: `Blockwords${stamp}`, city: 'Arusha' } });
@@ -328,8 +328,11 @@ describe('a block closes a private profile again', () => {
     assert.equal((await card()).headline, `Blockwords${stamp}`, 'open while they follow the adult');
     for (const [from, to] of [[kid, adult], [adult, kid]] as const) {
       assert.equal((await api.request('POST', '/community/blocks', { token: from.token, body: { userId: to.id } })).status, 201);
-      const closed = await card();
-      assert.equal(closed.private, true);
+      // Someone who was blocked gets no profile at all; someone who blocked keeps the private card, with Unblock on it.
+      const answer = await api.request('GET', `/public/u/${kid.username}`, { token: adult.token });
+      assert.equal(answer.status, from === kid ? 404 : 200);
+      const closed = answer.body;
+      assert.equal(closed.private ?? false, from !== kid);
       assert.equal(closed.headline ?? null, null);
       assert.equal(closed.city ?? null, null);
       // Nor does a list that looks for open profiles find them by what the card hides.

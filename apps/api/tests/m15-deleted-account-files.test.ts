@@ -83,7 +83,7 @@ async function exists(f: Uploaded): Promise<boolean> {
 
 let activityId = '';
 async function joinActivity(p: Person) {
-  await prisma.activityParticipant.create({ data: { activityId, userId: p.id, status: 'APPROVED' } });
+  await prisma.activityParticipant.create({ data: { activityId, userId: p.id, status: 'APPROVED', attendedAt: new Date() } });
 }
 async function heldRecap(p: Person, label: string, media: Array<{ url: string; kind: 'IMAGE' | 'VIDEO' }>): Promise<string> {
   const r = await api.request('POST', '/recaps', { token: p.token, body: { activityId, caption: `${label} ${stamp} what a ${WORD}`, media, clientKey: `m15${stamp}${label}` } });
