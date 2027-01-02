@@ -40,6 +40,24 @@ export async function areFriends(a: string, b: string) {
   return !!row;
 }
 
+/**
+ * Ends a friendship or takes back a request, for either of the two. A request the other person declined stays
+ * on record when its sender cancels it, so it cannot be asked again before its 30 days are over. The sender
+ * gets the same answer as for any cancel: they are never told it was declined.
+ */
+export async function endConnection(id: string, userId: string): Promise<boolean> {
+  const row = await prisma.connection.findUnique({ where: { id }, select: { requesterId: true, addresseeId: true } });
+  if (!row || (row.requesterId !== userId && row.addresseeId !== userId)) return false;
+  // The condition is part of the delete, so a decline that lands at the same moment is kept too.
+  await prisma.connection.deleteMany({ where: { id, NOT: { requesterId: userId, status: 'DECLINED' } } });
+  return true;
+}
+
+/** A block ends any friendship or open request between the two. A declined one stays on record, as above. */
+export async function endConnectionsBetween(a: string, b: string) {
+  await prisma.connection.deleteMany({ where: { status: { not: 'DECLINED' }, OR: [{ requesterId: a, addresseeId: b }, { requesterId: b, addresseeId: a }] } });
+}
+
 export async function friendIds(userId: string) {
   const rows = await prisma.connection.findMany({
     where: { status: 'ACCEPTED', OR: [{ requesterId: userId }, { addresseeId: userId }] },
