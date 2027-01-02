@@ -67,3 +67,43 @@ describe('a trip’s shared files', () => {
     assert.deepEqual(await files(ana), all);
   });
 });
+
+describe('announcements', () => {
+  for (const [kind, path] of [['COMMUNITY', '/public/xp/communities/'], ['STUDY_GROUP', '/public/communities/']] as const) {
+    test(`${kind}: none from someone the viewer blocked on the group’s page`, async () => {
+      const { ana, ben, cy, row } = await community(kind);
+      for (const [authorId, title] of [[ben.id, 'by ben'], [cy.id, 'by cy'], [null, 'no author']] as const) await prisma.communityAnnouncement.create({ data: { communityId: row.id, authorId, title, body: 'Words' } });
+      const titles = async (who?: Who) => (await get(`${path}${row.slug}`, who)).announcements.map((a: { title: string }) => a.title).sort();
+      const all = ['by ben', 'by cy', 'no author'];
+      assert.deepEqual(await titles(ana), all);
+      await block(ana, ben);
+      assert.deepEqual(await titles(ana), ['by cy', 'no author']);
+      for (const who of [ben, cy, undefined]) assert.deepEqual(await titles(who), all);
+      await unblock(ana);
+      assert.deepEqual(await titles(ana), all);
+    });
+  }
+
+  test('a study group announcement does not alert someone who blocked its author', async () => {
+    const { ana, ben, cy, row } = await community('STUDY_GROUP');
+    await block(ana, ben);
+    const r = await api.request('POST', `/community/study-groups/${row.slug}/announcements`, { token: ben.token, body: { title: 'Exam moved', body: 'It is on Friday.' } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const alerts = (who: Who) => prisma.notification.count({ where: { userId: who.id, type: 'COMMUNITY_ANNOUNCEMENT' } });
+    assert.equal(await alerts(cy), 1);
+    assert.equal(await alerts(ana), 0);
+  });
+
+  test('an event’s Updates: none from someone the viewer blocked', async () => {
+    const [ana, ben, cy] = await people('e');
+    const event = await prisma.event.create({ data: { slug: `blf-e-${stamp}-${n}`, title: 'Event', description: 'An event.', venue: 'Hall', startsAt: new Date(Date.now() + 72 * HOUR), status: 'PUBLISHED', chatEnabled: true, managerId: ben.id } });
+    for (const who of [ana, cy]) await prisma.eventRegistration.create({ data: { eventId: event.id, userId: who.id, status: 'CONFIRMED', reference: `BLF-${stamp}-${who.id.slice(-6)}`, name: 'Guest', email: `${who.id}@test.local`, phone: '0700000000' } });
+    const chat = await prisma.conversation.create({ data: { subjectType: 'EVENT', subjectId: event.id, title: 'Event', kind: 'GROUP' } });
+    await prisma.message.create({ data: { conversationId: chat.id, userId: ben.id, kind: 'ANNOUNCEMENT', body: 'Doors at six' } });
+    const updates = async (who: Who) => (await get(`/experience-chats/subject/updates?type=EVENT&id=${event.id}`, who)).items.length;
+    assert.equal(await updates(ana), 1);
+    await block(ana, ben);
+    assert.equal(await updates(ana), 0);
+    assert.equal(await updates(cy), 1);
+  });
+});

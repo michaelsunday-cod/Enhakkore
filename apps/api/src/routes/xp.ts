@@ -20,7 +20,7 @@ import { recordEngagement } from '../services/popularity';
 import { addToChat } from './groups';
 import { announceNew } from './host';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
-import { blockedSet, locationShown } from '../services/social';
+import { announcementsFor, blockedSet, locationShown } from '../services/social';
 import { TEAM_SPORTS, paidSportsDbKey, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
 import { ownerAccount } from '../services/owner';
 import { imageCheckAvailable } from '../services/safety';
@@ -384,7 +384,7 @@ xpPublic.get(
     const locked = !(await mayLookInside(req.auth, row)) && !(await maySeeInside(row.id, req.auth));
     const groups = !locked && row.kind === 'COMMUNITY' ? await prisma.community.findMany({ where: { parentId: row.id, status: { in: ['PUBLISHED', 'RESTRICTED'] } }, select: COMMUNITY_SELECT, orderBy: [{ featured: 'desc' }, { name: 'asc' }], take: 400 }) : [];
     const [announcements, admins, me, activities, club] = await Promise.all([
-      locked ? [] : prisma.communityAnnouncement.findMany({ where: { communityId: row.parentId && row.kind === 'GROUP' ? { in: [row.id] } : row.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
+      locked ? [] : prisma.communityAnnouncement.findMany({ where: { communityId: row.parentId && row.kind === 'GROUP' ? { in: [row.id] } : row.id, ...(await announcementsFor(req.auth?.id)) }, orderBy: { createdAt: 'desc' }, take: 20 }),
       locked ? [] : prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true, status: true } } }, take: 30 }),
       req.auth ? prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: row.id, userId: req.auth.id } } }) : null,
       locked ? [] : prisma.activity.findMany({ where: { visibility: 'PUBLIC', AND: [activityAccessWhere(req.auth)], communityId: row.kind === 'COMMUNITY' ? { in: [row.id, ...groups.map((g) => g.id)] } : row.id, status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: new Date() } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, include: { city: true, country: true, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } }, orderBy: { startsAt: 'asc' }, take: 20 }),

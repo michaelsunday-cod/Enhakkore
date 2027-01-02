@@ -15,7 +15,7 @@ import { broadcastMessage, emitToUser, removeFromConversation } from '../realtim
 import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
-import { blockedSet } from '../services/social';
+import { blockedIds, blockedSet } from '../services/social';
 import { participantFilter, participantWhere } from '../services/participantPrivacy';
 import { outsideLink, recordFilterCatch, sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { isTeamAccount, mayPrivatelyInteract, subjectIsTeamRun, TEAM_ROLES } from '../services/ageSafety';
@@ -661,7 +661,7 @@ groupChatsRouter.get(
       return res.json({ items: [] });
     }
     const { info, historyUntil, gapHidden } = await loadConversation(conversation.id, req.auth!);
-    const rows = await prisma.message.findMany({ where: { conversationId: conversation.id, kind: 'ANNOUNCEMENT', ...(historyUntil ? { createdAt: { lte: historyUntil } } : {}), ...(gapHidden ? { AND: [gapHidden] } : {}) }, include: { author: true }, orderBy: { createdAt: 'desc' }, take: 50 });
+    const rows = await prisma.message.findMany({ where: { conversationId: conversation.id, kind: 'ANNOUNCEMENT', userId: { notIn: await blockedIds(req.auth!.id) }, ...(historyUntil ? { createdAt: { lte: historyUntil } } : {}), ...(gapHidden ? { AND: [gapHidden] } : {}) }, include: { author: true }, orderBy: { createdAt: 'desc' }, take: 50 });
     res.json({
       items: rows.map((m) => ({
         ...toMessage(m, info.organiserUserId),
@@ -792,11 +792,6 @@ function author(user: { id: string; name: string; username: string | null; avata
   return { id: user.id, name: authorName(user), avatarUrl: user.avatarUrl, role: user.role };
 }
 
-/** The people this viewer blocked: their messages are not shown to them. */
-async function blockedBy(viewerId: string): Promise<string[]> {
-  return (await prisma.block.findMany({ where: { blockerId: viewerId }, select: { blockedId: true } })).map((row) => row.blockedId);
-}
-
 /** That name alone, for a reply preview. */
 function authorName(user: { id: string; name: string; username: string | null }): string {
   return isHiddenOwner(user.id) ? OWNER_ALIAS.name : user.username ? `@${user.username}` : user.name.split(' ')[0]!;
@@ -806,7 +801,7 @@ groupChatsRouter.get(
   '/:id',
   route(async (req, res) => {
     const { conversation, subjectType, info, membership, canPost, canModerate, historyUntil, gapHidden } = await loadConversation(req.params.id, req.auth!);
-    const blocked = await blockedBy(req.auth!.id);
+    const blocked = await blockedIds(req.auth!.id);
     const [members, pinned] = await Promise.all([
       // Current members only: people who left or were removed are not listed.
       prisma.conversationMember.findMany({ where: { conversationId: conversation.id, leftAt: null, bannedAt: null }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, role: true, dateOfBirth: true, profileVisibility: true, status: true } } }, orderBy: { joinedAt: 'asc' } }),
@@ -881,7 +876,7 @@ groupChatsRouter.get(
   route(async (req, res) => {
     const { conversation, info, historyUntil, gapHidden } = await loadConversation(req.params.id, req.auth!);
     const page = await messagePage(conversation.id, req.query);
-    const blocked = await blockedBy(req.auth!.id);
+    const blocked = await blockedIds(req.auth!.id);
     const found = await prisma.message.findMany({
       where: {
         AND: [

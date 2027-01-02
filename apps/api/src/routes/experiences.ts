@@ -39,7 +39,7 @@ import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
 import { activityAgeLimit, activitySpaceHost, appearsTo, assertOldEnough, assertSpaceAdmits, privateProfiles, viewerGroup } from '../services/ageSafety';
 import { activityAccessWhere, communityListedWhere, maySeeActivity, maySeeInside, type PrivateViewer } from '../services/privateCommunityAccess';
-import { blockedEither, locationShown } from '../services/social';
+import { announcementsFor, blockedEither, locationShown } from '../services/social';
 import { defaultHostName, hiddenOwnerIds } from '../services/ownerPresence';
 import { activitiesForPublic } from '../services/deletedAccounts';
 import { participantWhere } from '../services/participantPrivacy';
@@ -405,7 +405,7 @@ experiencesPublic.get(
     // Nobody the viewer blocked, or who blocked them, and no suspended account.
     const named = staffViewer ? {} : await participantWhere(req.auth?.id);
     const [announcements, activities, membership] = await Promise.all([
-      prisma.communityAnnouncement.findMany({ where: { communityId: row.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
+      prisma.communityAnnouncement.findMany({ where: { communityId: row.id, ...(await announcementsFor(req.auth?.id)) }, orderBy: { createdAt: 'desc' }, take: 20 }),
       prisma.activity.findMany({
         where: { visibility: 'PUBLIC', communityId: row.id, status: { in: ACTIVITY_PUBLIC_STATUSES }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] },
         include: GEO,

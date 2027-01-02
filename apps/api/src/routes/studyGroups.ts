@@ -258,9 +258,9 @@ studyGroupsRouter.post(
   }),
 );
 
-/** Every other active member is notified of an announcement (new, or approved after being held). */
+/** Every other active member is notified of an announcement (new, or approved after being held), except those who blocked its author. */
 async function notifyAnnouncement(group: { id: string; name: string; slug: string }, authorId: string, input: { title: string; body: string }) {
-  const members = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', userId: { not: authorId } }, select: { userId: true } });
+  const members = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', userId: { not: authorId }, user: { blocksMade: { none: { blockedId: authorId } } } }, select: { userId: true } });
   await notifyMany(members.map((row) => row.userId), { type: 'COMMUNITY_ANNOUNCEMENT', title: `${group.name}: ${input.title}`, body: shortenText(input.body, 160), link: `/experiences/communities/${group.slug}` });
 }
 

@@ -1,4 +1,5 @@
 import { ADULT_AGE, ageFrom } from '@enhakkore/shared';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { CELL_M, fuzzyDistanceM, type PositionGroup } from './locationPrivacy';
 
@@ -16,6 +17,13 @@ export async function blockedBy(blockerId: string, userId: string) {
 /** The people this member blocked: what they write in shared chats is not shown to them. */
 export async function blockedIds(viewerId: string): Promise<string[]> {
   return (await prisma.block.findMany({ where: { blockerId: viewerId }, select: { blockedId: true } })).map((row) => row.blockedId);
+}
+
+/** Community announcements the viewer may see: none written by someone they blocked. */
+export async function announcementsFor(viewerId: string | null | undefined): Promise<Prisma.CommunityAnnouncementWhereInput> {
+  const blocked = viewerId ? await blockedIds(viewerId) : [];
+  // Older announcements have no author on record; those stay.
+  return blocked.length ? { OR: [{ authorId: null }, { authorId: { notIn: blocked } }] } : {};
 }
 
 /** Everyone the member blocked or who blocked them. */
