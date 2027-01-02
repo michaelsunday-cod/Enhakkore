@@ -1,5 +1,6 @@
 import { OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, hasPermission, notificationCategory, rightsOfRoles, wellFormedText, type NotificationType } from '@enhakkore/shared';
-import { sendPush } from './push';
+import { sendPush, withDevices } from './push';
+import { pushGroup, pushOne } from './pushQueue';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { rolesOf } from '../middleware/auth';
@@ -68,12 +69,36 @@ async function recipientsFor(userIds: string[], type: string) {
     .filter((row) => !key || !effectiveNotificationsOff(row.prefs).has(key));
 }
 
-async function fanOut(recipient: { id: string; prefs: Prefs }, input: Omit<NotifyInput, 'userId'>, notificationId: string) {
-  // Push is on unless the member turned it off; it is held back during quiet hours
-  // except for essential notices (which have no optional key).
-  const pushOn = recipient.prefs.channels?.push !== false;
-  const essential = !optionalKey(input.type);
-  if (pushOn && (essential || !inQuietHours(recipient.prefs))) {
+type Recipient = { id: string; prefs: Prefs };
+
+/**
+ * Push is on unless the member turned it off; it is held back during quiet hours
+ * except for essential notices (which have no optional key).
+ */
+function wantsPush(recipient: Recipient, type: string) {
+  return recipient.prefs.channels?.push !== false && (!optionalKey(type) || !inQuietHours(recipient.prefs));
+}
+
+/** How many people's devices are looked up in one go. */
+const PAGE = 200;
+
+/** One alert to many people: their devices are looked up together, and only people who have one are sent to. */
+function fanOutMany(recipients: Recipient[], input: Omit<NotifyInput, 'userId'>, notificationId: string) {
+  const wanted = recipients.filter((recipient) => wantsPush(recipient, input.type));
+  for (let i = wanted.length; i < recipients.length; i++) input.onPush?.(0);
+  if (!wanted.length) return;
+  pushGroup(wanted, PAGE, async (some) => {
+    const reachable = await withDevices(some.map((recipient) => recipient.id));
+    return some.flatMap((recipient) => {
+      if (reachable.has(recipient.id)) return [() => fanOut(recipient, input, notificationId)];
+      input.onPush?.(0);
+      return [];
+    });
+  });
+}
+
+async function fanOut(recipient: Recipient, input: Omit<NotifyInput, 'userId'>, notificationId: string) {
+  if (wantsPush(recipient, input.type)) {
     const sent = await sendPush(recipient.id, {
       title: input.push?.title ?? input.title,
       body: wellFormedText(input.push?.body ?? input.body),
@@ -103,7 +128,7 @@ export async function notify(raw: NotifyInput) {
         dedupeKey: input.dedupeKey ?? null,
       },
     });
-    void fanOut(recipient, input, created.id);
+    pushOne(() => fanOut(recipient, input, created.id));
     return created;
   } catch (error) {
     // Unique (userId, dedupeKey): this event was already notified.
@@ -152,7 +177,7 @@ export async function notifyMany(userIds: string[], raw: Omit<NotifyInput, 'user
       link: input.link ?? null,
     })),
   });
-  for (const recipient of recipients) void fanOut(recipient, input, `${input.type}-${Date.now()}`);
+  fanOutMany(recipients, input, `${input.type}-${Date.now()}`);
 }
 
 /**

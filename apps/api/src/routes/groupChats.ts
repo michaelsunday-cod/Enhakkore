@@ -10,6 +10,7 @@ import { messagePage, finishPage } from '../services/messageCursor';
 import { authUserForAccount, requireAuth, rightTo, type AuthUser } from '../middleware/auth';
 import { cannotPublish, heldChatError, holdPost, registerHeldPublisher } from '../services/contentScreening';
 import { audit } from '../services/audit';
+import { inTurn } from '../lib/inTurn';
 import { notify, notifyMany } from '../services/notifications';
 import { broadcastMessage, emitToUser, removeFromConversation } from '../realtime/socket';
 import { toMessage } from '../serializers';
@@ -994,10 +995,16 @@ groupChatsRouter.post(
       include: { author: true },
     }).catch(async (error) => {
       if ((error as { code?: string }).code === 'P2002' && input.clientId) {
-        return prisma.message.findUniqueOrThrow({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
+        // The same message sent twice at the same moment: the other copy was stored and is being delivered.
+        const stored = await prisma.message.findUnique({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
+        if (stored && stored.userId === req.auth!.id) {
+          res.status(200).json({ ...toMessage(stored, info.organiserUserId), clientId: stored.clientId, author: { ...author(stored.author), isOrganizer: stored.author.id === info.organiserUserId }, replayed: true });
+          return null;
+        }
       }
       throw error;
     });
+    if (!message) return;
     const dto = await deliverGroupMessage(conversation, info, message, replyRow, req.auth!.id, input);
     res.status(201).json(dto);
   }),
@@ -1025,8 +1032,11 @@ async function deliverGroupMessage(conversation: LoadedChat['conversation'], inf
     reactions: [],
   };
   broadcastMessage(conversation.id, { ...dto, replyTo: heldBack ? null : replyTo } as Parameters<typeof broadcastMessage>[1], undefined, heldBack ? null : replyRow?.author.id);
-  // After the reply: telling every member (a community can have thousands) never holds up the sender.
-  void (async () => {
+  // After the reply: telling every member (a community can have thousands) never holds up the sender. One
+  // message of a chat at a time: each must see the notices the one before it left, or everyone is told again
+  // for every message. Someone's next plain message adds nothing while their last one still waits.
+  const plain = input.kind !== 'ANNOUNCEMENT' && !replyRow && !input.body.includes('@');
+  inTurn(`notices:${conversation.id}`, async () => {
   const members = await prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { not: senderId }, muted: false, leftAt: null, bannedAt: null }, select: { userId: true, user: { select: { username: true } } } });
   // Someone who blocked the sender hears nothing from them.
   const blockers = new Set((await prisma.block.findMany({ where: { blockedId: senderId, blockerId: { in: members.map((m) => m.userId) } }, select: { blockerId: true } })).map((b) => b.blockerId));
@@ -1057,7 +1067,7 @@ async function deliverGroupMessage(conversation: LoadedChat['conversation'], inf
     const due = recipients.filter((id) => !already.has(id));
     await notifyMany(due, { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${dto.author.name}: ${shortenText(input.body, 120)}`, link, entityId: conversation.id, push: { title: info.title, icon: dto.author.avatarUrl ?? null } });
   }
-  })().catch((error) => console.error('[group chat] notify failed', error));
+  }, plain ? senderId : undefined);
   return dto;
 }
 

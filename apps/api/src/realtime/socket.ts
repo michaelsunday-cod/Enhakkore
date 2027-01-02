@@ -415,9 +415,31 @@ async function redactedBroadcast(conversationId: string, message: MessageDto, re
  */
 export async function notifyInboxes(conversationId: string, authorId: string | null) {
   if (!io) return;
+  // The first change is told at once; changes in the next moment are told together, so a busy chat does not
+  // load its whole member list and call every device again for each message.
+  const waiting = inboxWaiting.get(conversationId);
+  if (waiting) { waiting.add(authorId); return; }
+  inboxWaiting.set(conversationId, new Set());
+  await tellInboxes(conversationId, authorId);
+  setTimeout(() => {
+    const authors = [...(inboxWaiting.get(conversationId) ?? [])];
+    inboxWaiting.delete(conversationId);
+    if (authors.length === 1) void notifyInboxes(conversationId, authors[0] ?? null);
+    else if (authors.length) void notifyInboxes(conversationId, null);
+  }, INBOX_TOGETHER_MS).unref();
+}
+
+const INBOX_TOGETHER_MS = 500;
+/** Chats told a moment ago, with who wrote in them since. */
+const inboxWaiting = new Map<string, Set<string | null>>();
+
+async function tellInboxes(conversationId: string, authorId: string | null) {
+  if (!io) return;
   try {
     const members = await prisma.conversationMember.findMany({ where: { conversationId, leftAt: null }, select: { userId: true } });
-    for (const { userId } of members) io.to(userRoom(userId)).emit('inbox:changed', { conversationId, mine: userId === authorId });
+    const others = members.filter(({ userId }) => userId !== authorId).map(({ userId }) => userRoom(userId));
+    if (others.length) io.to(others).emit('inbox:changed', { conversationId, mine: false });
+    if (authorId && others.length < members.length) io.to(userRoom(authorId)).emit('inbox:changed', { conversationId, mine: true });
   } catch (error) {
     console.error('[realtime] inbox notify failed', error);
   }

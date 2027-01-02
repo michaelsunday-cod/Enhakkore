@@ -69,6 +69,17 @@ export async function publicVapidKey() {
   return (await vapidKeys()).publicKey;
 }
 
+/** Which of these people have a browser or phone to reach, in two look-ups for all of them. */
+export async function withDevices(userIds: string[]): Promise<Set<string>> {
+  if (env.nodeEnv === 'test') return new Set(userIds);
+  const where = { userId: { in: userIds } };
+  const [browsers, phones] = await Promise.all([
+    prisma.pushSubscription.findMany({ where, select: { userId: true }, distinct: ['userId'] }),
+    prisma.deviceToken.findMany({ where, select: { userId: true }, distinct: ['userId'] }),
+  ]);
+  return new Set([...browsers, ...phones].map((row) => row.userId));
+}
+
 export async function sendPush(userId: string, payload: PushPayload) {
   if (env.nodeEnv === 'test') {
     pushTestOutbox.push({ userId, ...payload });

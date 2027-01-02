@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { messagePage, finishPage } from '../services/messageCursor';
+import { inTurn } from '../lib/inTurn';
 import { prisma } from '../lib/prisma';
 import { alertNewReport, detailsWithEvidence, evidenceOf, fileReport, ALREADY_REPORTED } from '../services/reports';
 import { authUserForAccount, requireAuth } from '../middleware/auth';
@@ -427,10 +428,16 @@ conversationsRouter.post(
       include: { author: true },
     }).catch(async (error) => {
       if ((error as { code?: string }).code === 'P2002' && input.clientId) {
-        return prisma.message.findUniqueOrThrow({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
+        // The same message sent twice at the same moment: the other copy was stored and is being delivered.
+        const stored = await prisma.message.findUnique({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
+        if (stored && stored.userId === viewer.id) {
+          res.status(200).json({ ...toMessage(stored, organizerUserId), clientId: stored.clientId, replayed: true });
+          return null;
+        }
       }
       throw error;
     });
+    if (!message) return;
     res.status(201).json(deliverTripMessage({ conversation, organizerUserId, trip }, message, input, viewer.id));
   }),
 );
@@ -457,8 +464,9 @@ function deliverTripMessage(
   if (!hidden) broadcastMessage(conversation.id, dto);
   else broadcastMessage(conversation.id, dto, { author: message.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, restrictedTo: (v) => tripSeesAll(v, trip) });
 
-  // After the reply: notifications never hold up the sender.
-  void (async () => {
+  // After the reply: notifications never hold up the sender. One message of a group at a time, as in
+  // routes/groupChats.ts: each must see the notices the one before it left.
+  inTurn(`notices:${conversation.id}`, async () => {
 
   if (input.kind === 'ANNOUNCEMENT') {
     const recipients = conversation.members
@@ -487,7 +495,7 @@ function deliverTripMessage(
       { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: shortenText(input.body, 120), link, entityId: conversation.id, push: { title: conversation.title ?? undefined, icon: null } },
     );
   }
-  })().catch((error) => console.error('[trip group] notify failed', error));
+  }, input.kind === 'ANNOUNCEMENT' ? undefined : viewer.id);
   return dto;
 }
 
