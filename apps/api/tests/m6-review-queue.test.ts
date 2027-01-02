@@ -288,6 +288,24 @@ describe('approve and reject over HTTP', () => {
   });
 });
 
+describe('a held recap', () => {
+  test('cannot be approved once its activity is cancelled, and can when the activity is back on', async () => {
+    const author = await person('m6rc');
+    const act = await prisma.activity.create({ data: { slug: `m6-rc-${stamp}`, title: `Walk ${stamp}`, description: 'A walk.', organiserName: 'Org', status: 'PUBLISHED', startsAt: new Date(Date.now() - 3_600_000) } });
+    await prisma.activityParticipant.create({ data: { activityId: act.id, userId: author.id, status: 'APPROVED', attendedAt: new Date() } });
+    const held = await api.request('POST', '/recaps', { token: author.token, body: { activityId: act.id, caption: `${WORD} walk`, media: [{ url: 'https://res.cloudinary.com/demo/image/upload/v1/enhakkore/recaps/m6rc.jpg', kind: 'IMAGE' }] } });
+    assert.equal(held.status, 202, JSON.stringify(held.body));
+    await prisma.activity.update({ where: { id: act.id }, data: { status: 'CANCELLED' } });
+    const refused = await approve(held.body.holdId);
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
+    assert.match(refused.body.error.message, /was cancelled/);
+    assert.equal(await prisma.activityRecap.count({ where: { activityId: act.id } }), 0);
+    await prisma.activity.update({ where: { id: act.id }, data: { status: 'PUBLISHED' } });
+    assert.equal((await approve(held.body.holdId)).status, 200);
+    assert.equal(await prisma.activityRecap.count({ where: { activityId: act.id, status: 'PUBLISHED' } }), 1);
+  });
+});
+
 describe('the author’s own held posts', () => {
   test('waiting, approved, not published and withdrawn — own posts only, with the shared messages; never the matched word or note', async () => {
     const { author, post } = await announcer();

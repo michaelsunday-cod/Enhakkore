@@ -194,4 +194,30 @@ describe('who can share a recap', () => {
     await mark(org, act.id, ana.id, true);
     assert.equal(await may(ana, act.id), true);
   });
+
+  test('a cancelled activity takes no new recaps, from the host or people marked as there; a completed one does', async () => {
+    const CANCELLED = /was cancelled/;
+    const { org, ana, act } = await setup(new Date(Date.now() - HOUR));
+    await mark(org, act.id, ana.id, true);
+    assert.equal(await may(ana, act.id), true);
+    const status = (to: string) => prisma.activity.update({ where: { id: act.id }, data: { status: to } });
+    await status('CANCELLED');
+    assert.equal(await may(ana, act.id, CANCELLED), false);
+    assert.equal(await may(org, act.id, CANCELLED), false);
+    assert.equal(await prisma.activityRecap.count({ where: { activityId: act.id, status: 'PUBLISHED' } }), 1, 'the recap already shared stays');
+    for (const open of ['COMPLETED', 'FULL', 'PAUSED', 'PUBLISHED']) {
+      await status(open);
+      assert.equal(await may(ana, act.id), true, open);
+    }
+  });
+
+  test('when one date of a repeating activity is cancelled, people who were there on another date can still share', async () => {
+    const { act } = await setup(new Date(Date.now() - 72 * HOUR));
+    const ben = await person('q');
+    const date = (hoursAgo: number, status: string) => prisma.activitySession.create({ data: { activityId: act.id, startsAt: new Date(Date.now() - hoursAgo * HOUR), status } });
+    const held = await date(48, 'SCHEDULED');
+    await date(24, 'CANCELLED');
+    await prisma.sessionRegistration.create({ data: { sessionId: held.id, userId: ben.id, attended: true } });
+    assert.equal(await may(ben, act.id), true);
+  });
 });
